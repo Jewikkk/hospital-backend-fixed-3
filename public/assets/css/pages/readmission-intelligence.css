@@ -1,0 +1,2158 @@
+/* ======================================================
+   INSURANCE CLAIMS — PENDING CLAIMS
+   (self-contained page stylesheet — same structural
+   pattern as payments.css / discharge-clearance.css:
+   every component used on this page is namespaced with a
+   "ri-" prefix and fully defined here, using the shared
+   design tokens from assets/css/variables.css)
+====================================================== */
+
+.page-content *{
+    box-sizing:border-box;
+}
+
+.page-content p,
+.page-content ul,
+.page-content li{
+    margin:0;
+    padding:0;
+}
+
+/* ---- Page header ---- */
+
+.ri-header-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    flex-wrap:wrap;
+    gap:16px;
+    margin-bottom:6px;
+}
+
+.ri-title-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+.ri-title{
+    font-size:28px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.ri-action-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    background:var(--warning-bg-soft);
+    color:var(--warning-dark);
+    font-size:12px;
+    font-weight:600;
+    padding:5px 12px;
+    border-radius:30px;
+}
+
+.ri-subtitle{
+    color:var(--text-secondary);
+    font-size:14px;
+    margin-bottom:24px;
+}
+
+.ri-header-actions{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+/* ---- Buttons ---- */
+
+.btn-ri-primary{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.2s;
+}
+
+.btn-ri-primary:hover{
+    background:var(--primary-hover);
+}
+
+.btn-ri-outline{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    background:var(--white);
+    color:var(--text-primary);
+    border:1px solid var(--border-card);
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.2s;
+}
+
+.btn-ri-outline:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.btn-ri-outline.full-width{
+    width:100%;
+}
+
+.btn-ri-icon{
+    border:none;
+    background:transparent;
+    color:var(--text-light);
+    width:26px;
+    height:26px;
+}
+
+.btn-ri-icon:hover{
+    color:var(--text-primary);
+}
+
+/* ---- KPI strip ---- */
+
+.ri-kpi-strip{
+    display:grid;
+    grid-template-columns:repeat(6, minmax(0, 1fr));
+    gap:18px;
+    margin-bottom:22px;
+}
+
+.ri-kpi-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:18px;
+    min-width:0;
+    overflow:hidden;
+    transition:.25s;
+}
+
+.ri-kpi-card:hover{
+    transform:translateY(-3px);
+    box-shadow:var(--shadow-lg);
+}
+
+.ri-kpi-icon{
+    width:34px;
+    height:34px;
+    border-radius:9px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:14px;
+    margin-bottom:10px;
+}
+
+.ri-kpi-icon.purple{ background:var(--purple-bg); color:var(--purple); }
+.ri-kpi-icon.blue{ background:var(--info-bg-alt); color:var(--info); }
+.ri-kpi-icon.orange{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.ri-kpi-icon.violet{ background:var(--purple-bg-alt); color:var(--purple-alt); }
+.ri-kpi-icon.pink{ background:var(--pink-bg); color:var(--pink); }
+.ri-kpi-icon.teal{ background:var(--teal-bg); color:var(--teal); }
+.ri-kpi-icon.danger{ background:var(--danger-bg); color:var(--danger-red); }
+.ri-kpi-icon.green{ background:var(--success-bg); color:var(--primary); }
+
+.ri-kpi-label{
+    font-size:13px;
+    color:var(--text-secondary);
+    margin-bottom:6px;
+}
+
+.ri-kpi-value{
+    font-size:22px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin-bottom:8px;
+    white-space:nowrap;
+}
+
+.ri-kpi-trend{
+    font-size:12px;
+    font-weight:600;
+    display:flex;
+    align-items:center;
+    gap:4px;
+}
+
+.ri-kpi-trend.up{ color:var(--primary); }
+.ri-kpi-trend.down{ color:var(--primary); }
+.ri-kpi-trend.orange{ color:var(--warning-dark); }
+.ri-kpi-trend.danger{ color:var(--danger-red); }
+
+.ri-kpi-trend span{
+    color:var(--text-light);
+    font-weight:500;
+}
+
+.ri-kpi-spark{
+    position:relative;
+    width:100%;
+    height:32px;
+    margin-top:10px;
+}
+
+.ri-kpi-spark canvas{
+    position:absolute;
+    top:0; left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+/* ---- Filters card ---- */
+
+.ri-filters{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+    margin-bottom:22px;
+}
+
+.ri-filters-grid{
+    display:grid;
+    grid-template-columns:repeat(5, minmax(0, 1fr));
+    gap:16px;
+    margin-bottom:16px;
+}
+
+.ri-filters-grid.row-2{
+    grid-template-columns:1fr 1fr 1fr 1fr auto;
+    align-items:end;
+}
+
+.ri-field label{
+    display:block;
+    font-size:12px;
+    color:var(--text-muted);
+    font-weight:600;
+    margin-bottom:8px;
+}
+
+.ri-input,
+.ri-select{
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    font-size:14px;
+    color:var(--text-primary);
+}
+
+.ri-input-icon{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--bg-soft);
+    border:1px solid var(--border-input);
+    border-radius:10px;
+    padding:11px 14px;
+}
+
+.ri-input-icon i{
+    color:var(--text-light);
+}
+
+.ri-input-icon input{
+    border:none;
+    background:none;
+    width:100%;
+    font-size:14px;
+    color:var(--text-primary);
+}
+
+.ri-input-icon input:focus{
+    outline:none;
+}
+
+.ri-date-btn{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    color:var(--text-secondary);
+    font-size:13px;
+}
+
+.ri-date-btn i{
+    color:var(--text-light);
+}
+
+.ri-amount-range{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.ri-amount-range input{
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 12px;
+    font-size:13px;
+    color:var(--text-dark);
+    min-width:0;
+}
+
+.ri-amount-range span{
+    color:var(--text-light);
+}
+
+.ri-filters-actions{
+    display:flex;
+    gap:10px;
+}
+
+.btn-ri-search{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:10px;
+    padding:11px 20px;
+    font-weight:600;
+    font-size:13.5px;
+    white-space:nowrap;
+}
+
+/* ---- Layout: table + details panel ---- */
+
+.ri-main-grid{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 360px;
+    gap:22px;
+    align-items:start;
+    margin-bottom:22px;
+}
+
+/* ---- Pending Claims table card ---- */
+
+.ri-table-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    min-width:0;
+}
+
+.ri-table-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.ri-table-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.ri-table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+.ri-table thead th{
+    text-align:left;
+    color:var(--text-light);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    font-weight:600;
+    padding:0 10px 12px 10px;
+    border-bottom:1px solid var(--border-lighter);
+    white-space:nowrap;
+}
+
+.ri-table tbody td{
+    padding:13px 10px;
+    font-size:13.5px;
+    color:var(--text-primary);
+    border-bottom:1px solid var(--border-subtle);
+    vertical-align:middle;
+    white-space:nowrap;
+}
+
+.ri-table tbody tr{
+    cursor:pointer;
+    transition:.15s;
+}
+
+.ri-table tbody tr:hover{
+    background:var(--bg-soft);
+}
+
+.ri-table tbody tr.selected{
+    background:var(--success-bg-tint);
+}
+
+.ri-table tbody tr:last-child td{
+    border-bottom:none;
+}
+
+.ri-claim-link{
+    color:var(--primary);
+    font-weight:600;
+    text-decoration:none;
+}
+
+.ri-claim-link:hover{
+    text-decoration:underline;
+}
+
+.ri-status-pill{
+    display:inline-block;
+    padding:5px 13px;
+    border-radius:30px;
+    font-size:12px;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.ri-status-pill.awaiting{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.ri-status-pill.review{ background:var(--info-bg-alt); color:var(--info); }
+.ri-status-pill.authorization{ background:var(--purple-bg); color:var(--purple); }
+.ri-status-pill.verification{ background:var(--teal-bg); color:var(--teal); }
+.ri-status-pill.ready{ background:var(--success-bg); color:var(--primary); }
+
+.ri-days-pending{
+    font-weight:600;
+    color:var(--text-dark);
+}
+
+.ri-days-pending.high{ color:var(--danger-red); }
+.ri-days-pending.mid{ color:var(--warning-dark); }
+
+.ri-row-actions{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.ri-row-actions button{
+    border:none;
+    background:transparent;
+    color:var(--text-light);
+    width:26px;
+    height:26px;
+    border-radius:6px;
+    transition:.15s;
+}
+
+.ri-row-actions button:hover{
+    background:var(--border-subtle);
+    color:var(--text-primary);
+}
+
+.ri-row-actions button.ready{
+    background:var(--success-bg);
+    color:var(--primary);
+}
+
+/* ---- Pagination ---- */
+
+.ri-table-footer{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:12px;
+    margin-top:16px;
+    padding-top:16px;
+    border-top:1px solid var(--border-hairline);
+}
+
+.ri-table-footer .showing{
+    font-size:13px;
+    color:var(--text-secondary);
+}
+
+.ri-pagination{
+    display:flex;
+    align-items:center;
+    gap:6px;
+}
+
+.ri-pagination button{
+    min-width:32px;
+    height:32px;
+    border-radius:8px;
+    border:1px solid var(--border-input);
+    background:var(--white);
+    color:var(--text-secondary);
+    font-size:13px;
+    font-weight:600;
+}
+
+.ri-pagination button.active{
+    background:var(--primary);
+    border-color:var(--primary);
+    color:var(--white);
+}
+
+.ri-pagination button:hover:not(.active){
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.ri-pagination .ellipsis{
+    color:var(--text-light);
+    padding:0 4px;
+}
+
+/* ---- Claim Details side panel ---- */
+
+.ri-details-panel{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    position:sticky;
+    top:20px;
+    min-width:0;
+}
+
+.ri-details-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.ri-details-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.ri-details-header-actions{
+    display:flex;
+    gap:6px;
+}
+
+.ri-detail-section{
+    margin-bottom:18px;
+    padding-bottom:18px;
+    border-bottom:1px solid var(--border-subtle);
+}
+
+.ri-detail-section:last-of-type{
+    border-bottom:none;
+    margin-bottom:0;
+    padding-bottom:0;
+}
+
+.ri-detail-section h6{
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    color:var(--text-light);
+    font-weight:700;
+    margin-bottom:12px;
+}
+
+.ri-claim-title-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:2px;
+}
+
+.ri-claim-no{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.ri-info-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:14px;
+}
+
+.ri-info-item{
+    display:flex;
+    align-items:flex-start;
+    gap:8px;
+}
+
+.ri-info-item i{
+    color:var(--text-light);
+    font-size:12px;
+    margin-top:3px;
+}
+
+.ri-info-item p{
+    font-size:11px;
+    color:var(--text-light);
+    margin-bottom:2px;
+}
+
+.ri-info-item strong{
+    font-size:13px;
+    color:var(--text-dark);
+    font-weight:600;
+    line-height:1.35;
+    display:block;
+}
+
+/* ---- Claim Progress stepper ---- */
+
+.ri-progress-stepper{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    position:relative;
+    padding:0 4px;
+}
+
+.ri-progress-stepper::before{
+    content:"";
+    position:absolute;
+    top:14px;
+    left:24px;
+    right:24px;
+    height:2px;
+    background:var(--border-lighter);
+    z-index:0;
+}
+
+.ri-step{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:8px;
+    position:relative;
+    z-index:1;
+    flex:1;
+    text-align:center;
+}
+
+.ri-step-dot{
+    width:28px;
+    height:28px;
+    border-radius:50%;
+    background:var(--white);
+    border:2px solid var(--border-lighter);
+    color:var(--text-light);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:12px;
+}
+
+.ri-step.done .ri-step-dot{
+    background:var(--primary);
+    border-color:var(--primary);
+    color:var(--white);
+}
+
+.ri-step.current .ri-step-dot{
+    background:var(--white);
+    border-color:var(--warning-dark);
+    color:var(--warning-dark);
+    box-shadow:0 0 0 4px var(--warning-bg-soft);
+}
+
+.ri-step-label{
+    font-size:11.5px;
+    font-weight:600;
+    color:var(--text-dark);
+}
+
+.ri-step.current .ri-step-label{
+    color:var(--warning-dark);
+}
+
+.ri-step-date{
+    font-size:10px;
+    color:var(--text-light);
+}
+
+/* ---- Missing / Required Documents list ---- */
+
+.ri-doc-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:11px;
+}
+
+.ri-doc-list li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:13px;
+    color:var(--text-primary);
+    gap:8px;
+}
+
+.ri-doc-tag{
+    font-size:11px;
+    font-weight:600;
+    padding:4px 11px;
+    border-radius:30px;
+    white-space:nowrap;
+}
+
+.ri-doc-tag.missing{ background:var(--danger-bg); color:var(--danger-red); }
+.ri-doc-tag.submitted{ background:var(--success-bg); color:var(--primary); }
+
+.ri-view-requirements{
+    display:block;
+    text-align:right;
+    margin-top:14px;
+    color:var(--primary);
+    font-weight:600;
+    font-size:12.5px;
+    text-decoration:none;
+}
+
+.ri-view-requirements:hover{
+    text-decoration:underline;
+}
+
+/* ---- Next Action callout ---- */
+
+.ri-next-action-box{
+    background:var(--warning-bg-alt);
+    border:1px solid var(--warning-bg-soft);
+    border-radius:10px;
+    padding:12px 14px;
+    font-size:12.5px;
+    color:var(--text-muted);
+    line-height:1.6;
+    margin-bottom:14px;
+}
+
+.btn-ri-upload{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    background:var(--warning-dark);
+    color:var(--white);
+    border:none;
+    border-radius:10px;
+    padding:13px;
+    font-weight:600;
+    font-size:14px;
+    margin-bottom:10px;
+}
+
+.btn-ri-upload:hover{
+    opacity:.92;
+}
+
+/* ---- Bottom analytics row ---- */
+
+.ri-analytics-row{
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    gap:22px;
+    align-items:stretch;
+}
+
+.ri-analytics-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    min-width:0;
+    overflow:hidden;
+}
+
+.ri-analytics-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:16px;
+}
+
+.ri-analytics-header h4{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+/* Pending Claims by Status donut */
+
+.ri-donut-wrap{
+    position:relative;
+    width:100%;
+    height:150px;
+    margin-bottom:16px;
+}
+
+.ri-donut-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.ri-donut-legend{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+}
+
+.ri-donut-legend li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:13px;
+    color:var(--text-primary);
+}
+
+.ri-donut-legend .lbl{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.ri-donut-legend .swatch{
+    width:9px;
+    height:9px;
+    border-radius:3px;
+}
+
+.ri-donut-legend .count{
+    color:var(--text-light);
+    font-weight:500;
+    margin-right:6px;
+}
+
+.ri-donut-legend strong{
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.ri-donut-legend li.total{
+    padding-top:8px;
+    margin-top:2px;
+    border-top:1px solid var(--border-hairline);
+}
+
+/* Aging of Pending Claims / Amount by Provider lists */
+
+.ri-bar-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+}
+
+.ri-bar-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+
+.ri-bar-label{
+    font-size:12.5px;
+    color:var(--text-primary);
+    font-weight:600;
+    min-width:78px;
+    white-space:nowrap;
+}
+
+.ri-bar-track{
+    flex:1;
+    height:8px;
+    background:var(--border-lighter-alt);
+    border-radius:30px;
+    overflow:hidden;
+    min-width:0;
+}
+
+.ri-bar-fill{
+    display:block;
+    height:100%;
+    background:var(--primary);
+    border-radius:30px;
+}
+
+.ri-bar-fill.danger{ background:var(--danger-red); }
+
+.ri-bar-amount{
+    font-size:12.5px;
+    font-weight:700;
+    color:var(--text-dark);
+    white-space:nowrap;
+    min-width:110px;
+    text-align:right;
+}
+
+.ri-bar-amount .pct{
+    color:var(--text-light);
+    font-weight:500;
+    margin-left:4px;
+}
+
+.ri-bar-footer{
+    display:flex;
+    justify-content:space-between;
+    padding-top:14px;
+    margin-top:4px;
+    border-top:1px solid var(--border-hairline);
+    font-size:13px;
+}
+
+.ri-bar-footer strong{
+    color:var(--text-dark);
+    font-weight:700;
+}
+
+.ri-bar-footer.danger-text strong{
+    color:var(--danger-red);
+}
+
+/* ==========================================
+   RESPONSIVE
+   14-inch laptop range (~1440–1536px viewport) is the
+   primary target — the base rules above already hold up
+   at that width. Breakpoints below only adjust narrower
+   tablets/phones.
+========================================== */
+
+@media (max-width:1600px){
+
+    .ri-kpi-strip{
+        grid-template-columns:repeat(3, 1fr);
+    }
+
+    .ri-main-grid{
+        grid-template-columns:1fr;
+    }
+
+    .ri-details-panel{
+        position:static;
+    }
+}
+
+@media (max-width:1440px){
+
+    .ri-title{ font-size:24px; }
+
+    .ri-filters-grid{
+        grid-template-columns:repeat(3, 1fr);
+    }
+
+    .ri-filters-grid.row-2{
+        grid-template-columns:repeat(2, 1fr);
+    }
+}
+
+@media (max-width:1100px){
+
+    .ri-analytics-row{
+        grid-template-columns:1fr 1fr;
+    }
+}
+
+@media (max-width:991px){
+
+    .ri-kpi-strip{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .ri-filters-grid,
+    .ri-filters-grid.row-2{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .ri-analytics-row{
+        grid-template-columns:1fr;
+    }
+
+    .ri-info-grid{
+        grid-template-columns:1fr;
+    }
+}
+
+@media (max-width:576px){
+
+    .ri-kpi-strip{
+        grid-template-columns:1fr;
+    }
+
+    .ri-filters-grid,
+    .ri-filters-grid.row-2{
+        grid-template-columns:1fr;
+    }
+}
+
+/* ======================================================
+   CLAIMS DASHBOARD — additional components
+   (main grid, chart cards, gauge, pipeline, activities,
+   quick actions, AI insights)
+====================================================== */
+
+.ri-date-range{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:13px;
+    color:var(--text-secondary);
+    background:var(--bg-soft);
+    border:1px solid var(--border-input);
+    border-radius:10px;
+    padding:11px 16px;
+    white-space:nowrap;
+}
+
+.ri-link-more{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    color:var(--primary);
+    font-weight:600;
+    font-size:13px;
+    text-decoration:none;
+}
+
+.ri-link-more:hover{
+    text-decoration:underline;
+}
+
+.ri-link-more.small{
+    font-size:12.5px;
+}
+
+/* ---- Main grid: dashboard (left) + sidebar (right) ---- */
+
+.ri-main-grid{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 320px;
+    gap:22px;
+    align-items:start;
+}
+
+.ri-main-col{
+    display:flex;
+    flex-direction:column;
+    gap:22px;
+    min-width:0;
+}
+
+/* ---- Charts row ---- */
+
+.ri-charts-row{
+    display:grid;
+    grid-template-columns:1.6fr 1fr 1fr;
+    gap:18px;
+    align-items:stretch;
+}
+
+.ri-chart-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+    min-width:0;
+    overflow:hidden;
+}
+
+.ri-chart-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:14px;
+    flex-wrap:wrap;
+    gap:8px;
+}
+
+.ri-chart-header h4{
+    font-size:14.5px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.ri-period-select{
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:8px;
+    padding:6px 12px;
+    font-size:12px;
+    font-weight:600;
+    color:var(--text-secondary);
+}
+
+.ri-trend-chart-wrap{
+    position:relative;
+    width:100%;
+    height:190px;
+    margin-bottom:12px;
+}
+
+.ri-trend-chart-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.ri-chart-legend{
+    display:flex;
+    flex-wrap:wrap;
+    gap:16px;
+    font-size:11.5px;
+    color:var(--text-secondary);
+}
+
+.ri-chart-legend .dot{
+    width:8px;
+    height:8px;
+    border-radius:2px;
+    display:inline-block;
+    margin-right:5px;
+}
+
+/* ---- Donut with center label (HMO Provider Distribution) ---- */
+
+.ri-donut-center{
+    text-align:center;
+}
+
+.ri-donut-center strong{
+    display:block;
+    font-size:20px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.ri-donut-center p{
+    font-size:10px;
+    color:var(--text-light);
+    text-transform:uppercase;
+    letter-spacing:.03em;
+}
+
+.ri-mini-legend{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:7px;
+}
+
+.ri-mini-legend li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:11.5px;
+    color:var(--text-primary);
+    gap:6px;
+}
+
+.ri-mini-legend .lbl{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+}
+
+.ri-mini-legend .lbl .dot{
+    width:7px;
+    height:7px;
+    min-width:7px;
+    border-radius:2px;
+}
+
+.ri-mini-legend .amt{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    white-space:nowrap;
+}
+
+.ri-mini-legend .pct{
+    color:var(--text-light);
+    font-weight:500;
+}
+
+.ri-mini-legend strong{
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+/* ---- Approval Rate gauge ---- */
+
+.ri-gauge-wrap{
+    position:relative;
+    width:100%;
+    height:130px;
+    margin-bottom:10px;
+}
+
+.ri-gauge-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.ri-gauge-center{
+    position:absolute;
+    bottom:6px;
+    left:50%;
+    transform:translateX(-50%);
+    text-align:center;
+    pointer-events:none;
+    width:100%;
+}
+
+.ri-gauge-center strong{
+    display:block;
+    font-size:22px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.ri-gauge-center p{
+    font-size:11px;
+    color:var(--text-light);
+    margin-bottom:4px;
+}
+
+.ri-gauge-trend{
+    font-size:10.5px;
+    font-weight:600;
+    color:var(--primary);
+}
+
+.ri-gauge-stats{
+    display:flex;
+    justify-content:space-between;
+    gap:10px;
+    padding-top:12px;
+    border-top:1px solid var(--border-hairline);
+}
+
+.ri-gauge-stats p{
+    font-size:10.5px;
+    color:var(--text-light);
+    margin-bottom:3px;
+}
+
+.ri-gauge-stats strong{
+    font-size:13px;
+    font-weight:700;
+}
+
+.ri-gauge-stats strong.green{ color:var(--primary); }
+.ri-gauge-stats strong.red{ color:var(--danger-red); }
+
+/* ---- Bottom row (department / rejection reasons / aging) ---- */
+
+.ri-bottom-row{
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0,1fr));
+    gap:18px;
+    align-items:stretch;
+}
+
+.ri-bottom-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+    min-width:0;
+    overflow:hidden;
+}
+
+.ri-bottom-card-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:16px;
+    flex-wrap:wrap;
+    gap:8px;
+}
+
+.ri-bottom-card-header h4{
+    font-size:14.5px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.ri-view-report-link{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    margin-top:14px;
+    color:var(--primary);
+    font-weight:600;
+    font-size:12.5px;
+    text-decoration:none;
+}
+
+.ri-view-report-link:hover{
+    text-decoration:underline;
+}
+
+.ri-avg-days{
+    margin-top:14px;
+    font-size:12.5px;
+    color:var(--text-secondary);
+}
+
+.ri-avg-days strong{
+    color:var(--text-dark);
+    font-weight:700;
+}
+
+/* ---- Right sidebar cards ---- */
+
+.ri-sidebar{
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+    min-width:0;
+}
+
+.ri-side-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+}
+
+.ri-side-card h4{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0 0 16px 0;
+}
+
+.ri-side-card-header-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:16px;
+}
+
+/* Quick Actions */
+
+.ri-quick-actions-list{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+}
+
+.ri-quick-action-btn{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    border:none;
+    border-radius:10px;
+    padding:13px 14px;
+    font-weight:600;
+    font-size:13.5px;
+    text-align:left;
+}
+
+.ri-quick-action-btn.primary{ background:var(--primary); color:var(--white); }
+.ri-quick-action-btn.primary:hover{ background:var(--primary-hover); }
+
+.ri-quick-action-btn.purple{ background:var(--purple-bg); color:var(--purple); }
+.ri-quick-action-btn.blue{ background:var(--info-bg-alt); color:var(--info); }
+.ri-quick-action-btn.teal{ background:var(--teal-bg); color:var(--teal); }
+
+/* Claims Processing Pipeline */
+
+.ri-pipeline-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+}
+
+.ri-pipeline-item{
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+
+.ri-pipeline-icon{
+    width:36px;
+    height:36px;
+    min-width:36px;
+    border-radius:10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:14px;
+}
+
+.ri-pipeline-icon.blue{ background:var(--info-bg-alt); color:var(--info); }
+.ri-pipeline-icon.orange{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.ri-pipeline-icon.purple{ background:var(--purple-bg); color:var(--purple); }
+.ri-pipeline-icon.green{ background:var(--success-bg); color:var(--primary); }
+.ri-pipeline-icon.red{ background:var(--danger-bg); color:var(--danger-red); }
+
+.ri-pipeline-text h6{
+    font-size:13.5px;
+    font-weight:600;
+    color:var(--text-dark);
+    margin-bottom:2px;
+}
+
+.ri-pipeline-text p{
+    font-size:12px;
+    color:var(--text-light);
+}
+
+/* Recent Activities */
+
+.ri-activity-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+}
+
+.ri-activity-item{
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+}
+
+.ri-activity-dot{
+    width:9px;
+    height:9px;
+    min-width:9px;
+    border-radius:50%;
+    margin-top:5px;
+}
+
+.ri-activity-dot.blue{ background:var(--info); }
+.ri-activity-dot.purple{ background:var(--purple); }
+.ri-activity-dot.green{ background:var(--primary); }
+.ri-activity-dot.orange{ background:var(--warning-dark); }
+.ri-activity-dot.red{ background:var(--danger-red); }
+
+.ri-activity-item p{
+    font-size:12.5px;
+    color:var(--text-primary);
+    line-height:1.5;
+}
+
+.ri-activity-item span{
+    font-size:11px;
+    color:var(--text-light);
+}
+
+/* AI-Powered Claims Insights */
+
+.ri-insights-card{
+    background:var(--success-bg-tint);
+    border:1px solid var(--success-bg);
+    border-radius:16px;
+    padding:20px;
+}
+
+.ri-insights-header{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:14px;
+}
+
+.ri-insights-icon{
+    width:32px;
+    height:32px;
+    min-width:32px;
+    border-radius:9px;
+    background:var(--primary);
+    color:var(--white);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:13px;
+}
+
+.ri-insights-header h4{
+    font-size:14.5px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.ri-insights-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    margin-bottom:14px;
+}
+
+.ri-insights-list li{
+    display:flex;
+    align-items:flex-start;
+    gap:8px;
+    font-size:12.5px;
+    color:var(--text-muted);
+    line-height:1.55;
+}
+
+.ri-insights-list .dot{
+    width:8px;
+    height:8px;
+    min-width:8px;
+    border-radius:50%;
+    margin-top:5px;
+}
+
+.ri-insights-list .dot.green{ background:var(--primary); }
+.ri-insights-list .dot.orange{ background:var(--warning-dark); }
+.ri-insights-list .dot.blue{ background:var(--info); }
+.ri-insights-list .dot.purple{ background:var(--purple); }
+
+.ri-view-insights-link{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    color:var(--primary);
+    font-weight:600;
+    font-size:12.5px;
+    text-decoration:none;
+}
+
+.ri-view-insights-link:hover{
+    text-decoration:underline;
+}
+
+/* status pills reused for Recent Claims table */
+
+.ri-status-pill{
+    display:inline-block;
+    padding:5px 13px;
+    border-radius:30px;
+    font-size:12px;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.ri-status-pill.pending{ background:var(--info-bg-alt); color:var(--info); }
+.ri-status-pill.review{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.ri-status-pill.approved{ background:var(--success-bg); color:var(--primary); }
+.ri-status-pill.rejected{ background:var(--danger-bg); color:var(--danger-red); }
+
+/* ==========================================
+   RESPONSIVE (Claims Dashboard specific)
+========================================== */
+
+@media (max-width:1600px){
+
+    .ri-main-grid{
+        grid-template-columns:1fr;
+    }
+
+    .ri-charts-row{
+        grid-template-columns:1fr 1fr;
+    }
+
+    .ri-bottom-row{
+        grid-template-columns:1fr 1fr;
+    }
+}
+
+@media (max-width:1100px){
+
+    .ri-charts-row{
+        grid-template-columns:1fr;
+    }
+}
+
+@media (max-width:991px){
+
+    .ri-bottom-row{
+        grid-template-columns:1fr;
+    }
+}
+
+/* ======================================================
+   READMISSION INTELLIGENCE — additional components
+====================================================== */
+
+.ri-verified-badge{
+    color:var(--primary);
+    font-size:18px;
+}
+
+.ri-date-range{
+    display:flex; align-items:center; gap:8px;
+    font-size:13px; color:var(--text-secondary);
+    background:var(--bg-soft); border:1px solid var(--border-input);
+    border-radius:10px; padding:11px 16px; white-space:nowrap;
+}
+
+.ri-prediction-period{
+    display:flex; flex-direction:column; gap:4px;
+}
+.ri-prediction-period span{ font-size:10px; color:var(--text-light); }
+.ri-period-select{
+    border:1px solid var(--border-input); background:var(--bg-soft);
+    border-radius:8px; padding:8px 12px; font-size:12.5px; font-weight:600; color:var(--text-secondary);
+}
+
+.btn-ri-outline{
+    display:flex; align-items:center; gap:8px;
+    background:var(--white); color:var(--text-primary);
+    border:1px solid var(--border-card); border-radius:10px;
+    padding:11px 16px; font-weight:600; font-size:13px; white-space:nowrap;
+}
+.btn-ri-outline:hover{ border-color:var(--primary); color:var(--primary); }
+
+.btn-ri-primary{
+    display:flex; align-items:center; gap:8px;
+    background:var(--primary); color:var(--white); border:none;
+    border-radius:10px; padding:11px 18px; font-weight:600; font-size:13px; white-space:nowrap;
+}
+.btn-ri-primary:hover{ background:var(--primary-hover); }
+
+/* KPI card variant (no sparkline, has sub-label) */
+
+.ri-kpi-sub{
+    font-size:11px;
+    color:var(--text-light);
+    margin-bottom:10px;
+}
+
+.ri-kpi-label .sub{
+    font-weight:500;
+    color:var(--text-light);
+    font-size:11px;
+}
+
+/* ---- Predictive banner (dark) ---- */
+
+.ri-predictive-banner{
+    background:#0B3D2E;
+    border-radius:16px;
+    padding:22px;
+    color:#EAF6F0;
+    min-width:0;
+}
+
+.ri-predictive-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.ri-predictive-header h4{
+    font-size:15px;
+    font-weight:700;
+    color:#FFFFFF;
+    margin:0;
+    display:flex;
+    align-items:center;
+    gap:10px;
+}
+
+.ri-predictive-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr 1.5fr;
+    gap:18px;
+}
+
+.ri-predictive-col{
+    background:rgba(255,255,255,.04);
+    border:1px solid rgba(255,255,255,.08);
+    border-radius:12px;
+    padding:16px;
+    min-width:0;
+}
+
+.ri-predictive-col-label{
+    font-size:12px;
+    font-weight:700;
+    color:#FFFFFF;
+    margin-bottom:12px;
+}
+
+.ri-predictive-col-label .sub{
+    font-weight:500;
+    color:#9FD9C0;
+    font-size:11px;
+}
+
+.ri-risk-donut-wrap{
+    position:relative;
+    width:100%;
+    height:150px;
+    margin-bottom:14px;
+}
+.ri-risk-donut-wrap canvas{ position:absolute; top:0; left:0; width:100% !important; height:100% !important; }
+
+.ri-risk-donut-center{
+    position:absolute; top:50%; left:50%;
+    transform:translate(-50%,-50%);
+    text-align:center; pointer-events:none;
+}
+.ri-risk-donut-center strong{ display:block; font-size:20px; font-weight:700; color:#FFFFFF; }
+.ri-risk-donut-center p{ font-size:9.5px; color:#9FD9C0; line-height:1.3; }
+
+.ri-risk-legend{ list-style:none; display:flex; flex-direction:column; gap:9px; margin-bottom:14px; }
+.ri-risk-legend li{ display:flex; justify-content:space-between; align-items:center; font-size:11.5px; color:#EAF6F0; }
+.ri-risk-legend .lbl{ display:flex; align-items:center; gap:7px; }
+.ri-risk-legend .dot{ width:8px; height:8px; border-radius:2px; }
+.ri-risk-legend strong{ color:#FFFFFF; }
+
+.ri-model-updated-note{
+    font-size:10.5px;
+    color:#9FD9C0;
+    line-height:1.5;
+    padding-top:12px;
+    border-top:1px solid rgba(255,255,255,.08);
+}
+
+.ri-factor-bar-list{ list-style:none; display:flex; flex-direction:column; gap:11px; }
+.ri-factor-bar-list li{ display:flex; align-items:center; gap:10px; }
+.ri-factor-bar-list .name{ font-size:11px; color:#EAF6F0; min-width:130px; }
+.ri-factor-bar-list .track{ flex:1; height:6px; background:rgba(255,255,255,.1); border-radius:20px; overflow:hidden; }
+.ri-factor-bar-list .fill{ display:block; height:100%; border-radius:20px; background:var(--primary); }
+.ri-factor-bar-list .pct{ font-size:10.5px; font-weight:700; color:#FFFFFF; min-width:36px; text-align:right; }
+
+.ri-model-metric-grid{
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:14px;
+}
+.ri-model-metric-grid p{ font-size:10px; color:#9FD9C0; margin-bottom:2px; }
+.ri-model-metric-grid p .sub{ font-size:9px; }
+.ri-model-metric-grid strong{ display:block; font-size:17px; font-weight:700; color:#FFFFFF; }
+.ri-model-metric-grid .delta{ font-size:10px; font-weight:600; color:#6EE7B7; }
+
+.ri-confusion-table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:4px;
+}
+.ri-confusion-table thead th{
+    font-size:9.5px; color:#9FD9C0; text-transform:uppercase; font-weight:600;
+    padding:0 6px 6px 6px; text-align:center;
+}
+.ri-confusion-table tbody td{
+    font-size:11px; padding:8px 6px; text-align:center; border-radius:4px; color:#EAF6F0;
+}
+.ri-confusion-table tbody td:first-child{ text-align:left; font-weight:600; color:#FFFFFF; }
+.ri-confusion-table td.tp{ background:rgba(10,166,106,.3); color:#FFFFFF; font-weight:700; }
+.ri-confusion-table td.tn{ background:rgba(10,166,106,.3); color:#FFFFFF; font-weight:700; }
+.ri-confusion-table td.fn{ background:rgba(220,38,38,.22); color:#FCA5A5; }
+.ri-confusion-table td.fp{ background:rgba(220,38,38,.22); color:#FCA5A5; }
+
+.ri-confusion-note{
+    margin-top:8px;
+    font-size:10px;
+    color:#9FD9C0;
+}
+
+/* ---- Clinical Insights sidebar ---- */
+
+.ri-side-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+}
+
+.ri-side-card h4{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0 0 16px 0;
+}
+
+.ri-insight-block{
+    margin-bottom:18px;
+    padding-bottom:18px;
+    border-bottom:1px solid var(--border-hairline);
+}
+.ri-insight-block:last-child{ border-bottom:none; margin-bottom:0; padding-bottom:0; }
+
+.ri-insight-block-title{
+    font-size:11.5px;
+    font-weight:700;
+    color:var(--text-secondary);
+    margin-bottom:10px;
+}
+
+.ri-diag-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:9px;
+    margin-bottom:8px;
+}
+.ri-diag-list li{ display:flex; justify-content:space-between; font-size:12px; color:var(--text-primary); }
+.ri-diag-list strong{ color:var(--text-dark); font-weight:700; }
+
+.ri-view-all{
+    color:var(--primary);
+    font-weight:600;
+    font-size:11.5px;
+    text-decoration:none;
+}
+.ri-view-all:hover{ text-decoration:underline; }
+
+.ri-avg-interval strong{
+    font-size:22px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.ri-avg-interval-sub{
+    font-size:11.5px;
+    color:var(--text-light);
+    margin-top:4px;
+    display:flex;
+    justify-content:space-between;
+}
+
+.ri-suggestion-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+}
+.ri-suggestion-list li{
+    display:flex;
+    align-items:flex-start;
+    gap:8px;
+    font-size:12px;
+    color:var(--text-primary);
+    line-height:1.5;
+}
+.ri-suggestion-list i{ color:var(--primary); margin-top:2px; }
+
+/* ---- High-Risk Patient Monitoring table ---- */
+
+.ri-table-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    margin-bottom:22px;
+    min-width:0;
+}
+
+.ri-table-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+    flex-wrap:wrap;
+    gap:10px;
+}
+
+.ri-table-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+    display:flex;
+    align-items:center;
+    gap:10px;
+}
+
+.ri-count-badge{
+    background:var(--danger-bg);
+    color:var(--danger-red);
+    font-size:11px;
+    font-weight:700;
+    padding:4px 11px;
+    border-radius:30px;
+}
+
+.ri-link-more{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    color:var(--primary);
+    font-weight:600;
+    font-size:13px;
+    text-decoration:none;
+}
+.ri-link-more:hover{ text-decoration:underline; }
+
+.ri-table{
+    width:100%;
+    border-collapse:collapse;
+}
+.ri-table thead th{
+    text-align:left; color:var(--text-light); font-size:11px; text-transform:uppercase;
+    letter-spacing:.03em; font-weight:600; padding:0 10px 12px 10px;
+    border-bottom:1px solid var(--border-lighter); white-space:nowrap;
+}
+.ri-table tbody td{
+    padding:13px 10px; font-size:13px; color:var(--text-primary);
+    border-bottom:1px solid var(--border-subtle); white-space:nowrap;
+}
+.ri-table tbody tr:last-child td{ border-bottom:none; }
+
+.ri-risk-pill{
+    display:inline-block; padding:5px 12px; border-radius:30px;
+    font-size:12px; font-weight:700; color:#FFFFFF;
+}
+.ri-risk-pill.high{ background:var(--danger-red); }
+
+.ri-status-pill{
+    display:inline-block; padding:5px 12px; border-radius:30px; font-size:11.5px; font-weight:600;
+}
+.ri-status-pill.pending{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.ri-status-pill.in-progress{ background:var(--info-bg-alt); color:var(--info); }
+.ri-status-pill.planned{ background:var(--purple-bg); color:var(--purple); }
+
+/* ---- Bottom row: trend / heatmap / risk score / demographics ---- */
+
+.ri-bottom-row{
+    display:grid;
+    grid-template-columns:repeat(4, minmax(0,1fr));
+    gap:18px;
+    align-items:stretch;
+    margin-bottom:22px;
+}
+
+.ri-bottom-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+    min-width:0;
+    overflow:hidden;
+}
+
+.ri-bottom-card-header{
+    margin-bottom:14px;
+}
+.ri-bottom-card-header h4{
+    font-size:13.5px; font-weight:700; color:var(--text-dark); margin:0;
+}
+
+.ri-trend-chart-wrap{
+    position:relative;
+    width:100%;
+    height:150px;
+    margin-bottom:12px;
+}
+.ri-trend-chart-wrap canvas{ position:absolute; top:0; left:0; width:100% !important; height:100% !important; }
+
+.ri-trend-stats{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+}
+.ri-trend-stats > div{ display:flex; justify-content:space-between; font-size:11.5px; color:var(--text-secondary); }
+.ri-trend-stats strong{ color:var(--text-dark); font-weight:700; }
+.ri-trend-stats .delta{ font-size:10.5px; color:var(--primary); font-weight:600; margin-left:6px; }
+
+.ri-heatmap-table{
+    width:100%;
+    border-collapse:collapse;
+}
+.ri-heatmap-table thead th{
+    font-size:9.5px; color:var(--text-light); text-transform:uppercase; font-weight:600;
+    padding:0 3px 8px 3px; text-align:center;
+}
+.ri-heatmap-table thead th:first-child{ text-align:left; }
+.ri-heatmap-table tbody td{
+    font-size:11px; padding:6px 3px; text-align:center; color:var(--text-primary); border-radius:3px;
+}
+.ri-heatmap-table tbody td:first-child{ text-align:left; font-weight:600; color:var(--text-dark); white-space:nowrap; }
+.ri-heatmap-table td.h1{ background:rgba(10,166,106,.18); }
+.ri-heatmap-table td.h2{ background:rgba(217,119,6,.18); }
+.ri-heatmap-table td.h3{ background:rgba(217,119,6,.35); }
+.ri-heatmap-table td.h4{ background:rgba(220,38,38,.28); color:#991B1B; font-weight:700; }
+
+.ri-heatmap-legend{
+    margin-top:12px;
+    font-size:10px;
+    color:var(--text-light);
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+.ri-heatmap-legend .bar{
+    flex:1;
+    height:5px;
+    border-radius:10px;
+    background:linear-gradient(90deg, rgba(10,166,106,.4), rgba(217,119,6,.5), rgba(220,38,38,.6));
+}
+
+.ri-risk-dist-list{ list-style:none; display:flex; flex-direction:column; gap:16px; margin-top:6px; }
+.ri-risk-dist-list li{ display:flex; flex-direction:column; gap:6px; }
+.ri-risk-dist-list .lbl{ font-size:11.5px; font-weight:600; color:var(--text-primary); }
+.ri-risk-dist-list .segbar{ height:8px; background:var(--border-lighter-alt); border-radius:20px; overflow:hidden; }
+.ri-risk-dist-list .seg{ display:block; height:100%; border-radius:20px; }
+.ri-risk-dist-list .val{ font-size:11px; color:var(--text-light); }
+
+.ri-demo-grid{ display:flex; flex-direction:column; gap:16px; }
+.ri-demo-label{ font-size:11.5px; font-weight:600; color:var(--text-secondary); margin-bottom:8px; }
+.ri-demo-label .sub{ font-weight:500; color:var(--text-light); font-size:10.5px; }
+.ri-mini-donut-wrap{ position:relative; width:100%; height:90px; margin-bottom:6px; }
+.ri-mini-donut-wrap canvas{ position:absolute; top:0; left:0; width:100% !important; height:100% !important; }
+.ri-demo-gender-legend{ text-align:center; font-size:11px; color:var(--text-secondary); line-height:1.6; }
+
+.ri-chronic-list{ list-style:none; display:flex; flex-direction:column; gap:8px; }
+.ri-chronic-list li{ display:flex; justify-content:space-between; font-size:11.5px; color:var(--text-primary); }
+.ri-chronic-list strong{ color:var(--text-dark); font-weight:700; }
+
+/* ---- Outcome Monitoring row ---- */
+
+.ri-outcome-row{
+    display:grid;
+    grid-template-columns:repeat(4, minmax(0,180px)) 1fr;
+    gap:18px;
+    align-items:stretch;
+    margin-bottom:22px;
+}
+
+.ri-outcome-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:18px;
+    min-width:0;
+}
+
+.ri-outcome-icon{
+    width:34px; height:34px; border-radius:9px;
+    display:flex; align-items:center; justify-content:center; font-size:14px; margin-bottom:10px;
+}
+.ri-outcome-icon.blue{ background:var(--info-bg-alt); color:var(--info); }
+.ri-outcome-icon.green{ background:var(--success-bg); color:var(--primary); }
+.ri-outcome-icon.violet{ background:var(--purple-bg); color:var(--purple); }
+.ri-outcome-icon.orange{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+
+.ri-outcome-card p{
+    font-size:11.5px;
+    color:var(--text-secondary);
+    margin-bottom:8px;
+    line-height:1.4;
+}
+.ri-outcome-card p .sub{ color:var(--text-light); font-size:10.5px; }
+
+.ri-outcome-card strong{
+    display:block;
+    font-size:22px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin-bottom:6px;
+}
+
+.ri-recommendations-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+    min-width:0;
+}
+
+.ri-recommendations-card h4{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0 0 16px 0;
+}
+
+.ri-recommendations-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:14px;
+}
+
+.ri-recommendations-grid > div{
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+}
+
+.ri-recommendations-grid i{
+    color:var(--warning-dark);
+    margin-top:2px;
+}
+
+.ri-recommendations-grid p{
+    font-size:11.5px;
+    color:var(--text-secondary);
+    line-height:1.5;
+}
+
+.ri-recommendations-grid strong{
+    color:var(--text-dark);
+    font-weight:700;
+    display:block;
+    margin-bottom:2px;
+}
+
+.ri-footer-bar{
+    display:flex; align-items:center; gap:24px; flex-wrap:wrap;
+    background:var(--bg-card); border:1px solid var(--border-card);
+    border-radius:12px; padding:12px 20px; font-size:12px; color:var(--text-light);
+}
+.ri-footer-bar .right{ margin-left:auto; }
+
+/* ==========================================
+   RESPONSIVE (Readmission Intelligence specific)
+========================================== */
+
+@media (max-width:1600px){
+    .ri-main-grid{ grid-template-columns:1fr; }
+    .ri-predictive-grid{ grid-template-columns:1fr 1fr; }
+    .ri-bottom-row{ grid-template-columns:1fr 1fr; }
+    .ri-outcome-row{ grid-template-columns:1fr 1fr; }
+}
+
+@media (max-width:991px){
+    .ri-predictive-grid{ grid-template-columns:1fr; }
+    .ri-model-metric-grid{ grid-template-columns:repeat(2, 1fr); }
+    .ri-recommendations-grid{ grid-template-columns:1fr; }
+}
+
+@media (max-width:768px){
+    .ri-bottom-row{ grid-template-columns:1fr; }
+    .ri-outcome-row{ grid-template-columns:1fr; }
+    .ri-footer-bar{ flex-direction:column; align-items:flex-start; gap:6px; }
+    .ri-footer-bar .right{ margin-left:0; }
+}

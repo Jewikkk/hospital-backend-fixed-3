@@ -1,0 +1,178 @@
+/* ==========================================
+   HIMS Design System
+   Version: 1.0
+========================================== */
+
+:root {
+
+    /* ========= PRIMARY COLORS ========= */
+
+    --primary: #0AA66A;
+    --primary-dark: #088B59;
+    --primary-light: #EAF8F3;
+
+    /* ========= STATUS COLORS ========= */
+
+    --success: #16A34A;
+    --warning: #F59E0B;
+    --danger: #DC2626;
+    --info: #2563EB;
+
+    /* ========= BACKGROUND ========= */
+
+    --bg-body: #F4FAFD;
+    --bg-card: #FFFFFF;
+    --bg-sidebar: #FFFFFF;
+    --bg-navbar: #FFFFFF;
+
+    /* ========= TEXT ========= */
+
+    --text-dark: #1E293B;
+    --text-primary: #334155;
+    --text-secondary: #64748B;
+    --text-light: #94A3B8;
+    --text-white: #FFFFFF;
+
+    /* ========= BORDER ========= */
+
+    --border-color: #D8E3EA;
+    --border-light: #EDF2F7;
+
+    /* ========= SHADOW ========= */
+
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.05);
+    --shadow-md: 0 4px 12px rgba(0,0,0,.08);
+    --shadow-lg: 0 10px 25px rgba(0,0,0,.10);
+
+    /* ========= BORDER RADIUS ========= */
+
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-xl: 18px;
+
+    /* ========= SPACING ========= */
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-7: 32px;
+    --space-8: 40px;
+
+    /* ========= SIDEBAR ========= */
+
+    --sidebar-width: 245px;
+
+    /* ========= NAVBAR ========= */
+
+    --navbar-height: 70px;
+
+    /* ========= ANIMATION ========= */
+
+    --transition: all .25s ease;
+
+    /* ========= MISC (added during breadcrumb/navbar consistency pass) ========= */
+
+    --border-dashed: #CBD5E1;
+
+    /* ========= EXTENDED PALETTE (color-token pass) =========
+       Every hardcoded hex color found across the page
+       stylesheets now has a token here. */
+
+    --primary-hover: #08915C;
+    --primary-hover-alt: #08965D;
+
+    --danger-red: #D62828;
+    --danger-bg: #FDECEC;
+    --danger-border: #F7D6D6;
+    --danger-bg-soft: #FBDADA;
+    --danger-bg-soft-alt: #FBD5D5;
+
+    --warning-dark: #D97706;
+    --warning-bg: #FFF1E6;
+    --warning-bg-soft: #FFF5E8;
+    --warning-bg-alt: #FFF7E6;
+    --gold: #D69E2E;
+    --gold-bg: #FEF6E2;
+    --notes-bg: #FFFDF6;
+    --notes-border: #F5E8C8;
+
+    --info-bg: #EEF4FF;
+    --info-bg-alt: #EAF2FE;
+    --info-bg-soft: #EFF6FF;
+
+    --purple: #7C5CFC;
+    --purple-alt: #8B5CF6;
+    --purple-bg: #F1EEFE;
+    --purple-bg-alt: #F3EEFE;
+
+    --teal: #0FA98A;
+    --teal-alt: #0D9488;
+    --teal-bg: #E9FBF6;
+    --teal-bg-alt: #E7FBF6;
+
+    --pink: #E0538A;
+    --pink-bg: #FFF0F3;
+
+    --cyan: #0AA6C9;
+    --cyan-bg: #E7F6FB;
+
+    --success-bg: #DFF6EC;
+    --success-bg-alt: #ECFDF5;
+    --success-bg-tint: #F4FFF9;
+    --success-bg-faint: #F3FBF8;
+    --success-border-soft: #DCEFE6;
+    --success-mint: #9FDBC2;
+    --success-mint-alt: #8FD9BE;
+    --success-mint-light: #7DD3C0;
+
+    --bg-soft: #F8FAFC;
+    --bg-page-alt2: #F8FBFD;
+
+    --border-card: #DCE7E5;
+    --border-card-alt: #DDE7E5;
+    --border-hairline: #F0F4F3;
+    --border-hairline-alt: #F5F8F7;
+    --border-subtle: #F1F5F9;
+    --border-lighter: #EEF2F7;
+    --border-lighter-alt: #EEF2F1;
+    --border-input: #E2E8F0;
+    --border-muted: #C9D4DD;
+    --border-neutral: #E5E7EB;
+    --border-navbar: #E5ECEB;
+
+    --text-muted: #475569;
+    --text-faint: #7A8797;
+    --text-faint-alt: #6B7280;
+
+    --white: #FFFFFF;
+
+}
+
+/* ==========================================
+   GLOBAL UI SCALE — smaller laptop comfort pass
+   This app is pixel-based (30+ page stylesheets set their own
+   px sizes), so on 14"–15" laptops (≤1440px viewport) we scale
+   the entire page down proportionally: sidebar, navbar, headings,
+   tables and buttons all draw ~10% smaller in one place.
+   Tune --ui-scale (1 = default, 0.9 = 10% smaller).
+========================================== */
+
+:root{
+    --ui-scale: 0.9;
+}
+
+@media (min-width:1441px){
+
+    :root{
+        --ui-scale: 1;
+    }
+
+}
+
+html{
+    zoom: var(--ui-scale);
+}

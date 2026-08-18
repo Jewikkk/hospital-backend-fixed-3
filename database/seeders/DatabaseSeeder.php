@@ -1,0 +1,699 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\ActivityLog;
+use App\Models\Admission;
+use App\Models\BackupHistory;
+use App\Models\BackupSchedule;
+use App\Models\Claim;
+use App\Models\ClaimDocument;
+use App\Models\Department;
+use App\Models\DischargeClearance;
+use App\Models\Invoice;
+use App\Models\LaboratoryRequest;
+use App\Models\LaboratoryResult;
+use App\Models\Patient;
+use App\Models\PatientAllergy;
+use App\Models\PatientCondition;
+use App\Models\PatientFamilyHistory;
+use App\Models\PatientImmunization;
+use App\Models\PatientMedication;
+use App\Models\PatientSurgery;
+use App\Models\Payment;
+use App\Models\Prescription;
+use App\Models\PrescriptionItem;
+use App\Models\Report;
+use App\Models\ScheduledReport;
+use App\Models\Setting;
+use App\Models\User;
+use App\Models\VitalSign;
+use Illuminate\Database\Seeder;
+
+class DatabaseSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $this->seedUsers();
+        $this->seedDepartments();
+        $this->seedPatients();
+        $this->seedAdmissions();
+        $this->seedBilling();
+        $this->seedClaims();
+        $this->seedLabsAndRx();
+        $this->seedAdministration();
+    }
+
+    /**
+     * Real Department rows for the Healthcare Analytics executive
+     * breakdown — the department names here must match the strings used
+     * in seedAdmissions() below, since Department::admissions() joins on
+     * the department NAME, not an ID (that's how the existing schema is
+     * modeled — see app/Models/Department.php).
+     */
+    private function seedDepartments(): void
+    {
+        $departments = [
+            ['name' => 'Internal Medicine', 'code' => 'IM'],
+            ['name' => 'Cardiology', 'code' => 'CARD'],
+            ['name' => 'Surgery', 'code' => 'SURG'],
+            ['name' => 'Ob-GYN', 'code' => 'OBGYN'],
+            ['name' => 'Pediatrics', 'code' => 'PEDS'],
+            ['name' => 'Orthopedics', 'code' => 'ORTHO'],
+            ['name' => 'ENT', 'code' => 'ENT'],
+        ];
+
+        foreach ($departments as $dept) {
+            Department::updateOrCreate(['name' => $dept['name']], $dept);
+        }
+    }
+
+    private function seedUsers(): void
+    {
+        $users = [
+            ['emp_id' => 'EMP-0001', 'name' => 'Juan Dela Cruz', 'email' => 'admin@hospital.com', 'role' => 'System Administrator', 'department' => 'Information Technology', 'mfa' => 'Enabled', 'status' => 'Active'],
+            ['emp_id' => 'EMP-0002', 'name' => 'Maria Santos', 'email' => 'maria.santos@hospital.com', 'role' => 'Hospital Administrator', 'department' => 'Administration', 'mfa' => 'Enabled', 'status' => 'Active'],
+            ['emp_id' => 'EMP-0003', 'name' => 'Dr. Jose Tan', 'email' => 'jose.tan@hospital.com', 'role' => 'Physician', 'department' => 'Internal Medicine', 'mfa' => 'Enabled', 'status' => 'Active'],
+            ['emp_id' => 'EMP-0004', 'name' => 'Nurse Carla V.', 'email' => 'carla.v@hospital.com', 'role' => 'Nurse', 'department' => 'Nursing Services', 'mfa' => 'Disabled', 'status' => 'Active'],
+            ['emp_id' => 'EMP-0005', 'name' => 'Dr. Allen Reyes', 'email' => 'allen.reyes@hospital.com', 'role' => 'Physician', 'department' => 'Cardiology', 'mfa' => 'Enabled', 'status' => 'Active'],
+            ['emp_id' => 'EMP-0006', 'name' => 'Jane Smith', 'email' => 'jane.smith@hospital.com', 'role' => 'Billing Officer', 'department' => 'Finance', 'mfa' => 'Disabled', 'status' => 'Active'],
+            ['emp_id' => 'EMP-0007', 'name' => 'Ana Lopez', 'email' => 'ana.lopez@hospital.com', 'role' => 'Claims Officer', 'department' => 'Insurance', 'mfa' => 'Disabled', 'status' => 'Active'],
+            ['emp_id' => 'EMP-0008', 'name' => 'Ramon Cruz', 'email' => 'ramon.cruz@hospital.com', 'role' => 'Medical Records Officer', 'department' => 'Medical Records', 'mfa' => 'Disabled', 'status' => 'Active'],
+            ['emp_id' => 'EMP-0009', 'name' => 'Liza Garcia', 'email' => 'liza.garcia@hospital.com', 'role' => 'Cashier / Finance Officer', 'department' => 'Finance', 'mfa' => 'Disabled', 'status' => 'Active'],
+            ['emp_id' => 'EMP-0010', 'name' => 'Michael Tan', 'email' => 'michael.tan@hospital.com', 'role' => 'Data Analyst', 'department' => 'Information Technology', 'mfa' => 'Disabled', 'status' => 'Locked'],
+            ['emp_id' => 'EMP-0011', 'name' => 'Dr. Patricia Uy', 'email' => 'patricia.uy@hospital.com', 'role' => 'Department Head', 'department' => 'Internal Medicine', 'mfa' => 'Enabled', 'status' => 'Active'],
+            // One guaranteed-loggable account per role in the matrix, used
+            // for demoing/testing role-based access — all use the same
+            // seed password. Michael Tan above (Data Analyst) is kept
+            // 'Locked' on purpose to demonstrate that account state in
+            // the Users & Roles screen, so this is a second, active
+            // Data Analyst login.
+            ['emp_id' => 'EMP-0012', 'name' => 'Grace Villanueva', 'email' => 'analyst.demo@hospital.com', 'role' => 'Data Analyst', 'department' => 'Information Technology', 'mfa' => 'Disabled', 'status' => 'Active'],
+        ];
+
+        foreach ($users as $index => $user) {
+            $record = User::updateOrCreate(
+                ['email' => $user['email']],
+                [
+                    'name' => $user['name'],
+                    'emp_id' => $user['emp_id'],
+                    'department' => $user['department'],
+                    'mfa' => $user['mfa'],
+                    'password' => 'password',
+                    'email_verified_at' => now(),
+                    'last_login_at' => now()->subMinutes($index * 17),
+                ]
+            );
+
+            // role/status are intentionally excluded from User::$fillable
+            // (prevents privilege escalation via mass assignment from
+            // request input elsewhere in the app) — set them explicitly
+            // here since this is trusted seed data, not user input.
+            $record->forceFill([
+                'role' => $user['role'],
+                'status' => $user['status'],
+            ])->save();
+        }
+    }
+
+    private function seedPatients(): void
+    {
+        $patients = [
+            ['P-0001248', 'Juan', 'Dela Cruz', '1981-03-14', 'Male', '0917-123-4567', 'Inpatient', '2026-07-11', 'O+'],
+            ['P-0001247', 'Maria', 'Santos', '1993-07-22', 'Female', '0908-987-6543', 'Outpatient', '2026-07-11', 'A+'],
+            ['P-0001246', 'Pedro', 'Reyes', '1975-11-02', 'Male', '0912-345-6789', 'Discharged', '2026-07-09', 'B+'],
+            ['P-0001245', 'Ana', 'Lopez', '1988-05-30', 'Female', '0933-111-2222', 'Inpatient', '2026-07-11', 'AB+'],
+            ['P-0001244', 'Ramon', 'Cruz', '1965-01-19', 'Male', '0915-555-6666', 'Inpatient', '2026-07-10', 'O-'],
+            ['P-0001243', 'Liza', 'Garcia', '1990-09-08', 'Female', '0927-777-8888', 'Outpatient', '2026-07-08', 'A-'],
+            ['P-0001242', 'Michael', 'Tan', '1972-12-25', 'Male', '0918-222-3333', 'Discharged', '2026-07-07', 'B-'],
+            ['P-0001241', 'Grace', 'Villanueva', '1985-04-17', 'Female', '0906-444-5555', 'Inpatient', '2026-07-11', 'O+'],
+            ['P-0001240', 'Mark', 'Garcia', '1995-08-29', 'Male', '0919-888-9999', 'Outpatient', '2026-07-05', 'A+'],
+            ['P-0001239', 'James', 'Villanueva', '1978-02-11', 'Male', '0920-101-2020', 'Outpatient', '2026-07-04', 'AB-'],
+            ['P-0001238', 'Rachel', 'Lim', '1960-06-06', 'Female', '0922-303-4040', 'Inpatient', '2026-07-11', 'O+'],
+            ['P-0001237', 'David', 'Aquino', '1983-10-15', 'Male', '0921-505-6060', 'Outpatient', '2026-07-03', 'A+'],
+            ['P-0001236', 'Karen', 'Domingo', '1997-01-27', 'Female', '0916-707-8080', 'Discharged', '2026-07-02', 'B+'],
+            ['P-0001235', 'Robert', 'Bautista', '1958-09-03', 'Male', '0905-909-0000', 'Inpatient', '2026-07-11', 'O-'],
+            ['P-0001234', 'Sofia', 'Ramos', '2000-03-21', 'Female', '0926-111-1212', 'Outpatient', '2026-07-01', 'A-'],
+        ];
+
+        foreach ($patients as $i => $p) {
+            Patient::create([
+                'patient_no' => $p[0],
+                'first_name' => $p[1],
+                'last_name' => $p[2],
+                'birth_date' => $p[3],
+                'gender' => $p[4],
+                'contact_number' => $p[5],
+                'status' => $p[6],
+                'last_visit_at' => $p[7],
+                'blood_type' => $p[8],
+                'email' => strtolower(str_replace(' ', '.', $p[1] . '.' . $p[2])) . '@mail.com',
+                'address' => 'Quezon City, Metro Manila',
+                'emergency_contact' => '0917-000-000' . $i,
+                'created_at' => now()->subDays(30 - $i),
+            ]);
+        }
+
+        // Clinical data for the demo patient (Juan Dela Cruz, id 1)
+        $this->seedClinicalHistory(1, 'Juan', 'Dela Cruz', '1981-03-14', 'Male');
+        $this->seedClinicalHistory(2, 'Maria', 'Santos', '1993-07-22', 'Female');
+    }
+
+    private function seedClinicalHistory(int $patientId, string $first, string $last, string $dob, string $gender): void
+    {
+        PatientCondition::create([
+            'patient_id' => $patientId,
+            'condition' => 'Hypertension',
+            'diagnosis_date' => '2018-06-15',
+            'status' => 'Active',
+            'severity' => 'Moderate',
+            'notes' => 'Managed with medication and regular monitoring.',
+        ]);
+        PatientCondition::create([
+            'patient_id' => $patientId,
+            'condition' => 'Type 2 Diabetes',
+            'diagnosis_date' => '2021-02-10',
+            'status' => 'Active',
+            'severity' => 'Mild',
+            'notes' => 'Diet-controlled with oral hypoglycemics.',
+        ]);
+
+        PatientAllergy::create([
+            'patient_id' => $patientId,
+            'allergen' => 'Penicillin',
+            'reaction' => 'Skin rash, Itching',
+            'severity' => 'Mild',
+            'date_identified' => '2015-04-12',
+        ]);
+        PatientAllergy::create([
+            'patient_id' => $patientId,
+            'allergen' => 'Aspirin',
+            'reaction' => 'Gastric discomfort',
+            'severity' => 'Mild',
+            'date_identified' => '2019-08-20',
+        ]);
+
+        PatientSurgery::create([
+            'patient_id' => $patientId,
+            'procedure' => 'Appendectomy',
+            'surgery_date' => '2016-11-05',
+            'surgeon' => 'Dr. Ramon Cruz',
+            'facility' => 'HIMS Main OR',
+            'notes' => 'Uncomplicated recovery.',
+        ]);
+
+        PatientFamilyHistory::create([
+            'patient_id' => $patientId,
+            'condition' => 'Hypertension',
+            'relation' => 'Father',
+            'family_member' => 'Pedro Dela Cruz',
+        ]);
+        PatientFamilyHistory::create([
+            'patient_id' => $patientId,
+            'condition' => 'Diabetes',
+            'relation' => 'Mother',
+            'family_member' => 'Rosario Dela Cruz',
+        ]);
+
+        PatientImmunization::create([
+            'patient_id' => $patientId,
+            'vaccine' => 'COVID-19 Booster',
+            'date_administered' => '2024-03-15',
+            'next_due' => '2026-03-15',
+            'status' => 'Completed',
+        ]);
+        PatientImmunization::create([
+            'patient_id' => $patientId,
+            'vaccine' => 'Influenza',
+            'date_administered' => '2025-10-01',
+            'next_due' => '2026-10-01',
+            'status' => 'Completed',
+        ]);
+
+        PatientMedication::create([
+            'patient_id' => $patientId,
+            'medication' => 'Losartan 50mg',
+            'dosage' => '1 tablet',
+            'frequency' => 'Once daily',
+            'start_date' => '2021-03-01',
+            'prescribed_by' => 'Dr. Maria Santos',
+            'status' => 'Active',
+        ]);
+        PatientMedication::create([
+            'patient_id' => $patientId,
+            'medication' => 'Metformin 500mg',
+            'dosage' => '1 tablet',
+            'frequency' => 'Twice daily',
+            'start_date' => '2021-02-10',
+            'prescribed_by' => 'Dr. Maria Santos',
+            'status' => 'Active',
+        ]);
+
+        $vitals = [
+            ['2026-07-12 07:45:00', '138/88 mmHg', 82, '36.8°C', 18, 97, 'Nurse A. Reyes'],
+            ['2026-07-11 06:30:00', '140/90 mmHg', 88, '37.0°C', 19, 96, 'Nurse B. Cruz'],
+            ['2026-07-10 07:00:00', '135/85 mmHg', 80, '36.7°C', 18, 98, 'Nurse A. Reyes'],
+        ];
+        foreach ($vitals as $v) {
+            VitalSign::create([
+                'patient_id' => $patientId,
+                'recorded_at' => $v[0],
+                'blood_pressure' => $v[1],
+                'heart_rate' => $v[2],
+                'temperature' => $v[3],
+                'respiratory_rate' => $v[4],
+                'o2_sat' => $v[5],
+                'recorded_by' => $v[6],
+            ]);
+        }
+    }
+
+    private function seedAdmissions(): void
+    {
+        // Kept in sync with seedDepartments() below — these are the
+        // clinical departments Admission rows get randomly assigned to.
+        $departments = ['Internal Medicine', 'Cardiology', 'Surgery', 'Ob-GYN', 'Pediatrics', 'Orthopedics', 'ENT'];
+        $diagnoses = ['Hypertension, Type 2 Diabetes', 'Cholelithiasis', 'Pneumonia', 'Inguinal Hernia', 'Acute Bronchitis', 'Dengue Fever', 'Varicose Veins', 'Asthma Exacerbation'];
+
+        $rows = [
+            ['ADM-2026-1248', 1, '2026-07-10 09:00:00', '2026-07-13 15:00:00', 'Emergency', 'Internal Medicine', '402', 'A', 'Dr. Maria Santos', 'Discharged', 'Hypertension, Type 2 Diabetes'],
+            ['ADM-2026-1247', 2, '2026-07-08 10:00:00', '2026-07-12 11:00:00', 'Elective', 'Surgery', '302', 'B', 'Dr. Ramon Cruz', 'Discharged', 'Cholelithiasis'],
+            ['ADM-2026-1246', 3, '2026-07-11 08:30:00', null, 'Emergency', 'Cardiology', '512', 'A', 'Dr. Allen Reyes', 'Admitted', 'Acute Myocardial Infarction'],
+            ['ADM-2026-1245', 5, '2026-07-09 14:00:00', null, 'Emergency', 'Internal Medicine', '404', 'B', 'Dr. Maria Santos', 'Admitted', 'Severe Pneumonia'],
+            ['ADM-2026-1244', 8, '2026-07-11 07:45:00', null, 'Observation', 'Pediatrics', '208', 'A', 'Dr. Liza Garcia', 'Admitted', 'Dengue Fever'],
+            ['ADM-2026-1243', 11, '2026-07-10 16:20:00', null, 'Elective', 'Orthopedics', '610', 'B', 'Dr. Michael Tan', 'Admitted', 'Hip Replacement'],
+            ['ADM-2026-1242', 13, '2026-07-06 09:30:00', '2026-07-09 12:00:00', 'Elective', 'Surgery', '310', 'A', 'Dr. Ramon Cruz', 'Discharged', 'Inguinal Hernia'],
+        ];
+
+        foreach ($rows as $r) {
+            Admission::create([
+                'admission_no' => $r[0],
+                'patient_id' => $r[1],
+                'admission_date' => $r[2],
+                'discharge_date' => $r[3],
+                'admission_type' => $r[4],
+                'department' => $r[5],
+                'room' => $r[6],
+                'bed' => $r[7],
+                'attending_physician' => $r[8],
+                'status' => $r[9],
+                'diagnosis' => $r[10],
+            ]);
+        }
+
+        // Generate historical admissions across departments for charts
+        for ($i = 1; $i <= 40; $i++) {
+            $patient = Patient::inRandomOrder()->first();
+            Admission::create([
+                'admission_no' => 'ADM-HIST-' . str_pad($i, 4, '0', STR_PAD_LEFT),
+                'patient_id' => $patient->id,
+                'admission_date' => now()->subDays(rand(1, 180))->setTime(rand(6, 20), rand(0, 59)),
+                'discharge_date' => now()->subDays(rand(1, 150)),
+                'admission_type' => ['Emergency', 'Elective', 'Observation', 'Transfer'][array_rand(['Emergency', 'Elective', 'Observation', 'Transfer'])],
+                'department' => $departments[array_rand($departments)],
+                'room' => strval(rand(100, 700)),
+                'bed' => 'A',
+                'attending_physician' => ['Dr. Maria Santos', 'Dr. Allen Reyes', 'Dr. Jose Tan'][array_rand(['Dr. Maria Santos', 'Dr. Allen Reyes', 'Dr. Jose Tan'])],
+                'status' => 'Discharged',
+                'diagnosis' => $diagnoses[array_rand($diagnoses)],
+            ]);
+        }
+    }
+
+    private function seedBilling(): void
+    {
+        $departments = ['Internal Medicine', 'Cardiology', 'Surgery', 'Ob-GYN', 'Pediatrics', 'Orthopedics', 'ENT', 'Radiology', 'Laboratory'];
+        $methods = ['Cash', 'GCash', 'BDO Bank', 'Credit Card', 'Maya', 'PhilHealth', 'Bank Transfer'];
+        $payers = ['Patient', 'HMO – Maxicare', 'Insurance – PhilHealth'];
+
+        $invoices = [
+            ['INV-2026-0711-0156', 1, 1, 'Internal Medicine', '2026-07-11', 45680.00, 20000.00, 'Partially Paid'],
+            ['INV-2026-0711-0155', 2, 2, 'Cardiology', '2026-07-11', 78920.50, 78920.50, 'Paid'],
+            ['INV-2026-0711-0154', 3, 3, 'Surgery', '2026-07-11', 120450.00, 0, 'Unpaid'],
+            ['INV-2026-0711-0153', 5, 4, 'Internal Medicine', '2026-07-11', 56800.00, 30000.00, 'Partially Paid'],
+            ['INV-2026-0711-0152', 8, 5, 'Pediatrics', '2026-07-11', 24500.00, 24500.00, 'Paid'],
+            ['INV-2026-0711-0151', 11, 6, 'Orthopedics', '2026-07-11', 98000.00, 0, 'Unpaid'],
+            ['INV-2026-0710-0150', 1, 1, 'Internal Medicine', '2026-07-10', 12500.00, 12500.00, 'Paid'],
+            ['INV-2026-0710-0149', 13, 7, 'Surgery', '2026-07-10', 87650.00, 87650.00, 'Paid'],
+            ['INV-2026-0705-0148', 7, null, 'Cardiology', '2026-07-05', 45200.00, 0, 'Overdue'],
+            ['INV-2026-0703-0147', 9, null, 'Laboratory', '2026-07-03', 7800.00, 7800.00, 'Paid'],
+        ];
+
+        foreach ($invoices as $i) {
+            $inv = Invoice::create([
+                'invoice_no' => $i[0],
+                'patient_id' => $i[1],
+                'admission_id' => $i[2],
+                'department' => $i[3],
+                'invoice_date' => $i[4],
+                'total_amount' => $i[5],
+                'paid_amount' => $i[6],
+                'status' => $i[7],
+            ]);
+
+            $lineItems = [
+                ['Room & Board (3 days)', 4500.00],
+                ['Professional Fee', 8000.00],
+                ['Laboratory Services', 3200.00],
+                ['Medications', 5600.00],
+                ['Pharmacy & Supplies', 2400.00],
+            ];
+            $used = array_slice($lineItems, 0, rand(2, 5));
+            foreach ($used as $li) {
+                $inv->items()->create(['description' => $li[0], 'amount' => $li[1]]);
+            }
+        }
+
+        $receipts = [
+            ['RCPT-2026-0458', 'INV-2026-0711-0155', 2, '2026-07-11', 'Cash', 'Patient', 78920.50, 'Completed'],
+            ['RCPT-2026-0457', 'INV-2026-0711-0153', 5, '2026-07-11', 'BDO Bank', 'HMO – Maxicare', 30000.00, 'Completed'],
+            ['RCPT-2026-0456', 'INV-2026-0711-0152', 8, '2026-07-11', 'GCash', 'Patient', 24500.00, 'Completed'],
+            ['RCPT-2026-0455', 'INV-2026-0711-0156', 1, '2026-07-11', 'Credit Card', 'Patient', 20000.00, 'Completed'],
+            ['RCPT-2026-0454', 'INV-2026-0710-0150', 1, '2026-07-10', 'Cash', 'Patient', 12500.00, 'Completed'],
+            ['RCPT-2026-0453', 'INV-2026-0710-0149', 13, '2026-07-10', 'Maya', 'Patient', 87650.00, 'Refunded'],
+            ['RCPT-2026-0452', 'INV-2026-0703-0147', 9, '2026-07-03', 'Cash', 'Patient', 7800.00, 'Completed'],
+        ];
+
+        foreach ($receipts as $i => $r) {
+            $invoice = Invoice::where('invoice_no', $r[1])->first();
+            Payment::create([
+                'receipt_no' => $r[0],
+                'invoice_id' => $invoice->id ?? null,
+                'patient_id' => $r[2],
+                'payment_date' => $r[3],
+                'payment_method' => $r[4],
+                'payer' => $r[5],
+                'amount_paid' => $r[6],
+                'status' => $r[7],
+            ]);
+        }
+
+        // More historical payments
+        for ($i = 0; $i < 40; $i++) {
+            $patient = Patient::inRandomOrder()->first();
+            $inv = Invoice::inRandomOrder()->first();
+            Payment::create([
+                'receipt_no' => 'RCPT-HIST-' . str_pad($i + 100, 4, '0', STR_PAD_LEFT),
+                'invoice_id' => $inv->id ?? null,
+                'patient_id' => $patient->id,
+                'payment_date' => now()->subDays(rand(0, 120)),
+                'payment_method' => $methods[array_rand($methods)],
+                'payer' => $payers[array_rand($payers)],
+                'amount_paid' => rand(500, 45000) + 0.50,
+                'status' => ['Completed', 'Completed', 'Pending', 'Refunded'][array_rand(['Completed', 'Completed', 'Pending', 'Refunded'])],
+            ]);
+        }
+
+        $clearanceRows = [
+            [1, 1, '402', 'A', 'Dr. Maria Santos', '2026-07-13', 92, 'Waiting Billing', '2026-07-12 08:00:00'],
+            [2, 2, '302', 'B', 'Dr. Ramon Cruz', '2026-07-12', 100, 'Ready for Discharge', '2026-07-12 07:30:00'],
+            [3, 3, '512', 'A', 'Dr. Allen Reyes', '2026-07-13', 78, 'Pending Insurance', '2026-07-11 17:00:00'],
+            [5, 4, '404', 'B', 'Dr. Maria Santos', '2026-07-14', 64, 'Pending Pharmacy', '2026-07-11 15:30:00'],
+            [8, 5, '208', 'A', 'Dr. Liza Garcia', '2026-07-13', 55, 'Pending Laboratory', '2026-07-11 14:00:00'],
+        ];
+        foreach ($clearanceRows as $c) {
+            DischargeClearance::create([
+                'patient_id' => $c[0],
+                'admission_id' => $c[1],
+                'room' => $c[2],
+                'bed' => $c[3],
+                'attending_physician' => $c[4],
+                'discharge_date' => $c[5],
+                'progress' => $c[6],
+                'status' => $c[7],
+                'last_updated' => $c[8],
+            ]);
+        }
+    }
+
+    private function seedClaims(): void
+    {
+        $providers = ['PhilHealth', 'Maxicare', 'Intellicare', 'MediCard'];
+
+        $claims = [
+            ['CLM-2026-0258', 1, 'PhilHealth', 1, '2026-07-11', 'Inpatient', 75230.00, 0, 0, 'Pending', 'For Review', null, null, null, 0],
+            ['CLM-2026-0257', 2, 'Maxicare', 2, '2026-07-11', 'Inpatient', 120450.00, 0, 0, 'Awaiting Requirements', 'Submit Documents', null, null, null, 3],
+            ['CLM-2026-0256', 3, 'PhilHealth', 3, '2026-07-10', 'Surgery', 98400.00, 0, 0, 'For Review', 'Assign Reviewer', null, null, null, 2],
+            ['CLM-2026-0255', 5, 'Intellicare', 4, '2026-07-09', 'Inpatient', 56800.00, 0, 0, 'Pending Authorization', 'Await Approval', null, null, null, 4],
+            ['CLM-2026-0254', 8, 'PhilHealth', 5, '2026-07-08', 'Inpatient', 24500.00, 0, 0, 'Document Verification', 'Verify Documents', null, null, null, 5],
+            ['CLM-2026-0253', 11, 'MediCard', 6, '2026-07-07', 'Surgery', 98000.00, 0, 0, 'Pending', 'For Review', null, null, null, 6],
+            ['CLM-2026-0218', 1, 'PhilHealth', 1, '2026-07-04', 'Inpatient', 120450.00, 118900.00, 1550.00, 'Approved', 'Process Payment', '2026-07-11', 'Paid', '2026-07-11', 0],
+            ['CLM-2026-0217', 3, 'Maxicare', 3, '2026-07-03', 'Surgery', 87650.00, 84000.00, 3650.00, 'Approved', 'Process Payment', '2026-07-10', 'Partially Paid', '2026-07-10', 0],
+            ['CLM-2026-0216', 5, 'PhilHealth', 4, '2026-07-02', 'Inpatient', 45200.00, 43000.00, 2200.00, 'Approved', 'Process Payment', '2026-07-09', 'Paid', '2026-07-09', 0],
+            ['CLM-2026-0215', 8, 'Intellicare', 5, '2026-07-01', 'Inpatient', 34500.00, 33000.00, 1500.00, 'Approved', 'Process Payment', '2026-07-08', 'Pending', null, 0],
+            ['CLM-2026-0246', 2, 'Maxicare', 2, '2026-07-06', 'Inpatient', 120450.00, 0, 120450.00, 'Rejected', 'Submit Appeal', null, null, null, 0],
+            ['CLM-2026-0245', 5, 'PhilHealth', 4, '2026-07-05', 'Inpatient', 56800.00, 0, 56800.00, 'Rejected', 'None', null, null, null, 0],
+            ['CLM-2026-0244', 13, 'MediCard', 7, '2026-07-04', 'Surgery', 75400.00, 0, 75400.00, 'Rejected', 'Submit Appeal', null, null, null, 0],
+        ];
+
+        foreach ($claims as $i => $c) {
+            Claim::create([
+                'claim_no' => $c[0],
+                'patient_id' => $c[1],
+                'insurance_provider' => $c[2],
+                'admission_id' => $c[3],
+                'date_filed' => $c[4],
+                'claim_type' => $c[5],
+                'amount_claimed' => $c[6],
+                'amount_approved' => $c[7],
+                'amount_rejected' => $c[8],
+                'status' => $c[9],
+                'next_action' => $c[10],
+                'date_approved' => $c[11],
+                'payment_status' => $c[12],
+                'date_paid' => $c[13],
+                'days_pending' => $c[14],
+                'rejection_reason' => in_array($c[9], ['Rejected']) ? ['Missing Documents', 'Coding Error', 'Invalid Coverage', 'Duplicate Claim', 'Expired Policy'][$i % 5] : null,
+                'reviewer' => in_array($c[9], ['Rejected', 'Approved']) ? ['Dr. Allen Reyes', 'Jane Smith'][$i % 2] : null,
+                'appeal_status' => in_array($c[9], ['Rejected']) ? ['Eligible', 'Not Eligible'][$i % 2] : null,
+            ]);
+        }
+
+        $docNames = [
+            'Claim Form CLM-2026-0218.pdf',
+            'Discharge Summary.pdf',
+            'Medical Certificate.pdf',
+            'Official Receipt.pdf',
+            'Laboratory Results.pdf',
+            'Authorization Letter.pdf',
+            'Admission Records.pdf',
+            'Clinical Abstract.pdf',
+        ];
+        $docTypes = ['Claim Form', 'Medical Document', 'Official Receipt', 'Required Document', 'Supporting Document', 'Authorization'];
+        $docStatuses = ['Verified', 'Verified', 'Verified', 'Pending', 'Unverified'];
+
+        $claimRows = Claim::all();
+        for ($i = 0; $i < 20; $i++) {
+            $claim = $claimRows[$i % count($claimRows)];
+            ClaimDocument::create([
+                'claim_id' => $claim->id,
+                'document_name' => $docNames[$i % count($docNames)],
+                'document_type' => $docTypes[$i % count($docTypes)],
+                'linked_to' => ['Claim', 'Admission', 'Patient'][$i % 3],
+                'uploaded_by' => ['Maria Santos', 'Jane Smith', 'Ana Lopez', 'Ramon Cruz'][$i % 4],
+                'date_uploaded' => now()->subDays($i)->toDateString(),
+                'status' => $docStatuses[$i % count($docStatuses)],
+                'size' => rand(45, 850) . ' KB',
+            ]);
+        }
+    }
+
+    private function seedLabsAndRx(): void
+    {
+        $labTests = [
+            'Complete Blood Count' => ['Hemoglobin', 'WBC', 'Platelets', 'RBC', 'Hematocrit', 'MCV', 'MCH', 'MCHC'],
+            'Blood Chemistry' => ['Glucose', 'Creatinine', 'BUN', 'Sodium', 'Potassium', 'Chloride'],
+            'Lipid Profile' => ['Total Cholesterol', 'HDL', 'LDL', 'Triglycerides'],
+            'Urinalysis' => ['Color', 'Appearance', 'Specific Gravity', 'pH', 'Protein', 'Glucose'],
+            'COVID-19 RT-PCR' => ['SARS-CoV-2', 'Interpretation'],
+        ];
+        $priorities = ['Routine', 'High', 'Urgent'];
+        $statuses = ['Processing', 'Pending', 'Released'];
+
+        $requests = [
+            ['LAB-2026-00125', 1, 'Complete Blood Count', 'Internal Medicine', 'Dr. Jose Tan', 'High', 'Processing', '2026-07-11 09:15:00'],
+            ['LAB-2026-00124', 2, 'Blood Chemistry', 'Internal Medicine', 'Dr. Maria Santos', 'Routine', 'Released', '2026-07-11 08:45:00'],
+            ['LAB-2026-00123', 3, 'Lipid Profile', 'Cardiology', 'Dr. Allen Reyes', 'High', 'Processing', '2026-07-11 08:20:00'],
+            ['LAB-2026-00122', 5, 'Complete Blood Count', 'Pediatrics', 'Dr. Liza Garcia', 'Urgent', 'Pending', '2026-07-11 07:50:00'],
+            ['LAB-2026-00121', 8, 'Urinalysis', 'Internal Medicine', 'Dr. Jose Tan', 'Routine', 'Released', '2026-07-10 16:30:00'],
+            ['LAB-2026-00120', 11, 'COVID-19 RT-PCR', 'Laboratory', 'Dr. Maria Santos', 'Routine', 'Released', '2026-07-10 14:00:00'],
+        ];
+
+        foreach ($requests as $r) {
+            $req = LaboratoryRequest::create([
+                'request_no' => $r[0],
+                'patient_id' => $r[1],
+                'test_type' => $r[2],
+                'department' => $r[3],
+                'requested_by' => $r[4],
+                'priority' => $r[5],
+                'status' => $r[6],
+                'date_requested' => $r[7],
+            ]);
+
+            $params = $labTests[$r[2]] ?? ['Hemoglobin', 'WBC'];
+            foreach ($params as $idx => $param) {
+                LaboratoryResult::create([
+                    'request_id' => $req->id,
+                    'parameter' => $param,
+                    'result' => $param === 'SARS-CoV-2' ? 'Negative' : strval(rand(5, 180) / 10),
+                    'reference_range' => ['13.0-17.0', '4.5-11.0', '150-450', '4.5-6.0', '40-50', '80-100', '27-33', '32-36'][$idx % 8] ?? 'Normal',
+                    'interpretation' => ['Normal', 'Normal', 'High', 'Low'][$idx % 4],
+                ]);
+            }
+        }
+
+        $rxRows = [
+            ['RX-2026-0071', 1, 'Dr. Maria Santos', '2026-07-11', 'Routine', 'Dispensed'],
+            ['RX-2026-0070', 2, 'Dr. Jose Tan', '2026-07-11', 'Routine', 'Pending Review'],
+            ['RX-2026-0069', 3, 'Dr. Allen Reyes', '2026-07-10', 'High', 'Dispensed'],
+            ['RX-2026-0068', 5, 'Dr. Liza Garcia', '2026-07-10', 'Urgent', 'Pending'],
+            ['RX-2026-0067', 8, 'Dr. Maria Santos', '2026-07-09', 'Routine', 'Dispensed'],
+            ['RX-2026-0066', 11, 'Dr. Jose Tan', '2026-07-09', 'Routine', 'Cancelled'],
+        ];
+
+        $meds = [
+            ['Paracetamol 500mg', '1 tablet', 'Oral', 'Every 8 hours', '5 days'],
+            ['Amoxicillin 500mg', '1 capsule', 'Oral', 'Every 8 hours', '7 days'],
+            ['Ibuprofen 400mg', '1 tablet', 'Oral', 'Every 6 hours', '3 days'],
+            ['Loratadine 10mg', '1 tablet', 'Oral', 'Once daily', '5 days'],
+            ['Losartan 50mg', '1 tablet', 'Oral', 'Once daily', '30 days'],
+        ];
+
+        foreach ($rxRows as $rx) {
+            $p = Prescription::create([
+                'rx_no' => $rx[0],
+                'patient_id' => $rx[1],
+                'prescribed_by' => $rx[2],
+                'date_prescribed' => $rx[3],
+                'priority' => $rx[4],
+                'status' => $rx[5],
+            ]);
+            foreach (array_slice($meds, 0, rand(2, 3)) as $m) {
+                $p->items()->create([
+                    'medication' => $m[0],
+                    'dosage' => $m[1],
+                    'route' => $m[2],
+                    'frequency' => $m[3],
+                    'duration' => $m[4],
+                ]);
+            }
+        }
+    }
+
+    private function seedAdministration(): void
+    {
+        $actions = [
+            ['Updated Patient Record', 'Electronic Medical Records', 'Updated patient demographics and contact information', 'Info', 'Success'],
+            ['Generated Invoice', 'Billing & Discharge', 'Created invoice INV-2026-0711-0156', 'Info', 'Success'],
+            ['Approved Claim', 'Insurance Claims', 'Approved claim CLM-2026-0218', 'Info', 'Success'],
+            ['Login Failed', 'Authentication', 'Invalid credentials attempt', 'Warning', 'Failed'],
+            ['Exported Report', 'Healthcare Analytics', 'Monthly Financial Summary', 'Info', 'Success'],
+            ['Changed Password', 'Administration', 'User password changed', 'Warning', 'Success'],
+            ['Deleted Record', 'Electronic Medical Records', 'Attempt to delete without permission', 'Critical', 'Failed'],
+            ['Created Backup', 'Administration', 'Full backup completed', 'Info', 'Success'],
+        ];
+
+        $users = User::all();
+        for ($i = 0; $i < 60; $i++) {
+            $a = $actions[$i % count($actions)];
+            ActivityLog::create([
+                'logged_at' => now()->subMinutes($i * 23 + rand(1, 15)),
+                'user' => $users[$i % count($users)]->name . ' (' . $users[$i % count($users)]->role . ')',
+                'action' => $a[0],
+                'module' => $a[1],
+                'details' => $a[2],
+                'ip_address' => '192.168.1.' . rand(1, 254),
+                'device' => ['Chrome 125.0 Windows 11', 'Firefox 126.0 Windows 11', 'Safari 17.5 macOS', 'Chrome 125.0 Android'][$i % 4],
+                'severity' => $a[3],
+                'status' => $a[4],
+            ]);
+        }
+
+        $schedules = [
+            ['Full Backup', 'Daily', '02:30 AM', 30, 'Active'],
+            ['Incremental', 'Every 6 hrs', '--:--', 7, 'Active'],
+            ['Transaction Log', 'Every 15 min', '--:--', 3, 'Active'],
+            ['Archive', 'Monthly', 'First day 01:00 AM', 365, 'Active'],
+            ['Database Backup', 'Weekly', 'Sunday 03:00 AM', 30, 'Inactive'],
+        ];
+        foreach ($schedules as $s) {
+            BackupSchedule::create([
+                'backup_type' => $s[0],
+                'frequency' => $s[1],
+                'time' => $s[2],
+                'retention_days' => $s[3],
+                'status' => $s[4],
+            ]);
+        }
+
+        $history = [
+            ['Full Backup - May 31, 2026', 'Full', '2026-05-31 02:30:00', '85.42 GB', 'Success', 'System'],
+            ['Incremental Backup - May 31, 2026', 'Incremental', '2026-05-31 08:00:00', '12.10 GB', 'Success', 'System'],
+            ['Transaction Log - May 31, 2026', 'Transaction Log', '2026-05-31 08:15:00', '350 MB', 'Success', 'System'],
+            ['Full Backup - May 30, 2026', 'Full', '2026-05-30 02:30:00', '84.90 GB', 'Success', 'System'],
+            ['Archive - Apr 30, 2026', 'Archive', '2026-04-30 01:00:00', '250.30 GB', 'Success', 'System'],
+            ['Full Backup - May 29, 2026', 'Full', '2026-05-29 02:30:00', '84.11 GB', 'Failed', 'System'],
+        ];
+        foreach ($history as $h) {
+            BackupHistory::create([
+                'backup_name' => $h[0],
+                'backup_type' => $h[1],
+                'run_at' => $h[2],
+                'size' => $h[3],
+                'status' => $h[4],
+                'created_by' => $h[5],
+            ]);
+        }
+
+        $reports = [
+            ['Readmission Intelligence Report', 'Analytics', 'Dr. Maria Santos', '2026-05-31 08:00:00', 'May 01 - May 31', 'PDF', '3.24 MB'],
+            ['Monthly Financial Summary', 'Finance', 'Jane Smith', '2026-05-31 09:00:00', 'May 01 - May 31', 'PDF', '1.85 MB'],
+            ['Patient Registry Export', 'EMR', 'Ramon Cruz', '2026-05-30 10:00:00', 'All time', 'Excel', '2.10 MB'],
+            ['Claims Status Report', 'Insurance', 'Ana Lopez', '2026-05-30 11:00:00', 'May 01 - May 31', 'PDF', '0.98 MB'],
+            ['Operational Performance', 'Analytics', 'Dr. Maria Santos', '2026-05-29 14:00:00', 'Q2 2026', 'PDF', '4.12 MB'],
+            ['Department Scorecard', 'Analytics', 'Michael Tan', '2026-05-28 15:00:00', 'May 2026', 'PDF', '1.34 MB'],
+        ];
+        foreach ($reports as $r) {
+            Report::create([
+                'report_name' => $r[0],
+                'category' => $r[1],
+                'generated_by' => $r[2],
+                'generated_at' => $r[3],
+                'date_range' => $r[4],
+                'format' => $r[5],
+                'size' => $r[6],
+                'status' => 'Generated',
+            ]);
+        }
+
+        $schedReports = [
+            ['Readmission Intelligence Report', 'Weekly', '2026-06-01', 'Active'],
+            ['Monthly Financial Summary', 'Monthly', '2026-06-01', 'Active'],
+            ['Daily Revenue Report', 'Daily', '2026-06-01', 'Active'],
+            ['Claims Performance Report', 'Weekly', '2026-06-02', 'Paused'],
+        ];
+        foreach ($schedReports as $s) {
+            ScheduledReport::create([
+                'report_name' => $s[0],
+                'frequency' => $s[1],
+                'next_run' => $s[2],
+                'status' => $s[3],
+            ]);
+        }
+
+        $settings = [
+            ['hospital_name', 'HIMS Hospital', 'hospital'],
+            ['hospital_address', 'Quezon City, Metro Manila', 'hospital'],
+            ['hospital_phone', '(02) 8123-4567', 'hospital'],
+            ['hospital_email', 'admin@hospital.com', 'hospital'],
+            ['currency', 'PHP (₱)', 'billing'],
+            ['default_tax_rate', '12', 'billing'],
+            ['session_timeout', '30', 'security'],
+            ['password_min_length', '8', 'security'],
+        ];
+        foreach ($settings as $s) {
+            Setting::updateOrCreate(['setting_key' => $s[0]], ['setting_value' => $s[1], 'group' => $s[2]]);
+        }
+    }
+}

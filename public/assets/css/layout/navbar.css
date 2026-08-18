@@ -1,0 +1,326 @@
+/* ======================================================
+   NAVBAR
+====================================================== */
+
+.top-navbar{
+
+    position:fixed;
+
+    top:0;
+
+    left:260px;
+
+    right:0;
+
+    z-index:900;
+
+    height:80px;
+
+    background:var(--white);
+
+    border-bottom:1px solid var(--border-neutral);
+
+    display:flex;
+
+    justify-content:space-between;
+
+    align-items:center;
+
+    padding:0 35px;
+
+    transition:left .25s ease;
+
+}
+
+.navbar-left{
+
+    display:flex;
+
+    align-items:center;
+
+}
+
+.navbar-page-title{
+
+    font-size:18px;
+
+    font-weight:700;
+
+    color:var(--text-dark);
+
+    margin:0;
+
+}
+
+.navbar-right{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:18px;
+
+}
+
+
+.search-box{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:10px;
+
+    background:var(--bg-soft);
+
+    border:1px solid var(--border-input);
+
+    border-radius:12px;
+
+    padding:10px 18px;
+
+    width:320px;
+
+    
+
+}
+
+.search-box input{
+
+    border:none;
+
+    background:none;
+
+    width:100%;
+
+}
+
+.nav-btn{
+
+    width:42px;
+
+    height:42px;
+
+    border-radius:50%;
+
+    border:none;
+
+    background:var(--bg-soft);
+
+}
+
+.profile{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:12px;
+
+    flex-shrink:0;
+
+}
+
+.profile > div{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:0;
+
+    white-space:nowrap;
+
+}
+
+.profile h6{
+
+    margin:0;
+
+    line-height:1.2;
+
+}
+
+.profile small{
+
+    margin:0;
+
+    line-height:1.2;
+
+}
+
+.profile img{
+
+    width:45px;
+
+    height:45px;
+
+    border-radius:50%;
+
+    flex-shrink:0;
+
+}
+
+/* ==========================================
+   Responsive (smaller laptop screens)
+========================================== */
+
+@media (max-width:1600px){
+
+    .profile h6{
+        font-size:13px;
+    }
+
+    .profile small{
+        font-size:11px;
+    }
+}
+
+@media (max-width:1440px){
+
+    .top-navbar{
+        height:70px;
+        padding:0 24px;
+        left:225px;
+    }
+
+    .search-box{
+        width:220px;
+        padding:8px 14px;
+    }
+
+    .nav-btn{
+        width:38px;
+        height:38px;
+    }
+
+    .navbar-right{
+        gap:12px;
+    }
+
+    .profile img{
+        width:38px;
+        height:38px;
+    }
+
+    .profile h6{
+        font-size:13px;
+    }
+
+    .profile small{
+        font-size:11px;
+    }
+}
+
+@media (max-width:1280px){
+
+    .search-box{
+        width:170px;
+    }
+
+    .profile small{
+        display:none;
+    }
+
+    .top-navbar{
+        left:200px;
+    }
+}
+
+@media (max-width:991px){
+
+    .search-box{
+        display:none;
+    }
+
+    .top-navbar{
+        left:0;
+    }
+}
+
+@media (max-width:576px){
+
+    /* At phone widths, title + toggle button on the left and
+       two icon buttons + full profile block (avatar, name,
+       role) on the right no longer fit the available width
+       even with the search box gone — the profile name/role
+       text was overflowing off the right edge of the screen.
+       Drop to just the avatar, and tighten padding/gaps to
+       give everything room to breathe. */
+
+    .top-navbar{
+        padding:0 16px;
+    }
+
+    .navbar-right{
+        gap:8px;
+    }
+
+    .navbar-page-title{
+        font-size:16px;
+    }
+
+    .profile{
+        gap:0;
+    }
+
+    .profile > div{
+        display:none;
+    }
+}
+
+/* ======================================================
+   NAVBAR — sidebar-collapsed state
+   Matches the reduced width set on .sidebar.collapsed
+   in layout/sidebar.css.
+====================================================== */
+
+body.sidebar-collapsed .top-navbar{
+    left:84px;
+}
+
+@media (max-width:991px){
+
+    body.sidebar-collapsed .top-navbar{
+        left:0;
+    }
+}
+/* ======================================================
+   SIDEBAR TOGGLE BUTTON (lives in navbar-left)
+====================================================== */
+
+.sidebar-toggle-btn{
+
+    width:38px;
+
+    height:38px;
+
+    border-radius:10px;
+
+    border:1px solid var(--border-neutral);
+
+    background:var(--bg-soft);
+
+    color:var(--text-secondary);
+
+    display:flex;
+
+    align-items:center;
+
+    justify-content:center;
+
+    flex-shrink:0;
+
+    margin-right:14px;
+
+    transition:.2s;
+
+}
+
+.sidebar-toggle-btn:hover{
+
+    border-color:var(--primary);
+
+    color:var(--primary);
+
+}

@@ -1,0 +1,1015 @@
+/* ======================================================
+   INSURANCE CLAIMS — PENDING CLAIMS
+   (self-contained page stylesheet — same structural
+   pattern as payments.css / discharge-clearance.css:
+   every component used on this page is namespaced with a
+   "pc-" prefix and fully defined here, using the shared
+   design tokens from assets/css/variables.css)
+====================================================== */
+
+.page-content *{
+    box-sizing:border-box;
+}
+
+.page-content p,
+.page-content ul,
+.page-content li{
+    margin:0;
+    padding:0;
+}
+
+/* ---- Page header ---- */
+
+.pc-header-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    flex-wrap:wrap;
+    gap:16px;
+    margin-bottom:6px;
+}
+
+.pc-title-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+.pc-title{
+    font-size:28px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.pc-action-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    background:var(--warning-bg-soft);
+    color:var(--warning-dark);
+    font-size:12px;
+    font-weight:600;
+    padding:5px 12px;
+    border-radius:30px;
+}
+
+.pc-subtitle{
+    color:var(--text-secondary);
+    font-size:14px;
+    margin-bottom:24px;
+}
+
+.pc-header-actions{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+/* ---- Buttons ---- */
+
+.btn-pc-primary{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.2s;
+}
+
+.btn-pc-primary:hover{
+    background:var(--primary-hover);
+}
+
+.btn-pc-outline{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    background:var(--white);
+    color:var(--text-primary);
+    border:1px solid var(--border-card);
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.2s;
+}
+
+.btn-pc-outline:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.btn-pc-outline.full-width{
+    width:100%;
+}
+
+.btn-pc-icon{
+    border:none;
+    background:transparent;
+    color:var(--text-light);
+    width:26px;
+    height:26px;
+}
+
+.btn-pc-icon:hover{
+    color:var(--text-primary);
+}
+
+/* ---- KPI strip ---- */
+
+.pc-kpi-strip{
+    display:grid;
+    grid-template-columns:repeat(6, minmax(0, 1fr));
+    gap:18px;
+    margin-bottom:22px;
+}
+
+.pc-kpi-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:18px;
+    min-width:0;
+    overflow:hidden;
+    transition:.25s;
+}
+
+.pc-kpi-card:hover{
+    transform:translateY(-3px);
+    box-shadow:var(--shadow-lg);
+}
+
+.pc-kpi-icon{
+    width:34px;
+    height:34px;
+    border-radius:9px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:14px;
+    margin-bottom:10px;
+}
+
+.pc-kpi-icon.purple{ background:var(--purple-bg); color:var(--purple); }
+.pc-kpi-icon.blue{ background:var(--info-bg-alt); color:var(--info); }
+.pc-kpi-icon.orange{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.pc-kpi-icon.violet{ background:var(--purple-bg-alt); color:var(--purple-alt); }
+.pc-kpi-icon.pink{ background:var(--pink-bg); color:var(--pink); }
+.pc-kpi-icon.teal{ background:var(--teal-bg); color:var(--teal); }
+
+.pc-kpi-label{
+    font-size:13px;
+    color:var(--text-secondary);
+    margin-bottom:6px;
+}
+
+.pc-kpi-value{
+    font-size:22px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin-bottom:8px;
+    white-space:nowrap;
+}
+
+.pc-kpi-trend{
+    font-size:12px;
+    font-weight:600;
+    display:flex;
+    align-items:center;
+    gap:4px;
+}
+
+.pc-kpi-trend.up{ color:var(--primary); }
+.pc-kpi-trend.down{ color:var(--primary); }
+.pc-kpi-trend.orange{ color:var(--warning-dark); }
+.pc-kpi-trend.danger{ color:var(--danger-red); }
+
+.pc-kpi-trend span{
+    color:var(--text-light);
+    font-weight:500;
+}
+
+.pc-kpi-spark{
+    position:relative;
+    width:100%;
+    height:32px;
+    margin-top:10px;
+}
+
+.pc-kpi-spark canvas{
+    position:absolute;
+    top:0; left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+/* ---- Filters card ---- */
+
+.pc-filters{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+    margin-bottom:22px;
+}
+
+.pc-filters-grid{
+    display:grid;
+    grid-template-columns:repeat(5, minmax(0, 1fr));
+    gap:16px;
+    margin-bottom:16px;
+}
+
+.pc-filters-grid.row-2{
+    grid-template-columns:1fr 1fr 1fr 1fr auto;
+    align-items:end;
+}
+
+.pc-field label{
+    display:block;
+    font-size:12px;
+    color:var(--text-muted);
+    font-weight:600;
+    margin-bottom:8px;
+}
+
+.pc-input,
+.pc-select{
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    font-size:14px;
+    color:var(--text-primary);
+}
+
+.pc-input-icon{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--bg-soft);
+    border:1px solid var(--border-input);
+    border-radius:10px;
+    padding:11px 14px;
+}
+
+.pc-input-icon i{
+    color:var(--text-light);
+}
+
+.pc-input-icon input{
+    border:none;
+    background:none;
+    width:100%;
+    font-size:14px;
+    color:var(--text-primary);
+}
+
+.pc-input-icon input:focus{
+    outline:none;
+}
+
+.pc-date-btn{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    color:var(--text-secondary);
+    font-size:13px;
+}
+
+.pc-date-btn i{
+    color:var(--text-light);
+}
+
+.pc-amount-range{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.pc-amount-range input{
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 12px;
+    font-size:13px;
+    color:var(--text-dark);
+    min-width:0;
+}
+
+.pc-amount-range span{
+    color:var(--text-light);
+}
+
+.pc-filters-actions{
+    display:flex;
+    gap:10px;
+}
+
+.btn-pc-search{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:10px;
+    padding:11px 20px;
+    font-weight:600;
+    font-size:13.5px;
+    white-space:nowrap;
+}
+
+/* ---- Layout: table + details panel ---- */
+
+.pc-main-grid{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 360px;
+    gap:22px;
+    align-items:start;
+    margin-bottom:22px;
+}
+
+/* ---- Pending Claims table card ---- */
+
+.pc-table-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    min-width:0;
+}
+
+.pc-table-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.pc-table-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.pc-table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+.pc-table thead th{
+    text-align:left;
+    color:var(--text-light);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    font-weight:600;
+    padding:0 10px 12px 10px;
+    border-bottom:1px solid var(--border-lighter);
+    white-space:nowrap;
+}
+
+.pc-table tbody td{
+    padding:13px 10px;
+    font-size:13.5px;
+    color:var(--text-primary);
+    border-bottom:1px solid var(--border-subtle);
+    vertical-align:middle;
+    white-space:nowrap;
+}
+
+.pc-table tbody tr{
+    cursor:pointer;
+    transition:.15s;
+}
+
+.pc-table tbody tr:hover{
+    background:var(--bg-soft);
+}
+
+.pc-table tbody tr.selected{
+    background:var(--success-bg-tint);
+}
+
+.pc-table tbody tr:last-child td{
+    border-bottom:none;
+}
+
+.pc-claim-link{
+    color:var(--primary);
+    font-weight:600;
+    text-decoration:none;
+}
+
+.pc-claim-link:hover{
+    text-decoration:underline;
+}
+
+.pc-status-pill{
+    display:inline-block;
+    padding:5px 13px;
+    border-radius:30px;
+    font-size:12px;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.pc-status-pill.awaiting{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.pc-status-pill.review{ background:var(--info-bg-alt); color:var(--info); }
+.pc-status-pill.authorization{ background:var(--purple-bg); color:var(--purple); }
+.pc-status-pill.verification{ background:var(--teal-bg); color:var(--teal); }
+.pc-status-pill.ready{ background:var(--success-bg); color:var(--primary); }
+
+.pc-days-pending{
+    font-weight:600;
+    color:var(--text-dark);
+}
+
+.pc-days-pending.high{ color:var(--danger-red); }
+.pc-days-pending.mid{ color:var(--warning-dark); }
+
+.pc-row-actions{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.pc-row-actions button{
+    border:none;
+    background:transparent;
+    color:var(--text-light);
+    width:26px;
+    height:26px;
+    border-radius:6px;
+    transition:.15s;
+}
+
+.pc-row-actions button:hover{
+    background:var(--border-subtle);
+    color:var(--text-primary);
+}
+
+.pc-row-actions button.ready{
+    background:var(--success-bg);
+    color:var(--primary);
+}
+
+/* ---- Pagination ---- */
+
+.pc-table-footer{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:12px;
+    margin-top:16px;
+    padding-top:16px;
+    border-top:1px solid var(--border-hairline);
+}
+
+.pc-table-footer .showing{
+    font-size:13px;
+    color:var(--text-secondary);
+}
+
+.pc-pagination{
+    display:flex;
+    align-items:center;
+    gap:6px;
+}
+
+.pc-pagination button{
+    min-width:32px;
+    height:32px;
+    border-radius:8px;
+    border:1px solid var(--border-input);
+    background:var(--white);
+    color:var(--text-secondary);
+    font-size:13px;
+    font-weight:600;
+}
+
+.pc-pagination button.active{
+    background:var(--primary);
+    border-color:var(--primary);
+    color:var(--white);
+}
+
+.pc-pagination button:hover:not(.active){
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.pc-pagination .ellipsis{
+    color:var(--text-light);
+    padding:0 4px;
+}
+
+/* ---- Claim Details side panel ---- */
+
+.pc-details-panel{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    position:sticky;
+    top:20px;
+    min-width:0;
+}
+
+.pc-details-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.pc-details-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.pc-details-header-actions{
+    display:flex;
+    gap:6px;
+}
+
+.pc-detail-section{
+    margin-bottom:18px;
+    padding-bottom:18px;
+    border-bottom:1px solid var(--border-subtle);
+}
+
+.pc-detail-section:last-of-type{
+    border-bottom:none;
+    margin-bottom:0;
+    padding-bottom:0;
+}
+
+.pc-detail-section h6{
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    color:var(--text-light);
+    font-weight:700;
+    margin-bottom:12px;
+}
+
+.pc-claim-title-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:2px;
+}
+
+.pc-claim-no{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.pc-info-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:14px;
+}
+
+.pc-info-item{
+    display:flex;
+    align-items:flex-start;
+    gap:8px;
+}
+
+.pc-info-item i{
+    color:var(--text-light);
+    font-size:12px;
+    margin-top:3px;
+}
+
+.pc-info-item p{
+    font-size:11px;
+    color:var(--text-light);
+    margin-bottom:2px;
+}
+
+.pc-info-item strong{
+    font-size:13px;
+    color:var(--text-dark);
+    font-weight:600;
+    line-height:1.35;
+    display:block;
+}
+
+/* ---- Claim Progress stepper ---- */
+
+.pc-progress-stepper{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    position:relative;
+    padding:0 4px;
+}
+
+.pc-progress-stepper::before{
+    content:"";
+    position:absolute;
+    top:14px;
+    left:24px;
+    right:24px;
+    height:2px;
+    background:var(--border-lighter);
+    z-index:0;
+}
+
+.pc-step{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:8px;
+    position:relative;
+    z-index:1;
+    flex:1;
+    text-align:center;
+}
+
+.pc-step-dot{
+    width:28px;
+    height:28px;
+    border-radius:50%;
+    background:var(--white);
+    border:2px solid var(--border-lighter);
+    color:var(--text-light);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:12px;
+}
+
+.pc-step.done .pc-step-dot{
+    background:var(--primary);
+    border-color:var(--primary);
+    color:var(--white);
+}
+
+.pc-step.current .pc-step-dot{
+    background:var(--white);
+    border-color:var(--warning-dark);
+    color:var(--warning-dark);
+    box-shadow:0 0 0 4px var(--warning-bg-soft);
+}
+
+.pc-step-label{
+    font-size:11.5px;
+    font-weight:600;
+    color:var(--text-dark);
+}
+
+.pc-step.current .pc-step-label{
+    color:var(--warning-dark);
+}
+
+.pc-step-date{
+    font-size:10px;
+    color:var(--text-light);
+}
+
+/* ---- Missing / Required Documents list ---- */
+
+.pc-doc-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:11px;
+}
+
+.pc-doc-list li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:13px;
+    color:var(--text-primary);
+    gap:8px;
+}
+
+.pc-doc-tag{
+    font-size:11px;
+    font-weight:600;
+    padding:4px 11px;
+    border-radius:30px;
+    white-space:nowrap;
+}
+
+.pc-doc-tag.missing{ background:var(--danger-bg); color:var(--danger-red); }
+.pc-doc-tag.submitted{ background:var(--success-bg); color:var(--primary); }
+
+.pc-view-requirements{
+    display:block;
+    text-align:right;
+    margin-top:14px;
+    color:var(--primary);
+    font-weight:600;
+    font-size:12.5px;
+    text-decoration:none;
+}
+
+.pc-view-requirements:hover{
+    text-decoration:underline;
+}
+
+/* ---- Next Action callout ---- */
+
+.pc-next-action-box{
+    background:var(--warning-bg-alt);
+    border:1px solid var(--warning-bg-soft);
+    border-radius:10px;
+    padding:12px 14px;
+    font-size:12.5px;
+    color:var(--text-muted);
+    line-height:1.6;
+    margin-bottom:14px;
+}
+
+.btn-pc-upload{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    background:var(--warning-dark);
+    color:var(--white);
+    border:none;
+    border-radius:10px;
+    padding:13px;
+    font-weight:600;
+    font-size:14px;
+    margin-bottom:10px;
+}
+
+.btn-pc-upload:hover{
+    opacity:.92;
+}
+
+/* ---- Bottom analytics row ---- */
+
+.pc-analytics-row{
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    gap:22px;
+    align-items:stretch;
+}
+
+.pc-analytics-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    min-width:0;
+    overflow:hidden;
+}
+
+.pc-analytics-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:16px;
+}
+
+.pc-analytics-header h4{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+/* Pending Claims by Status donut */
+
+.pc-donut-wrap{
+    position:relative;
+    width:100%;
+    height:150px;
+    margin-bottom:16px;
+}
+
+.pc-donut-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.pc-donut-legend{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+}
+
+.pc-donut-legend li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:13px;
+    color:var(--text-primary);
+}
+
+.pc-donut-legend .lbl{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.pc-donut-legend .swatch{
+    width:9px;
+    height:9px;
+    border-radius:3px;
+}
+
+.pc-donut-legend .count{
+    color:var(--text-light);
+    font-weight:500;
+    margin-right:6px;
+}
+
+.pc-donut-legend strong{
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.pc-donut-legend li.total{
+    padding-top:8px;
+    margin-top:2px;
+    border-top:1px solid var(--border-hairline);
+}
+
+/* Aging of Pending Claims / Amount by Provider lists */
+
+.pc-bar-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+}
+
+.pc-bar-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+
+.pc-bar-label{
+    font-size:12.5px;
+    color:var(--text-primary);
+    font-weight:600;
+    min-width:78px;
+    white-space:nowrap;
+}
+
+.pc-bar-track{
+    flex:1;
+    height:8px;
+    background:var(--border-lighter-alt);
+    border-radius:30px;
+    overflow:hidden;
+    min-width:0;
+}
+
+.pc-bar-fill{
+    display:block;
+    height:100%;
+    background:var(--primary);
+    border-radius:30px;
+}
+
+.pc-bar-fill.danger{ background:var(--danger-red); }
+
+.pc-bar-amount{
+    font-size:12.5px;
+    font-weight:700;
+    color:var(--text-dark);
+    white-space:nowrap;
+    min-width:110px;
+    text-align:right;
+}
+
+.pc-bar-amount .pct{
+    color:var(--text-light);
+    font-weight:500;
+    margin-left:4px;
+}
+
+.pc-bar-footer{
+    display:flex;
+    justify-content:space-between;
+    padding-top:14px;
+    margin-top:4px;
+    border-top:1px solid var(--border-hairline);
+    font-size:13px;
+}
+
+.pc-bar-footer strong{
+    color:var(--text-dark);
+    font-weight:700;
+}
+
+.pc-bar-footer.danger-text strong{
+    color:var(--danger-red);
+}
+
+/* ==========================================
+   RESPONSIVE
+   14-inch laptop range (~1440–1536px viewport) is the
+   primary target — the base rules above already hold up
+   at that width. Breakpoints below only adjust narrower
+   tablets/phones.
+========================================== */
+
+@media (max-width:1600px){
+
+    .pc-kpi-strip{
+        grid-template-columns:repeat(3, 1fr);
+    }
+
+    .pc-main-grid{
+        grid-template-columns:1fr;
+    }
+
+    .pc-details-panel{
+        position:static;
+    }
+}
+
+@media (max-width:1440px){
+
+    .pc-title{ font-size:24px; }
+
+    .pc-filters-grid{
+        grid-template-columns:repeat(3, 1fr);
+    }
+
+    .pc-filters-grid.row-2{
+        grid-template-columns:repeat(2, 1fr);
+    }
+}
+
+@media (max-width:1100px){
+
+    .pc-analytics-row{
+        grid-template-columns:1fr 1fr;
+    }
+}
+
+@media (max-width:991px){
+
+    .pc-kpi-strip{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .pc-filters-grid,
+    .pc-filters-grid.row-2{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .pc-analytics-row{
+        grid-template-columns:1fr;
+    }
+
+    .pc-info-grid{
+        grid-template-columns:1fr;
+    }
+}
+
+@media (max-width:576px){
+
+    .pc-kpi-strip{
+        grid-template-columns:1fr;
+    }
+
+    .pc-filters-grid,
+    .pc-filters-grid.row-2{
+        grid-template-columns:1fr;
+    }
+}

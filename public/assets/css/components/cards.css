@@ -1,0 +1,255 @@
+/* ===========================================
+   DASHBOARD STATISTICS CARDS
+=========================================== */
+
+.dashboard-stats{
+
+    margin-bottom:40px;
+
+}
+
+.stat-card{
+
+    background:var(--white);
+
+    border:1px solid var(--border-card);
+
+    border-radius:16px;
+
+    padding:22px;
+
+    height:100%;
+
+    transition:.25s;
+
+}
+
+
+.stat-card:hover{
+
+    transform:translateY(-4px);
+
+    box-shadow:0 10px 25px rgba(0,0,0,.06);
+
+}
+
+.stat-card-header{
+
+    display:flex;
+
+    justify-content:space-between;
+
+    align-items:center;
+
+    margin-bottom:28px;
+
+}
+
+.stat-icon{
+
+    width:52px;
+
+    height:52px;
+
+    border-radius:12px;
+
+    background:var(--primary-light);
+
+    display:flex;
+
+    justify-content:center;
+
+    align-items:center;
+
+}
+
+.stat-icon i{
+
+    color:var(--primary);
+
+    font-size:20px;
+
+}
+
+.stat-label{
+
+    color:var(--text-secondary);
+
+    font-size:15px;
+
+    margin-bottom:6px;
+
+}
+
+.stat-value{
+
+    font-size:38px;
+
+    font-weight:700;
+
+    color:var(--text-dark);
+
+    margin-bottom:18px;
+
+}
+
+.stat-progress{
+
+    height:6px;
+
+    border-radius:50px;
+
+}
+
+.stat-badge{
+
+    border-radius:30px;
+
+    padding:6px 12px;
+
+    font-size:12px;
+
+    font-weight:600;
+
+}
+
+.stat-badge.success{
+
+    background:var(--primary);
+
+    color:var(--white);
+
+}
+
+.stat-badge.danger{
+
+    background:var(--danger-bg);
+
+    color:var(--danger-red);
+
+}
+
+.stat-badge.active{
+
+    background:var(--primary);
+
+    color:var(--white);
+
+}
+
+.stat-badge.trend-orange{
+
+    background:var(--warning);
+
+    color:var(--white);
+
+}
+
+.stat-badge.trend-red{
+
+    background:var(--danger-red);
+
+    color:var(--white);
+
+}
+
+.stat-badge i{
+
+    font-size:10px;
+
+    margin-right:2px;
+
+}
+
+.stat-icon.danger{
+
+    background:var(--danger-bg);
+
+}
+
+.stat-icon.danger i{
+
+    color:var(--danger-red);
+
+}
+
+.mini-sparkline{
+
+    position:relative;
+
+    height:40px;
+
+    margin-top:12px;
+
+    overflow:hidden;
+
+}
+
+.mini-sparkline canvas{
+
+    position:absolute;
+
+    top:0;
+
+    left:0;
+
+    width:100%!important;
+
+    height:100%!important;
+
+}
+
+/* =======================================
+SECOND KPI
+=======================================*/
+
+.mini-stat{
+
+    height:auto;
+    min-height:150px;
+
+}
+
+.mini-stat .stat-value{
+
+    font-size:34px;
+
+}
+
+.mini-stat small{
+
+    display:block;
+
+    margin-top:10px;
+
+    color:var(--text-faint);
+
+}
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media (max-width:1440px){
+
+    .mini-stat{
+        height:auto;
+        min-height:150px;
+    }
+
+    .stat-badge{
+        padding:5px 10px;
+        font-size:11px;
+    }
+
+    .mini-sparkline{
+        height:32px;
+    }
+}
+
+@media (max-width:1280px){
+
+    .mini-stat{
+        min-height:130px;
+    }
+}

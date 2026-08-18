@@ -1,0 +1,1879 @@
+/* ======================================================
+   INSURANCE CLAIMS — PENDING CLAIMS
+   (self-contained page stylesheet — same structural
+   pattern as payments.css / discharge-clearance.css:
+   every component used on this page is namespaced with a
+   "bkr-" prefix and fully defined here, using the shared
+   design tokens from assets/css/variables.css)
+====================================================== */
+
+.page-content *{
+    box-sizing:border-box;
+}
+
+.page-content p,
+.page-content ul,
+.page-content li{
+    margin:0;
+    padding:0;
+}
+
+/* ---- Page header ---- */
+
+.bkr-header-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    flex-wrap:wrap;
+    gap:16px;
+    margin-bottom:6px;
+}
+
+.bkr-title-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+.bkr-title{
+    font-size:28px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.bkr-action-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    background:var(--warning-bg-soft);
+    color:var(--warning-dark);
+    font-size:12px;
+    font-weight:600;
+    padding:5px 12px;
+    border-radius:30px;
+}
+
+.bkr-subtitle{
+    color:var(--text-secondary);
+    font-size:14px;
+    margin-bottom:24px;
+}
+
+.bkr-header-actions{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+/* ---- Buttons ---- */
+
+.btn-bkr-primary{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.2s;
+}
+
+.btn-bkr-primary:hover{
+    background:var(--primary-hover);
+}
+
+.btn-bkr-outline{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    background:var(--white);
+    color:var(--text-primary);
+    border:1px solid var(--border-card);
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.2s;
+}
+
+.btn-bkr-outline:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.btn-bkr-outline.full-width{
+    width:100%;
+}
+
+.btn-bkr-icon{
+    border:none;
+    background:transparent;
+    color:var(--text-light);
+    width:26px;
+    height:26px;
+}
+
+.btn-bkr-icon:hover{
+    color:var(--text-primary);
+}
+
+/* ---- KPI strip ---- */
+
+.bkr-kpi-strip{
+    display:grid;
+    grid-template-columns:repeat(6, minmax(0, 1fr));
+    gap:18px;
+    margin-bottom:22px;
+}
+
+.bkr-kpi-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:18px;
+    min-width:0;
+    overflow:hidden;
+    transition:.25s;
+}
+
+.bkr-kpi-card:hover{
+    transform:translateY(-3px);
+    box-shadow:var(--shadow-lg);
+}
+
+.bkr-kpi-icon{
+    width:34px;
+    height:34px;
+    border-radius:9px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:14px;
+    margin-bottom:10px;
+}
+
+.bkr-kpi-icon.purple{ background:var(--purple-bg); color:var(--purple); }
+.bkr-kpi-icon.blue{ background:var(--info-bg-alt); color:var(--info); }
+.bkr-kpi-icon.orange{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.bkr-kpi-icon.violet{ background:var(--purple-bg-alt); color:var(--purple-alt); }
+.bkr-kpi-icon.pink{ background:var(--pink-bg); color:var(--pink); }
+.bkr-kpi-icon.teal{ background:var(--teal-bg); color:var(--teal); }
+
+.bkr-kpi-label{
+    font-size:13px;
+    color:var(--text-secondary);
+    margin-bottom:6px;
+}
+
+.bkr-kpi-value{
+    font-size:22px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin-bottom:8px;
+    white-space:nowrap;
+}
+
+.bkr-kpi-trend{
+    font-size:12px;
+    font-weight:600;
+    display:flex;
+    align-items:center;
+    gap:4px;
+}
+
+.bkr-kpi-trend.up{ color:var(--primary); }
+.bkr-kpi-trend.down{ color:var(--primary); }
+.bkr-kpi-trend.orange{ color:var(--warning-dark); }
+.bkr-kpi-trend.danger{ color:var(--danger-red); }
+
+.bkr-kpi-trend span{
+    color:var(--text-light);
+    font-weight:500;
+}
+
+.bkr-kpi-spark{
+    position:relative;
+    width:100%;
+    height:32px;
+    margin-top:10px;
+}
+
+.bkr-kpi-spark canvas{
+    position:absolute;
+    top:0; left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+/* ---- Filters card ---- */
+
+.bkr-filters{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+    margin-bottom:22px;
+}
+
+.bkr-filters-grid{
+    display:grid;
+    grid-template-columns:repeat(5, minmax(0, 1fr));
+    gap:16px;
+    margin-bottom:16px;
+}
+
+.bkr-filters-grid.row-2{
+    grid-template-columns:1fr 1fr 1fr 1fr auto;
+    align-items:end;
+}
+
+.bkr-field label{
+    display:block;
+    font-size:12px;
+    color:var(--text-muted);
+    font-weight:600;
+    margin-bottom:8px;
+}
+
+.bkr-input,
+.bkr-select{
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    font-size:14px;
+    color:var(--text-primary);
+}
+
+.bkr-input-icon{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--bg-soft);
+    border:1px solid var(--border-input);
+    border-radius:10px;
+    padding:11px 14px;
+}
+
+.bkr-input-icon i{
+    color:var(--text-light);
+}
+
+.bkr-input-icon input{
+    border:none;
+    background:none;
+    width:100%;
+    font-size:14px;
+    color:var(--text-primary);
+}
+
+.bkr-input-icon input:focus{
+    outline:none;
+}
+
+.bkr-date-btn{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    color:var(--text-secondary);
+    font-size:13px;
+}
+
+.bkr-date-btn i{
+    color:var(--text-light);
+}
+
+.bkr-amount-range{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.bkr-amount-range input{
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 12px;
+    font-size:13px;
+    color:var(--text-dark);
+    min-width:0;
+}
+
+.bkr-amount-range span{
+    color:var(--text-light);
+}
+
+.bkr-filters-actions{
+    display:flex;
+    gap:10px;
+}
+
+.btn-bkr-search{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:10px;
+    padding:11px 20px;
+    font-weight:600;
+    font-size:13.5px;
+    white-space:nowrap;
+}
+
+/* ---- Layout: table + details panel ---- */
+
+.bkr-main-grid{
+    display:grid;
+    grid-template-columns:1.4fr 1fr;
+    gap:22px;
+    align-items:start;
+    margin-bottom:22px;
+}
+
+/* ---- Pending Claims table card ---- */
+
+.bkr-table-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    min-width:0;
+}
+
+.bkr-table-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.bkr-table-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.bkr-table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+.bkr-table thead th{
+    text-align:left;
+    color:var(--text-light);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    font-weight:600;
+    padding:0 10px 12px 10px;
+    border-bottom:1px solid var(--border-lighter);
+    white-space:nowrap;
+}
+
+.bkr-table tbody td{
+    padding:13px 10px;
+    font-size:13.5px;
+    color:var(--text-primary);
+    border-bottom:1px solid var(--border-subtle);
+    vertical-align:middle;
+    white-space:nowrap;
+}
+
+.bkr-table tbody tr{
+    cursor:pointer;
+    transition:.15s;
+}
+
+.bkr-table tbody tr:hover{
+    background:var(--bg-soft);
+}
+
+.bkr-table tbody tr.selected{
+    background:var(--success-bg-tint);
+}
+
+.bkr-table tbody tr:last-child td{
+    border-bottom:none;
+}
+
+.bkr-claim-link{
+    color:var(--primary);
+    font-weight:600;
+    text-decoration:none;
+}
+
+.bkr-claim-link:hover{
+    text-decoration:underline;
+}
+
+.bkr-status-pill{
+    display:inline-block;
+    padding:5px 13px;
+    border-radius:30px;
+    font-size:12px;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.bkr-status-pill.awaiting{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.bkr-status-pill.review{ background:var(--info-bg-alt); color:var(--info); }
+.bkr-status-pill.authorization{ background:var(--purple-bg); color:var(--purple); }
+.bkr-status-pill.verification{ background:var(--teal-bg); color:var(--teal); }
+.bkr-status-pill.ready{ background:var(--success-bg); color:var(--primary); }
+
+.bkr-days-pending{
+    font-weight:600;
+    color:var(--text-dark);
+}
+
+.bkr-days-pending.high{ color:var(--danger-red); }
+.bkr-days-pending.mid{ color:var(--warning-dark); }
+
+.bkr-row-actions{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.bkr-row-actions button{
+    border:none;
+    background:transparent;
+    color:var(--text-light);
+    width:26px;
+    height:26px;
+    border-radius:6px;
+    transition:.15s;
+}
+
+.bkr-row-actions button:hover{
+    background:var(--border-subtle);
+    color:var(--text-primary);
+}
+
+.bkr-row-actions button.ready{
+    background:var(--success-bg);
+    color:var(--primary);
+}
+
+/* ---- Pagination ---- */
+
+.bkr-table-footer{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:12px;
+    margin-top:16px;
+    padding-top:16px;
+    border-top:1px solid var(--border-hairline);
+}
+
+.bkr-table-footer .showing{
+    font-size:13px;
+    color:var(--text-secondary);
+}
+
+.bkr-pagination{
+    display:flex;
+    align-items:center;
+    gap:6px;
+}
+
+.bkr-pagination button{
+    min-width:32px;
+    height:32px;
+    border-radius:8px;
+    border:1px solid var(--border-input);
+    background:var(--white);
+    color:var(--text-secondary);
+    font-size:13px;
+    font-weight:600;
+}
+
+.bkr-pagination button.active{
+    background:var(--primary);
+    border-color:var(--primary);
+    color:var(--white);
+}
+
+.bkr-pagination button:hover:not(.active){
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.bkr-pagination .ellipsis{
+    color:var(--text-light);
+    padding:0 4px;
+}
+
+/* ---- Claim Details side panel ---- */
+
+.bkr-details-panel{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    position:sticky;
+    top:20px;
+    min-width:0;
+}
+
+.bkr-details-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.bkr-details-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.bkr-details-header-actions{
+    display:flex;
+    gap:6px;
+}
+
+.bkr-detail-section{
+    margin-bottom:18px;
+    padding-bottom:18px;
+    border-bottom:1px solid var(--border-subtle);
+}
+
+.bkr-detail-section:last-of-type{
+    border-bottom:none;
+    margin-bottom:0;
+    padding-bottom:0;
+}
+
+.bkr-detail-section h6{
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    color:var(--text-light);
+    font-weight:700;
+    margin-bottom:12px;
+}
+
+.bkr-claim-title-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:2px;
+}
+
+.bkr-claim-no{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.bkr-info-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:14px;
+}
+
+.bkr-info-item{
+    display:flex;
+    align-items:flex-start;
+    gap:8px;
+}
+
+.bkr-info-item i{
+    color:var(--text-light);
+    font-size:12px;
+    margin-top:3px;
+}
+
+.bkr-info-item p{
+    font-size:11px;
+    color:var(--text-light);
+    margin-bottom:2px;
+}
+
+.bkr-info-item strong{
+    font-size:13px;
+    color:var(--text-dark);
+    font-weight:600;
+    line-height:1.35;
+    display:block;
+}
+
+/* ---- Claim Progress stepper ---- */
+
+.bkr-progress-stepper{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    position:relative;
+    padding:0 4px;
+}
+
+.bkr-progress-stepper::before{
+    content:"";
+    position:absolute;
+    top:14px;
+    left:24px;
+    right:24px;
+    height:2px;
+    background:var(--border-lighter);
+    z-index:0;
+}
+
+.bkr-step{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:8px;
+    position:relative;
+    z-index:1;
+    flex:1;
+    text-align:center;
+}
+
+.bkr-step-dot{
+    width:28px;
+    height:28px;
+    border-radius:50%;
+    background:var(--white);
+    border:2px solid var(--border-lighter);
+    color:var(--text-light);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:12px;
+}
+
+.bkr-step.done .bkr-step-dot{
+    background:var(--primary);
+    border-color:var(--primary);
+    color:var(--white);
+}
+
+.bkr-step.current .bkr-step-dot{
+    background:var(--white);
+    border-color:var(--warning-dark);
+    color:var(--warning-dark);
+    box-shadow:0 0 0 4px var(--warning-bg-soft);
+}
+
+.bkr-step-label{
+    font-size:11.5px;
+    font-weight:600;
+    color:var(--text-dark);
+}
+
+.bkr-step.current .bkr-step-label{
+    color:var(--warning-dark);
+}
+
+.bkr-step-date{
+    font-size:10px;
+    color:var(--text-light);
+}
+
+/* ---- Missing / Required Documents list ---- */
+
+.bkr-doc-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:11px;
+}
+
+.bkr-doc-list li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:13px;
+    color:var(--text-primary);
+    gap:8px;
+}
+
+.bkr-doc-tag{
+    font-size:11px;
+    font-weight:600;
+    padding:4px 11px;
+    border-radius:30px;
+    white-space:nowrap;
+}
+
+.bkr-doc-tag.missing{ background:var(--danger-bg); color:var(--danger-red); }
+.bkr-doc-tag.submitted{ background:var(--success-bg); color:var(--primary); }
+
+.bkr-view-requirements{
+    display:block;
+    text-align:right;
+    margin-top:14px;
+    color:var(--primary);
+    font-weight:600;
+    font-size:12.5px;
+    text-decoration:none;
+}
+
+.bkr-view-requirements:hover{
+    text-decoration:underline;
+}
+
+/* ---- Next Action callout ---- */
+
+.bkr-next-action-box{
+    background:var(--warning-bg-alt);
+    border:1px solid var(--warning-bg-soft);
+    border-radius:10px;
+    padding:12px 14px;
+    font-size:12.5px;
+    color:var(--text-muted);
+    line-height:1.6;
+    margin-bottom:14px;
+}
+
+.btn-bkr-upload{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    background:var(--warning-dark);
+    color:var(--white);
+    border:none;
+    border-radius:10px;
+    padding:13px;
+    font-weight:600;
+    font-size:14px;
+    margin-bottom:10px;
+}
+
+.btn-bkr-upload:hover{
+    opacity:.92;
+}
+
+/* ---- Bottom analytics row ---- */
+
+.bkr-analytics-row{
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    gap:22px;
+    align-items:stretch;
+}
+
+.bkr-analytics-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    min-width:0;
+    overflow:hidden;
+}
+
+.bkr-analytics-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:16px;
+}
+
+.bkr-analytics-header h4{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+/* Pending Claims by Status donut */
+
+.bkr-donut-wrap{
+    position:relative;
+    width:100%;
+    height:150px;
+    margin-bottom:16px;
+}
+
+.bkr-donut-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.bkr-donut-legend{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+}
+
+.bkr-donut-legend li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:13px;
+    color:var(--text-primary);
+}
+
+.bkr-donut-legend .lbl{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.bkr-donut-legend .swatch{
+    width:9px;
+    height:9px;
+    border-radius:3px;
+}
+
+.bkr-donut-legend .count{
+    color:var(--text-light);
+    font-weight:500;
+    margin-right:6px;
+}
+
+.bkr-donut-legend strong{
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.bkr-donut-legend li.total{
+    padding-top:8px;
+    margin-top:2px;
+    border-top:1px solid var(--border-hairline);
+}
+
+/* Aging of Pending Claims / Amount by Provider lists */
+
+.bkr-bar-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+}
+
+.bkr-bar-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+
+.bkr-bar-label{
+    font-size:12.5px;
+    color:var(--text-primary);
+    font-weight:600;
+    min-width:78px;
+    white-space:nowrap;
+}
+
+.bkr-bar-track{
+    flex:1;
+    height:8px;
+    background:var(--border-lighter-alt);
+    border-radius:30px;
+    overflow:hidden;
+    min-width:0;
+}
+
+.bkr-bar-fill{
+    display:block;
+    height:100%;
+    background:var(--primary);
+    border-radius:30px;
+}
+
+.bkr-bar-fill.danger{ background:var(--danger-red); }
+
+.bkr-bar-amount{
+    font-size:12.5px;
+    font-weight:700;
+    color:var(--text-dark);
+    white-space:nowrap;
+    min-width:110px;
+    text-align:right;
+}
+
+.bkr-bar-amount .pct{
+    color:var(--text-light);
+    font-weight:500;
+    margin-left:4px;
+}
+
+.bkr-bar-footer{
+    display:flex;
+    justify-content:space-between;
+    padding-top:14px;
+    margin-top:4px;
+    border-top:1px solid var(--border-hairline);
+    font-size:13px;
+}
+
+.bkr-bar-footer strong{
+    color:var(--text-dark);
+    font-weight:700;
+}
+
+.bkr-bar-footer.danger-text strong{
+    color:var(--danger-red);
+}
+
+/* ==========================================
+   RESPONSIVE
+   14-inch laptop range (~1440–1536px viewport) is the
+   primary target — the base rules above already hold up
+   at that width. Breakpoints below only adjust narrower
+   tablets/phones.
+========================================== */
+
+@media (max-width:1600px){
+
+    .bkr-kpi-strip{
+        grid-template-columns:repeat(3, 1fr);
+    }
+
+    .bkr-main-grid{
+        grid-template-columns:1fr;
+    }
+
+    .bkr-details-panel{
+        position:static;
+    }
+}
+
+@media (max-width:1440px){
+
+    .bkr-title{ font-size:24px; }
+
+    .bkr-filters-grid{
+        grid-template-columns:repeat(3, 1fr);
+    }
+
+    .bkr-filters-grid.row-2{
+        grid-template-columns:repeat(2, 1fr);
+    }
+}
+
+@media (max-width:1100px){
+
+    .bkr-analytics-row{
+        grid-template-columns:1fr 1fr;
+    }
+}
+
+@media (max-width:991px){
+
+    .bkr-kpi-strip{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .bkr-filters-grid,
+    .bkr-filters-grid.row-2{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .bkr-analytics-row{
+        grid-template-columns:1fr;
+    }
+
+    .bkr-info-grid{
+        grid-template-columns:1fr;
+    }
+}
+
+@media (max-width:576px){
+
+    .bkr-kpi-strip{
+        grid-template-columns:1fr;
+    }
+
+    .bkr-filters-grid,
+    .bkr-filters-grid.row-2{
+        grid-template-columns:1fr;
+    }
+}
+
+/* ======================================================
+   CLAIMS DASHBOARD — additional components
+   (main grid, chart cards, gauge, pipeline, activities,
+   quick actions, AI insights)
+====================================================== */
+
+.bkr-date-range{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:13px;
+    color:var(--text-secondary);
+    background:var(--bg-soft);
+    border:1px solid var(--border-input);
+    border-radius:10px;
+    padding:11px 16px;
+    white-space:nowrap;
+}
+
+.bkr-link-more{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    color:var(--primary);
+    font-weight:600;
+    font-size:13px;
+    text-decoration:none;
+}
+
+.bkr-link-more:hover{
+    text-decoration:underline;
+}
+
+.bkr-link-more.small{
+    font-size:12.5px;
+}
+
+/* ---- Main grid: dashboard (left) + sidebar (right) ---- */
+
+.bkr-main-grid{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 320px;
+    gap:22px;
+    align-items:start;
+}
+
+.bkr-main-col{
+    display:flex;
+    flex-direction:column;
+    gap:22px;
+    min-width:0;
+}
+
+/* ---- Charts row ---- */
+
+.bkr-charts-row{
+    display:grid;
+    grid-template-columns:1.6fr 1fr 1fr;
+    gap:18px;
+    align-items:stretch;
+}
+
+.bkr-chart-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+    min-width:0;
+    overflow:hidden;
+}
+
+.bkr-chart-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:14px;
+    flex-wrap:wrap;
+    gap:8px;
+}
+
+.bkr-chart-header h4{
+    font-size:14.5px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.bkr-period-select{
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:8px;
+    padding:6px 12px;
+    font-size:12px;
+    font-weight:600;
+    color:var(--text-secondary);
+}
+
+.bkr-trend-chart-wrap{
+    position:relative;
+    width:100%;
+    height:190px;
+    margin-bottom:12px;
+}
+
+.bkr-trend-chart-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.bkr-chart-legend{
+    display:flex;
+    flex-wrap:wrap;
+    gap:16px;
+    font-size:11.5px;
+    color:var(--text-secondary);
+}
+
+.bkr-chart-legend .dot{
+    width:8px;
+    height:8px;
+    border-radius:2px;
+    display:inline-block;
+    margin-right:5px;
+}
+
+/* ---- Donut with center label (HMO Provider Distribution) ---- */
+
+.bkr-donut-center{
+    text-align:center;
+}
+
+.bkr-donut-center strong{
+    display:block;
+    font-size:20px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.bkr-donut-center p{
+    font-size:10px;
+    color:var(--text-light);
+    text-transform:uppercase;
+    letter-spacing:.03em;
+}
+
+.bkr-mini-legend{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:7px;
+}
+
+.bkr-mini-legend li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:11.5px;
+    color:var(--text-primary);
+    gap:6px;
+}
+
+.bkr-mini-legend .lbl{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+}
+
+.bkr-mini-legend .lbl .dot{
+    width:7px;
+    height:7px;
+    min-width:7px;
+    border-radius:2px;
+}
+
+.bkr-mini-legend .amt{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    white-space:nowrap;
+}
+
+.bkr-mini-legend .pct{
+    color:var(--text-light);
+    font-weight:500;
+}
+
+.bkr-mini-legend strong{
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+/* ---- Approval Rate gauge ---- */
+
+.bkr-gauge-wrap{
+    position:relative;
+    width:100%;
+    height:130px;
+    margin-bottom:10px;
+}
+
+.bkr-gauge-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.bkr-gauge-center{
+    position:absolute;
+    bottom:6px;
+    left:50%;
+    transform:translateX(-50%);
+    text-align:center;
+    pointer-events:none;
+    width:100%;
+}
+
+.bkr-gauge-center strong{
+    display:block;
+    font-size:22px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.bkr-gauge-center p{
+    font-size:11px;
+    color:var(--text-light);
+    margin-bottom:4px;
+}
+
+.bkr-gauge-trend{
+    font-size:10.5px;
+    font-weight:600;
+    color:var(--primary);
+}
+
+.bkr-gauge-stats{
+    display:flex;
+    justify-content:space-between;
+    gap:10px;
+    padding-top:12px;
+    border-top:1px solid var(--border-hairline);
+}
+
+.bkr-gauge-stats p{
+    font-size:10.5px;
+    color:var(--text-light);
+    margin-bottom:3px;
+}
+
+.bkr-gauge-stats strong{
+    font-size:13px;
+    font-weight:700;
+}
+
+.bkr-gauge-stats strong.green{ color:var(--primary); }
+.bkr-gauge-stats strong.red{ color:var(--danger-red); }
+
+/* ---- Bottom row (department / rejection reasons / aging) ---- */
+
+.bkr-bottom-row{
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0,1fr));
+    gap:18px;
+    align-items:stretch;
+}
+
+.bkr-bottom-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+    min-width:0;
+    overflow:hidden;
+}
+
+.bkr-bottom-card-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:16px;
+    flex-wrap:wrap;
+    gap:8px;
+}
+
+.bkr-bottom-card-header h4{
+    font-size:14.5px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.bkr-view-report-link{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    margin-top:14px;
+    color:var(--primary);
+    font-weight:600;
+    font-size:12.5px;
+    text-decoration:none;
+}
+
+.bkr-view-report-link:hover{
+    text-decoration:underline;
+}
+
+.bkr-avg-days{
+    margin-top:14px;
+    font-size:12.5px;
+    color:var(--text-secondary);
+}
+
+.bkr-avg-days strong{
+    color:var(--text-dark);
+    font-weight:700;
+}
+
+/* ---- Right sidebar cards ---- */
+
+.bkr-sidebar{
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+    min-width:0;
+}
+
+.bkr-side-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+}
+
+.bkr-side-card h4{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0 0 16px 0;
+}
+
+.bkr-side-card-header-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:16px;
+}
+
+/* Quick Actions */
+
+.bkr-quick-actions-list{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+}
+
+.bkr-quick-action-btn{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    border:none;
+    border-radius:10px;
+    padding:13px 14px;
+    font-weight:600;
+    font-size:13.5px;
+    text-align:left;
+}
+
+.bkr-quick-action-btn.primary{ background:var(--primary); color:var(--white); }
+.bkr-quick-action-btn.primary:hover{ background:var(--primary-hover); }
+
+.bkr-quick-action-btn.purple{ background:var(--purple-bg); color:var(--purple); }
+.bkr-quick-action-btn.blue{ background:var(--info-bg-alt); color:var(--info); }
+.bkr-quick-action-btn.teal{ background:var(--teal-bg); color:var(--teal); }
+
+/* Claims Processing Pipeline */
+
+.bkr-pipeline-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+}
+
+.bkr-pipeline-item{
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+
+.bkr-pipeline-icon{
+    width:36px;
+    height:36px;
+    min-width:36px;
+    border-radius:10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:14px;
+}
+
+.bkr-pipeline-icon.blue{ background:var(--info-bg-alt); color:var(--info); }
+.bkr-pipeline-icon.orange{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.bkr-pipeline-icon.purple{ background:var(--purple-bg); color:var(--purple); }
+.bkr-pipeline-icon.green{ background:var(--success-bg); color:var(--primary); }
+.bkr-pipeline-icon.red{ background:var(--danger-bg); color:var(--danger-red); }
+
+.bkr-pipeline-text h6{
+    font-size:13.5px;
+    font-weight:600;
+    color:var(--text-dark);
+    margin-bottom:2px;
+}
+
+.bkr-pipeline-text p{
+    font-size:12px;
+    color:var(--text-light);
+}
+
+/* Recent Activities */
+
+.bkr-activity-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+}
+
+.bkr-activity-item{
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+}
+
+.bkr-activity-dot{
+    width:9px;
+    height:9px;
+    min-width:9px;
+    border-radius:50%;
+    margin-top:5px;
+}
+
+.bkr-activity-dot.blue{ background:var(--info); }
+.bkr-activity-dot.purple{ background:var(--purple); }
+.bkr-activity-dot.green{ background:var(--primary); }
+.bkr-activity-dot.orange{ background:var(--warning-dark); }
+.bkr-activity-dot.red{ background:var(--danger-red); }
+
+.bkr-activity-item p{
+    font-size:12.5px;
+    color:var(--text-primary);
+    line-height:1.5;
+}
+
+.bkr-activity-item span{
+    font-size:11px;
+    color:var(--text-light);
+}
+
+/* AI-Powered Claims Insights */
+
+.bkr-insights-card{
+    background:var(--success-bg-tint);
+    border:1px solid var(--success-bg);
+    border-radius:16px;
+    padding:20px;
+}
+
+.bkr-insights-header{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:14px;
+}
+
+.bkr-insights-icon{
+    width:32px;
+    height:32px;
+    min-width:32px;
+    border-radius:9px;
+    background:var(--primary);
+    color:var(--white);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:13px;
+}
+
+.bkr-insights-header h4{
+    font-size:14.5px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.bkr-insights-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    margin-bottom:14px;
+}
+
+.bkr-insights-list li{
+    display:flex;
+    align-items:flex-start;
+    gap:8px;
+    font-size:12.5px;
+    color:var(--text-muted);
+    line-height:1.55;
+}
+
+.bkr-insights-list .dot{
+    width:8px;
+    height:8px;
+    min-width:8px;
+    border-radius:50%;
+    margin-top:5px;
+}
+
+.bkr-insights-list .dot.green{ background:var(--primary); }
+.bkr-insights-list .dot.orange{ background:var(--warning-dark); }
+.bkr-insights-list .dot.blue{ background:var(--info); }
+.bkr-insights-list .dot.purple{ background:var(--purple); }
+
+.bkr-view-insights-link{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    color:var(--primary);
+    font-weight:600;
+    font-size:12.5px;
+    text-decoration:none;
+}
+
+.bkr-view-insights-link:hover{
+    text-decoration:underline;
+}
+
+/* status pills reused for Recent Claims table */
+
+.bkr-status-pill{
+    display:inline-block;
+    padding:5px 13px;
+    border-radius:30px;
+    font-size:12px;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.bkr-status-pill.pending{ background:var(--info-bg-alt); color:var(--info); }
+.bkr-status-pill.review{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.bkr-status-pill.approved{ background:var(--success-bg); color:var(--primary); }
+.bkr-status-pill.rejected{ background:var(--danger-bg); color:var(--danger-red); }
+
+/* ==========================================
+   RESPONSIVE (Claims Dashboard specific)
+========================================== */
+
+@media (max-width:1600px){
+
+    .bkr-main-grid{
+        grid-template-columns:1fr;
+    }
+
+    .bkr-charts-row{
+        grid-template-columns:1fr 1fr;
+    }
+
+    .bkr-bottom-row{
+        grid-template-columns:1fr 1fr;
+    }
+}
+
+@media (max-width:1100px){
+
+    .bkr-charts-row{
+        grid-template-columns:1fr;
+    }
+}
+
+@media (max-width:991px){
+
+    .bkr-bottom-row{
+        grid-template-columns:1fr;
+    }
+}
+
+/* ======================================================
+   BACKUP & RESTORE — additional components
+====================================================== */
+
+.bkr-verified-badge{ color:var(--primary); font-size:18px; }
+
+.btn-bkr-outline{
+    display:flex; align-items:center; gap:8px;
+    background:var(--white); color:var(--text-primary);
+    border:1px solid var(--border-card); border-radius:10px;
+    padding:11px 16px; font-weight:600; font-size:13px; white-space:nowrap;
+}
+.btn-bkr-outline:hover{ border-color:var(--primary); color:var(--primary); }
+
+.btn-bkr-primary{
+    display:flex; align-items:center; gap:8px;
+    background:var(--primary); color:var(--white); border:none;
+    border-radius:10px; padding:11px 18px; font-weight:600; font-size:13px; white-space:nowrap;
+}
+.btn-bkr-primary:hover{ background:var(--primary-hover); }
+
+/* ---- Stat strip ---- */
+
+.bkr-stat-strip{
+    display:grid;
+    grid-template-columns:repeat(5, minmax(0,1fr));
+    gap:18px;
+    margin-bottom:22px;
+}
+
+.bkr-stat-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:18px;
+    min-width:0;
+}
+
+.bkr-stat-icon{
+    width:38px; height:38px; border-radius:10px;
+    display:flex; align-items:center; justify-content:center; font-size:15px; margin-bottom:12px;
+}
+.bkr-stat-icon.green{ background:var(--success-bg); color:var(--primary); }
+.bkr-stat-icon.blue{ background:var(--info-bg-alt); color:var(--info); }
+.bkr-stat-icon.violet{ background:var(--purple-bg); color:var(--purple); }
+.bkr-stat-icon.orange{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.bkr-stat-icon.teal{ background:var(--teal-bg); color:var(--teal); }
+
+.bkr-stat-card p{ font-size:11.5px; color:var(--text-light); margin-bottom:6px; }
+.bkr-stat-card p .sub{ font-size:10.5px; }
+.bkr-stat-card strong{ display:block; font-size:16px; font-weight:700; color:var(--text-dark); margin-bottom:4px; }
+.bkr-stat-sub{ display:block; font-size:11px; color:var(--text-light); margin-bottom:10px; }
+
+.bkr-stat-tag{
+    display:inline-flex; align-items:center; gap:6px;
+    font-size:11px; font-weight:600; padding:5px 11px; border-radius:20px;
+}
+.bkr-stat-tag.success{ background:var(--success-bg); color:var(--primary); }
+.bkr-stat-tag.pending{ background:var(--info-bg-alt); color:var(--info); }
+
+.bkr-stat-link{ font-size:11.5px; color:var(--primary); font-weight:600; text-decoration:none; }
+.bkr-stat-link:hover{ text-decoration:underline; }
+
+.bkr-mini-progress{
+    height:6px; background:var(--border-lighter-alt); border-radius:20px; overflow:hidden;
+}
+.bkr-mini-progress span{ display:block; height:100%; background:var(--warning-dark); border-radius:20px; }
+
+/* ---- Cards ---- */
+
+.bkr-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    min-width:0;
+}
+
+.bkr-card-header{
+    margin-bottom:18px;
+}
+.bkr-card-header h4{ font-size:16px; font-weight:700; color:var(--text-dark); margin:0 0 4px 0; }
+.bkr-card-sub{ font-size:12px; color:var(--text-light); }
+
+.bkr-table{ width:100%; border-collapse:collapse; }
+.bkr-table thead th{
+    text-align:left; color:var(--text-light); font-size:10.5px; text-transform:uppercase;
+    letter-spacing:.03em; font-weight:600; padding:0 8px 12px 8px;
+    border-bottom:1px solid var(--border-lighter); white-space:nowrap;
+}
+.bkr-table tbody td{
+    padding:11px 8px; font-size:12.5px; color:var(--text-primary);
+    border-bottom:1px solid var(--border-subtle); white-space:nowrap; vertical-align:middle;
+}
+.bkr-table tbody tr:last-child td{ border-bottom:none; }
+
+.bkr-type-cell{ display:flex; align-items:center; gap:10px; }
+.bkr-type-cell .icon{
+    width:32px; height:32px; min-width:32px; border-radius:9px;
+    display:flex; align-items:center; justify-content:center; font-size:13px;
+}
+.bkr-type-cell .icon.small{ width:26px; height:26px; min-width:26px; font-size:11px; }
+.bkr-type-cell .icon.green{ background:var(--success-bg); color:var(--primary); }
+.bkr-type-cell .icon.blue{ background:var(--info-bg-alt); color:var(--info); }
+.bkr-type-cell .icon.orange{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.bkr-type-cell .icon.pink{ background:var(--pink-bg); color:var(--pink); }
+.bkr-type-cell strong{ display:block; font-size:12.5px; font-weight:600; color:var(--text-dark); }
+.bkr-type-cell span{ font-size:11px; color:var(--text-light); }
+
+.bkr-status-pill{ display:inline-block; padding:4px 11px; border-radius:20px; font-size:11px; font-weight:600; background:var(--success-bg); color:var(--primary); }
+
+.bkr-row-actions{ display:flex; gap:6px; }
+.bkr-row-actions button{
+    width:28px; height:28px; border-radius:8px; border:1px solid var(--border-input);
+    background:var(--white); color:var(--text-secondary); font-size:11.5px;
+}
+.bkr-row-actions button:hover{ border-color:var(--primary); color:var(--primary); }
+
+.bkr-card-footer-row{
+    display:flex; justify-content:space-between; align-items:center;
+    margin-top:16px; flex-wrap:wrap; gap:10px;
+}
+
+.btn-bkr-add{
+    display:flex; align-items:center; gap:8px;
+    background:var(--primary); color:var(--white); border:none;
+    border-radius:10px; padding:11px 18px; font-weight:600; font-size:13px;
+}
+.btn-bkr-add:hover{ background:var(--primary-hover); }
+
+.bkr-view-all{
+    display:inline-flex; align-items:center; gap:6px;
+    color:var(--primary); font-weight:600; font-size:12.5px; text-decoration:none; margin-top:14px;
+}
+.bkr-view-all:hover{ text-decoration:underline; }
+
+.bkr-table-footer{
+    display:flex; justify-content:space-between; align-items:center;
+    flex-wrap:wrap; gap:12px; margin-top:16px; padding-top:16px;
+    border-top:1px solid var(--border-hairline);
+}
+.bkr-table-footer .showing{ font-size:13px; color:var(--text-secondary); }
+.bkr-pagination{ display:flex; align-items:center; gap:6px; }
+.bkr-pagination button{
+    min-width:32px; height:32px; border-radius:8px; border:1px solid var(--border-input);
+    background:var(--white); color:var(--text-secondary); font-size:13px; font-weight:600;
+}
+.bkr-pagination button.active{ background:var(--primary); border-color:var(--primary); color:var(--white); }
+.bkr-pagination .ellipsis{ color:var(--text-light); padding:0 4px; }
+
+/* ---- Storage donut ---- */
+
+.bkr-donut-wrap{ position:relative; width:100%; height:170px; margin-bottom:16px; }
+.bkr-donut-wrap canvas{ position:absolute; top:0; left:0; width:100% !important; height:100% !important; }
+.bkr-donut-center{ position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; pointer-events:none; }
+.bkr-donut-center strong{ display:block; font-size:18px; font-weight:700; color:var(--text-dark); }
+.bkr-donut-center p{ font-size:10px; color:var(--text-light); text-transform:uppercase; }
+
+.bkr-mini-legend{ list-style:none; display:flex; flex-direction:column; gap:9px; margin-bottom:16px; }
+.bkr-mini-legend li{ display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--text-primary); }
+.bkr-mini-legend .lbl{ display:flex; align-items:center; gap:7px; }
+.bkr-mini-legend .dot{ width:8px; height:8px; border-radius:2px; }
+.bkr-mini-legend strong{ font-weight:700; color:var(--text-dark); }
+
+.bkr-storage-footer{
+    display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;
+    padding-top:14px; border-top:1px solid var(--border-hairline);
+    font-size:11.5px; color:var(--text-light);
+}
+.bkr-storage-footer strong{ color:var(--text-dark); font-weight:700; }
+
+/* ---- Restore Center ---- */
+
+.bkr-warning-box{
+    display:flex; align-items:flex-start; gap:12px;
+    background:var(--warning-bg-alt); border:1px solid var(--warning-bg-soft);
+    border-radius:10px; padding:14px; margin-bottom:18px;
+}
+.bkr-warning-box i{ color:var(--warning-dark); margin-top:2px; }
+.bkr-warning-box strong{ display:block; font-size:12.5px; color:var(--text-dark); margin-bottom:2px; }
+.bkr-warning-box p{ font-size:11.5px; color:var(--text-muted); }
+
+.bkr-form-grid{
+    display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px;
+}
+.bkr-form-field{ margin-bottom:16px; }
+.bkr-form-field label{ display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:8px; }
+.bkr-select{
+    width:100%; border:1px solid var(--border-input); background:var(--bg-soft);
+    border-radius:10px; padding:11px 14px; font-size:13px; color:var(--text-primary);
+}
+
+.bkr-radio-row{ display:flex; flex-direction:column; gap:10px; }
+.bkr-radio{ display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-primary); cursor:pointer; }
+.bkr-radio input{ accent-color:var(--primary); width:16px; height:16px; }
+
+.btn-bkr-start-restore{
+    width:100%; display:flex; align-items:center; justify-content:center; gap:10px;
+    background:var(--primary); color:var(--white); border:none;
+    border-radius:10px; padding:13px; font-weight:600; font-size:14px; margin-top:6px;
+}
+.btn-bkr-start-restore:hover{ background:var(--primary-hover); }
+
+/* ---- Bottom row: integrity / information / notes ---- */
+
+.bkr-bottom-row{
+    display:grid; grid-template-columns:repeat(3, minmax(0,1fr));
+    gap:18px; align-items:stretch;
+}
+
+.bkr-integrity-box{
+    display:flex; align-items:flex-start; gap:12px;
+    background:var(--success-bg-tint); border:1px solid var(--success-bg);
+    border-radius:10px; padding:14px; margin-bottom:16px;
+}
+.bkr-integrity-box .icon{ color:var(--primary); font-size:18px; margin-top:2px; }
+.bkr-integrity-box strong{ display:block; font-size:12.5px; color:var(--text-dark); margin-bottom:2px; }
+.bkr-integrity-box p{ font-size:11px; color:var(--text-light); }
+
+.bkr-check-list{ list-style:none; display:flex; flex-direction:column; gap:11px; }
+.bkr-check-list li{ display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--text-primary); }
+.bkr-check-list i{ color:var(--primary); }
+.bkr-check-list span{ flex:1; }
+.bkr-check-list strong{ color:var(--text-dark); font-weight:600; font-size:11.5px; }
+
+.bkr-info-block{ display:flex; align-items:flex-start; gap:12px; }
+.bkr-info-block .icon{
+    width:34px; height:34px; min-width:34px; border-radius:9px;
+    background:var(--info-bg-alt); color:var(--info);
+    display:flex; align-items:center; justify-content:center; font-size:14px;
+}
+.bkr-info-list{ list-style:none; display:flex; flex-direction:column; gap:11px; flex:1; }
+.bkr-info-list li{ display:flex; justify-content:space-between; font-size:12px; color:var(--text-secondary); gap:8px; }
+.bkr-info-list strong{ color:var(--text-dark); font-weight:600; text-align:right; }
+
+.bkr-notes-block{ display:flex; align-items:flex-start; gap:12px; margin-bottom:14px; }
+.bkr-notes-block .icon{
+    width:34px; height:34px; min-width:34px; border-radius:9px;
+    background:var(--warning-bg-soft); color:var(--warning-dark);
+    display:flex; align-items:center; justify-content:center; font-size:14px;
+}
+.bkr-notes-list{ list-style:disc; padding-left:16px; display:flex; flex-direction:column; gap:9px; font-size:12px; color:var(--text-secondary); line-height:1.5; }
+
+.bkr-footer-bar{
+    display:flex; align-items:center; gap:24px; flex-wrap:wrap;
+    background:var(--bg-card); border:1px solid var(--border-card);
+    border-radius:12px; padding:12px 20px; font-size:12px; color:var(--text-light);
+    margin-top:22px;
+}
+.bkr-footer-bar .right{ margin-left:auto; }
+
+/* ==========================================
+   RESPONSIVE (Backup & Restore specific)
+========================================== */
+
+@media (max-width:1600px){
+    .bkr-stat-strip{ grid-template-columns:repeat(3, 1fr); }
+    .bkr-main-grid{ grid-template-columns:1fr; }
+    .bkr-bottom-row{ grid-template-columns:1fr 1fr; }
+}
+@media (max-width:768px){
+    .bkr-stat-strip{ grid-template-columns:1fr 1fr; }
+    .bkr-form-grid{ grid-template-columns:1fr; }
+    .bkr-bottom-row{ grid-template-columns:1fr; }
+    .bkr-footer-bar{ flex-direction:column; align-items:flex-start; gap:6px; }
+    .bkr-footer-bar .right{ margin-left:0; }
+}
+@media (max-width:480px){
+    .bkr-stat-strip{ grid-template-columns:1fr; }
+}

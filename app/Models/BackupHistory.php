@@ -1,0 +1,23 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class BackupHistory extends Model
+{
+    protected $table = 'backup_history';
+
+    protected $fillable = [
+        'backup_name',
+        'backup_type',
+        'run_at',
+        'size',
+        'status',
+        'created_by',
+    ];
+
+    protected $casts = [
+        'run_at' => 'datetime',
+    ];
+}

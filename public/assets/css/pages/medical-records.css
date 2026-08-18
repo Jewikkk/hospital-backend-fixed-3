@@ -1,0 +1,823 @@
+/* ======================================================
+   MEDICAL HISTORY — CONTENT PAGE
+   (Electronic Medical Records)
+====================================================== */
+
+/* ---- Page header / breadcrumb ---- */
+
+.mh-page-header{
+
+    display:flex;
+
+    justify-content:space-between;
+
+    align-items:flex-start;
+
+    flex-wrap:wrap;
+
+    gap:16px;
+
+    margin-bottom:22px;
+
+}
+
+.mh-title{
+
+    font-size:26px;
+
+    font-weight:700;
+
+    color:var(--text-dark);
+
+    margin-bottom:6px;
+
+}
+
+.mh-title .mh-title-sep{
+
+    color:var(--text-light);
+
+    font-weight:400;
+
+    margin:0 6px;
+
+}
+
+.mh-title .mh-title-sub{
+
+    color:var(--text-dark);
+
+}
+
+.mh-breadcrumb{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:8px;
+
+    color:var(--text-secondary);
+
+    font-size:14px;
+
+}
+
+.mh-breadcrumb a{
+
+    color:var(--text-secondary);
+
+    text-decoration:none;
+
+}
+
+.mh-breadcrumb a:hover{
+
+    color:var(--primary);
+
+}
+
+.mh-breadcrumb i{
+
+    font-size:11px;
+
+    color:var(--border-dashed);
+
+}
+
+.mh-breadcrumb .current{
+
+    color:var(--text-dark);
+
+    font-weight:600;
+
+}
+
+.mh-header-actions{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:12px;
+
+    flex-wrap:wrap;
+
+    margin-left:auto;
+
+}
+
+.btn-mh{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:8px;
+
+    padding:11px 18px;
+
+    border-radius:10px;
+
+    font-weight:600;
+
+    font-size:14px;
+
+    border:1px solid var(--border-card);
+
+    background:var(--white);
+
+    color:var(--text-primary);
+
+    white-space:nowrap;
+
+    transition:.2s;
+
+}
+
+.btn-mh:hover{
+
+    background:var(--border-subtle);
+
+    color:var(--text-dark);
+
+}
+
+.btn-mh.primary{
+
+    background:var(--primary);
+
+    border-color:var(--primary);
+
+    color:var(--white);
+
+}
+
+.btn-mh.primary:hover{
+
+    background:var(--primary-hover);
+
+}
+
+/* ---- Patient profile banner ---- */
+
+.patient-banner{
+
+    background:var(--white);
+
+    border:1px solid var(--border-card);
+
+    border-radius:16px;
+
+    padding:24px 28px;
+
+    display:flex;
+
+    justify-content:space-between;
+
+    align-items:center;
+
+    flex-wrap:wrap;
+
+    gap:20px;
+
+    margin-bottom:22px;
+
+}
+
+.patient-banner-left{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:20px;
+
+    flex-wrap:wrap;
+
+}
+
+.patient-avatar{
+
+    width:72px;
+
+    height:72px;
+
+    border-radius:50%;
+
+    background:var(--success-bg);
+
+    color:var(--primary);
+
+    display:flex;
+
+    justify-content:center;
+
+    align-items:center;
+
+    font-size:24px;
+
+    font-weight:700;
+
+    flex-shrink:0;
+
+}
+
+.patient-name-row{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:12px;
+
+    margin-bottom:8px;
+
+}
+
+.patient-name-row h3{
+
+    font-size:22px;
+
+    font-weight:700;
+
+    color:var(--text-dark);
+
+    margin:0;
+
+}
+
+.patient-status-badge{
+
+    padding:5px 14px;
+
+    border-radius:30px;
+
+    font-size:12px;
+
+    font-weight:600;
+
+}
+
+.patient-status-badge.discharged{
+
+    background:var(--border-input);
+
+    color:var(--text-muted);
+
+}
+
+.patient-status-badge.admitted{
+
+    background:var(--success-bg);
+
+    color:var(--primary);
+
+}
+
+.patient-meta-row{
+
+    display:flex;
+
+    flex-wrap:wrap;
+
+    gap:22px;
+
+    color:var(--text-secondary);
+
+    font-size:14px;
+
+    margin-bottom:10px;
+
+}
+
+.patient-meta-row span strong{
+
+    color:var(--text-primary);
+
+}
+
+.patient-contact-row{
+
+    display:flex;
+
+    flex-wrap:wrap;
+
+    gap:22px;
+
+    color:var(--text-secondary);
+
+    font-size:14px;
+
+}
+
+.patient-contact-row span{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:8px;
+
+}
+
+.patient-contact-row i{
+
+    color:var(--primary);
+
+    width:14px;
+
+}
+
+.patient-banner-right{
+
+    display:flex;
+
+    gap:36px;
+
+    flex-wrap:wrap;
+
+}
+
+.patient-info-block p{
+
+    margin:0 0 4px 0;
+
+    color:var(--text-light);
+
+    font-size:13px;
+
+}
+
+.patient-info-block h6{
+
+    margin:0;
+
+    color:var(--text-dark);
+
+    font-weight:600;
+
+    font-size:14px;
+
+}
+
+/* ---- Tabs ---- */
+
+.mh-tabs{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:6px;
+
+    background:var(--white);
+
+    border:1px solid var(--border-card);
+
+    border-radius:14px;
+
+    padding:8px;
+
+    margin-bottom:22px;
+
+    overflow-x:auto;
+
+    flex-wrap:nowrap;
+
+}
+
+.mh-tabs::-webkit-scrollbar{
+
+    height:4px;
+
+}
+
+.mh-tab-btn{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:8px;
+
+    padding:11px 18px;
+
+    border-radius:10px;
+
+    border:none;
+
+    background:transparent;
+
+    color:var(--text-secondary);
+
+    font-weight:500;
+
+    font-size:14px;
+
+    white-space:nowrap;
+
+    transition:.2s;
+
+}
+
+.mh-tab-btn i{
+
+    font-size:13px;
+
+}
+
+.mh-tab-btn:hover{
+
+    background:var(--bg-soft);
+
+    color:var(--text-primary);
+
+}
+
+.mh-tab-btn.active{
+
+    background:var(--primary-light);
+
+    color:var(--primary);
+
+    font-weight:600;
+
+}
+
+/* ---- Summary tiles ---- */
+
+.mh-summary-tile{
+
+    background:var(--white);
+
+    border:1px solid var(--border-card);
+
+    border-radius:16px;
+
+    padding:20px;
+
+    height:100%;
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:14px;
+
+    transition:.25s;
+
+}
+
+.mh-summary-tile:hover{
+
+    transform:translateY(-3px);
+
+    box-shadow:0 10px 25px rgba(0,0,0,.06);
+
+}
+
+.mh-summary-icon{
+
+    width:44px;
+
+    height:44px;
+
+    border-radius:12px;
+
+    display:flex;
+
+    justify-content:center;
+
+    align-items:center;
+
+    font-size:17px;
+
+}
+
+.mh-summary-icon.teal{ background:var(--primary-light); color:var(--primary); }
+.mh-summary-icon.orange{ background:var(--warning-bg); color:var(--warning); }
+.mh-summary-icon.purple{ background:var(--purple-bg); color:var(--purple); }
+.mh-summary-icon.gold{ background:var(--gold-bg); color:var(--gold); }
+.mh-summary-icon.blue{ background:var(--info-bg-alt); color:var(--info); }
+
+.mh-summary-label{
+
+    color:var(--text-secondary);
+
+    font-size:14px;
+
+}
+
+.mh-summary-value{
+
+    font-size:30px;
+
+    font-weight:700;
+
+    color:var(--text-dark);
+
+}
+
+.mh-summary-link{
+
+    color:var(--primary);
+
+    font-weight:600;
+
+    font-size:13px;
+
+    text-decoration:none;
+
+}
+
+.mh-summary-link:hover{
+
+    text-decoration:underline;
+
+}
+
+/* ---- Record panels (tables) ---- */
+
+.mh-panel{
+
+    background:var(--white);
+
+    border:1px solid var(--border-card);
+
+    border-radius:16px;
+
+    padding:22px 24px;
+
+    height:100%;
+
+}
+
+.mh-panel-header{
+
+    display:flex;
+
+    justify-content:space-between;
+
+    align-items:center;
+
+    margin-bottom:16px;
+
+}
+
+.mh-panel-header h5{
+
+    font-size:16px;
+
+    font-weight:700;
+
+    color:var(--text-dark);
+
+    margin:0;
+
+}
+
+.mh-panel-header a{
+
+    color:var(--primary);
+
+    font-weight:600;
+
+    font-size:13px;
+
+    text-decoration:none;
+
+}
+
+.mh-panel-header a:hover{
+
+    text-decoration:underline;
+
+}
+
+.mh-table{
+
+    width:100%;
+
+    border-collapse:collapse;
+
+}
+
+.mh-table thead th{
+
+    text-align:left;
+
+    color:var(--text-light);
+
+    font-size:12px;
+
+    text-transform:uppercase;
+
+    letter-spacing:.03em;
+
+    font-weight:600;
+
+    padding:0 10px 12px 10px;
+
+    border-bottom:1px solid var(--border-lighter);
+
+}
+
+.mh-table tbody td{
+
+    padding:14px 10px;
+
+    font-size:14px;
+
+    color:var(--text-primary);
+
+    border-bottom:1px solid var(--border-subtle);
+
+    vertical-align:middle;
+
+}
+
+.mh-table tbody tr:last-child td{
+
+    border-bottom:none;
+
+}
+
+.mh-pill{
+
+    display:inline-block;
+
+    padding:4px 12px;
+
+    border-radius:30px;
+
+    font-size:12px;
+
+    font-weight:600;
+
+}
+
+.mh-pill.active{ background:var(--success-bg); color:var(--primary); }
+.mh-pill.resolved{ background:var(--border-input); color:var(--text-muted); }
+.mh-pill.moderate{ background:var(--warning-bg); color:var(--warning); }
+.mh-pill.mild{ background:var(--success-bg); color:var(--primary); }
+.mh-pill.severe{ background:var(--danger-bg); color:var(--danger-red); }
+.mh-pill.ongoing{ background:var(--success-bg); color:var(--primary); }
+.mh-pill.completed{ background:var(--success-bg); color:var(--primary); }
+.mh-pill.discontinued{ background:var(--danger-bg); color:var(--danger-red); }
+.mh-pill.uptodate{ background:var(--success-bg); color:var(--primary); }
+.mh-pill.due{ background:var(--warning-bg); color:var(--warning); }
+.mh-pill.deceased{ background:var(--border-subtle); color:var(--text-secondary); }
+.mh-pill.alive{ background:var(--success-bg); color:var(--primary); }
+
+/* ---- Important Notes card ---- */
+
+.mh-notes-card{
+
+    background:var(--notes-bg);
+
+    border:1px solid var(--notes-border);
+
+    border-radius:16px;
+
+    padding:22px 24px;
+
+    height:100%;
+
+}
+
+.mh-notes-header{
+
+    display:flex;
+
+    justify-content:space-between;
+
+    align-items:flex-start;
+
+    margin-bottom:14px;
+
+}
+
+.mh-notes-header h5{
+
+    font-size:16px;
+
+    font-weight:700;
+
+    color:var(--text-dark);
+
+    margin:0;
+
+    display:flex;
+
+    align-items:center;
+
+    gap:10px;
+
+}
+
+.mh-notes-header h5 i{
+
+    color:var(--warning);
+
+}
+
+.mh-notes-header button{
+
+    background:none;
+
+    border:none;
+
+    color:var(--text-light);
+
+}
+
+.mh-notes-body p{
+
+    color:var(--text-muted);
+
+    font-size:14px;
+
+    line-height:1.7;
+
+    margin-bottom:14px;
+
+}
+
+.mh-notes-footer{
+
+    color:var(--text-light);
+
+    font-size:13px;
+
+}
+
+.mh-notes-footer strong{
+
+    color:var(--text-secondary);
+
+}
+
+/* ---- Empty state (for tabs not yet populated with data) ---- */
+
+.mh-empty-state{
+
+    display:flex;
+
+    flex-direction:column;
+
+    align-items:center;
+
+    justify-content:center;
+
+    text-align:center;
+
+    padding:60px 20px;
+
+    color:var(--text-light);
+
+}
+
+.mh-empty-state i{
+
+    font-size:34px;
+
+    margin-bottom:14px;
+
+    color:var(--border-dashed);
+
+}
+
+.mh-empty-state h6{
+
+    color:var(--text-muted);
+
+    font-weight:600;
+
+    margin-bottom:6px;
+
+}
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media (max-width:1440px){
+
+    .mh-title{ font-size:22px; }
+
+    .patient-avatar{ width:60px; height:60px; font-size:20px; }
+
+    .patient-name-row h3{ font-size:19px; }
+
+    .mh-summary-value{ font-size:26px; }
+
+}
+
+@media (max-width:991px){
+
+    .patient-banner{ flex-direction:column; align-items:flex-start; }
+
+    .patient-banner-right{ gap:22px; }
+
+}

@@ -1,0 +1,158 @@
+/* ======================================================
+   TOAST NOTIFICATIONS
+   Lightweight feedback bubbles used by the global button
+   handler in assets/js/app.js so every action button in
+   the app — even ones with no page-specific logic yet —
+   gives the user visible confirmation instead of doing
+   nothing when clicked.
+====================================================== */
+
+.hims-toast-stack{
+
+    position:fixed;
+
+    top:24px;
+
+    right:24px;
+
+    z-index:3000;
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:10px;
+
+    max-width:360px;
+
+}
+
+.hims-toast{
+
+    display:flex;
+
+    align-items:flex-start;
+
+    gap:12px;
+
+    background:var(--white, #FFFFFF);
+
+    border:1px solid var(--border-neutral, #E5E7EB);
+
+    border-left:4px solid var(--primary, #0AA66A);
+
+    border-radius:12px;
+
+    padding:14px 16px;
+
+    box-shadow:0 10px 25px rgba(0,0,0,.10);
+
+    font-size:13.5px;
+
+    color:var(--text-dark, #1E293B);
+
+    opacity:0;
+
+    transform:translateX(16px);
+
+    transition:opacity .25s ease, transform .25s ease;
+
+}
+
+.hims-toast.show{
+
+    opacity:1;
+
+    transform:translateX(0);
+
+}
+
+.hims-toast.hide{
+
+    opacity:0;
+
+    transform:translateX(16px);
+}
+
+.hims-toast-icon{
+
+    width:26px;
+
+    height:26px;
+
+    min-width:26px;
+
+    border-radius:50%;
+
+    display:flex;
+
+    align-items:center;
+
+    justify-content:center;
+
+    font-size:12px;
+
+    background:var(--primary-light, #EAF8F3);
+
+    color:var(--primary, #0AA66A);
+
+}
+
+.hims-toast.warning .hims-toast-icon{
+    background:#FFF1E6;
+    color:#D97706;
+}
+
+.hims-toast.warning{
+    border-left-color:#D97706;
+}
+
+.hims-toast.danger .hims-toast-icon{
+    background:#FDECEC;
+    color:#DC2626;
+}
+
+.hims-toast.danger{
+    border-left-color:#DC2626;
+}
+
+.hims-toast-body{
+
+    flex:1;
+
+    line-height:1.45;
+
+}
+
+.hims-toast-close{
+
+    border:none;
+
+    background:transparent;
+
+    color:#94A3B8;
+
+    width:20px;
+
+    height:20px;
+
+    flex-shrink:0;
+
+}
+
+.hims-toast-close:hover{
+
+    color:#334155;
+
+}
+
+@media (max-width:576px){
+
+    .hims-toast-stack{
+        left:16px;
+        right:16px;
+        top:16px;
+        max-width:none;
+    }
+
+}

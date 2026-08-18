@@ -1,0 +1,77 @@
+<?php
+
+use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\Analytics\AnalyticsController;
+use App\Http\Controllers\Billing\BillingController;
+use App\Http\Controllers\Claims\ClaimsController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EMR\EmrController;
+use App\Http\Controllers\ProfileController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', function () {
+    return redirect()->route('dashboard');
+});
+
+// 'active' rejects Pending/Locked accounts even though they can log in;
+// applied to every authenticated route below, before module-level RBAC.
+Route::middleware(['auth', 'verified', 'active'])->group(function () {
+
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    // Electronic Medical Records — Physicians, Nurses, Admins
+    Route::prefix('emr')->name('emr.')->middleware('module:emr')->group(function () {
+        Route::get('patient-registry', [EmrController::class, 'patientRegistry'])->name('patient-registry');
+        Route::get('patient-records', [EmrController::class, 'patientRecords'])->name('patient-records');
+        Route::get('admission-history', [EmrController::class, 'admissionHistory'])->name('admission-history');
+        Route::get('medical-history', [EmrController::class, 'medicalHistory'])->name('medical-history');
+        Route::get('laboratory-results', [EmrController::class, 'laboratoryResults'])->name('laboratory-results');
+        Route::get('prescriptions', [EmrController::class, 'prescriptions'])->name('prescriptions');
+    });
+
+    // Billing & Discharge — Billing Staff, Admins
+    Route::prefix('billing')->name('billing.')->middleware('module:billing')->group(function () {
+        Route::get('/', [BillingController::class, 'billing'])->name('billing');
+        Route::get('/payments', [BillingController::class, 'payments'])->name('payments');
+        Route::get('/discharge-clearance', [BillingController::class, 'dischargeClearance'])->name('discharge-clearance');
+        Route::get('/receipts', [BillingController::class, 'receipts'])->name('receipts');
+        Route::get('/billing-reports', [BillingController::class, 'billingReports'])->name('billing-reports');
+    });
+
+    // Insurance Claims — Claims Officers, Admins
+    Route::prefix('claims')->name('claims.')->middleware('module:claims')->group(function () {
+        Route::get('/', [ClaimsController::class, 'dashboard'])->name('dashboard');
+        Route::get('/pending', [ClaimsController::class, 'pending'])->name('pending');
+        Route::get('/approved', [ClaimsController::class, 'approved'])->name('approved');
+        Route::get('/rejected', [ClaimsController::class, 'rejected'])->name('rejected');
+        Route::get('/documents', [ClaimsController::class, 'documents'])->name('documents');
+    });
+
+    // Healthcare Analytics — Physicians, Billing Staff, Claims Officers, Admins
+    Route::prefix('analytics')->name('analytics.')->middleware('module:analytics')->group(function () {
+        Route::get('/executive', [AnalyticsController::class, 'executive'])->name('executive');
+        Route::get('/patient', [AnalyticsController::class, 'patient'])->name('patient');
+        Route::get('/financial', [AnalyticsController::class, 'financial'])->name('financial');
+        Route::get('/operational', [AnalyticsController::class, 'operational'])->name('operational');
+        Route::get('/readmission', [AnalyticsController::class, 'readmission'])->name('readmission');
+        Route::get('/reports', [AnalyticsController::class, 'reports'])->name('reports');
+    });
+
+    // Security & Administration — System/Hospital Administrators only
+    Route::prefix('admin')->name('admin.')->middleware('module:admin')->group(function () {
+        Route::get('/users-roles', [AdminController::class, 'usersRoles'])->name('users-roles');
+        Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
+        Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('users.update');
+        Route::patch('/users/{user}/toggle-lock', [AdminController::class, 'toggleLock'])->name('users.toggle-lock');
+        Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
+        Route::get('/activity-logs', [AdminController::class, 'activityLogs'])->name('activity-logs');
+        Route::get('/system-settings', [AdminController::class, 'systemSettings'])->name('system-settings');
+        Route::get('/backup-restore', [AdminController::class, 'backupRestore'])->name('backup-restore');
+    });
+});
+
+require __DIR__.'/auth.php';

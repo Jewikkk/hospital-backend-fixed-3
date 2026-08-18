@@ -1,0 +1,78 @@
+/* ==========================================
+   Base Typography
+   Loaded globally via app.css on every page.
+   Pages define their own component-level text
+   styles and spacing (reset.css zeroes margins);
+   this file only sets the font foundation.
+========================================== */
+
+html{
+    -webkit-text-size-adjust:100%;
+    -moz-text-size-adjust:100%;
+    text-size-adjust:100%;
+}
+
+body{
+    font-family:"Poppins", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size:14px;
+    line-height:1.6;
+    color:var(--text-primary);
+    font-weight:400;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6{
+    font-family:"Poppins", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-weight:600;
+    line-height:1.3;
+    color:var(--text-dark);
+}
+
+small{
+    font-size:0.85em;
+}
+
+strong,
+b{
+    font-weight:600;
+}
+
+/* ======================================================
+   SMALLER LAPTOP TYPE — 14" laptops (≤1440px viewport)
+   Reduces the base text size and un-scaled headings so
+   content pages draw more compactly on small screens.
+====================================================== */
+
+@media (max-width:1440px){
+
+    body{
+        font-size:13px;
+    }
+
+}
+
+@media (max-width:1440px){
+
+    h1{ font-size:22px; }
+    h2{ font-size:19px; }
+    h3{ font-size:17px; }
+    h4{ font-size:15px; }
+    h5{ font-size:14px; }
+    h6{ font-size:13px; }
+
+}
+
+@media (max-width:1280px){
+
+    h1{ font-size:20px; }
+    h2{ font-size:18px; }
+    h3{ font-size:16px; }
+    h4{ font-size:14px; }
+    h5{ font-size:13px; }
+    h6{ font-size:12px; }
+
+}

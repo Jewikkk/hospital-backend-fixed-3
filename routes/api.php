@@ -1,0 +1,36 @@
+<?php
+
+use App\Http\Controllers\Api\Analytics\SummaryController;
+use App\Http\Controllers\Api\Auth\TokenController;
+use App\Http\Controllers\Api\Billing\InvoiceController;
+use App\Http\Controllers\Api\Claims\ClaimController;
+use App\Http\Controllers\Api\EMR\PatientController;
+use Illuminate\Support\Facades\Route;
+
+// Token issue/revoke — throttled separately from the general API limiter
+// since login endpoints are the highest-value brute-force target.
+Route::post('/token', [TokenController::class, 'store'])->middleware('throttle:10,1');
+
+Route::middleware(['auth:sanctum', 'active'])->group(function () {
+
+    Route::delete('/token', [TokenController::class, 'destroy']);
+
+    Route::prefix('emr')->middleware('module:emr')->group(function () {
+        Route::get('/patients', [PatientController::class, 'index']);
+        Route::get('/patients/{patient}', [PatientController::class, 'show']);
+    });
+
+    Route::prefix('billing')->middleware('module:billing')->group(function () {
+        Route::get('/invoices', [InvoiceController::class, 'index']);
+        Route::get('/invoices/{invoice}', [InvoiceController::class, 'show']);
+    });
+
+    Route::prefix('claims')->middleware('module:claims')->group(function () {
+        Route::get('/claims', [ClaimController::class, 'index']);
+        Route::get('/claims/{claim}', [ClaimController::class, 'show']);
+    });
+
+    Route::prefix('analytics')->middleware('module:analytics')->group(function () {
+        Route::get('/executive', [SummaryController::class, 'executive']);
+    });
+});

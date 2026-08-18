@@ -1,0 +1,1160 @@
+/* ======================================================
+   INSURANCE CLAIMS — PENDING CLAIMS
+   (self-contained page stylesheet — same structural
+   pattern as payments.css / discharge-clearance.css:
+   every component used on this page is namespaced with a
+   "apc-" prefix and fully defined here, using the shared
+   design tokens from assets/css/variables.css)
+====================================================== */
+
+.page-content *{
+    box-sizing:border-box;
+}
+
+.page-content p,
+.page-content ul,
+.page-content li{
+    margin:0;
+    padding:0;
+}
+
+/* ---- Page header ---- */
+
+.apc-header-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    flex-wrap:wrap;
+    gap:16px;
+    margin-bottom:6px;
+}
+
+.apc-title-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+.apc-title{
+    font-size:28px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.apc-action-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    background:var(--warning-bg-soft);
+    color:var(--warning-dark);
+    font-size:12px;
+    font-weight:600;
+    padding:5px 12px;
+    border-radius:30px;
+}
+
+.apc-subtitle{
+    color:var(--text-secondary);
+    font-size:14px;
+    margin-bottom:24px;
+}
+
+.apc-header-actions{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+/* ---- Buttons ---- */
+
+.btn-apc-primary{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.2s;
+}
+
+.btn-apc-primary:hover{
+    background:var(--primary-hover);
+}
+
+.btn-apc-outline{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    background:var(--white);
+    color:var(--text-primary);
+    border:1px solid var(--border-card);
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.2s;
+}
+
+.btn-apc-outline:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.btn-apc-outline.full-width{
+    width:100%;
+}
+
+.btn-apc-icon{
+    border:none;
+    background:transparent;
+    color:var(--text-light);
+    width:26px;
+    height:26px;
+}
+
+.btn-apc-icon:hover{
+    color:var(--text-primary);
+}
+
+/* ---- KPI strip ---- */
+
+.apc-kpi-strip{
+    display:grid;
+    grid-template-columns:repeat(6, minmax(0, 1fr));
+    gap:18px;
+    margin-bottom:22px;
+}
+
+.apc-kpi-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:18px;
+    min-width:0;
+    overflow:hidden;
+    transition:.25s;
+}
+
+.apc-kpi-card:hover{
+    transform:translateY(-3px);
+    box-shadow:var(--shadow-lg);
+}
+
+.apc-kpi-icon{
+    width:34px;
+    height:34px;
+    border-radius:9px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:14px;
+    margin-bottom:10px;
+}
+
+.apc-kpi-icon.purple{ background:var(--purple-bg); color:var(--purple); }
+.apc-kpi-icon.blue{ background:var(--info-bg-alt); color:var(--info); }
+.apc-kpi-icon.orange{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.apc-kpi-icon.violet{ background:var(--purple-bg-alt); color:var(--purple-alt); }
+.apc-kpi-icon.pink{ background:var(--pink-bg); color:var(--pink); }
+.apc-kpi-icon.teal{ background:var(--teal-bg); color:var(--teal); }
+
+.apc-kpi-label{
+    font-size:13px;
+    color:var(--text-secondary);
+    margin-bottom:6px;
+}
+
+.apc-kpi-value{
+    font-size:22px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin-bottom:8px;
+    white-space:nowrap;
+}
+
+.apc-kpi-trend{
+    font-size:12px;
+    font-weight:600;
+    display:flex;
+    align-items:center;
+    gap:4px;
+}
+
+.apc-kpi-trend.up{ color:var(--primary); }
+.apc-kpi-trend.down{ color:var(--primary); }
+.apc-kpi-trend.orange{ color:var(--warning-dark); }
+.apc-kpi-trend.danger{ color:var(--danger-red); }
+
+.apc-kpi-trend span{
+    color:var(--text-light);
+    font-weight:500;
+}
+
+.apc-kpi-spark{
+    position:relative;
+    width:100%;
+    height:32px;
+    margin-top:10px;
+}
+
+.apc-kpi-spark canvas{
+    position:absolute;
+    top:0; left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+/* ---- Filters card ---- */
+
+.apc-filters{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+    margin-bottom:22px;
+}
+
+.apc-filters-grid{
+    display:grid;
+    grid-template-columns:repeat(5, minmax(0, 1fr));
+    gap:16px;
+    margin-bottom:16px;
+}
+
+.apc-filters-grid.row-2{
+    grid-template-columns:1fr 1fr 1fr 1fr auto;
+    align-items:end;
+}
+
+.apc-field label{
+    display:block;
+    font-size:12px;
+    color:var(--text-muted);
+    font-weight:600;
+    margin-bottom:8px;
+}
+
+.apc-input,
+.apc-select{
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    font-size:14px;
+    color:var(--text-primary);
+}
+
+.apc-input-icon{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--bg-soft);
+    border:1px solid var(--border-input);
+    border-radius:10px;
+    padding:11px 14px;
+}
+
+.apc-input-icon i{
+    color:var(--text-light);
+}
+
+.apc-input-icon input{
+    border:none;
+    background:none;
+    width:100%;
+    font-size:14px;
+    color:var(--text-primary);
+}
+
+.apc-input-icon input:focus{
+    outline:none;
+}
+
+.apc-date-btn{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    color:var(--text-secondary);
+    font-size:13px;
+}
+
+.apc-date-btn i{
+    color:var(--text-light);
+}
+
+.apc-amount-range{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.apc-amount-range input{
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 12px;
+    font-size:13px;
+    color:var(--text-dark);
+    min-width:0;
+}
+
+.apc-amount-range span{
+    color:var(--text-light);
+}
+
+.apc-filters-actions{
+    display:flex;
+    gap:10px;
+}
+
+.btn-apc-search{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:10px;
+    padding:11px 20px;
+    font-weight:600;
+    font-size:13.5px;
+    white-space:nowrap;
+}
+
+/* ---- Layout: table + details panel ---- */
+
+.apc-main-grid{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 360px;
+    gap:22px;
+    align-items:start;
+    margin-bottom:22px;
+}
+
+/* ---- Pending Claims table card ---- */
+
+.apc-table-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    min-width:0;
+}
+
+.apc-table-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.apc-table-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.apc-table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+.apc-table thead th{
+    text-align:left;
+    color:var(--text-light);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    font-weight:600;
+    padding:0 10px 12px 10px;
+    border-bottom:1px solid var(--border-lighter);
+    white-space:nowrap;
+}
+
+.apc-table tbody td{
+    padding:13px 10px;
+    font-size:13.5px;
+    color:var(--text-primary);
+    border-bottom:1px solid var(--border-subtle);
+    vertical-align:middle;
+    white-space:nowrap;
+}
+
+.apc-table tbody tr{
+    cursor:pointer;
+    transition:.15s;
+}
+
+.apc-table tbody tr:hover{
+    background:var(--bg-soft);
+}
+
+.apc-table tbody tr.selected{
+    background:var(--success-bg-tint);
+}
+
+.apc-table tbody tr:last-child td{
+    border-bottom:none;
+}
+
+.apc-claim-link{
+    color:var(--primary);
+    font-weight:600;
+    text-decoration:none;
+}
+
+.apc-claim-link:hover{
+    text-decoration:underline;
+}
+
+.apc-status-pill{
+    display:inline-block;
+    padding:5px 13px;
+    border-radius:30px;
+    font-size:12px;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.apc-status-pill.awaiting{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.apc-status-pill.review{ background:var(--info-bg-alt); color:var(--info); }
+.apc-status-pill.authorization{ background:var(--purple-bg); color:var(--purple); }
+.apc-status-pill.verification{ background:var(--teal-bg); color:var(--teal); }
+.apc-status-pill.ready{ background:var(--success-bg); color:var(--primary); }
+.apc-status-pill.paid{ background:var(--success-bg); color:var(--primary); }
+.apc-status-pill.partial{ background:var(--info-bg-alt); color:var(--info); }
+.apc-status-pill.for-payment{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+
+.apc-days-pending{
+    font-weight:600;
+    color:var(--text-dark);
+}
+
+.apc-days-pending.high{ color:var(--danger-red); }
+.apc-days-pending.mid{ color:var(--warning-dark); }
+
+.apc-row-actions{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.apc-row-actions button{
+    border:none;
+    background:transparent;
+    color:var(--text-light);
+    width:26px;
+    height:26px;
+    border-radius:6px;
+    transition:.15s;
+}
+
+.apc-row-actions button:hover{
+    background:var(--border-subtle);
+    color:var(--text-primary);
+}
+
+.apc-row-actions button.ready{
+    background:var(--success-bg);
+    color:var(--primary);
+}
+
+/* ---- Pagination ---- */
+
+.apc-table-footer{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:12px;
+    margin-top:16px;
+    padding-top:16px;
+    border-top:1px solid var(--border-hairline);
+}
+
+.apc-table-footer .showing{
+    font-size:13px;
+    color:var(--text-secondary);
+}
+
+.apc-pagination{
+    display:flex;
+    align-items:center;
+    gap:6px;
+}
+
+.apc-pagination button{
+    min-width:32px;
+    height:32px;
+    border-radius:8px;
+    border:1px solid var(--border-input);
+    background:var(--white);
+    color:var(--text-secondary);
+    font-size:13px;
+    font-weight:600;
+}
+
+.apc-pagination button.active{
+    background:var(--primary);
+    border-color:var(--primary);
+    color:var(--white);
+}
+
+.apc-pagination button:hover:not(.active){
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.apc-pagination .ellipsis{
+    color:var(--text-light);
+    padding:0 4px;
+}
+
+/* ---- Claim Details side panel ---- */
+
+.apc-details-panel{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    position:sticky;
+    top:20px;
+    min-width:0;
+}
+
+.apc-details-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.apc-details-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.apc-details-header-actions{
+    display:flex;
+    gap:6px;
+}
+
+.apc-detail-section{
+    margin-bottom:18px;
+    padding-bottom:18px;
+    border-bottom:1px solid var(--border-subtle);
+}
+
+.apc-detail-section:last-of-type{
+    border-bottom:none;
+    margin-bottom:0;
+    padding-bottom:0;
+}
+
+.apc-detail-section h6{
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    color:var(--text-light);
+    font-weight:700;
+    margin-bottom:12px;
+}
+
+.apc-claim-title-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:2px;
+}
+
+.apc-claim-no{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.apc-info-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:14px;
+}
+
+.apc-info-item{
+    display:flex;
+    align-items:flex-start;
+    gap:8px;
+}
+
+.apc-info-item i{
+    color:var(--text-light);
+    font-size:12px;
+    margin-top:3px;
+}
+
+.apc-info-item p{
+    font-size:11px;
+    color:var(--text-light);
+    margin-bottom:2px;
+}
+
+.apc-info-item strong{
+    font-size:13px;
+    color:var(--text-dark);
+    font-weight:600;
+    line-height:1.35;
+    display:block;
+}
+
+/* ---- Claim Progress stepper ---- */
+
+.apc-progress-stepper{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    position:relative;
+    padding:0 4px;
+}
+
+.apc-progress-stepper::before{
+    content:"";
+    position:absolute;
+    top:14px;
+    left:24px;
+    right:24px;
+    height:2px;
+    background:var(--border-lighter);
+    z-index:0;
+}
+
+.apc-step{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:8px;
+    position:relative;
+    z-index:1;
+    flex:1;
+    text-align:center;
+}
+
+.apc-step-dot{
+    width:28px;
+    height:28px;
+    border-radius:50%;
+    background:var(--white);
+    border:2px solid var(--border-lighter);
+    color:var(--text-light);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:12px;
+}
+
+.apc-step.done .apc-step-dot{
+    background:var(--primary);
+    border-color:var(--primary);
+    color:var(--white);
+}
+
+.apc-step.current .apc-step-dot{
+    background:var(--white);
+    border-color:var(--warning-dark);
+    color:var(--warning-dark);
+    box-shadow:0 0 0 4px var(--warning-bg-soft);
+}
+
+.apc-step-label{
+    font-size:11.5px;
+    font-weight:600;
+    color:var(--text-dark);
+}
+
+.apc-step.current .apc-step-label{
+    color:var(--warning-dark);
+}
+
+.apc-step-date{
+    font-size:10px;
+    color:var(--text-light);
+}
+
+/* ---- Missing / Required Documents list ---- */
+
+.apc-doc-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:11px;
+}
+
+.apc-doc-list li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:13px;
+    color:var(--text-primary);
+    gap:8px;
+}
+
+.apc-doc-tag{
+    font-size:11px;
+    font-weight:600;
+    padding:4px 11px;
+    border-radius:30px;
+    white-space:nowrap;
+}
+
+.apc-doc-tag.missing{ background:var(--danger-bg); color:var(--danger-red); }
+.apc-doc-tag.submitted{ background:var(--success-bg); color:var(--primary); }
+
+.apc-view-requirements{
+    display:block;
+    text-align:right;
+    margin-top:14px;
+    color:var(--primary);
+    font-weight:600;
+    font-size:12.5px;
+    text-decoration:none;
+}
+
+.apc-view-requirements:hover{
+    text-decoration:underline;
+}
+
+/* ---- Next Action callout ---- */
+
+.apc-next-action-box{
+    background:var(--warning-bg-alt);
+    border:1px solid var(--warning-bg-soft);
+    border-radius:10px;
+    padding:12px 14px;
+    font-size:12.5px;
+    color:var(--text-muted);
+    line-height:1.6;
+    margin-bottom:14px;
+}
+
+.btn-apc-upload{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    background:var(--warning-dark);
+    color:var(--white);
+    border:none;
+    border-radius:10px;
+    padding:13px;
+    font-weight:600;
+    font-size:14px;
+    margin-bottom:10px;
+}
+
+.btn-apc-upload:hover{
+    opacity:.92;
+}
+
+/* ---- Bottom analytics row ---- */
+
+.apc-analytics-row{
+    display:grid;
+    grid-template-columns:repeat(4, minmax(0, 1fr));
+    gap:22px;
+    align-items:stretch;
+}
+
+.apc-analytics-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    min-width:0;
+    overflow:hidden;
+}
+
+.apc-analytics-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:16px;
+}
+
+.apc-analytics-header h4{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+/* Pending Claims by Status donut */
+
+.apc-donut-wrap{
+    position:relative;
+    width:100%;
+    height:150px;
+    margin-bottom:16px;
+}
+
+.apc-donut-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.apc-donut-legend{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+}
+
+.apc-donut-legend li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:13px;
+    color:var(--text-primary);
+}
+
+.apc-donut-legend .lbl{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.apc-donut-legend .swatch{
+    width:9px;
+    height:9px;
+    border-radius:3px;
+}
+
+.apc-donut-legend .count{
+    color:var(--text-light);
+    font-weight:500;
+    margin-right:6px;
+}
+
+.apc-donut-legend strong{
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.apc-donut-legend li.total{
+    padding-top:8px;
+    margin-top:2px;
+    border-top:1px solid var(--border-hairline);
+}
+
+/* Aging of Pending Claims / Amount by Provider lists */
+
+.apc-bar-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+}
+
+.apc-bar-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+
+.apc-bar-label{
+    font-size:12.5px;
+    color:var(--text-primary);
+    font-weight:600;
+    min-width:78px;
+    white-space:nowrap;
+}
+
+.apc-bar-track{
+    flex:1;
+    height:8px;
+    background:var(--border-lighter-alt);
+    border-radius:30px;
+    overflow:hidden;
+    min-width:0;
+}
+
+.apc-bar-fill{
+    display:block;
+    height:100%;
+    background:var(--primary);
+    border-radius:30px;
+}
+
+.apc-bar-fill.danger{ background:var(--danger-red); }
+
+.apc-bar-amount{
+    font-size:12.5px;
+    font-weight:700;
+    color:var(--text-dark);
+    white-space:nowrap;
+    min-width:110px;
+    text-align:right;
+}
+
+.apc-bar-amount .pct{
+    color:var(--text-light);
+    font-weight:500;
+    margin-left:4px;
+}
+
+.apc-bar-footer{
+    display:flex;
+    justify-content:space-between;
+    padding-top:14px;
+    margin-top:4px;
+    border-top:1px solid var(--border-hairline);
+    font-size:13px;
+}
+
+.apc-bar-footer strong{
+    color:var(--text-dark);
+    font-weight:700;
+}
+
+.apc-bar-footer.danger-text strong{
+    color:var(--danger-red);
+}
+
+/* ==========================================
+   RESPONSIVE
+   14-inch laptop range (~1440–1536px viewport) is the
+   primary target — the base rules above already hold up
+   at that width. Breakpoints below only adjust narrower
+   tablets/phones.
+========================================== */
+
+@media (max-width:1600px){
+
+    .apc-kpi-strip{
+        grid-template-columns:repeat(3, 1fr);
+    }
+
+    .apc-main-grid{
+        grid-template-columns:1fr;
+    }
+
+    .apc-details-panel{
+        position:static;
+    }
+}
+
+@media (max-width:1440px){
+
+    .apc-title{ font-size:24px; }
+
+    .apc-filters-grid{
+        grid-template-columns:repeat(3, 1fr);
+    }
+
+    .apc-filters-grid.row-2{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .apc-analytics-row{
+        grid-template-columns:1fr 1fr;
+    }
+}
+
+@media (max-width:1100px){
+
+    .apc-analytics-row{
+        grid-template-columns:1fr 1fr;
+    }
+}
+
+@media (max-width:991px){
+
+    .apc-kpi-strip{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .apc-filters-grid,
+    .apc-filters-grid.row-2{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .apc-analytics-row{
+        grid-template-columns:1fr;
+    }
+
+    .apc-info-grid{
+        grid-template-columns:1fr;
+    }
+}
+
+@media (max-width:576px){
+
+    .apc-kpi-strip{
+        grid-template-columns:1fr;
+    }
+
+    .apc-filters-grid,
+    .apc-filters-grid.row-2{
+        grid-template-columns:1fr;
+    }
+}
+
+/* ======================================================
+   APPROVED CLAIMS — additional components
+   (combo trend chart, donut-with-center-total, mini
+   legend, bottom analytics card headers)
+====================================================== */
+
+.apc-analytics-card h4 .sub{
+    color:var(--text-light);
+    font-weight:500;
+    font-size:12.5px;
+}
+
+.apc-period-select{
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:8px;
+    padding:6px 12px;
+    font-size:12px;
+    font-weight:600;
+    color:var(--text-secondary);
+}
+
+.apc-combo-chart-wrap{
+    position:relative;
+    width:100%;
+    height:170px;
+    margin-bottom:12px;
+}
+
+.apc-combo-chart-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.apc-chart-legend{
+    display:flex;
+    flex-wrap:wrap;
+    gap:16px;
+    font-size:11.5px;
+    color:var(--text-secondary);
+}
+
+.apc-chart-legend .dot{
+    width:8px;
+    height:8px;
+    border-radius:2px;
+    display:inline-block;
+    margin-right:5px;
+}
+
+.apc-donut-center{
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    text-align:center;
+    pointer-events:none;
+}
+
+.apc-donut-center strong{
+    display:block;
+    font-size:18px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.apc-donut-center p{
+    font-size:10px;
+    color:var(--text-light);
+    text-transform:uppercase;
+    letter-spacing:.03em;
+}
+
+.apc-mini-legend{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+}
+
+.apc-mini-legend li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:12px;
+    color:var(--text-primary);
+    gap:6px;
+}
+
+.apc-mini-legend .lbl{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+}
+
+.apc-mini-legend .lbl .dot{
+    width:7px;
+    height:7px;
+    min-width:7px;
+    border-radius:2px;
+}
+
+.apc-mini-legend .amt{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    white-space:nowrap;
+}
+
+.apc-mini-legend .pct{
+    color:var(--text-light);
+    font-weight:500;
+}
+
+.apc-mini-legend strong{
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.apc-total-line{
+    display:flex;
+    justify-content:space-between;
+    padding-top:12px;
+    margin-top:2px;
+    border-top:1px solid var(--border-hairline);
+    font-size:12.5px;
+    color:var(--text-secondary);
+}
+
+.apc-total-line strong{
+    color:var(--text-dark);
+    font-weight:700;
+}

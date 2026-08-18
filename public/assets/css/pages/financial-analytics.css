@@ -1,0 +1,1767 @@
+/* ======================================================
+   INSURANCE CLAIMS — PENDING CLAIMS
+   (self-contained page stylesheet — same structural
+   pattern as payments.css / discharge-clearance.css:
+   every component used on this page is namespaced with a
+   "fa-" prefix and fully defined here, using the shared
+   design tokens from assets/css/variables.css)
+====================================================== */
+
+.page-content *{
+    box-sizing:border-box;
+}
+
+.page-content p,
+.page-content ul,
+.page-content li{
+    margin:0;
+    padding:0;
+}
+
+/* ---- Page header ---- */
+
+.fa-header-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    flex-wrap:wrap;
+    gap:16px;
+    margin-bottom:6px;
+}
+
+.fa-title-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+.fa-title{
+    font-size:28px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.fa-action-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    background:var(--warning-bg-soft);
+    color:var(--warning-dark);
+    font-size:12px;
+    font-weight:600;
+    padding:5px 12px;
+    border-radius:30px;
+}
+
+.fa-subtitle{
+    color:var(--text-secondary);
+    font-size:14px;
+    margin-bottom:24px;
+}
+
+.fa-header-actions{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+/* ---- Buttons ---- */
+
+.btn-fa-primary{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.2s;
+}
+
+.btn-fa-primary:hover{
+    background:var(--primary-hover);
+}
+
+.btn-fa-outline{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    background:var(--white);
+    color:var(--text-primary);
+    border:1px solid var(--border-card);
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.2s;
+}
+
+.btn-fa-outline:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.btn-fa-outline.full-width{
+    width:100%;
+}
+
+.btn-fa-icon{
+    border:none;
+    background:transparent;
+    color:var(--text-light);
+    width:26px;
+    height:26px;
+}
+
+.btn-fa-icon:hover{
+    color:var(--text-primary);
+}
+
+/* ---- KPI strip ---- */
+
+.fa-kpi-strip{
+    display:grid;
+    grid-template-columns:repeat(6, minmax(0, 1fr));
+    gap:18px;
+    margin-bottom:22px;
+}
+
+.fa-kpi-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:18px;
+    min-width:0;
+    overflow:hidden;
+    transition:.25s;
+}
+
+.fa-kpi-card:hover{
+    transform:translateY(-3px);
+    box-shadow:var(--shadow-lg);
+}
+
+.fa-kpi-icon{
+    width:34px;
+    height:34px;
+    border-radius:9px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:14px;
+    margin-bottom:10px;
+}
+
+.fa-kpi-icon.purple{ background:var(--purple-bg); color:var(--purple); }
+.fa-kpi-icon.blue{ background:var(--info-bg-alt); color:var(--info); }
+.fa-kpi-icon.orange{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.fa-kpi-icon.violet{ background:var(--purple-bg-alt); color:var(--purple-alt); }
+.fa-kpi-icon.pink{ background:var(--pink-bg); color:var(--pink); }
+.fa-kpi-icon.teal{ background:var(--teal-bg); color:var(--teal); }
+.fa-kpi-icon.green{ background:var(--success-bg); color:var(--primary); }
+
+.fa-kpi-label{
+    font-size:13px;
+    color:var(--text-secondary);
+    margin-bottom:6px;
+}
+
+.fa-kpi-value{
+    font-size:22px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin-bottom:8px;
+    white-space:nowrap;
+}
+
+.fa-kpi-trend{
+    font-size:12px;
+    font-weight:600;
+    display:flex;
+    align-items:center;
+    gap:4px;
+}
+
+.fa-kpi-trend.up{ color:var(--primary); }
+.fa-kpi-trend.down{ color:var(--primary); }
+.fa-kpi-trend.orange{ color:var(--warning-dark); }
+.fa-kpi-trend.danger{ color:var(--danger-red); }
+
+.fa-kpi-trend span{
+    color:var(--text-light);
+    font-weight:500;
+}
+
+.fa-kpi-spark{
+    position:relative;
+    width:100%;
+    height:32px;
+    margin-top:10px;
+}
+
+.fa-kpi-spark canvas{
+    position:absolute;
+    top:0; left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+/* ---- Filters card ---- */
+
+.fa-filters{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+    margin-bottom:22px;
+}
+
+.fa-filters-grid{
+    display:grid;
+    grid-template-columns:repeat(5, minmax(0, 1fr));
+    gap:16px;
+    margin-bottom:16px;
+}
+
+.fa-filters-grid.row-2{
+    grid-template-columns:1fr 1fr 1fr 1fr auto;
+    align-items:end;
+}
+
+.fa-field label{
+    display:block;
+    font-size:12px;
+    color:var(--text-muted);
+    font-weight:600;
+    margin-bottom:8px;
+}
+
+.fa-input,
+.fa-select{
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    font-size:14px;
+    color:var(--text-primary);
+}
+
+.fa-input-icon{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--bg-soft);
+    border:1px solid var(--border-input);
+    border-radius:10px;
+    padding:11px 14px;
+}
+
+.fa-input-icon i{
+    color:var(--text-light);
+}
+
+.fa-input-icon input{
+    border:none;
+    background:none;
+    width:100%;
+    font-size:14px;
+    color:var(--text-primary);
+}
+
+.fa-input-icon input:focus{
+    outline:none;
+}
+
+.fa-date-btn{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    color:var(--text-secondary);
+    font-size:13px;
+}
+
+.fa-date-btn i{
+    color:var(--text-light);
+}
+
+.fa-amount-range{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.fa-amount-range input{
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 12px;
+    font-size:13px;
+    color:var(--text-dark);
+    min-width:0;
+}
+
+.fa-amount-range span{
+    color:var(--text-light);
+}
+
+.fa-filters-actions{
+    display:flex;
+    gap:10px;
+}
+
+.btn-fa-search{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:10px;
+    padding:11px 20px;
+    font-weight:600;
+    font-size:13.5px;
+    white-space:nowrap;
+}
+
+/* ---- Layout: table + details panel ---- */
+
+.fa-main-grid{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 360px;
+    gap:22px;
+    align-items:start;
+    margin-bottom:22px;
+}
+
+/* ---- Pending Claims table card ---- */
+
+.fa-table-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    min-width:0;
+}
+
+.fa-table-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.fa-table-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.fa-table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+.fa-table thead th{
+    text-align:left;
+    color:var(--text-light);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    font-weight:600;
+    padding:0 10px 12px 10px;
+    border-bottom:1px solid var(--border-lighter);
+    white-space:nowrap;
+}
+
+.fa-table tbody td{
+    padding:13px 10px;
+    font-size:13.5px;
+    color:var(--text-primary);
+    border-bottom:1px solid var(--border-subtle);
+    vertical-align:middle;
+    white-space:nowrap;
+}
+
+.fa-table tbody tr{
+    cursor:pointer;
+    transition:.15s;
+}
+
+.fa-table tbody tr:hover{
+    background:var(--bg-soft);
+}
+
+.fa-table tbody tr.selected{
+    background:var(--success-bg-tint);
+}
+
+.fa-table tbody tr:last-child td{
+    border-bottom:none;
+}
+
+.fa-claim-link{
+    color:var(--primary);
+    font-weight:600;
+    text-decoration:none;
+}
+
+.fa-claim-link:hover{
+    text-decoration:underline;
+}
+
+.fa-status-pill{
+    display:inline-block;
+    padding:5px 13px;
+    border-radius:30px;
+    font-size:12px;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.fa-status-pill.awaiting{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.fa-status-pill.review{ background:var(--info-bg-alt); color:var(--info); }
+.fa-status-pill.authorization{ background:var(--purple-bg); color:var(--purple); }
+.fa-status-pill.verification{ background:var(--teal-bg); color:var(--teal); }
+.fa-status-pill.ready{ background:var(--success-bg); color:var(--primary); }
+
+.fa-days-pending{
+    font-weight:600;
+    color:var(--text-dark);
+}
+
+.fa-days-pending.high{ color:var(--danger-red); }
+.fa-days-pending.mid{ color:var(--warning-dark); }
+
+.fa-row-actions{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.fa-row-actions button{
+    border:none;
+    background:transparent;
+    color:var(--text-light);
+    width:26px;
+    height:26px;
+    border-radius:6px;
+    transition:.15s;
+}
+
+.fa-row-actions button:hover{
+    background:var(--border-subtle);
+    color:var(--text-primary);
+}
+
+.fa-row-actions button.ready{
+    background:var(--success-bg);
+    color:var(--primary);
+}
+
+/* ---- Pagination ---- */
+
+.fa-table-footer{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:12px;
+    margin-top:16px;
+    padding-top:16px;
+    border-top:1px solid var(--border-hairline);
+}
+
+.fa-table-footer .showing{
+    font-size:13px;
+    color:var(--text-secondary);
+}
+
+.fa-pagination{
+    display:flex;
+    align-items:center;
+    gap:6px;
+}
+
+.fa-pagination button{
+    min-width:32px;
+    height:32px;
+    border-radius:8px;
+    border:1px solid var(--border-input);
+    background:var(--white);
+    color:var(--text-secondary);
+    font-size:13px;
+    font-weight:600;
+}
+
+.fa-pagination button.active{
+    background:var(--primary);
+    border-color:var(--primary);
+    color:var(--white);
+}
+
+.fa-pagination button:hover:not(.active){
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.fa-pagination .ellipsis{
+    color:var(--text-light);
+    padding:0 4px;
+}
+
+/* ---- Claim Details side panel ---- */
+
+.fa-details-panel{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    position:sticky;
+    top:20px;
+    min-width:0;
+}
+
+.fa-details-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.fa-details-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.fa-details-header-actions{
+    display:flex;
+    gap:6px;
+}
+
+.fa-detail-section{
+    margin-bottom:18px;
+    padding-bottom:18px;
+    border-bottom:1px solid var(--border-subtle);
+}
+
+.fa-detail-section:last-of-type{
+    border-bottom:none;
+    margin-bottom:0;
+    padding-bottom:0;
+}
+
+.fa-detail-section h6{
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    color:var(--text-light);
+    font-weight:700;
+    margin-bottom:12px;
+}
+
+.fa-claim-title-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:2px;
+}
+
+.fa-claim-no{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.fa-info-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:14px;
+}
+
+.fa-info-item{
+    display:flex;
+    align-items:flex-start;
+    gap:8px;
+}
+
+.fa-info-item i{
+    color:var(--text-light);
+    font-size:12px;
+    margin-top:3px;
+}
+
+.fa-info-item p{
+    font-size:11px;
+    color:var(--text-light);
+    margin-bottom:2px;
+}
+
+.fa-info-item strong{
+    font-size:13px;
+    color:var(--text-dark);
+    font-weight:600;
+    line-height:1.35;
+    display:block;
+}
+
+/* ---- Claim Progress stepper ---- */
+
+.fa-progress-stepper{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    position:relative;
+    padding:0 4px;
+}
+
+.fa-progress-stepper::before{
+    content:"";
+    position:absolute;
+    top:14px;
+    left:24px;
+    right:24px;
+    height:2px;
+    background:var(--border-lighter);
+    z-index:0;
+}
+
+.fa-step{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:8px;
+    position:relative;
+    z-index:1;
+    flex:1;
+    text-align:center;
+}
+
+.fa-step-dot{
+    width:28px;
+    height:28px;
+    border-radius:50%;
+    background:var(--white);
+    border:2px solid var(--border-lighter);
+    color:var(--text-light);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:12px;
+}
+
+.fa-step.done .fa-step-dot{
+    background:var(--primary);
+    border-color:var(--primary);
+    color:var(--white);
+}
+
+.fa-step.current .fa-step-dot{
+    background:var(--white);
+    border-color:var(--warning-dark);
+    color:var(--warning-dark);
+    box-shadow:0 0 0 4px var(--warning-bg-soft);
+}
+
+.fa-step-label{
+    font-size:11.5px;
+    font-weight:600;
+    color:var(--text-dark);
+}
+
+.fa-step.current .fa-step-label{
+    color:var(--warning-dark);
+}
+
+.fa-step-date{
+    font-size:10px;
+    color:var(--text-light);
+}
+
+/* ---- Missing / Required Documents list ---- */
+
+.fa-doc-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:11px;
+}
+
+.fa-doc-list li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:13px;
+    color:var(--text-primary);
+    gap:8px;
+}
+
+.fa-doc-tag{
+    font-size:11px;
+    font-weight:600;
+    padding:4px 11px;
+    border-radius:30px;
+    white-space:nowrap;
+}
+
+.fa-doc-tag.missing{ background:var(--danger-bg); color:var(--danger-red); }
+.fa-doc-tag.submitted{ background:var(--success-bg); color:var(--primary); }
+
+.fa-view-requirements{
+    display:block;
+    text-align:right;
+    margin-top:14px;
+    color:var(--primary);
+    font-weight:600;
+    font-size:12.5px;
+    text-decoration:none;
+}
+
+.fa-view-requirements:hover{
+    text-decoration:underline;
+}
+
+/* ---- Next Action callout ---- */
+
+.fa-next-action-box{
+    background:var(--warning-bg-alt);
+    border:1px solid var(--warning-bg-soft);
+    border-radius:10px;
+    padding:12px 14px;
+    font-size:12.5px;
+    color:var(--text-muted);
+    line-height:1.6;
+    margin-bottom:14px;
+}
+
+.btn-fa-upload{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    background:var(--warning-dark);
+    color:var(--white);
+    border:none;
+    border-radius:10px;
+    padding:13px;
+    font-weight:600;
+    font-size:14px;
+    margin-bottom:10px;
+}
+
+.btn-fa-upload:hover{
+    opacity:.92;
+}
+
+/* ---- Bottom analytics row ---- */
+
+.fa-analytics-row{
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    gap:22px;
+    align-items:stretch;
+}
+
+.fa-analytics-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    min-width:0;
+    overflow:hidden;
+}
+
+.fa-analytics-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:16px;
+}
+
+.fa-analytics-header h4{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+/* Pending Claims by Status donut */
+
+.fa-donut-wrap{
+    position:relative;
+    width:100%;
+    height:150px;
+    margin-bottom:16px;
+}
+
+.fa-donut-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.fa-donut-legend{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+}
+
+.fa-donut-legend li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:13px;
+    color:var(--text-primary);
+}
+
+.fa-donut-legend .lbl{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.fa-donut-legend .swatch{
+    width:9px;
+    height:9px;
+    border-radius:3px;
+}
+
+.fa-donut-legend .count{
+    color:var(--text-light);
+    font-weight:500;
+    margin-right:6px;
+}
+
+.fa-donut-legend strong{
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.fa-donut-legend li.total{
+    padding-top:8px;
+    margin-top:2px;
+    border-top:1px solid var(--border-hairline);
+}
+
+/* Aging of Pending Claims / Amount by Provider lists */
+
+.fa-bar-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+}
+
+.fa-bar-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+
+.fa-bar-label{
+    font-size:12.5px;
+    color:var(--text-primary);
+    font-weight:600;
+    min-width:78px;
+    white-space:nowrap;
+}
+
+.fa-bar-track{
+    flex:1;
+    height:8px;
+    background:var(--border-lighter-alt);
+    border-radius:30px;
+    overflow:hidden;
+    min-width:0;
+}
+
+.fa-bar-fill{
+    display:block;
+    height:100%;
+    background:var(--primary);
+    border-radius:30px;
+}
+
+.fa-bar-fill.danger{ background:var(--danger-red); }
+
+.fa-bar-amount{
+    font-size:12.5px;
+    font-weight:700;
+    color:var(--text-dark);
+    white-space:nowrap;
+    min-width:110px;
+    text-align:right;
+}
+
+.fa-bar-amount .pct{
+    color:var(--text-light);
+    font-weight:500;
+    margin-left:4px;
+}
+
+.fa-bar-footer{
+    display:flex;
+    justify-content:space-between;
+    padding-top:14px;
+    margin-top:4px;
+    border-top:1px solid var(--border-hairline);
+    font-size:13px;
+}
+
+.fa-bar-footer strong{
+    color:var(--text-dark);
+    font-weight:700;
+}
+
+.fa-bar-footer.danger-text strong{
+    color:var(--danger-red);
+}
+
+/* ==========================================
+   RESPONSIVE
+   14-inch laptop range (~1440–1536px viewport) is the
+   primary target — the base rules above already hold up
+   at that width. Breakpoints below only adjust narrower
+   tablets/phones.
+========================================== */
+
+@media (max-width:1600px){
+
+    .fa-kpi-strip{
+        grid-template-columns:repeat(3, 1fr);
+    }
+
+    .fa-main-grid{
+        grid-template-columns:1fr;
+    }
+
+    .fa-details-panel{
+        position:static;
+    }
+}
+
+@media (max-width:1440px){
+
+    .fa-title{ font-size:24px; }
+
+    .fa-filters-grid{
+        grid-template-columns:repeat(3, 1fr);
+    }
+
+    .fa-filters-grid.row-2{
+        grid-template-columns:repeat(2, 1fr);
+    }
+}
+
+@media (max-width:1100px){
+
+    .fa-analytics-row{
+        grid-template-columns:1fr 1fr;
+    }
+}
+
+@media (max-width:991px){
+
+    .fa-kpi-strip{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .fa-filters-grid,
+    .fa-filters-grid.row-2{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .fa-analytics-row{
+        grid-template-columns:1fr;
+    }
+
+    .fa-info-grid{
+        grid-template-columns:1fr;
+    }
+}
+
+@media (max-width:576px){
+
+    .fa-kpi-strip{
+        grid-template-columns:1fr;
+    }
+
+    .fa-filters-grid,
+    .fa-filters-grid.row-2{
+        grid-template-columns:1fr;
+    }
+}
+
+/* ======================================================
+   CLAIMS DASHBOARD — additional components
+   (main grid, chart cards, gauge, pipeline, activities,
+   quick actions, AI insights)
+====================================================== */
+
+.fa-date-range{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:13px;
+    color:var(--text-secondary);
+    background:var(--bg-soft);
+    border:1px solid var(--border-input);
+    border-radius:10px;
+    padding:11px 16px;
+    white-space:nowrap;
+}
+
+.fa-link-more{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    color:var(--primary);
+    font-weight:600;
+    font-size:13px;
+    text-decoration:none;
+}
+
+.fa-link-more:hover{
+    text-decoration:underline;
+}
+
+.fa-link-more.small{
+    font-size:12.5px;
+}
+
+/* ---- Main grid: dashboard (left) + sidebar (right) ---- */
+
+.fa-main-grid{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 320px;
+    gap:22px;
+    align-items:start;
+}
+
+.fa-main-col{
+    display:flex;
+    flex-direction:column;
+    gap:22px;
+    min-width:0;
+}
+
+/* ---- Charts row ---- */
+
+.fa-charts-row{
+    display:grid;
+    grid-template-columns:1.6fr 1fr 1fr;
+    gap:18px;
+    align-items:stretch;
+}
+
+.fa-chart-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+    min-width:0;
+    overflow:hidden;
+}
+
+.fa-chart-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:14px;
+    flex-wrap:wrap;
+    gap:8px;
+}
+
+.fa-chart-header h4{
+    font-size:14.5px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.fa-period-select{
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:8px;
+    padding:6px 12px;
+    font-size:12px;
+    font-weight:600;
+    color:var(--text-secondary);
+}
+
+.fa-trend-chart-wrap{
+    position:relative;
+    width:100%;
+    height:190px;
+    margin-bottom:12px;
+}
+
+.fa-trend-chart-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.fa-chart-legend{
+    display:flex;
+    flex-wrap:wrap;
+    gap:16px;
+    font-size:11.5px;
+    color:var(--text-secondary);
+}
+
+.fa-chart-legend .dot{
+    width:8px;
+    height:8px;
+    border-radius:2px;
+    display:inline-block;
+    margin-right:5px;
+}
+
+/* ---- Donut with center label (HMO Provider Distribution) ---- */
+
+.fa-donut-center{
+    text-align:center;
+}
+
+.fa-donut-center strong{
+    display:block;
+    font-size:20px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.fa-donut-center p{
+    font-size:10px;
+    color:var(--text-light);
+    text-transform:uppercase;
+    letter-spacing:.03em;
+}
+
+.fa-mini-legend{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:7px;
+}
+
+.fa-mini-legend li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:11.5px;
+    color:var(--text-primary);
+    gap:6px;
+}
+
+.fa-mini-legend .lbl{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+}
+
+.fa-mini-legend .lbl .dot{
+    width:7px;
+    height:7px;
+    min-width:7px;
+    border-radius:2px;
+}
+
+.fa-mini-legend .amt{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    white-space:nowrap;
+}
+
+.fa-mini-legend .pct{
+    color:var(--text-light);
+    font-weight:500;
+}
+
+.fa-mini-legend strong{
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+/* ---- Approval Rate gauge ---- */
+
+.fa-gauge-wrap{
+    position:relative;
+    width:100%;
+    height:130px;
+    margin-bottom:10px;
+}
+
+.fa-gauge-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.fa-gauge-center{
+    position:absolute;
+    bottom:6px;
+    left:50%;
+    transform:translateX(-50%);
+    text-align:center;
+    pointer-events:none;
+    width:100%;
+}
+
+.fa-gauge-center strong{
+    display:block;
+    font-size:22px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.fa-gauge-center p{
+    font-size:11px;
+    color:var(--text-light);
+    margin-bottom:4px;
+}
+
+.fa-gauge-trend{
+    font-size:10.5px;
+    font-weight:600;
+    color:var(--primary);
+}
+
+.fa-gauge-stats{
+    display:flex;
+    justify-content:space-between;
+    gap:10px;
+    padding-top:12px;
+    border-top:1px solid var(--border-hairline);
+}
+
+.fa-gauge-stats p{
+    font-size:10.5px;
+    color:var(--text-light);
+    margin-bottom:3px;
+}
+
+.fa-gauge-stats strong{
+    font-size:13px;
+    font-weight:700;
+}
+
+.fa-gauge-stats strong.green{ color:var(--primary); }
+.fa-gauge-stats strong.red{ color:var(--danger-red); }
+
+/* ---- Bottom row (department / rejection reasons / aging) ---- */
+
+.fa-bottom-row{
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0,1fr));
+    gap:18px;
+    align-items:stretch;
+}
+
+.fa-bottom-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+    min-width:0;
+    overflow:hidden;
+}
+
+.fa-bottom-card-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:16px;
+    flex-wrap:wrap;
+    gap:8px;
+}
+
+.fa-bottom-card-header h4{
+    font-size:14.5px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.fa-view-report-link{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    margin-top:14px;
+    color:var(--primary);
+    font-weight:600;
+    font-size:12.5px;
+    text-decoration:none;
+}
+
+.fa-view-report-link:hover{
+    text-decoration:underline;
+}
+
+.fa-avg-days{
+    margin-top:14px;
+    font-size:12.5px;
+    color:var(--text-secondary);
+}
+
+.fa-avg-days strong{
+    color:var(--text-dark);
+    font-weight:700;
+}
+
+/* ---- Right sidebar cards ---- */
+
+.fa-sidebar{
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+    min-width:0;
+}
+
+.fa-side-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+}
+
+.fa-side-card h4{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0 0 16px 0;
+}
+
+.fa-side-card-header-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:16px;
+}
+
+/* Quick Actions */
+
+.fa-quick-actions-list{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+}
+
+.fa-quick-action-btn{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    border:none;
+    border-radius:10px;
+    padding:13px 14px;
+    font-weight:600;
+    font-size:13.5px;
+    text-align:left;
+}
+
+.fa-quick-action-btn.primary{ background:var(--primary); color:var(--white); }
+.fa-quick-action-btn.primary:hover{ background:var(--primary-hover); }
+
+.fa-quick-action-btn.purple{ background:var(--purple-bg); color:var(--purple); }
+.fa-quick-action-btn.blue{ background:var(--info-bg-alt); color:var(--info); }
+.fa-quick-action-btn.teal{ background:var(--teal-bg); color:var(--teal); }
+
+/* Claims Processing Pipeline */
+
+.fa-pipeline-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+}
+
+.fa-pipeline-item{
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+
+.fa-pipeline-icon{
+    width:36px;
+    height:36px;
+    min-width:36px;
+    border-radius:10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:14px;
+}
+
+.fa-pipeline-icon.blue{ background:var(--info-bg-alt); color:var(--info); }
+.fa-pipeline-icon.orange{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.fa-pipeline-icon.purple{ background:var(--purple-bg); color:var(--purple); }
+.fa-pipeline-icon.green{ background:var(--success-bg); color:var(--primary); }
+.fa-pipeline-icon.red{ background:var(--danger-bg); color:var(--danger-red); }
+
+.fa-pipeline-text h6{
+    font-size:13.5px;
+    font-weight:600;
+    color:var(--text-dark);
+    margin-bottom:2px;
+}
+
+.fa-pipeline-text p{
+    font-size:12px;
+    color:var(--text-light);
+}
+
+/* Recent Activities */
+
+.fa-activity-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+}
+
+.fa-activity-item{
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+}
+
+.fa-activity-dot{
+    width:9px;
+    height:9px;
+    min-width:9px;
+    border-radius:50%;
+    margin-top:5px;
+}
+
+.fa-activity-dot.blue{ background:var(--info); }
+.fa-activity-dot.purple{ background:var(--purple); }
+.fa-activity-dot.green{ background:var(--primary); }
+.fa-activity-dot.orange{ background:var(--warning-dark); }
+.fa-activity-dot.red{ background:var(--danger-red); }
+
+.fa-activity-item p{
+    font-size:12.5px;
+    color:var(--text-primary);
+    line-height:1.5;
+}
+
+.fa-activity-item span{
+    font-size:11px;
+    color:var(--text-light);
+}
+
+/* AI-Powered Claims Insights */
+
+.fa-insights-card{
+    background:var(--success-bg-tint);
+    border:1px solid var(--success-bg);
+    border-radius:16px;
+    padding:20px;
+}
+
+.fa-insights-header{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:14px;
+}
+
+.fa-insights-icon{
+    width:32px;
+    height:32px;
+    min-width:32px;
+    border-radius:9px;
+    background:var(--primary);
+    color:var(--white);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:13px;
+}
+
+.fa-insights-header h4{
+    font-size:14.5px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.fa-insights-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    margin-bottom:14px;
+}
+
+.fa-insights-list li{
+    display:flex;
+    align-items:flex-start;
+    gap:8px;
+    font-size:12.5px;
+    color:var(--text-muted);
+    line-height:1.55;
+}
+
+.fa-insights-list .dot{
+    width:8px;
+    height:8px;
+    min-width:8px;
+    border-radius:50%;
+    margin-top:5px;
+}
+
+.fa-insights-list .dot.green{ background:var(--primary); }
+.fa-insights-list .dot.orange{ background:var(--warning-dark); }
+.fa-insights-list .dot.blue{ background:var(--info); }
+.fa-insights-list .dot.purple{ background:var(--purple); }
+
+.fa-view-insights-link{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    color:var(--primary);
+    font-weight:600;
+    font-size:12.5px;
+    text-decoration:none;
+}
+
+.fa-view-insights-link:hover{
+    text-decoration:underline;
+}
+
+/* status pills reused for Recent Claims table */
+
+.fa-status-pill{
+    display:inline-block;
+    padding:5px 13px;
+    border-radius:30px;
+    font-size:12px;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.fa-status-pill.pending{ background:var(--info-bg-alt); color:var(--info); }
+.fa-status-pill.review{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.fa-status-pill.approved{ background:var(--success-bg); color:var(--primary); }
+.fa-status-pill.rejected{ background:var(--danger-bg); color:var(--danger-red); }
+
+/* ==========================================
+   RESPONSIVE (Claims Dashboard specific)
+========================================== */
+
+@media (max-width:1600px){
+
+    .fa-main-grid{
+        grid-template-columns:1fr;
+    }
+
+    .fa-charts-row{
+        grid-template-columns:1fr 1fr;
+    }
+
+    .fa-bottom-row{
+        grid-template-columns:1fr 1fr;
+    }
+}
+
+@media (max-width:1100px){
+
+    .fa-charts-row{
+        grid-template-columns:1fr;
+    }
+}
+
+@media (max-width:991px){
+
+    .fa-bottom-row{
+        grid-template-columns:1fr;
+    }
+}
+
+/* ======================================================
+   FINANCIAL ANALYTICS — additional components
+====================================================== */
+
+.fa-date-range,
+.fa-compare-range{
+    display:flex; align-items:center; gap:8px;
+    font-size:13px; color:var(--text-secondary);
+    background:var(--bg-soft); border:1px solid var(--border-input);
+    border-radius:10px; padding:11px 16px; white-space:nowrap;
+}
+
+.btn-fa-outline{
+    display:flex; align-items:center; gap:8px;
+    background:var(--white); color:var(--text-primary);
+    border:1px solid var(--border-card); border-radius:10px;
+    padding:11px 16px; font-weight:600; font-size:13px; white-space:nowrap;
+}
+.btn-fa-outline:hover{ border-color:var(--primary); color:var(--primary); }
+
+.btn-fa-primary{
+    display:flex; align-items:center; gap:8px;
+    background:var(--primary); color:var(--white); border:none;
+    border-radius:10px; padding:11px 18px; font-weight:600; font-size:13px; white-space:nowrap;
+}
+.btn-fa-primary:hover{ background:var(--primary-hover); }
+
+/* charts row: overview wide + category donut + trend */
+
+.fa-chart-card{
+    background:var(--bg-card); border:1px solid var(--border-card);
+    border-radius:16px; padding:20px; min-width:0; overflow:hidden;
+}
+
+.fa-chart-header{
+    display:flex; justify-content:space-between; align-items:center;
+    margin-bottom:14px; flex-wrap:wrap; gap:8px;
+}
+.fa-chart-header h4{ font-size:14.5px; font-weight:700; color:var(--text-dark); margin:0; }
+.fa-chart-header h4 .sub{ color:var(--text-light); font-weight:500; font-size:12px; }
+
+.fa-period-select{
+    border:1px solid var(--border-input); background:var(--bg-soft);
+    border-radius:8px; padding:6px 12px; font-size:12px; font-weight:600; color:var(--text-secondary);
+}
+
+.fa-trend-chart-wrap{ position:relative; width:100%; height:220px; margin-bottom:12px; }
+.fa-trend-chart-wrap.short{ height:170px; }
+.fa-trend-chart-wrap canvas{ position:absolute; top:0; left:0; width:100% !important; height:100% !important; }
+
+.fa-chart-legend{ display:flex; flex-wrap:wrap; gap:16px; font-size:11.5px; color:var(--text-secondary); }
+.fa-chart-legend .dot{ width:8px; height:8px; border-radius:2px; display:inline-block; margin-right:5px; }
+
+.fa-donut-wrap{ position:relative; width:100%; height:150px; margin-bottom:14px; }
+.fa-donut-wrap canvas{ position:absolute; top:0; left:0; width:100% !important; height:100% !important; }
+.fa-donut-center{ position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; pointer-events:none; }
+.fa-donut-center strong{ display:block; font-size:16px; font-weight:700; color:var(--text-dark); }
+.fa-donut-center p{ font-size:9.5px; color:var(--text-light); text-transform:uppercase; letter-spacing:.03em; }
+
+.fa-mini-legend{ list-style:none; display:flex; flex-direction:column; gap:8px; }
+.fa-mini-legend li{ display:flex; justify-content:space-between; align-items:center; font-size:11.5px; color:var(--text-primary); gap:6px; }
+.fa-mini-legend .lbl{ display:flex; align-items:center; gap:6px; min-width:0; }
+.fa-mini-legend .lbl .dot{ width:7px; height:7px; min-width:7px; border-radius:2px; }
+.fa-mini-legend strong{ font-weight:700; color:var(--text-dark); white-space:nowrap; }
+
+/* bottom rows: 4 columns */
+
+.fa-bottom-row{
+    grid-template-columns:repeat(4, minmax(0,1fr)) !important;
+}
+
+.fa-bottom-card-header{
+    display:flex; justify-content:space-between; align-items:center;
+    margin-bottom:14px; flex-wrap:wrap; gap:8px;
+}
+.fa-bottom-card-header h4{ font-size:13.5px; font-weight:700; color:var(--text-dark); margin:0; }
+.fa-bottom-card-header h4 .sub{ color:var(--text-light); font-weight:500; font-size:11.5px; }
+
+.fa-mini-table{ width:100%; border-collapse:collapse; }
+.fa-mini-table thead th{
+    text-align:left; color:var(--text-light); font-size:10px; text-transform:uppercase;
+    letter-spacing:.03em; font-weight:600; padding:0 6px 8px 6px; border-bottom:1px solid var(--border-lighter); white-space:nowrap;
+}
+.fa-mini-table tbody td{
+    padding:8px 6px; font-size:11.5px; color:var(--text-primary);
+    border-bottom:1px solid var(--border-subtle); white-space:nowrap;
+}
+.fa-mini-table tbody tr:last-child td{ border-bottom:none; }
+.fa-mini-table td.green{ color:var(--primary); font-weight:700; }
+.fa-mini-table td.red{ color:var(--danger-red); font-weight:700; }
+
+.fa-ar-total{
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:12px; color:var(--text-secondary); margin-bottom:14px;
+}
+.fa-ar-total strong{ font-size:16px; font-weight:700; color:var(--text-dark); }
+
+.fa-bar-list{ list-style:none; display:flex; flex-direction:column; gap:12px; }
+.fa-bar-row{ display:flex; align-items:center; gap:10px; }
+.fa-bar-label{ font-size:11.5px; color:var(--text-primary); font-weight:600; min-width:90px; white-space:nowrap; }
+.fa-bar-track{ flex:1; height:7px; background:var(--border-lighter-alt); border-radius:30px; overflow:hidden; min-width:0; }
+.fa-bar-fill{ display:block; height:100%; background:var(--primary); border-radius:30px; }
+.fa-bar-fill.orange{ background:var(--warning-dark); }
+.fa-bar-fill.danger{ background:var(--danger-red); }
+.fa-bar-amount{ font-size:11px; font-weight:700; color:var(--text-dark); white-space:nowrap; }
+.fa-bar-amount .pct{ color:var(--text-light); font-weight:500; }
+
+.fa-ar-flag{
+    margin-top:12px; padding-top:12px; border-top:1px solid var(--border-hairline);
+    font-size:11.5px; color:var(--danger-red); font-weight:600;
+}
+
+.fa-cashflow-list{ list-style:none; display:flex; flex-direction:column; gap:10px; margin-top:4px; }
+.fa-cashflow-list li{ display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--text-secondary); }
+.fa-cashflow-list strong{ font-size:14px; font-weight:700; }
+.fa-cashflow-list strong.green{ color:var(--primary); }
+.fa-cashflow-list strong.red{ color:var(--danger-red); }
+
+.fa-ratio-list{ list-style:none; display:flex; flex-direction:column; gap:14px; }
+.fa-ratio-list li{ display:flex; align-items:center; gap:10px; font-size:12px; }
+.fa-ratio-list i{ color:var(--text-light); width:16px; text-align:center; }
+.fa-ratio-list span{ flex:1; color:var(--text-secondary); }
+.fa-ratio-list strong{ color:var(--text-dark); font-weight:700; white-space:nowrap; margin-right:8px; }
+.fa-ratio-list .delta{ font-size:10.5px; font-weight:600; color:var(--primary); white-space:nowrap; }
+
+.fa-alert-list{ list-style:none; display:flex; flex-direction:column; gap:12px; }
+.fa-alert-item{ display:flex; align-items:flex-start; gap:10px; font-size:12px; }
+.fa-alert-item i{ margin-top:2px; }
+.fa-alert-item.success i{ color:var(--primary); }
+.fa-alert-item.warning i{ color:var(--warning-dark); }
+.fa-alert-item.danger i{ color:var(--danger-red); }
+.fa-alert-item p{ flex:1; color:var(--text-primary); font-weight:600; }
+.fa-alert-item small{ color:var(--text-light); font-size:10.5px; white-space:nowrap; }
+
+.fa-footer-bar{
+    display:flex; align-items:center; gap:24px; flex-wrap:wrap;
+    background:var(--bg-card); border:1px solid var(--border-card);
+    border-radius:12px; padding:12px 20px; font-size:12px; color:var(--text-light); margin-top:22px;
+}
+.fa-footer-bar .right{ margin-left:auto; }
+.fa-live-dot{ display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--primary); margin-right:6px; }
+
+/* ==========================================
+   RESPONSIVE (Financial Analytics specific)
+========================================== */
+
+@media (max-width:1600px){
+    .fa-charts-row{ grid-template-columns:1fr 1fr; }
+    .fa-bottom-row{ grid-template-columns:1fr 1fr !important; }
+}
+
+@media (max-width:768px){
+    .fa-charts-row{ grid-template-columns:1fr; }
+    .fa-bottom-row{ grid-template-columns:1fr !important; }
+    .fa-footer-bar{ flex-direction:column; align-items:flex-start; gap:6px; }
+    .fa-footer-bar .right{ margin-left:0; }
+}

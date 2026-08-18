@@ -1,0 +1,1442 @@
+/* ======================================================
+   INSURANCE CLAIMS — PENDING CLAIMS
+   (self-contained page stylesheet — same structural
+   pattern as payments.css / discharge-clearance.css:
+   every component used on this page is namespaced with a
+   "cdoc-" prefix and fully defined here, using the shared
+   design tokens from assets/css/variables.css)
+====================================================== */
+
+.page-content *{
+    box-sizing:border-box;
+}
+
+.page-content p,
+.page-content ul,
+.page-content li{
+    margin:0;
+    padding:0;
+}
+
+/* ---- Page header ---- */
+
+.cdoc-header-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    flex-wrap:wrap;
+    gap:16px;
+    margin-bottom:6px;
+}
+
+.cdoc-title-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+.cdoc-title{
+    font-size:28px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.cdoc-action-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    background:var(--warning-bg-soft);
+    color:var(--warning-dark);
+    font-size:12px;
+    font-weight:600;
+    padding:5px 12px;
+    border-radius:30px;
+}
+
+.cdoc-subtitle{
+    color:var(--text-secondary);
+    font-size:14px;
+    margin-bottom:24px;
+}
+
+.cdoc-header-actions{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+/* ---- Buttons ---- */
+
+.btn-cdoc-primary{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.2s;
+}
+
+.btn-cdoc-primary:hover{
+    background:var(--primary-hover);
+}
+
+.btn-cdoc-outline{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    background:var(--white);
+    color:var(--text-primary);
+    border:1px solid var(--border-card);
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.2s;
+}
+
+.btn-cdoc-outline:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.btn-cdoc-outline.full-width{
+    width:100%;
+}
+
+.btn-cdoc-icon{
+    border:none;
+    background:transparent;
+    color:var(--text-light);
+    width:26px;
+    height:26px;
+}
+
+.btn-cdoc-icon:hover{
+    color:var(--text-primary);
+}
+
+/* ---- KPI strip ---- */
+
+.cdoc-kpi-strip{
+    display:grid;
+    grid-template-columns:repeat(5, minmax(0, 1fr));
+    gap:18px;
+    margin-bottom:22px;
+}
+
+.cdoc-kpi-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:18px;
+    min-width:0;
+    overflow:hidden;
+    transition:.25s;
+}
+
+.cdoc-kpi-card:hover{
+    transform:translateY(-3px);
+    box-shadow:var(--shadow-lg);
+}
+
+.cdoc-kpi-icon{
+    width:34px;
+    height:34px;
+    border-radius:9px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:14px;
+    margin-bottom:10px;
+}
+
+.cdoc-kpi-icon.purple{ background:var(--purple-bg); color:var(--purple); }
+.cdoc-kpi-icon.blue{ background:var(--info-bg-alt); color:var(--info); }
+.cdoc-kpi-icon.orange{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.cdoc-kpi-icon.violet{ background:var(--purple-bg-alt); color:var(--purple-alt); }
+.cdoc-kpi-icon.pink{ background:var(--pink-bg); color:var(--pink); }
+.cdoc-kpi-icon.teal{ background:var(--teal-bg); color:var(--teal); }
+.cdoc-kpi-icon.green{ background:var(--success-bg); color:var(--primary); }
+
+.cdoc-kpi-label{
+    font-size:13px;
+    color:var(--text-secondary);
+    margin-bottom:6px;
+}
+
+.cdoc-kpi-value{
+    font-size:22px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin-bottom:8px;
+    white-space:nowrap;
+}
+
+.cdoc-kpi-trend{
+    font-size:12px;
+    font-weight:600;
+    display:flex;
+    align-items:center;
+    gap:4px;
+}
+
+.cdoc-kpi-trend.up{ color:var(--primary); }
+.cdoc-kpi-trend.down{ color:var(--primary); }
+.cdoc-kpi-trend.orange{ color:var(--warning-dark); }
+.cdoc-kpi-trend.danger{ color:var(--danger-red); }
+
+.cdoc-kpi-trend span{
+    color:var(--text-light);
+    font-weight:500;
+}
+
+.cdoc-kpi-spark{
+    position:relative;
+    width:100%;
+    height:32px;
+    margin-top:10px;
+}
+
+.cdoc-kpi-spark canvas{
+    position:absolute;
+    top:0; left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+/* ---- Filters card ---- */
+
+.cdoc-filters{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+    margin-bottom:22px;
+}
+
+.cdoc-filters-grid{
+    display:grid;
+    grid-template-columns:repeat(5, minmax(0, 1fr));
+    gap:16px;
+    margin-bottom:16px;
+}
+
+.cdoc-filters-grid.row-2{
+    grid-template-columns:1fr 1fr 1fr 1fr auto;
+    align-items:end;
+}
+
+.cdoc-field label{
+    display:block;
+    font-size:12px;
+    color:var(--text-muted);
+    font-weight:600;
+    margin-bottom:8px;
+}
+
+.cdoc-input,
+.cdoc-select{
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    font-size:14px;
+    color:var(--text-primary);
+}
+
+.cdoc-input-icon{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--bg-soft);
+    border:1px solid var(--border-input);
+    border-radius:10px;
+    padding:11px 14px;
+}
+
+.cdoc-input-icon i{
+    color:var(--text-light);
+}
+
+.cdoc-input-icon input{
+    border:none;
+    background:none;
+    width:100%;
+    font-size:14px;
+    color:var(--text-primary);
+}
+
+.cdoc-input-icon input:focus{
+    outline:none;
+}
+
+.cdoc-date-btn{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    color:var(--text-secondary);
+    font-size:13px;
+}
+
+.cdoc-date-btn i{
+    color:var(--text-light);
+}
+
+.cdoc-amount-range{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.cdoc-amount-range input{
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 12px;
+    font-size:13px;
+    color:var(--text-dark);
+    min-width:0;
+}
+
+.cdoc-amount-range span{
+    color:var(--text-light);
+}
+
+.cdoc-filters-actions{
+    display:flex;
+    gap:10px;
+}
+
+.btn-cdoc-search{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:10px;
+    padding:11px 20px;
+    font-weight:600;
+    font-size:13.5px;
+    white-space:nowrap;
+}
+
+/* ---- Layout: table + details panel ---- */
+
+.cdoc-main-grid{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 360px;
+    gap:22px;
+    align-items:start;
+    margin-bottom:22px;
+}
+
+/* ---- Pending Claims table card ---- */
+
+.cdoc-table-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    min-width:0;
+}
+
+.cdoc-table-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.cdoc-table-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.cdoc-table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+.cdoc-table thead th{
+    text-align:left;
+    color:var(--text-light);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    font-weight:600;
+    padding:0 10px 12px 10px;
+    border-bottom:1px solid var(--border-lighter);
+    white-space:nowrap;
+}
+
+.cdoc-table tbody td{
+    padding:13px 10px;
+    font-size:13.5px;
+    color:var(--text-primary);
+    border-bottom:1px solid var(--border-subtle);
+    vertical-align:middle;
+    white-space:nowrap;
+}
+
+.cdoc-table tbody tr{
+    cursor:pointer;
+    transition:.15s;
+}
+
+.cdoc-table tbody tr:hover{
+    background:var(--bg-soft);
+}
+
+.cdoc-table tbody tr.selected{
+    background:var(--success-bg-tint);
+}
+
+.cdoc-table tbody tr:last-child td{
+    border-bottom:none;
+}
+
+.cdoc-claim-link{
+    color:var(--primary);
+    font-weight:600;
+    text-decoration:none;
+}
+
+.cdoc-claim-link:hover{
+    text-decoration:underline;
+}
+
+.cdoc-status-pill{
+    display:inline-block;
+    padding:5px 13px;
+    border-radius:30px;
+    font-size:12px;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.cdoc-status-pill.awaiting{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.cdoc-status-pill.review{ background:var(--info-bg-alt); color:var(--info); }
+.cdoc-status-pill.authorization{ background:var(--purple-bg); color:var(--purple); }
+.cdoc-status-pill.verification{ background:var(--teal-bg); color:var(--teal); }
+.cdoc-status-pill.ready{ background:var(--success-bg); color:var(--primary); }
+
+.cdoc-days-pending{
+    font-weight:600;
+    color:var(--text-dark);
+}
+
+.cdoc-days-pending.high{ color:var(--danger-red); }
+.cdoc-days-pending.mid{ color:var(--warning-dark); }
+
+.cdoc-row-actions{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.cdoc-row-actions button{
+    border:none;
+    background:transparent;
+    color:var(--text-light);
+    width:26px;
+    height:26px;
+    border-radius:6px;
+    transition:.15s;
+}
+
+.cdoc-row-actions button:hover{
+    background:var(--border-subtle);
+    color:var(--text-primary);
+}
+
+.cdoc-row-actions button.ready{
+    background:var(--success-bg);
+    color:var(--primary);
+}
+
+/* ---- Pagination ---- */
+
+.cdoc-table-footer{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:12px;
+    margin-top:16px;
+    padding-top:16px;
+    border-top:1px solid var(--border-hairline);
+}
+
+.cdoc-table-footer .showing{
+    font-size:13px;
+    color:var(--text-secondary);
+}
+
+.cdoc-pagination{
+    display:flex;
+    align-items:center;
+    gap:6px;
+}
+
+.cdoc-pagination button{
+    min-width:32px;
+    height:32px;
+    border-radius:8px;
+    border:1px solid var(--border-input);
+    background:var(--white);
+    color:var(--text-secondary);
+    font-size:13px;
+    font-weight:600;
+}
+
+.cdoc-pagination button.active{
+    background:var(--primary);
+    border-color:var(--primary);
+    color:var(--white);
+}
+
+.cdoc-pagination button:hover:not(.active){
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.cdoc-pagination .ellipsis{
+    color:var(--text-light);
+    padding:0 4px;
+}
+
+/* ---- Claim Details side panel ---- */
+
+.cdoc-details-panel{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    min-width:0;
+}
+
+.cdoc-details-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.cdoc-details-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.cdoc-details-header-actions{
+    display:flex;
+    gap:6px;
+}
+
+.cdoc-detail-section{
+    margin-bottom:18px;
+    padding-bottom:18px;
+    border-bottom:1px solid var(--border-subtle);
+}
+
+.cdoc-detail-section:last-of-type{
+    border-bottom:none;
+    margin-bottom:0;
+    padding-bottom:0;
+}
+
+.cdoc-detail-section h6{
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    color:var(--text-light);
+    font-weight:700;
+    margin-bottom:12px;
+}
+
+.cdoc-claim-title-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:2px;
+}
+
+.cdoc-claim-no{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.cdoc-info-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:14px;
+}
+
+.cdoc-info-item{
+    display:flex;
+    align-items:flex-start;
+    gap:8px;
+}
+
+.cdoc-info-item i{
+    color:var(--text-light);
+    font-size:12px;
+    margin-top:3px;
+}
+
+.cdoc-info-item p{
+    font-size:11px;
+    color:var(--text-light);
+    margin-bottom:2px;
+}
+
+.cdoc-info-item strong{
+    font-size:13px;
+    color:var(--text-dark);
+    font-weight:600;
+    line-height:1.35;
+    display:block;
+}
+
+/* ---- Claim Progress stepper ---- */
+
+.cdoc-progress-stepper{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    position:relative;
+    padding:0 4px;
+}
+
+.cdoc-progress-stepper::before{
+    content:"";
+    position:absolute;
+    top:14px;
+    left:24px;
+    right:24px;
+    height:2px;
+    background:var(--border-lighter);
+    z-index:0;
+}
+
+.cdoc-step{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:8px;
+    position:relative;
+    z-index:1;
+    flex:1;
+    text-align:center;
+}
+
+.cdoc-step-dot{
+    width:28px;
+    height:28px;
+    border-radius:50%;
+    background:var(--white);
+    border:2px solid var(--border-lighter);
+    color:var(--text-light);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:12px;
+}
+
+.cdoc-step.done .cdoc-step-dot{
+    background:var(--primary);
+    border-color:var(--primary);
+    color:var(--white);
+}
+
+.cdoc-step.current .cdoc-step-dot{
+    background:var(--white);
+    border-color:var(--warning-dark);
+    color:var(--warning-dark);
+    box-shadow:0 0 0 4px var(--warning-bg-soft);
+}
+
+.cdoc-step-label{
+    font-size:11.5px;
+    font-weight:600;
+    color:var(--text-dark);
+}
+
+.cdoc-step.current .cdoc-step-label{
+    color:var(--warning-dark);
+}
+
+.cdoc-step-date{
+    font-size:10px;
+    color:var(--text-light);
+}
+
+/* ---- Missing / Required Documents list ---- */
+
+.cdoc-doc-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:11px;
+}
+
+.cdoc-doc-list li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:13px;
+    color:var(--text-primary);
+    gap:8px;
+}
+
+.cdoc-doc-tag{
+    font-size:11px;
+    font-weight:600;
+    padding:4px 11px;
+    border-radius:30px;
+    white-space:nowrap;
+}
+
+.cdoc-doc-tag.missing{ background:var(--danger-bg); color:var(--danger-red); }
+.cdoc-doc-tag.submitted{ background:var(--success-bg); color:var(--primary); }
+
+.cdoc-view-requirements{
+    display:block;
+    text-align:right;
+    margin-top:14px;
+    color:var(--primary);
+    font-weight:600;
+    font-size:12.5px;
+    text-decoration:none;
+}
+
+.cdoc-view-requirements:hover{
+    text-decoration:underline;
+}
+
+/* ---- Next Action callout ---- */
+
+.cdoc-next-action-box{
+    background:var(--warning-bg-alt);
+    border:1px solid var(--warning-bg-soft);
+    border-radius:10px;
+    padding:12px 14px;
+    font-size:12.5px;
+    color:var(--text-muted);
+    line-height:1.6;
+    margin-bottom:14px;
+}
+
+.btn-cdoc-upload{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    background:var(--warning-dark);
+    color:var(--white);
+    border:none;
+    border-radius:10px;
+    padding:13px;
+    font-weight:600;
+    font-size:14px;
+    margin-bottom:10px;
+}
+
+.btn-cdoc-upload:hover{
+    opacity:.92;
+}
+
+/* ---- Bottom analytics row ---- */
+
+.cdoc-analytics-row{
+    display:grid;
+    grid-template-columns:repeat(4, minmax(0, 1fr));
+    gap:22px;
+    align-items:stretch;
+}
+
+.cdoc-analytics-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    min-width:0;
+    overflow:hidden;
+}
+
+.cdoc-analytics-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:16px;
+}
+
+.cdoc-analytics-header h4{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+/* Pending Claims by Status donut */
+
+.cdoc-donut-wrap{
+    position:relative;
+    width:100%;
+    height:150px;
+    margin-bottom:16px;
+}
+
+.cdoc-donut-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.cdoc-donut-legend{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+}
+
+.cdoc-donut-legend li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:13px;
+    color:var(--text-primary);
+}
+
+.cdoc-donut-legend .lbl{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.cdoc-donut-legend .swatch{
+    width:9px;
+    height:9px;
+    border-radius:3px;
+}
+
+.cdoc-donut-legend .count{
+    color:var(--text-light);
+    font-weight:500;
+    margin-right:6px;
+}
+
+.cdoc-donut-legend strong{
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.cdoc-donut-legend li.total{
+    padding-top:8px;
+    margin-top:2px;
+    border-top:1px solid var(--border-hairline);
+}
+
+/* Aging of Pending Claims / Amount by Provider lists */
+
+.cdoc-bar-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+}
+
+.cdoc-bar-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+
+.cdoc-bar-label{
+    font-size:12.5px;
+    color:var(--text-primary);
+    font-weight:600;
+    min-width:78px;
+    white-space:nowrap;
+}
+
+.cdoc-bar-track{
+    flex:1;
+    height:8px;
+    background:var(--border-lighter-alt);
+    border-radius:30px;
+    overflow:hidden;
+    min-width:0;
+}
+
+.cdoc-bar-fill{
+    display:block;
+    height:100%;
+    background:var(--primary);
+    border-radius:30px;
+}
+
+.cdoc-bar-fill.danger{ background:var(--danger-red); }
+
+.cdoc-bar-amount{
+    font-size:12.5px;
+    font-weight:700;
+    color:var(--text-dark);
+    white-space:nowrap;
+    min-width:110px;
+    text-align:right;
+}
+
+.cdoc-bar-amount .pct{
+    color:var(--text-light);
+    font-weight:500;
+    margin-left:4px;
+}
+
+.cdoc-bar-footer{
+    display:flex;
+    justify-content:space-between;
+    padding-top:14px;
+    margin-top:4px;
+    border-top:1px solid var(--border-hairline);
+    font-size:13px;
+}
+
+.cdoc-bar-footer strong{
+    color:var(--text-dark);
+    font-weight:700;
+}
+
+.cdoc-bar-footer.danger-text strong{
+    color:var(--danger-red);
+}
+
+/* ==========================================
+   RESPONSIVE
+   14-inch laptop range (~1440–1536px viewport) is the
+   primary target — the base rules above already hold up
+   at that width. Breakpoints below only adjust narrower
+   tablets/phones.
+========================================== */
+
+@media (max-width:1600px){
+
+    .cdoc-kpi-strip{
+        grid-template-columns:repeat(3, 1fr);
+    }
+
+    .cdoc-main-grid{
+        grid-template-columns:1fr;
+    }
+
+    .cdoc-sidebar{
+        position:static;
+    }
+}
+
+@media (max-width:1440px){
+
+    .cdoc-title{ font-size:24px; }
+
+    .cdoc-filters-grid{
+        grid-template-columns:repeat(3, 1fr);
+    }
+
+    .cdoc-analytics-row{
+        grid-template-columns:1fr 1fr;
+    }
+
+    .cdoc-filters-grid.row-2{
+        grid-template-columns:repeat(2, 1fr);
+    }
+}
+
+@media (max-width:1100px){
+
+    .cdoc-analytics-row{
+        grid-template-columns:1fr 1fr;
+    }
+}
+
+@media (max-width:991px){
+
+    .cdoc-kpi-strip{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .cdoc-filters-grid,
+    .cdoc-filters-grid.row-2{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .cdoc-analytics-row{
+        grid-template-columns:1fr;
+    }
+
+    .cdoc-info-grid{
+        grid-template-columns:1fr;
+    }
+}
+
+@media (max-width:576px){
+
+    .cdoc-kpi-strip{
+        grid-template-columns:1fr;
+    }
+
+    .cdoc-filters-grid,
+    .cdoc-filters-grid.row-2{
+        grid-template-columns:1fr;
+    }
+}
+
+/* ======================================================
+   CLAIM DOCUMENTS — additional components
+   (folders list, storage donut, recent uploads, quick
+   actions, document table extras)
+====================================================== */
+
+.cdoc-doc-cell{
+    display:flex;
+    align-items:center;
+    gap:10px;
+}
+
+.cdoc-doc-thumb{
+    width:34px;
+    height:40px;
+    border-radius:6px;
+    background:var(--bg-soft);
+    border:1px solid var(--border-hairline);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:14px;
+    color:var(--danger-red);
+    flex-shrink:0;
+}
+
+.cdoc-doc-thumb.img{ color:var(--info); }
+.cdoc-doc-thumb.doc{ color:#2563EB; }
+
+.cdoc-doc-name{
+    font-weight:600;
+    color:var(--text-dark);
+    font-size:13px;
+}
+
+.cdoc-type-tag{
+    display:inline-block;
+    padding:4px 11px;
+    border-radius:30px;
+    font-size:11px;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.cdoc-type-tag.claim-form{ background:var(--info-bg-alt); color:var(--info); }
+.cdoc-type-tag.medical{ background:var(--purple-bg); color:var(--purple); }
+.cdoc-type-tag.receipt{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.cdoc-type-tag.required{ background:var(--teal-bg); color:var(--teal); }
+.cdoc-type-tag.supporting{ background:var(--pink-bg); color:var(--pink); }
+.cdoc-type-tag.authorization{ background:var(--border-lighter-alt); color:var(--text-secondary); }
+.cdoc-type-tag.billing{ background:var(--danger-bg); color:var(--danger-red); }
+.cdoc-type-tag.insurance{ background:var(--success-bg); color:var(--primary); }
+
+.cdoc-verify-status{
+    display:inline-block;
+    padding:5px 13px;
+    border-radius:30px;
+    font-size:12px;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.cdoc-verify-status.verified{ background:var(--success-bg); color:var(--primary); }
+.cdoc-verify-status.pending{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.cdoc-verify-status.unverified{ background:var(--danger-bg); color:var(--danger-red); }
+
+/* ---- Main grid: table (left) + sidebar (right) ---- */
+
+.cdoc-sidebar{
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+    min-width:0;
+    position:sticky;
+    top:20px;
+}
+
+.cdoc-side-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+}
+
+.cdoc-side-card h4{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0 0 16px 0;
+}
+
+/* Document Folders */
+
+.cdoc-folder-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+}
+
+.cdoc-folder-item{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:9px 8px;
+    border-radius:8px;
+    font-size:13px;
+    color:var(--text-primary);
+    cursor:pointer;
+    transition:.15s;
+}
+
+.cdoc-folder-item:hover{
+    background:var(--bg-soft);
+}
+
+.cdoc-folder-item.active{
+    background:var(--success-bg);
+    color:var(--primary);
+    font-weight:600;
+}
+
+.cdoc-folder-item i{
+    color:var(--warning-dark);
+    width:16px;
+}
+
+.cdoc-folder-item.active i{
+    color:var(--primary);
+}
+
+.cdoc-folder-item span.name{
+    flex:1;
+}
+
+.cdoc-folder-item span.count{
+    color:var(--text-light);
+    font-size:12px;
+}
+
+.cdoc-folder-item.active span.count{
+    color:var(--primary);
+}
+
+/* Storage Overview */
+
+.cdoc-storage-donut-wrap{
+    position:relative;
+    width:100%;
+    height:150px;
+    margin-bottom:14px;
+}
+
+.cdoc-storage-donut-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.cdoc-storage-center{
+    text-align:center;
+}
+
+.cdoc-storage-center strong{
+    display:block;
+    font-size:17px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.cdoc-storage-center p{
+    font-size:10px;
+    color:var(--text-light);
+}
+
+.cdoc-storage-legend{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    margin-bottom:14px;
+}
+
+.cdoc-storage-legend li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:12px;
+    color:var(--text-primary);
+}
+
+.cdoc-storage-legend .lbl{
+    display:flex;
+    align-items:center;
+    gap:7px;
+}
+
+.cdoc-storage-legend .dot{
+    width:8px;
+    height:8px;
+    border-radius:2px;
+}
+
+.cdoc-storage-legend strong{
+    color:var(--text-dark);
+    font-weight:700;
+}
+
+.cdoc-storage-bar-track{
+    height:7px;
+    background:var(--border-lighter-alt);
+    border-radius:20px;
+    overflow:hidden;
+    margin-bottom:8px;
+}
+
+.cdoc-storage-bar-fill{
+    display:block;
+    height:100%;
+    background:var(--primary);
+    border-radius:20px;
+}
+
+.cdoc-storage-footer{
+    display:flex;
+    justify-content:space-between;
+    font-size:11.5px;
+    color:var(--text-light);
+}
+
+/* Recent Uploads */
+
+.cdoc-upload-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+    margin-bottom:14px;
+}
+
+.cdoc-upload-item{
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+}
+
+.cdoc-upload-icon{
+    width:30px;
+    height:34px;
+    min-width:30px;
+    border-radius:6px;
+    background:var(--danger-bg);
+    color:var(--danger-red);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:12px;
+}
+
+.cdoc-upload-text h6{
+    font-size:12.5px;
+    font-weight:600;
+    color:var(--text-dark);
+    margin-bottom:2px;
+    line-height:1.4;
+}
+
+.cdoc-upload-text p{
+    font-size:11px;
+    color:var(--text-light);
+}
+
+.cdoc-view-all-uploads{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    color:var(--primary);
+    font-weight:600;
+    font-size:12.5px;
+    text-decoration:none;
+}
+
+.cdoc-view-all-uploads:hover{
+    text-decoration:underline;
+}
+
+/* Quick Actions */
+
+.cdoc-quick-actions-list{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+}
+
+.cdoc-quick-action-btn{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    border:none;
+    border-radius:10px;
+    padding:13px 14px;
+    font-weight:600;
+    font-size:13.5px;
+    text-align:left;
+}
+
+.cdoc-quick-action-btn.primary{ background:var(--primary); color:var(--white); }
+.cdoc-quick-action-btn.primary:hover{ background:var(--primary-hover); }
+
+.cdoc-quick-action-btn.outline{
+    background:var(--white);
+    color:var(--text-primary);
+    border:1px solid var(--border-card);
+}
+
+.cdoc-quick-action-btn.outline:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+/* Analytics header extras */
+
+.cdoc-analytics-card h4 .sub{
+    color:var(--text-light);
+    font-weight:500;
+    font-size:12.5px;
+}
+
+.cdoc-period-select{
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:8px;
+    padding:6px 12px;
+    font-size:12px;
+    font-weight:600;
+    color:var(--text-secondary);
+}
+
+.cdoc-donut-center{
+    text-align:center;
+}
+
+.cdoc-donut-center strong{
+    display:block;
+    font-size:17px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.cdoc-donut-center p{
+    font-size:10px;
+    color:var(--text-light);
+    text-transform:uppercase;
+    letter-spacing:.03em;
+}
+
+.cdoc-mini-legend{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+}
+
+.cdoc-mini-legend li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:12px;
+    color:var(--text-primary);
+    gap:6px;
+}
+
+.cdoc-mini-legend .lbl{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+}
+
+.cdoc-mini-legend .lbl .dot{
+    width:7px;
+    height:7px;
+    min-width:7px;
+    border-radius:2px;
+}
+
+.cdoc-mini-legend strong{
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.cdoc-trend-chart-wrap{
+    position:relative;
+    width:100%;
+    height:150px;
+    margin-bottom:12px;
+}
+
+.cdoc-trend-chart-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.cdoc-chart-legend{
+    display:flex;
+    flex-wrap:wrap;
+    gap:14px;
+    font-size:11px;
+    color:var(--text-secondary);
+}
+
+.cdoc-chart-legend .dot{
+    width:8px;
+    height:8px;
+    border-radius:2px;
+    display:inline-block;
+    margin-right:5px;
+}

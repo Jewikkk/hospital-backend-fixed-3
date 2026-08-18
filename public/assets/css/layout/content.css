@@ -1,0 +1,100 @@
+/* ======================================================
+   MAIN CONTENT
+====================================================== */
+
+body{
+
+    background:var(--bg-page-alt2);
+
+}
+
+.main-content{
+
+    margin-left:260px;
+
+    min-height:100vh;
+
+    padding-top:80px;
+
+    transition:margin-left .25s ease;
+
+}
+
+.page-content{
+
+    padding:35px;
+
+}
+
+/* ==========================================
+   Responsive (smaller laptop screens)
+========================================== */
+
+@media (max-width:1440px){
+
+    .main-content{
+        margin-left:225px;
+        padding-top:70px;
+    }
+
+    .page-content{
+        padding:24px;
+    }
+}
+
+@media (max-width:1280px){
+
+    .main-content{
+        margin-left:200px;
+    }
+
+    .page-content{
+        padding:18px;
+    }
+}
+
+@media (max-width:991px){
+
+    .page-content{
+        padding:16px;
+    }
+}
+/* ======================================================
+   MAIN CONTENT — sidebar-collapsed state
+   Matches the reduced width set on .sidebar.collapsed
+   in layout/sidebar.css.
+====================================================== */
+
+body.sidebar-collapsed .main-content{
+    margin-left:84px;
+}
+
+@media (max-width:991px){
+
+    body.sidebar-collapsed .main-content{
+        margin-left:0;
+    }
+}
+
+/* ======================================================
+   PRINT
+   Many action buttons across the app now trigger
+   window.print() (see the global button handler in
+   assets/js/app.js). Without this, the fixed sidebar and
+   navbar would print on top of the page content.
+====================================================== */
+
+@media print{
+
+    .sidebar,
+    .top-navbar,
+    .fab-button{
+        display:none !important;
+    }
+
+    .main-content{
+        margin-left:0 !important;
+        padding-top:0 !important;
+    }
+
+}

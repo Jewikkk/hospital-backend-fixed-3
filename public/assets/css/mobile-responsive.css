@@ -1,0 +1,176 @@
+/* ======================================================
+   GLOBAL MOBILE RESPONSIVENESS SAFETY NET
+
+   Every dashboard page in this app follows the same
+   naming convention for its layout grids: a short page
+   prefix (pay-, bill-, dc-, rc-, br-, pc-, cd-, apc-,
+   rjc-, cdoc-, ed-, pa-, oa-, fa-, ri-, rp-, ...) followed
+   by a shared suffix — "-kpi-strip", "-main-grid",
+   "-filters-grid", "-charts-row", "-analytics-row",
+   "-bottom-row", "-details-panel", "-sidebar".
+
+   Individual page stylesheets already define their own
+   breakpoints for these grids. This file is a safety net
+   sitting on top of all of them: it uses attribute
+   selectors to match the shared suffix regardless of
+   prefix, so any dashboard — present or future — collapses
+   to a usable single-column layout on phones even if its
+   own page CSS is missing a breakpoint. Rules here use
+   !important sparingly, only where needed to guarantee the
+   mobile fallback wins over a page's desktop-only rule.
+====================================================== */
+
+/* ---- Prevent page-wide horizontal scroll ---- */
+
+html, body{
+    max-width:100%;
+    overflow-x:hidden;
+}
+
+/* ---- Prevent CSS Grid "blowout" ----
+   Grid items default to min-width:auto, which resolves to their
+   content's min-content size. Any grid cell that contains a wide,
+   non-wrapping child (most commonly a data table) refuses to
+   shrink below that width, so even a 1fr / minmax(0,1fr) track
+   gets dragged wider than its grid container. The grid container
+   itself still reports the correct (viewport-constrained) width,
+   so this doesn't show up as page-level horizontal scroll — the
+   overflowing content is simply clipped invisibly by the
+   overflow-x:hidden rule above instead. Forcing min-width:0 on
+   every direct child of these shared grid/row containers is the
+   standard fix, and is safe to apply unconditionally (not just
+   on mobile) since it only removes an unwanted lower bound and
+   never affects the grid's normal sizing otherwise. */
+
+[class*="-main-grid"] > *,
+[class*="-charts-row"] > *,
+[class*="-analytics-row"] > *,
+[class*="-bottom-row"] > *,
+[class*="-kpi-strip"] > *,
+[class*="-filters-grid"] > *,
+[class*="-details-grid"] > *,
+[class*="-form-grid"] > *,
+[class*="-panel-grid"] > *{
+    min-width:0;
+}
+
+@media (max-width:1024px){
+
+    /* Any multi-column grid whose class ends in one of these
+       suffixes drops to 2 columns at tablet width. */
+
+    [class*="-kpi-strip"]{
+        grid-template-columns:repeat(2, minmax(0,1fr)) !important;
+    }
+
+    [class*="-charts-row"],
+    [class*="-analytics-row"],
+    [class*="-bottom-row"]{
+        grid-template-columns:repeat(2, minmax(0,1fr)) !important;
+    }
+
+}
+
+@media (max-width:768px){
+
+    /* Table + side-panel layouts stack; sidebars stop being sticky */
+
+    [class*="-main-grid"]{
+        grid-template-columns:minmax(0,1fr) !important;
+    }
+
+    [class*="-details-panel"],
+    [class*="-sidebar"]{
+        position:static !important;
+    }
+
+    /* KPI strips, filter grids, and multi-card rows go full-width */
+
+    [class*="-kpi-strip"],
+    [class*="-filters-grid"],
+    [class*="-charts-row"],
+    [class*="-analytics-row"],
+    [class*="-bottom-row"]{
+        grid-template-columns:1fr !important;
+    }
+
+    /* Page headers with title + action buttons wrap cleanly
+       instead of squeezing buttons off-screen */
+
+    [class*="-header-row"]{
+        flex-direction:column;
+        align-items:stretch !important;
+    }
+
+    /* Text blocks inside a stacked header row (title, subheading,
+       breadcrumb, etc.) must be able to shrink below their own
+       max-content width, or long headings/paragraphs silently
+       overflow past the viewport instead of wrapping — the
+       overflow-x:hidden rule above hides the scrollbar but the
+       text itself stays clipped and unreadable. */
+    [class*="-header-row"] > *{
+        min-width:0;
+        max-width:100%;
+    }
+
+    [class*="-header-actions"]{
+        width:100%;
+        flex-wrap:wrap;
+    }
+
+    [class*="-header-actions"] button,
+    [class*="-header-actions"] a{
+        flex:1 1 auto;
+        justify-content:center;
+    }
+
+    /* Footer status bars (Data Last Updated / Auto-refresh) stack */
+
+    [class*="-footer-bar"]{
+        flex-direction:column;
+        align-items:flex-start !important;
+        gap:8px !important;
+    }
+
+    [class*="-footer-bar"] .right{
+        margin-left:0 !important;
+    }
+
+    /* Any wide data table gets a horizontal scroll instead of
+       squeezing columns unreadably narrow */
+
+    .table-responsive{
+        -webkit-overflow-scrolling:touch;
+    }
+
+    /* Bootstrap modals stay comfortably inset on small screens */
+
+    .modal-dialog{
+        margin:12px;
+    }
+
+}
+
+@media (max-width:480px){
+
+    /* On phones, even 2-column KPI/summary grids become 1 column */
+
+    [class*="-kpi-strip"],
+    [class*="-charts-row"],
+    [class*="-analytics-row"],
+    [class*="-bottom-row"]{
+        grid-template-columns:1fr !important;
+    }
+
+    /* Titles and large numeric values shrink slightly so they
+       don't force horizontal scroll on narrow phones */
+
+    [class*="-title"]{
+        font-size:20px !important;
+    }
+
+    [class*="-kpi-value"]{
+        font-size:19px !important;
+    }
+
+}

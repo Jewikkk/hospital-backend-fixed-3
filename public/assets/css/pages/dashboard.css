@@ -1,0 +1,694 @@
+/* ======================================================
+   DASHBOARD
+   (self-contained page stylesheet — same structural
+   pattern as billing.css: every component is namespaced
+   with a "dash-" prefix and fully defined here, rather
+   than relying on shared app.css classes)
+====================================================== */
+
+.page-content *{
+    box-sizing:border-box;
+}
+
+.page-content p,
+.page-content ul,
+.page-content li{
+    margin:0;
+    padding:0;
+}
+
+/* ---- Page header ---- */
+
+.dash-header-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    flex-wrap:wrap;
+    gap:16px;
+    margin-bottom:22px;
+}
+
+.dash-title{
+    font-size:28px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0 0 4px;
+}
+
+.dash-subheading{
+    font-size:14px;
+    font-weight:600;
+    color:var(--primary);
+    margin:0 0 6px;
+}
+
+.dash-subtitle{
+    color:var(--text-secondary);
+    font-size:14px;
+}
+
+.dash-datetime-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    background:var(--primary-light);
+    color:var(--primary);
+    font-size:13px;
+    font-weight:600;
+    padding:9px 16px;
+    border-radius:30px;
+    white-space:nowrap;
+}
+
+.dash-datetime-badge .dot-sep{
+    color:var(--success-mint);
+    font-weight:400;
+}
+
+/* ---- Buttons (shared look across the page) ---- */
+
+.btn-dash-primary{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:12px;
+    padding:12px 18px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.2s;
+}
+
+.btn-dash-primary:hover{
+    background:var(--primary-hover);
+}
+
+.dash-link-more{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    font-size:13px;
+    font-weight:600;
+    color:var(--primary);
+    text-decoration:none;
+}
+
+.dash-link-more:hover{
+    color:var(--primary-hover);
+}
+
+/* ---- KPI strip (top 6 cards) ---- */
+
+.dash-kpi-strip{
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:18px;
+    margin-bottom:22px;
+}
+
+.dash-kpi-card{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:18px;
+    transition:.25s;
+}
+
+.dash-kpi-card:hover{
+    transform:translateY(-3px);
+    box-shadow:0 10px 25px rgba(0,0,0,.06);
+}
+
+.dash-kpi-icon{
+    width:34px;
+    height:34px;
+    border-radius:9px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:14px;
+    margin-bottom:10px;
+}
+
+.dash-kpi-icon.green{ background:var(--primary-light); color:var(--primary); }
+.dash-kpi-icon.orange{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.dash-kpi-icon.lavender{ background:var(--info-bg); color:var(--info); }
+.dash-kpi-icon.purple{ background:var(--purple-bg); color:var(--purple); }
+.dash-kpi-icon.danger{ background:var(--danger-bg); color:var(--danger-red); }
+.dash-kpi-icon.teal{ background:var(--teal-bg); color:var(--teal); }
+
+.dash-kpi-label{
+    font-size:13px;
+    color:var(--text-secondary);
+    margin-bottom:6px;
+}
+
+.dash-kpi-value{
+    font-size:22px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin-bottom:8px;
+    white-space:nowrap;
+}
+
+.dash-kpi-value.danger{
+    color:var(--danger-red);
+}
+
+.dash-kpi-trend{
+    font-size:12px;
+    font-weight:600;
+    display:flex;
+    align-items:center;
+    gap:4px;
+}
+
+.dash-kpi-trend.up{ color:var(--primary); }
+.dash-kpi-trend.down{ color:var(--primary); }
+.dash-kpi-trend.orange{ color:var(--warning-dark); }
+.dash-kpi-trend.danger{ color:var(--danger-red); }
+
+.dash-kpi-spark{
+    position:relative;
+    height:32px;
+    margin-top:10px;
+}
+
+.dash-kpi-spark canvas{
+    position:absolute;
+    top:0; left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+/* ---- Analytics cards (shared across trend row, hospital overview,
+        operational/financial/insights row) ---- */
+
+.dash-analytics-card{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+}
+
+.dash-analytics-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:16px;
+    flex-wrap:wrap;
+    gap:10px;
+}
+
+.dash-analytics-header h4{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.dash-analytics-header h4 .sub{
+    color:var(--text-light);
+    font-weight:500;
+    font-size:13px;
+}
+
+.dash-period-select{
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:8px;
+    padding:6px 12px;
+    font-size:12px;
+    font-weight:600;
+    color:var(--text-muted);
+}
+
+.dash-chart-legend{
+    list-style:none;
+    display:flex;
+    gap:18px;
+    margin-bottom:14px;
+    padding:0;
+}
+
+.dash-chart-legend li{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-size:12.5px;
+    color:var(--text-secondary);
+}
+
+.dash-chart-legend .dot{
+    width:8px;
+    height:8px;
+    border-radius:50%;
+    display:inline-block;
+}
+
+.dash-chart-wrap{
+    height:230px;
+    position:relative;
+}
+
+/* ---- Readmission risk card (donut + legend + model performance) ---- */
+
+.dash-readmission-card{
+    display:flex;
+    flex-direction:column;
+}
+
+.dash-donut-wrap{
+    position:relative;
+    width:170px;
+    height:170px;
+    margin:0 auto 18px;
+}
+
+.dash-donut-center{
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    text-align:center;
+    width:88px;
+    pointer-events:none;
+}
+
+.dash-donut-center h2{
+    font-size:18px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+    line-height:1.15;
+}
+
+.dash-donut-center p{
+    font-size:10px;
+    color:var(--text-light);
+    max-width:88px;
+    margin:3px auto 0;
+    line-height:1.25;
+    text-transform:uppercase;
+    letter-spacing:.02em;
+}
+
+.dash-risk-legend{
+    list-style:none;
+    padding:0;
+    margin:0 0 18px;
+}
+
+.dash-risk-legend li{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:6px 0;
+    font-size:13px;
+    color:var(--text-dark);
+}
+
+.dash-risk-legend .dot{
+    width:9px;
+    height:9px;
+    border-radius:50%;
+    flex-shrink:0;
+}
+
+.dash-risk-legend .dot.high{ background:var(--danger-red); }
+.dash-risk-legend .dot.medium{ background:var(--warning-dark); }
+.dash-risk-legend .dot.low{ background:var(--primary); }
+
+.dash-risk-legend .risk-name{
+    flex:1;
+}
+
+.dash-risk-legend .risk-count{
+    font-weight:700;
+    min-width:32px;
+    text-align:right;
+}
+
+.dash-risk-legend .risk-pct{
+    color:var(--text-secondary);
+    font-size:12px;
+    min-width:60px;
+    text-align:right;
+}
+
+.dash-model-performance{
+    background:var(--bg-soft);
+    border:1px solid var(--border-lighter-alt);
+    border-radius:12px;
+    padding:14px 16px;
+    margin-bottom:16px;
+}
+
+.dash-model-performance-header span{
+    font-size:12px;
+    font-weight:700;
+    color:var(--text-secondary);
+    text-transform:uppercase;
+    letter-spacing:.03em;
+}
+
+.dash-model-performance-body{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-top:8px;
+}
+
+.dash-model-accuracy-label{
+    font-size:11px;
+    color:var(--text-light);
+    margin-bottom:2px;
+}
+
+.dash-model-accuracy-value{
+    font-size:20px;
+    font-weight:700;
+    color:var(--primary);
+    margin:0;
+}
+
+.dash-model-sparkline{
+    position:relative;
+    width:110px;
+    height:34px;
+}
+
+.dash-model-sparkline canvas{
+    position:absolute;
+    top:0; left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.btn-dash-readmission{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:10px;
+    padding:13px 16px;
+    font-weight:600;
+    font-size:13.5px;
+    margin-top:auto;
+    transition:.2s;
+}
+
+.btn-dash-readmission:hover{
+    background:var(--primary-hover);
+}
+
+/* ---- Hospital Overview KPI strip (horizontal, inside one card) ---- */
+
+.dash-hospital-overview-card{
+    margin-bottom:22px;
+}
+
+.dash-overview-strip{
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:18px;
+}
+
+.dash-overview-item{
+    display:flex;
+    align-items:flex-start;
+    gap:12px;
+}
+
+.dash-overview-icon{
+    width:40px;
+    height:40px;
+    border-radius:11px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:15px;
+    flex-shrink:0;
+    background:var(--primary-light);
+    color:var(--primary);
+}
+
+.dash-overview-icon.blue{ background:var(--info-bg); color:var(--info); }
+.dash-overview-icon.purple{ background:var(--purple-bg); color:var(--purple); }
+.dash-overview-icon.orange{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.dash-overview-icon.green-soft{ background:var(--primary-light); color:var(--primary); }
+.dash-overview-icon.red-soft{ background:var(--danger-bg); color:var(--danger-red); }
+
+.dash-overview-label{
+    font-size:12px;
+    color:var(--text-secondary);
+    margin-bottom:4px;
+}
+
+.dash-overview-value{
+    font-size:17px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin-bottom:4px;
+    white-space:nowrap;
+}
+
+.dash-overview-delta{
+    font-size:11.5px;
+    font-weight:600;
+    display:flex;
+    align-items:center;
+    gap:4px;
+}
+
+.dash-overview-delta.up{ color:var(--primary); }
+.dash-overview-delta.down{ color:var(--primary); }
+
+/* ---- Executive Insights card ---- */
+
+.dash-insights-body{
+    display:flex;
+    gap:16px;
+    margin-bottom:16px;
+}
+
+.dash-ai-avatar{
+    position:relative;
+    width:46px;
+    height:46px;
+    min-width:46px;
+    border-radius:12px;
+    background:var(--info-bg);
+    color:var(--info);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:18px;
+}
+
+.dash-ai-badge{
+    position:absolute;
+    bottom:-4px;
+    right:-6px;
+    background:var(--primary);
+    color:var(--white);
+    font-size:9px;
+    font-weight:700;
+    padding:2px 5px;
+    border-radius:6px;
+}
+
+.dash-insights-lead{
+    font-size:13px;
+    color:var(--text-secondary);
+    margin-bottom:10px;
+}
+
+.dash-insights-list{
+    list-style:none;
+    padding:0;
+    margin:0;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+}
+
+.dash-insights-list li{
+    display:flex;
+    align-items:flex-start;
+    gap:8px;
+    font-size:12.5px;
+    color:var(--text-primary);
+    line-height:1.5;
+}
+
+.dash-insights-list i{
+    color:var(--primary);
+    font-size:12px;
+    margin-top:3px;
+    flex-shrink:0;
+}
+
+/* ---- Recent Activities (vertical list) ---- */
+
+.dash-activity-list{
+    display:flex;
+    flex-direction:column;
+}
+
+.dash-activity-item{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    padding:14px 0;
+    border-bottom:1px solid var(--border-hairline);
+}
+
+.dash-activity-item:last-child{
+    border-bottom:none;
+    padding-bottom:0;
+}
+
+.dash-activity-item:first-child{
+    padding-top:0;
+}
+
+.dash-activity-icon{
+    width:38px;
+    height:38px;
+    border-radius:10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:15px;
+    flex-shrink:0;
+}
+
+.dash-activity-icon.green-soft{ background:var(--primary-light); color:var(--primary); }
+.dash-activity-icon.purple-soft{ background:var(--purple-bg); color:var(--purple); }
+.dash-activity-icon.orange-soft{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.dash-activity-icon.blue-soft{ background:var(--info-bg); color:var(--info); }
+.dash-activity-icon.lavender-soft{ background:var(--purple-bg-alt); color:var(--purple-alt); }
+.dash-activity-icon.red-soft{ background:var(--danger-bg); color:var(--danger-red); }
+
+.dash-activity-text{
+    flex:1;
+    min-width:0;
+}
+
+.dash-activity-text h6{
+    font-size:13.5px;
+    font-weight:600;
+    color:var(--text-dark);
+    margin-bottom:2px;
+}
+
+.dash-activity-text p{
+    font-size:12px;
+    color:var(--text-secondary);
+}
+
+.dash-activity-time{
+    font-size:11.5px;
+    color:var(--text-light);
+    white-space:nowrap;
+    flex-shrink:0;
+}
+
+/* ---- Quick Actions ---- */
+
+.dash-quick-actions-grid{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+}
+
+.dash-quick-action-btn{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    width:100%;
+    background:var(--bg-soft);
+    border:1px solid var(--border-input);
+    border-radius:12px;
+    padding:13px 16px;
+    font-size:13.5px;
+    font-weight:600;
+    color:var(--text-primary);
+    transition:.2s;
+}
+
+.dash-quick-action-btn:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+    background:var(--success-bg-tint);
+}
+
+.dash-quick-action-icon{
+    width:36px;
+    height:36px;
+    border-radius:10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:14px;
+    flex-shrink:0;
+}
+
+.dash-quick-action-icon.green-soft{ background:var(--primary-light); color:var(--primary); }
+.dash-quick-action-icon.orange-soft{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.dash-quick-action-icon.blue-soft{ background:var(--info-bg); color:var(--info); }
+.dash-quick-action-icon.red-soft{ background:var(--danger-bg); color:var(--danger-red); }
+.dash-quick-action-icon.purple-soft{ background:var(--purple-bg); color:var(--purple); }
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media (max-width:1440px){
+
+    .dash-kpi-strip{
+        grid-template-columns:repeat(3, 1fr);
+    }
+
+    .dash-overview-strip{
+        grid-template-columns:repeat(3, 1fr);
+        row-gap:22px;
+    }
+
+}
+
+@media (max-width:991px){
+
+    .dash-kpi-strip{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .dash-overview-strip{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .dash-header-row{
+        flex-direction:column;
+    }
+
+}
+
+@media (max-width:640px){
+
+    .dash-kpi-strip{
+        grid-template-columns:1fr;
+    }
+
+    .dash-overview-strip{
+        grid-template-columns:1fr;
+    }
+
+}

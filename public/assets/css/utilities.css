@@ -1,0 +1,49 @@
+.container-fluid-custom{
+
+    width:100%;
+
+    padding:24px;
+
+}
+
+.card{
+
+    background:var(--bg-card);
+
+    border:1px solid var(--border-color);
+
+    border-radius:var(--radius-md);
+
+    box-shadow:var(--shadow-sm);
+
+}
+
+.shadow-md{
+
+    box-shadow:var(--shadow-md);
+
+}
+
+.rounded{
+
+    border-radius:var(--radius-md);
+
+}
+
+.text-success{
+
+    color:var(--success);
+
+}
+
+.text-danger{
+
+    color:var(--danger);
+
+}
+
+.text-muted{
+
+    color:var(--text-secondary);
+
+}

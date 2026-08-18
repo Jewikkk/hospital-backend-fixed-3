@@ -1,0 +1,1007 @@
+/* ======================================================
+   BILLING & DISCHARGE — BILLING REPORTS
+   (self-contained page stylesheet — same structural
+   pattern as receipts.css / discharge-clearance.css /
+   payments.css / billing.css: every component is
+   namespaced with a "br-" prefix and fully defined here)
+====================================================== */
+
+.page-content *{
+    box-sizing:border-box;
+}
+
+.page-content p,
+.page-content ul,
+.page-content li{
+    margin:0;
+    padding:0;
+}
+
+/* ---- Page header ---- */
+
+.br-header-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    flex-wrap:wrap;
+    gap:16px;
+    margin-bottom:6px;
+}
+
+.br-title-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+.br-title{
+    font-size:28px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.br-live-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    background:var(--primary-light);
+    color:var(--primary);
+    font-size:12px;
+    font-weight:600;
+    padding:5px 12px;
+    border-radius:30px;
+}
+
+.br-subtitle{
+    color:var(--text-secondary);
+    font-size:14px;
+    margin-bottom:24px;
+}
+
+.br-header-actions{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+/* ---- Buttons ---- */
+
+.btn-br-primary{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.2s;
+}
+
+.btn-br-primary:hover{
+    background:var(--primary-hover);
+}
+
+.btn-br-outline{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    background:var(--white);
+    color:var(--text-primary);
+    border:1px solid var(--border-card);
+    border-radius:10px;
+    padding:11px 16px;
+    font-weight:600;
+    font-size:13px;
+    white-space:nowrap;
+    transition:.2s;
+}
+
+.btn-br-outline:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.btn-br-outline.full-width{
+    width:100%;
+}
+
+/* ---- KPI strip ---- */
+
+.br-kpi-strip{
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:18px;
+    margin-bottom:22px;
+}
+
+.br-kpi-card{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:18px;
+    min-width:0;
+    overflow:hidden;
+    transition:.25s;
+}
+
+.br-kpi-card:hover{
+    transform:translateY(-3px);
+    box-shadow:0 10px 25px rgba(0,0,0,.06);
+}
+
+.br-kpi-top{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:12px;
+}
+
+.br-kpi-icon{
+    width:34px;
+    height:34px;
+    min-width:34px;
+    border-radius:9px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:14px;
+}
+
+.br-kpi-icon.green{ background:var(--primary-light); color:var(--primary); }
+.br-kpi-icon.blue{ background:var(--info-bg-alt); color:var(--info); }
+.br-kpi-icon.orange{ background:var(--warning-bg); color:var(--warning); }
+.br-kpi-icon.purple{ background:var(--purple-bg); color:var(--purple); }
+.br-kpi-icon.teal{ background:var(--teal-bg); color:var(--teal); }
+.br-kpi-icon.cyan{ background:var(--cyan-bg); color:var(--cyan); }
+
+.br-kpi-label{
+    font-size:13px;
+    color:var(--text-secondary);
+    line-height:1.35;
+}
+
+.br-kpi-value{
+    font-size:22px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin-bottom:8px;
+    white-space:nowrap;
+}
+
+.br-kpi-trend{
+    font-size:12px;
+    font-weight:600;
+    display:flex;
+    align-items:center;
+    gap:4px;
+}
+
+.br-kpi-trend.up{ color:var(--primary); }
+.br-kpi-trend.down{ color:var(--primary); }
+.br-kpi-trend.orange{ color:var(--warning-dark); }
+.br-kpi-trend.danger{ color:var(--danger-red); }
+
+.br-kpi-trend span{
+    color:var(--text-light);
+    font-weight:500;
+}
+
+.br-kpi-spark{
+    position:relative;
+    width:100%;
+    height:32px;
+    margin-top:10px;
+}
+
+.br-kpi-spark canvas{
+    position:absolute;
+    top:0; left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+/* ---- Filters bar (single row) ---- */
+
+.br-filters{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+    margin-bottom:22px;
+}
+
+.br-filters-grid{
+    display:grid;
+    grid-template-columns:1.2fr 1fr 1fr 1fr 1fr 1fr auto auto;
+    gap:16px;
+    align-items:end;
+}
+
+.br-field label{
+    display:block;
+    font-size:12px;
+    color:var(--text-muted);
+    font-weight:600;
+    margin-bottom:8px;
+}
+
+.br-select{
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    font-size:14px;
+    color:var(--text-primary);
+}
+
+.br-date-btn{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    color:var(--text-secondary);
+    font-size:13px;
+    white-space:nowrap;
+}
+
+.br-date-btn i{
+    color:var(--text-light);
+}
+
+.btn-br-apply{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:10px;
+    padding:11px 18px;
+    font-weight:600;
+    font-size:13.5px;
+    white-space:nowrap;
+}
+
+/* ---- Main layout: reports (left) + quick reports sidebar (right) ---- */
+
+.br-main-grid{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 320px;
+    gap:22px;
+    align-items:start;
+    margin-bottom:22px;
+}
+
+.br-reports-col{
+    display:flex;
+    flex-direction:column;
+    gap:22px;
+    min-width:0;
+}
+
+/* ---- Chart cards row (Trend + 3 donuts) ---- */
+
+.br-charts-row{
+    display:grid;
+    grid-template-columns:1.6fr 1fr 1fr 1fr;
+    gap:18px;
+    align-items:stretch;
+}
+
+.br-chart-card{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:18px;
+    min-width:0;
+    overflow:hidden;
+}
+
+.br-chart-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:14px;
+    flex-wrap:wrap;
+    gap:6px;
+}
+
+.br-chart-header h4{
+    font-size:13.5px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.br-chart-legend{
+    display:flex;
+    gap:12px;
+    font-size:11px;
+    color:var(--text-secondary);
+}
+
+.br-chart-legend span{
+    display:flex;
+    align-items:center;
+    gap:5px;
+}
+
+.br-chart-legend .dot{
+    width:8px;
+    height:8px;
+    border-radius:2px;
+}
+
+/* trend line chart */
+
+.br-trend-chart-wrap{
+    position:relative;
+    width:100%;
+    height:170px;
+}
+
+.br-trend-chart-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+/* donut charts (Revenue by Dept / Top Payer / Payment Method) */
+
+.br-donut-wrap{
+    position:relative;
+    width:100%;
+    height:110px;
+    margin-bottom:14px;
+}
+
+.br-donut-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.br-donut-center{
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    text-align:center;
+    pointer-events:none;
+}
+
+.br-donut-center p{
+    font-size:9px;
+    color:var(--text-light);
+    text-transform:uppercase;
+    letter-spacing:.03em;
+}
+
+.br-donut-center strong{
+    font-size:13px;
+    font-weight:700;
+    color:var(--text-dark);
+    display:block;
+}
+
+.br-mini-legend{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:7px;
+}
+
+.br-mini-legend li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:11.5px;
+    color:var(--text-primary);
+    gap:6px;
+}
+
+.br-mini-legend .lbl{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+}
+
+.br-mini-legend .lbl span.dot{
+    width:7px;
+    height:7px;
+    min-width:7px;
+    border-radius:2px;
+}
+
+.br-mini-legend .lbl .name{
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+}
+
+.br-mini-legend .amt{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    white-space:nowrap;
+}
+
+.br-mini-legend .pct{
+    color:var(--text-light);
+    font-weight:500;
+}
+
+.br-mini-legend strong{
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+/* ---- Department Revenue Summary table ---- */
+
+.br-table-card{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    min-width:0;
+}
+
+.br-table-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.br-table-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.br-table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+.br-table thead th{
+    text-align:left;
+    color:var(--text-light);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    font-weight:600;
+    padding:0 10px 12px 10px;
+    border-bottom:1px solid var(--border-lighter);
+    white-space:nowrap;
+}
+
+.br-table tbody td{
+    padding:13px 10px;
+    font-size:13.5px;
+    color:var(--text-primary);
+    border-bottom:1px solid var(--border-subtle);
+    vertical-align:middle;
+    white-space:nowrap;
+}
+
+.br-table tbody tr:last-child td{
+    border-bottom:none;
+}
+
+.br-table tfoot td{
+    padding:14px 10px 4px 10px;
+    font-size:13.5px;
+    font-weight:700;
+    color:var(--text-dark);
+    border-top:2px solid var(--border-lighter);
+    white-space:nowrap;
+}
+
+.br-dept-cell{
+    display:flex;
+    align-items:center;
+    gap:10px;
+}
+
+.br-dept-dot{
+    width:9px;
+    height:9px;
+    min-width:9px;
+    border-radius:3px;
+}
+
+.br-rate-cell{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    min-width:150px;
+}
+
+.br-rate-cell .pct{
+    font-weight:600;
+    color:var(--text-dark);
+    min-width:38px;
+}
+
+.br-rate-track{
+    flex:1;
+    height:6px;
+    background:var(--border-lighter-alt);
+    border-radius:20px;
+    overflow:hidden;
+}
+
+.br-rate-fill{
+    display:block;
+    height:100%;
+    background:var(--primary);
+    border-radius:20px;
+}
+
+.br-table-footer-note{
+    margin-top:14px;
+    font-size:13px;
+    color:var(--text-secondary);
+}
+
+/* ---- Bottom row: Aging / Status / Top Patients ---- */
+
+.br-bottom-row{
+    display:grid;
+    grid-template-columns:1fr 1fr 1.3fr;
+    gap:18px;
+    align-items:stretch;
+}
+
+.br-bottom-card{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+    min-width:0;
+    overflow:hidden;
+}
+
+.br-bottom-card h4{
+    font-size:14.5px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0 0 16px 0;
+}
+
+/* aging of receivables */
+
+.br-aging-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+    margin-bottom:14px;
+}
+
+.br-aging-row .top{
+    display:flex;
+    justify-content:space-between;
+    font-size:12.5px;
+    margin-bottom:6px;
+}
+
+.br-aging-row .top span:first-child{
+    color:var(--text-primary);
+    font-weight:600;
+}
+
+.br-aging-row .top .amt{
+    color:var(--text-dark);
+    font-weight:700;
+}
+
+.br-aging-row .top .pct{
+    color:var(--text-light);
+    font-weight:500;
+    margin-left:6px;
+}
+
+.br-aging-bar{
+    height:8px;
+    background:var(--border-lighter-alt);
+    border-radius:30px;
+    overflow:hidden;
+}
+
+.br-aging-bar span{
+    display:block;
+    height:100%;
+    background:var(--primary);
+    border-radius:30px;
+}
+
+.br-aging-total{
+    display:flex;
+    justify-content:space-between;
+    padding-top:12px;
+    border-top:1px solid var(--border-hairline);
+    font-size:13px;
+}
+
+.br-aging-total strong{
+    color:var(--text-dark);
+    font-weight:700;
+}
+
+/* billing status donut */
+
+.br-status-donut-wrap{
+    position:relative;
+    width:100%;
+    height:130px;
+    margin-bottom:14px;
+}
+
+.br-status-donut-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.br-status-legend{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:9px;
+}
+
+.br-status-legend li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:12.5px;
+    color:var(--text-primary);
+}
+
+.br-status-legend .lbl{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.br-status-legend .swatch{
+    width:8px;
+    height:8px;
+    border-radius:2px;
+}
+
+.br-status-legend .count{
+    color:var(--text-light);
+    font-weight:500;
+    margin-right:6px;
+}
+
+.br-status-legend strong{
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+/* top patients table */
+
+.br-patients-table{
+    width:100%;
+    border-collapse:collapse;
+    margin-bottom:12px;
+}
+
+.br-patients-table thead th{
+    text-align:left;
+    color:var(--text-light);
+    font-size:10.5px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    font-weight:600;
+    padding:0 8px 10px 8px;
+    border-bottom:1px solid var(--border-lighter);
+    white-space:nowrap;
+}
+
+.br-patients-table tbody td{
+    padding:10px 8px;
+    font-size:13px;
+    color:var(--text-primary);
+    border-bottom:1px solid var(--border-subtle);
+    white-space:nowrap;
+}
+
+.br-patients-table tbody tr:last-child td{
+    border-bottom:none;
+}
+
+.br-view-full-link{
+    display:block;
+    text-align:right;
+    color:var(--primary);
+    font-weight:600;
+    font-size:12.5px;
+    text-decoration:none;
+}
+
+.br-view-full-link:hover{
+    text-decoration:underline;
+}
+
+/* ---- Right sidebar: Quick Reports / Key Insights / Report Schedule ---- */
+
+.br-sidebar{
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+    min-width:0;
+}
+
+.br-side-card{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+}
+
+.br-side-card h4{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0 0 16px 0;
+}
+
+.br-quick-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+    margin-bottom:16px;
+}
+
+.br-quick-item{
+    display:flex;
+    align-items:flex-start;
+    gap:12px;
+    text-decoration:none;
+    cursor:pointer;
+}
+
+.br-quick-icon{
+    width:36px;
+    height:36px;
+    min-width:36px;
+    border-radius:10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:14px;
+}
+
+.br-quick-icon.green{ background:var(--primary-light); color:var(--primary); }
+.br-quick-icon.blue{ background:var(--info-bg-alt); color:var(--info); }
+.br-quick-icon.orange{ background:var(--warning-bg); color:var(--warning); }
+.br-quick-icon.purple{ background:var(--purple-bg); color:var(--purple); }
+.br-quick-icon.teal{ background:var(--teal-bg); color:var(--teal); }
+
+.br-quick-text h6{
+    font-size:13.5px;
+    font-weight:600;
+    color:var(--text-dark);
+    margin-bottom:2px;
+}
+
+.br-quick-text p{
+    font-size:12px;
+    color:var(--text-light);
+}
+
+.br-side-card .view-all-row{
+    text-align:center;
+    padding-top:14px;
+    border-top:1px solid var(--border-hairline);
+}
+
+.br-side-card .view-all-row a{
+    color:var(--primary);
+    font-weight:600;
+    font-size:13px;
+    text-decoration:none;
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+}
+
+.br-side-card .view-all-row a:hover{
+    text-decoration:underline;
+}
+
+.br-insights-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+}
+
+.br-insight-item{
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+}
+
+.br-insight-icon{
+    width:24px;
+    height:24px;
+    min-width:24px;
+    border-radius:50%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:10px;
+    margin-top:1px;
+}
+
+.br-insight-icon.green{ background:var(--primary-light); color:var(--primary); }
+.br-insight-icon.orange{ background:var(--warning-bg); color:var(--warning); }
+.br-insight-icon.blue{ background:var(--info-bg-alt); color:var(--info); }
+.br-insight-icon.purple{ background:var(--purple-bg); color:var(--purple); }
+
+.br-insight-item p{
+    font-size:12.5px;
+    color:var(--text-muted);
+    line-height:1.55;
+}
+
+.br-schedule-card{
+    background:var(--success-bg-tint);
+    border:1px solid var(--success-border-soft);
+    border-radius:16px;
+    padding:20px;
+}
+
+.br-schedule-top{
+    display:flex;
+    align-items:flex-start;
+    gap:12px;
+    margin-bottom:16px;
+}
+
+.br-schedule-icon{
+    width:38px;
+    height:38px;
+    min-width:38px;
+    border-radius:10px;
+    background:var(--primary);
+    color:var(--white);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:15px;
+}
+
+.br-schedule-top h6{
+    font-size:14px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin-bottom:2px;
+}
+
+.br-schedule-top p{
+    font-size:12.5px;
+    color:var(--text-secondary);
+}
+
+.btn-br-manage{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:10px;
+    padding:12px;
+    font-weight:600;
+    font-size:13.5px;
+}
+
+.btn-br-manage:hover{
+    background:var(--primary-hover);
+}
+
+/* ==========================================
+   RESPONSIVE
+   14-inch laptop range (~1440–1536px viewport) is the
+   primary target — the base rules above already hold up
+   at that width. Breakpoints below only adjust narrower
+   tablets/phones.
+========================================== */
+
+@media (max-width:1600px){
+
+    .br-kpi-strip{
+        grid-template-columns:repeat(3, 1fr);
+    }
+
+    .br-main-grid{
+        grid-template-columns:1fr;
+    }
+
+    .br-charts-row{
+        grid-template-columns:1fr 1fr;
+    }
+
+    .br-bottom-row{
+        grid-template-columns:1fr 1fr;
+    }
+
+    .br-bottom-row .br-bottom-card:last-child{
+        grid-column:span 2;
+    }
+}
+
+@media (max-width:1440px){
+
+    .br-title{ font-size:24px; }
+
+    .br-filters-grid{
+        grid-template-columns:repeat(3, 1fr);
+    }
+}
+
+@media (max-width:991px){
+
+    .br-kpi-strip{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .br-filters-grid{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .br-charts-row{
+        grid-template-columns:1fr;
+    }
+
+    .br-bottom-row{
+        grid-template-columns:1fr;
+    }
+
+    .br-bottom-row .br-bottom-card:last-child{
+        grid-column:span 1;
+    }
+}
+
+@media (max-width:576px){
+
+    .br-kpi-strip{
+        grid-template-columns:1fr;
+    }
+
+    .br-filters-grid{
+        grid-template-columns:1fr;
+    }
+}

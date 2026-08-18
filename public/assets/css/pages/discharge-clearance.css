@@ -1,0 +1,1023 @@
+/* ======================================================
+   BILLING & DISCHARGE — DISCHARGE CLEARANCE
+====================================================== */
+
+.page-content *{
+    box-sizing:border-box;
+}
+
+.page-content p,
+.page-content ul,
+.page-content li{
+    margin:0;
+    padding:0;
+}
+
+/* ---- Page header ---- */
+
+.dc-header-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    flex-wrap:wrap;
+    gap:16px;
+    margin-bottom:6px;
+}
+
+.dc-title-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+.dc-title{
+    font-size:24px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.dc-auto-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    background:var(--primary-light);
+    color:var(--primary);
+    font-size:12px;
+    font-weight:600;
+    padding:5px 12px;
+    border-radius:30px;
+}
+
+.dc-subtitle{
+    color:var(--text-secondary);
+    font-size:14px;
+    margin-bottom:24px;
+}
+
+.navbar-left .current{
+    color:var(--text-dark);
+    font-weight:600;
+}
+
+/* ---- Buttons ---- */
+
+.btn-dc-primary{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.2s;
+}
+
+.btn-dc-primary:hover{
+    background:var(--primary-hover);
+}
+
+.btn-dc-outline{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    background:var(--white);
+    color:var(--text-primary);
+    border:1px solid var(--border-card);
+    border-radius:10px;
+    padding:11px 16px;
+    font-weight:600;
+    font-size:13px;
+    white-space:nowrap;
+    transition:.2s;
+}
+
+.btn-dc-outline:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.btn-dc-icon{
+    border:none;
+    background:transparent;
+    color:var(--text-light);
+    width:26px;
+    height:26px;
+}
+
+.btn-dc-icon:hover{
+    color:var(--text-primary);
+}
+
+/* ---- KPI strip ---- */
+
+.dc-kpi-strip{
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:18px;
+    margin-bottom:22px;
+}
+
+.dc-kpi-card{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:18px;
+    transition:.25s;
+}
+
+.dc-kpi-card:hover{
+    transform:translateY(-3px);
+    box-shadow:0 10px 25px rgba(0,0,0,.06);
+}
+
+.dc-kpi-icon{
+    width:34px;
+    height:34px;
+    border-radius:9px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:14px;
+    margin-bottom:10px;
+}
+
+.dc-kpi-icon.purple{ background:var(--purple-bg); color:var(--purple); }
+.dc-kpi-icon.green{ background:var(--primary-light); color:var(--primary); }
+.dc-kpi-icon.orange{ background:var(--warning-bg); color:var(--warning); }
+.dc-kpi-icon.blue{ background:var(--info-bg-alt); color:var(--info); }
+.dc-kpi-icon.red{ background:var(--danger-bg); color:var(--danger-red); }
+.dc-kpi-icon.cyan{ background:var(--cyan-bg); color:var(--cyan); }
+
+.dc-kpi-label{
+    font-size:13px;
+    color:var(--text-secondary);
+    margin-bottom:6px;
+}
+
+.dc-kpi-value{
+    font-size:22px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin-bottom:8px;
+    white-space:nowrap;
+}
+
+.dc-kpi-trend{
+    font-size:12px;
+    font-weight:600;
+    display:flex;
+    align-items:center;
+    gap:4px;
+}
+
+.dc-kpi-trend.up{ color:var(--primary); }
+.dc-kpi-trend.down{ color:var(--primary); }
+.dc-kpi-trend.orange{ color:var(--warning-dark); }
+.dc-kpi-trend.danger{ color:var(--danger-red); }
+
+.dc-kpi-spark{
+    position:relative;
+    height:32px;
+    margin-top:10px;
+}
+
+.dc-kpi-spark canvas{
+    position:absolute;
+    top:0; left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+/* ---- Filters ---- */
+
+.dc-filters{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+    margin-bottom:22px;
+}
+
+.dc-filters-grid{
+    display:grid;
+    grid-template-columns:1.6fr 1fr 1fr 1fr 1fr 1fr;
+    gap:16px;
+    margin-bottom:16px;
+}
+
+.dc-field label{
+    display:block;
+    font-size:12px;
+    color:var(--text-muted);
+    font-weight:600;
+    margin-bottom:8px;
+}
+
+.dc-input,
+.dc-select{
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    font-size:14px;
+    color:var(--text-primary);
+}
+
+.dc-input-icon{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--bg-soft);
+    border:1px solid var(--border-input);
+    border-radius:10px;
+    padding:11px 14px;
+}
+
+.dc-input-icon i{
+    color:var(--text-light);
+}
+
+.dc-input-icon input{
+    border:none;
+    background:none;
+    width:100%;
+    font-size:14px;
+    color:var(--text-primary);
+}
+
+.dc-input-icon input:focus{
+    outline:none;
+}
+
+.dc-filters-actions{
+    display:flex;
+    gap:12px;
+}
+
+.btn-dc-search{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:10px;
+    padding:12px 22px;
+    font-weight:600;
+    font-size:14px;
+}
+
+/* ---- Layout: table + details panel ---- */
+
+.dc-main-grid{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 360px;
+    gap:22px;
+    align-items:start;
+    margin-bottom:22px;
+}
+
+/* ---- Patients table card ---- */
+
+.dc-table-card{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+}
+
+.dc-table-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.dc-table-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.dc-table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+.dc-table thead th{
+    text-align:left;
+    color:var(--text-light);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    font-weight:600;
+    padding:0 10px 12px 10px;
+    border-bottom:1px solid var(--border-lighter);
+    white-space:nowrap;
+}
+
+.dc-table tbody td{
+    padding:14px 10px;
+    font-size:13.5px;
+    color:var(--text-primary);
+    border-bottom:1px solid var(--border-subtle);
+    vertical-align:middle;
+    white-space:nowrap;
+}
+
+.dc-table tbody tr{
+    cursor:pointer;
+    transition:.15s;
+}
+
+.dc-table tbody tr:hover{
+    background:var(--bg-soft);
+}
+
+.dc-table tbody tr.selected{
+    background:var(--success-bg-tint);
+}
+
+.dc-table tbody tr:last-child td{
+    border-bottom:none;
+}
+
+.dc-patient-cell{
+    display:flex;
+    align-items:center;
+    gap:10px;
+}
+
+.dc-patient-cell img{
+    width:36px;
+    height:36px;
+    border-radius:50%;
+    object-fit:cover;
+    flex-shrink:0;
+}
+
+.dc-patient-cell .name{
+    font-weight:600;
+    color:var(--text-dark);
+    font-size:13.5px;
+}
+
+.dc-patient-cell .id{
+    font-size:11px;
+    color:var(--text-light);
+}
+
+.dc-progress-cell{
+    min-width:120px;
+}
+
+.dc-progress-cell .pct{
+    font-weight:700;
+    color:var(--text-dark);
+    font-size:13px;
+    margin-bottom:6px;
+}
+
+.dc-progress-track{
+    height:6px;
+    background:var(--border-lighter-alt);
+    border-radius:20px;
+    overflow:hidden;
+}
+
+.dc-progress-fill{
+    display:block;
+    height:100%;
+    border-radius:20px;
+    background:var(--primary);
+}
+
+.dc-progress-fill.orange{ background:var(--warning); }
+.dc-progress-fill.red{ background:var(--danger-red); }
+
+.dc-status-pill{
+    display:inline-block;
+    padding:5px 13px;
+    border-radius:30px;
+    font-size:12px;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.dc-status-pill.ready{ background:var(--primary-light); color:var(--primary); }
+.dc-status-pill.billing{ background:var(--warning-bg); color:var(--warning-dark); }
+.dc-status-pill.insurance{ background:var(--info-bg-alt); color:var(--info); }
+.dc-status-pill.pharmacy{ background:var(--danger-bg); color:var(--danger-red); }
+.dc-status-pill.laboratory{ background:var(--purple-bg); color:var(--purple); }
+
+.dc-cell-sub{
+    display:block;
+    font-size:11px;
+    color:var(--text-light);
+}
+
+.dc-row-actions{
+    display:flex;
+    gap:6px;
+}
+
+.dc-row-actions button{
+    width:28px;
+    height:28px;
+    border-radius:8px;
+    border:1px solid var(--border-navbar);
+    background:var(--white);
+    color:var(--text-secondary);
+    font-size:12px;
+    transition:.2s;
+}
+
+.dc-row-actions button:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.dc-row-actions button.ready{
+    background:var(--primary-light);
+    border-color:var(--primary-light);
+    color:var(--primary);
+}
+
+/* ---- Pagination ---- */
+
+.dc-table-footer{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:12px;
+    margin-top:18px;
+    padding-top:18px;
+    border-top:1px solid var(--border-hairline);
+}
+
+.dc-table-footer .showing{
+    font-size:13px;
+    color:var(--text-secondary);
+}
+
+.dc-pagination{
+    display:flex;
+    align-items:center;
+    gap:6px;
+}
+
+.dc-pagination button{
+    min-width:32px;
+    height:32px;
+    border-radius:8px;
+    border:1px solid var(--border-input);
+    background:var(--white);
+    color:var(--text-secondary);
+    font-size:13px;
+    font-weight:600;
+}
+
+.dc-pagination button.active{
+    background:var(--primary);
+    border-color:var(--primary);
+    color:var(--white);
+}
+
+.dc-pagination button:hover:not(.active){
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+/* ---- Patient Clearance Details side panel ---- */
+
+.dc-details-panel{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    position:sticky;
+    top:20px;
+}
+
+.dc-details-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.dc-details-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.dc-detail-section{
+    margin-bottom:18px;
+    padding-bottom:18px;
+    border-bottom:1px solid var(--border-subtle);
+}
+
+.dc-detail-section:last-of-type{
+    border-bottom:none;
+    margin-bottom:0;
+    padding-bottom:0;
+}
+
+.dc-detail-section h6{
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    color:var(--text-light);
+    font-weight:700;
+    margin-bottom:12px;
+}
+
+.dc-patient-block{
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+
+.dc-patient-block img{
+    width:52px;
+    height:52px;
+    border-radius:50%;
+    object-fit:cover;
+}
+
+.dc-patient-name-row{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.dc-patient-name-row h6{
+    font-size:14px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.dc-tag{
+    font-size:11px;
+    font-weight:600;
+    padding:3px 9px;
+    border-radius:30px;
+}
+
+.dc-tag.blue{ background:var(--info-bg-alt); color:var(--info); }
+.dc-tag.green{ background:var(--primary-light); color:var(--primary); }
+
+.dc-patient-meta{
+    font-size:12px;
+    color:var(--text-secondary);
+    margin-top:4px;
+    line-height:1.7;
+}
+
+.dc-progress-big{
+    display:flex;
+    align-items:baseline;
+    gap:8px;
+    margin-bottom:10px;
+}
+
+.dc-progress-big .num{
+    font-size:32px;
+    font-weight:700;
+    color:var(--primary);
+}
+
+.dc-progress-big .label{
+    font-size:13px;
+    color:var(--text-secondary);
+    font-weight:600;
+}
+
+.dc-progress-track-lg{
+    height:8px;
+    background:var(--border-lighter-alt);
+    border-radius:20px;
+    overflow:hidden;
+    margin-bottom:8px;
+}
+
+.dc-progress-fill-lg{
+    display:block;
+    height:100%;
+    border-radius:20px;
+    background:var(--primary);
+}
+
+.dc-progress-note{
+    font-size:12px;
+    color:var(--text-light);
+}
+
+.dc-checklist{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+}
+
+.dc-checklist-item{
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+}
+
+.dc-checklist-icon{
+    width:28px;
+    height:28px;
+    min-width:28px;
+    border-radius:8px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:12px;
+    margin-top:1px;
+}
+
+.dc-checklist-icon.green{ background:var(--primary-light); color:var(--primary); }
+.dc-checklist-icon.orange{ background:var(--warning-bg); color:var(--warning); }
+
+.dc-checklist-body{
+    flex:1;
+    min-width:0;
+}
+
+.dc-checklist-top{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    margin-bottom:2px;
+}
+
+.dc-checklist-top strong{
+    font-size:13px;
+    font-weight:600;
+    color:var(--text-dark);
+}
+
+.dc-check-status{
+    font-size:11px;
+    font-weight:600;
+    display:flex;
+    align-items:center;
+    gap:4px;
+    white-space:nowrap;
+}
+
+.dc-check-status.cleared{ color:var(--primary); }
+.dc-check-status.pending{ color:var(--warning); }
+
+.dc-checklist-detail{
+    font-size:12px;
+    color:var(--text-light);
+    line-height:1.5;
+}
+
+.dc-notify-box{
+    background:var(--notes-bg);
+    border:1px solid var(--notes-border);
+    border-radius:10px;
+    padding:12px 14px;
+    font-size:12px;
+    color:var(--text-muted);
+    line-height:1.6;
+}
+
+.dc-ai-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    background:var(--primary-light);
+    color:var(--primary);
+    font-size:11px;
+    font-weight:700;
+    padding:4px 11px;
+    border-radius:30px;
+}
+
+.dc-ai-box{
+    background:var(--success-bg-tint);
+    border:1px solid var(--success-border-soft);
+    border-radius:10px;
+    padding:14px;
+    font-size:13px;
+    color:var(--text-primary);
+    line-height:1.6;
+    margin-bottom:12px;
+}
+
+.dc-ai-box .risk{
+    display:block;
+    margin-top:8px;
+    font-size:12px;
+    color:var(--text-secondary);
+}
+
+.dc-details-btn-row{
+    display:flex;
+    gap:10px;
+    margin-bottom:12px;
+}
+
+.btn-dc-detail{
+    flex:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    border:1px solid var(--border-card);
+    background:var(--white);
+    color:var(--text-primary);
+    border-radius:10px;
+    padding:11px;
+    font-weight:600;
+    font-size:12.5px;
+}
+
+.btn-dc-detail:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.btn-dc-finalize{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:10px;
+    padding:13px;
+    font-weight:600;
+    font-size:14px;
+}
+
+.btn-dc-finalize:hover{
+    background:var(--primary-hover);
+}
+
+/* ---- Bottom analytics row ---- */
+
+.dc-analytics-row{
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    gap:22px;
+    margin-bottom:22px;
+    align-items:stretch;
+}
+
+.dc-analytics-card{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    min-width:0;
+    overflow:hidden;
+}
+
+.dc-analytics-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:16px;
+    flex-wrap:wrap;
+    gap:10px;
+}
+
+.dc-analytics-header h4{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.dc-analytics-header h4 .sub{
+    color:var(--text-light);
+    font-weight:500;
+    font-size:13px;
+}
+
+/* ---- Clearance Status donut + legend ---- */
+
+.dc-donut-wrap{
+    position:relative;
+    width:100%;
+    height:170px;
+    margin-bottom:16px;
+}
+
+.dc-donut-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.dc-donut-legend{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+}
+
+.dc-donut-legend li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:13px;
+    color:var(--text-primary);
+}
+
+.dc-donut-legend .lbl{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.dc-donut-legend .swatch{
+    width:9px;
+    height:9px;
+    border-radius:3px;
+}
+
+.dc-donut-legend .count{
+    color:var(--text-light);
+    font-weight:500;
+    margin-right:8px;
+}
+
+.dc-donut-legend strong{
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+/* ---- Average Clearance Time line chart ---- */
+
+.dc-line-chart-wrap{
+    position:relative;
+    width:100%;
+    height:170px;
+    margin-bottom:16px;
+}
+
+.dc-line-chart-wrap canvas{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100% !important;
+    height:100% !important;
+}
+
+.dc-line-stats{
+    display:flex;
+    flex-wrap:wrap;
+    gap:20px;
+}
+
+.dc-line-stat p{
+    font-size:12px;
+    color:var(--text-light);
+    margin-bottom:4px;
+}
+
+.dc-line-stat strong{
+    font-size:18px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.dc-line-stat .delta{
+    font-size:12px;
+    font-weight:600;
+    color:var(--primary);
+    margin-left:6px;
+}
+
+/* ---- Top Clearance Bottlenecks ---- */
+
+.dc-bottleneck-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+}
+
+.dc-bottleneck-row .top{
+    display:flex;
+    justify-content:space-between;
+    font-size:13px;
+    margin-bottom:6px;
+}
+
+.dc-bottleneck-row .top span:first-child{
+    color:var(--text-primary);
+    font-weight:600;
+}
+
+.dc-bottleneck-row .top span:last-child{
+    color:var(--text-dark);
+    font-weight:700;
+}
+
+.dc-bottleneck-bar{
+    height:8px;
+    background:var(--border-lighter-alt);
+    border-radius:30px;
+    overflow:hidden;
+}
+
+.dc-bottleneck-bar span{
+    display:block;
+    height:100%;
+    border-radius:30px;
+}
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+/* 14-inch laptop range (~1440–1536px viewport) is the primary
+   target — the base rules above already hold up at that width:
+   6-across KPIs collapse to 3-across, table+panel sit side by
+   side, and the analytics row stays a clean 3-up grid. Only
+   wider ultrawide monitors and narrower tablets/phones need
+   adjustment below. */
+
+@media (max-width:1600px){
+
+    .dc-kpi-strip{
+        grid-template-columns:repeat(3, 1fr);
+    }
+
+    .dc-main-grid{
+        grid-template-columns:1fr;
+    }
+
+    .dc-details-panel{
+        position:static;
+    }
+
+    /* analytics row stays a clean 3-up grid here — it no longer
+       needs to collapse to 2 columns, which was what left the
+       3rd card stretching awkwardly on its own row */
+}
+
+@media (max-width:1100px){
+
+    .dc-title{ font-size:24px; }
+
+    .dc-filters-grid{
+        grid-template-columns:repeat(3, 1fr);
+    }
+
+    .dc-analytics-row{
+        grid-template-columns:1fr 1fr;
+    }
+}
+
+@media (max-width:991px){
+
+    .dc-kpi-strip{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .dc-filters-grid{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .dc-analytics-row{
+        grid-template-columns:1fr;
+    }
+}
+
+@media (max-width:576px){
+
+    .dc-kpi-strip{
+        grid-template-columns:1fr;
+    }
+
+    .dc-filters-grid{
+        grid-template-columns:1fr;
+    }
+}

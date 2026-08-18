@@ -1,0 +1,519 @@
+/* ======================================================
+   SIDEBAR
+====================================================== */
+
+.sidebar{
+
+    position:fixed;
+
+    top:0;
+
+    bottom:0;
+
+    left:0;
+
+    width:260px;
+
+    background:var(--white);
+
+    border-right:1px solid var(--border-neutral);
+
+    display:flex;
+
+    flex-direction:column;
+
+    overflow-y:auto;
+
+    overflow-x:hidden;
+
+    z-index:1000;
+
+    transition:width .25s ease;
+
+}
+
+/* ======================================================
+   Sidebar Accordion
+====================================================== */
+
+.sidebar-accordion{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:6px;
+
+}
+
+.menu-accordion-toggle{
+
+    width:100%;
+
+    border:none;
+
+    background:transparent;
+
+    text-align:left;
+
+}
+
+.menu-accordion-chevron{
+
+    margin-left:auto;
+
+    width:18px;
+
+    transition:transform .25s ease;
+
+}
+
+.submenu{
+
+    list-style:none;
+
+    margin:0;
+
+    padding:0 0 0 12px;
+
+    overflow:hidden;
+
+    max-height:0;
+
+transition:max-height .28s ease;
+
+}
+
+.submenu-item{
+
+    display:block;
+
+    padding:10px 16px;
+
+    margin:0 0 6px 0;
+
+    border-radius:12px;
+
+    color:var(--text-muted);
+
+    text-decoration:none;
+
+    font-weight:500;
+
+    transition:.25s;
+
+}
+
+.submenu-item:hover{
+
+    background:var(--success-bg-alt);
+
+    color:var(--primary);
+
+}
+
+.submenu-item.active{
+
+    background:var(--primary);
+
+    color:var(--white);
+
+    font-weight:600;
+
+}
+
+.menu-item.active .menu-accordion-chevron,
+.sidebar-accordion[data-accordion-state="open"] .menu-accordion-chevron{
+
+    transform:rotate(180deg);
+
+}
+
+.sidebar-accordion[data-accordion-state="open"] .submenu{
+
+    max-height:1000px;
+
+}
+
+
+.sidebar-header{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:14px;
+
+    padding:24px;
+
+    flex-shrink:0;
+
+}
+
+.logo-box{
+
+    width:55px;
+
+    height:55px;
+
+    background:var(--primary);
+
+    color:var(--white);
+
+    display:flex;
+
+    justify-content:center;
+
+    align-items:center;
+
+    border-radius:14px;
+
+    font-size:24px;
+
+}
+
+.sidebar-header h5{
+
+    margin:0;
+
+    font-weight:700;
+
+}
+
+.sidebar-header small{
+
+    color:var(--text-faint-alt);
+
+}
+
+.sidebar-menu{
+
+    flex:1;
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:6px;
+
+    padding:0 16px;
+
+    overflow-y:auto;
+
+}
+
+.menu-item{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:14px;
+
+    padding:13px 0px;
+
+    border-radius:12px;
+
+    color:var(--text-muted);
+
+    transition:.25s;
+
+    font-weight:500;
+
+}
+
+.menu-item i{
+
+    width:22px;
+
+    text-align:center;
+
+}
+
+.menu-item:hover{
+
+    background:var(--success-bg-alt);
+
+    color:var(--primary);
+
+}
+
+.menu-item.active{
+
+    background:var(--primary);
+
+    color:var(--white);
+
+}
+
+.sidebar-footer{
+
+    padding:20px 16px;
+
+    border-top:1px solid var(--border-lighter);
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:12px;
+
+    flex-shrink:0;
+
+    background:var(--white);
+
+}
+
+.sidebar-footer a{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:12px;
+
+    color:var(--text-secondary);
+
+}
+
+.btn-export{
+
+    background:var(--primary);
+
+    color:var(--white);
+
+    border:none;
+
+    border-radius:12px;
+
+    padding:12px;
+
+    font-weight:600;
+
+    margin-bottom:18px;
+
+}
+
+/* ==========================================
+   Custom Scrollbar
+========================================== */
+
+.sidebar::-webkit-scrollbar{
+
+    width:6px;
+
+}
+
+.sidebar::-webkit-scrollbar-thumb{
+
+    background:var(--border-muted);
+
+    border-radius:20px;
+
+}
+
+.sidebar::-webkit-scrollbar-track{
+
+    background:transparent;
+
+}
+
+/* ==========================================
+   Responsive Sidebar (smaller laptop screens)
+========================================== */
+
+@media (max-width:1440px){
+
+    .sidebar{
+        width:225px;
+    }
+
+    .sidebar-header{
+        padding:18px;
+        gap:10px;
+    }
+
+    .logo-box{
+        width:44px;
+        height:44px;
+        font-size:19px;
+        border-radius:11px;
+    }
+
+    .sidebar-header h5{
+        font-size:15px;
+    }
+
+    .sidebar-header small{
+        font-size:12px;
+    }
+
+    .sidebar-menu{
+        padding:0 12px;
+    }
+
+    .menu-item{
+        padding:11px 12px;
+        font-size:14px;
+        gap:11px;
+    }
+
+    .submenu-item{
+        padding:9px 12px;
+        font-size:13px;
+    }
+
+    .sidebar-footer{
+        padding:16px 12px;
+    }
+
+    .btn-export{
+        padding:10px;
+        font-size:14px;
+    }
+}
+
+@media (max-width:1280px){
+
+    .sidebar{
+        width:200px;
+    }
+
+    .sidebar-header h5{
+        font-size:14px;
+    }
+
+    .menu-item span{
+        font-size:13px;
+    }
+}
+
+/* ==========================================
+   Responsive Sidebar
+========================================== */
+
+@media (max-width:991px){
+
+.sidebar{
+
+    /* Below 991px this stops being the desktop icon-rail and
+       becomes a phone/tablet off-canvas drawer, so give it a
+       comfortable fixed width instead of inheriting whatever
+       width the 1440/1280px desktop-shrink breakpoints happen
+       to leave it at. */
+    width:280px;
+
+    transform:translateX(-100%);
+
+    transition:.3s ease;
+
+}
+
+.sidebar.show{
+
+    transform:translateX(0);
+
+}
+
+.main-content{
+
+    /* !important: content.css loads after this file and its own
+       ≤1280px/≤1440px breakpoints (225px/200px, for the desktop
+       icon-rail) still match at phone widths too. Without this,
+       plain cascade order lets that stale desktop margin win here,
+       leaving a large dead margin even though the sidebar itself
+       is off-canvas — squeezing all page content into a sliver
+       and forcing text to overflow instead of wrapping. */
+    margin-left:0 !important;
+
+}
+
+}
+/* ======================================================
+   SIDEBAR COLLAPSE (desktop minimize / maximize)
+   Toggled via the button in the navbar (#sidebarToggleBtn).
+   State persists across pages through localStorage; see app.js.
+====================================================== */
+
+.sidebar.collapsed{
+    width:84px;
+}
+
+.sidebar.collapsed .sidebar-header{
+    justify-content:center;
+    padding:24px 10px;
+}
+
+.sidebar.collapsed .sidebar-header > div:last-child,
+.sidebar.collapsed .menu-item span,
+.sidebar.collapsed .menu-accordion-chevron,
+.sidebar.collapsed .submenu,
+.sidebar.collapsed .sidebar-footer{
+    display:none;
+}
+
+.sidebar.collapsed .menu-item{
+    justify-content:center;
+    padding:13px 0;
+}
+
+.sidebar.collapsed .sidebar-menu{
+    padding:0 12px;
+}
+
+/* Collapse is a desktop-only concept — on mobile the sidebar
+   stays full-width and uses the existing .show off-canvas drawer. */
+@media (max-width:991px){
+
+    .sidebar.collapsed{
+        width:280px;
+    }
+
+    .sidebar.collapsed .sidebar-header > div:last-child,
+    .sidebar.collapsed .menu-item span,
+    .sidebar.collapsed .menu-accordion-chevron,
+    .sidebar.collapsed .submenu,
+    .sidebar.collapsed .sidebar-footer{
+        display:revert;
+    }
+
+    .sidebar.collapsed .menu-item{
+        justify-content:flex-start;
+        padding:13px 16px;
+    }
+}
+/* ======================================================
+   MOBILE OFF-CANVAS BACKDROP
+   Dims and blocks the page behind the sidebar drawer when
+   it's open on phones/tablets, and locks body scroll so the
+   content underneath can't be scrolled while the drawer is
+   open. Injected into the DOM by app.js (initMobileSidebarDismiss).
+====================================================== */
+
+.sidebar-backdrop{
+    display:none;
+}
+
+@media (max-width:991px){
+
+    .sidebar-backdrop{
+        display:block;
+        position:fixed;
+        inset:0;
+        background:rgba(15, 23, 42, 0.45);
+        z-index:999; /* below .sidebar (1000), above page content */
+        opacity:0;
+        pointer-events:none;
+        transition:opacity .25s ease;
+    }
+
+    .sidebar-backdrop.show{
+        opacity:1;
+        pointer-events:auto;
+    }
+
+    body.sidebar-open{
+        overflow:hidden;
+    }
+
+}
