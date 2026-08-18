@@ -103,36 +103,184 @@ if (admissionTrendCtx) {
 
 }
 
-// ---- Admission by Type (donut) ----
+// ---- Admission by Type (donut, real data from server) ----
 
 const admissionTypeDonutCtx = document.getElementById("admissionTypeDonutChart");
 
 if (admissionTypeDonutCtx) {
 
-    new Chart(admissionTypeDonutCtx, {
+    let labels = [];
+    let values = [];
+    let colors = [];
 
-        type: "doughnut",
+    try {
+        labels = JSON.parse(admissionTypeDonutCtx.getAttribute("data-labels") || "[]");
+        values = JSON.parse(admissionTypeDonutCtx.getAttribute("data-values") || "[]");
+        colors = JSON.parse(admissionTypeDonutCtx.getAttribute("data-colors") || "[]");
+    } catch (e) {}
 
-        data: {
-            labels: ["Emergency", "Elective", "Observation", "Transfer"],
-            datasets: [{
-                data: [68, 52, 20, 16],
-                backgroundColor: ["#D62828", "#2563EB", "#F59E0B", "#0AA66A"],
-                borderWidth: 0,
-                hoverOffset: 4
-            }]
-        },
+    if (values.length > 0) {
 
-        options: {
-            responsive: true,
-            maintainAspectRatio: true,
-            cutout: "72%",
-            plugins: {
-                legend: { display: false },
-                tooltip: { enabled: true }
+        new Chart(admissionTypeDonutCtx, {
+
+            type: "doughnut",
+
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: values,
+                    backgroundColor: colors,
+                    borderWidth: 0,
+                    hoverOffset: 4
+                }]
+            },
+
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                cutout: "72%",
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { enabled: true }
+                }
             }
+
+        });
+
+    }
+
+}
+
+// ---- Live search + filter + pagination + card filtering (all AJAX) ----
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const tableWrap = document.getElementById("admissionTableWrap");
+    const filterForm = document.getElementById("admissionListFilters");
+    const cardInput = filterForm ? filterForm.querySelector('input[name="card"]') : null;
+
+    let searchTimer = null;
+    let loadCounter = 0;
+
+    function loadAdmissions(page) {
+
+        if (!tableWrap || !filterForm) return;
+
+        const params = new URLSearchParams(new FormData(filterForm));
+
+        if (page && page > 1) {
+            params.set("page", page);
+        } else {
+            params.delete("page");
         }
+
+        const url = filterForm.action + (params.toString() ? "?" + params.toString() : "");
+        const requestId = ++loadCounter;
+
+        tableWrap.classList.add("table-loading");
+
+        fetch(url, {
+            headers: { "X-Requested-With": "XMLHttpRequest" }
+        })
+            .then(function (response) { return response.text(); })
+            .then(function (html) {
+                // Ignore stale responses that arrived after a newer request.
+                if (requestId !== loadCounter) return;
+                tableWrap.innerHTML = html;
+            })
+            .catch(function () {})
+            .finally(function () {
+                if (requestId === loadCounter) {
+                    tableWrap.classList.remove("table-loading");
+                }
+            });
+
+    }
+
+    // Search input: live results as you type (small debounce, no Enter needed).
+    const searchInput = filterForm ? filterForm.querySelector('input[name="search"]') : null;
+
+    if (searchInput) {
+        searchInput.addEventListener("input", function () {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(function () { loadAdmissions(1); }, 300);
+        });
+    }
+
+    // Filter dropdowns: apply instantly on change.
+    if (filterForm) {
+        filterForm.querySelectorAll('select[name="status"], select[name="admission_type"]')
+            .forEach(function (select) {
+                select.addEventListener("change", function () { loadAdmissions(1); });
+            });
+    }
+
+    // Prevent the filter form from doing a full-page submit.
+    if (filterForm) {
+        filterForm.addEventListener("submit", function (e) {
+            e.preventDefault();
+            loadAdmissions(1);
+        });
+    }
+
+    // ---- Stat cards as table filters (click a card to filter the list) ----
+
+    document.querySelectorAll(".stat-card").forEach(function (card) {
+
+        card.addEventListener("click", function () {
+
+            const cardFilter = card.getAttribute("data-card");
+
+            document.querySelectorAll(".stat-card.active").forEach(function (c) {
+                c.classList.remove("active");
+            });
+
+            if (cardFilter && cardInput) {
+                card.classList.add("active");
+                cardInput.value = cardFilter;
+            } else if (cardInput) {
+                cardInput.value = "";
+            }
+
+            loadAdmissions(1);
+
+        });
 
     });
 
-}
+    // ---- Pagination (delegated, since buttons are re-rendered by AJAX) ----
+
+    document.addEventListener("click", function (e) {
+
+        const btn = e.target.closest(".page-btn");
+
+        if (!btn || btn.disabled) return;
+
+        const page = parseInt(btn.getAttribute("data-page"), 10);
+
+        if (!page || page < 1) return;
+
+        e.preventDefault();
+        loadAdmissions(page);
+
+    });
+
+    // ---- Admission row selection -> highlights selected row (delegated) ----
+
+    document.addEventListener("click", function (e) {
+
+        if (e.target.closest("button")) return;
+
+        const row = e.target.closest(".admission-table tbody tr");
+
+        if (!row) return;
+
+        document.querySelectorAll(".admission-table tbody tr.row-selected").forEach(function (r) {
+            r.classList.remove("row-selected");
+        });
+
+        row.classList.add("row-selected");
+
+    });
+
+});

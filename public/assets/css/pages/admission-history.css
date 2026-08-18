@@ -140,6 +140,11 @@
     box-shadow:0 10px 25px rgba(0,0,0,.06);
 }
 
+.stat-card.active{
+    border-color:var(--primary);
+    box-shadow:0 0 0 2px var(--primary-light);
+}
+
 .stat-card-header{
     display:flex;
     align-items:center;
@@ -339,7 +344,7 @@
     white-space:nowrap;
 }
 
-.row-actions button{
+.row-actions > button{
     width:30px;
     height:30px;
     border-radius:8px;
@@ -350,9 +355,67 @@
     transition:.2s;
 }
 
-.row-actions button:hover{
+.row-actions > button:hover{
     border-color:var(--primary);
     color:var(--primary);
+}
+
+.row-actions .dropdown{
+    display:inline-flex;
+}
+
+.row-actions .row-more-btn{
+    width:30px;
+    height:30px;
+    border-radius:8px;
+    border:1px solid var(--border-navbar);
+    background:var(--white);
+    color:var(--text-secondary);
+    font-size:12px;
+    transition:.2s;
+}
+
+.row-actions .row-more-btn:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.row-actions .dropdown-menu{
+    min-width:210px;
+    padding:6px;
+    border-radius:10px;
+    border:1px solid var(--border-navbar);
+    box-shadow:0 8px 24px rgba(15,23,42,.12);
+    z-index:1080;
+}
+
+.row-actions .dropdown-item{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-size:13px;
+    padding:8px 12px;
+    border-radius:8px;
+    color:var(--text-secondary);
+}
+
+.row-actions .dropdown-item i{
+    width:16px;
+    text-align:center;
+}
+
+.row-actions .dropdown-item:hover{
+    background:var(--bg-soft);
+    color:var(--primary);
+}
+
+#admissionTableWrap{
+    transition:opacity .15s ease;
+}
+
+#admissionTableWrap.table-loading{
+    opacity:.45;
+    pointer-events:none;
 }
 
 /* ---- Pagination ---- */
@@ -400,6 +463,13 @@
     background:var(--primary);
     border-color:var(--primary);
     color:var(--white);
+}
+
+.page-btn.disabled,
+.page-btn:disabled{
+    opacity:.45;
+    cursor:not-allowed;
+    pointer-events:none;
 }
 
 .page-ellipsis{
@@ -641,8 +711,10 @@
 .type-badge.emergency{ background:var(--danger-bg); color:var(--danger-red); }
 .type-badge.elective{ background:var(--info-bg); color:var(--info); }
 .type-badge.observation{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.type-badge.transfer{ background:var(--purple-bg); color:var(--purple); }
 .type-badge.stable{ background:var(--primary-light); color:var(--primary); }
 
+.status.admitted{ background:var(--primary-light); color:var(--primary); }
 .status.stable{ background:var(--warning-bg-soft); color:var(--warning-dark); }
 
 /* ---- Small pill (bill status) ---- */
