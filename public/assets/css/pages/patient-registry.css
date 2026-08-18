@@ -339,7 +339,7 @@
     white-space:nowrap;
 }
 
-.row-actions button{
+.row-actions > button{
     width:30px;
     height:30px;
     border-radius:8px;
@@ -350,7 +350,7 @@
     transition:.2s;
 }
 
-.row-actions button:hover{
+.row-actions > button:hover{
     border-color:var(--primary);
     color:var(--primary);
 }

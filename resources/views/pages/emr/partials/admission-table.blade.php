@@ -51,7 +51,7 @@
                     <td>{{ $admission->diagnosis }}</td>
                     <td>
                         @if ($admission->admission_date && $admission->discharge_date)
-                            {{ $admission->admission_date->diffInDays($admission->discharge_date) }} days
+                            {{ max(0, (int) round($admission->admission_date->diffInDays($admission->discharge_date))) }} days
                         @else
                             Ongoing
                         @endif
