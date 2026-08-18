@@ -695,6 +695,67 @@
     font-size:11px;
 }
 
+/* ---- No patient selected (empty state) ---- */
+
+.no-patient-state{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:56px 24px;
+    text-align:center;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+}
+
+.no-patient-icon{
+    width:64px;
+    height:64px;
+    border-radius:50%;
+    background:var(--bg-soft);
+    color:var(--text-light);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:24px;
+    margin-bottom:8px;
+}
+
+.no-patient-state h4{
+    font-size:17px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.no-patient-state p{
+    font-size:13.5px;
+    color:var(--text-secondary);
+    margin:0 0 16px 0;
+    max-width:360px;
+}
+
+.no-patient-state button{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    cursor:pointer;
+    transition:.25s;
+}
+
+.no-patient-state button:hover{
+    background:var(--primary-hover-alt);
+}
+
 /* ==========================================
    RESPONSIVE
 ========================================== */

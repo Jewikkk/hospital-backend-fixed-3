@@ -23,27 +23,7 @@
             ];
         };
 
-        $currentPage = $patients->currentPage();
-        $lastPage = $patients->lastPage();
-        $pageNumbers = [];
-        if ($lastPage <= 7) {
-            $pageNumbers = range(1, $lastPage);
-        } else {
-            $pageNumbers = [1];
-            $start = max(2, $currentPage - 2);
-            $end = min($lastPage - 1, $currentPage + 2);
-            if ($start > 2) {
-                $pageNumbers[] = '...';
-            }
-            for ($i = $start; $i <= $end; $i++) {
-                $pageNumbers[] = $i;
-            }
-            if ($end < $lastPage - 1) {
-                $pageNumbers[] = '...';
-            }
-            $pageNumbers[] = $lastPage;
-        }
-    @endphp
+        @endphp
 
     <div class="page-header-row">
         <div>
@@ -170,26 +150,26 @@
                     <h4>Patient List</h4>
                 </div>
 
-                <form class="patient-list-filters" method="GET" action="{{ route('emr.patient-registry') }}">
+                <form class="patient-list-filters" method="GET" action="{{ route('emr.patient-registry') }}" id="patientListFilters">
                     <div class="search-box table-search">
                         <i class="fa-solid fa-magnifying-glass"></i>
                         <input type="text" name="search" placeholder="Search patient by name, ID, or contact..." value="{{ request('search') }}">
                     </div>
 
-                    <select class="analytics-filter" name="status" onchange="this.form.submit()">
+                    <select class="analytics-filter" name="status">
                         <option value="">All Status</option>
                         <option value="Inpatient" {{ request('status') === 'Inpatient' ? 'selected' : '' }}>Inpatient</option>
                         <option value="Outpatient" {{ request('status') === 'Outpatient' ? 'selected' : '' }}>Outpatient</option>
                         <option value="Discharged" {{ request('status') === 'Discharged' ? 'selected' : '' }}>Discharged</option>
                     </select>
 
-                    <select class="analytics-filter" name="gender" onchange="this.form.submit()">
+                    <select class="analytics-filter" name="gender">
                         <option value="">All Gender</option>
                         <option value="Male" {{ request('gender') === 'Male' ? 'selected' : '' }}>Male</option>
                         <option value="Female" {{ request('gender') === 'Female' ? 'selected' : '' }}>Female</option>
                     </select>
 
-                    <select class="analytics-filter" name="age" onchange="this.form.submit()">
+                    <select class="analytics-filter" name="age">
                         <option value="">All Age Groups</option>
                         <option value="0-17" {{ request('age') === '0-17' ? 'selected' : '' }}>0&ndash;17</option>
                         <option value="18-40" {{ request('age') === '18-40' ? 'selected' : '' }}>18&ndash;40</option>
@@ -202,143 +182,8 @@
                     </button>
                 </form>
 
-                <div class="table-responsive">
-                    <table class="table align-middle patient-table">
-                        <thead>
-                            <tr>
-                                <th>Patient ID</th>
-                                <th>Patient Name</th>
-                                <th>Age</th>
-                                <th>Gender</th>
-                                <th>Contact Number</th>
-                                <th>Status</th>
-                                <th>Last Visit</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-
-                            @forelse ($patients as $patient)
-                                <tr>
-                                    <td>{{ $patient->patient_no }}</td>
-                                    <td>{{ $patient->full_name }}</td>
-                                    <td>{{ $patient->age }}</td>
-                                    <td>{{ $patient->gender }}</td>
-                                    <td>{{ $patient->contact_number }}</td>
-                                    <td><span class="status {{ Str::lower($patient->status) }}">{{ $patient->status }}</span></td>
-                                    <td>{{ $patient->last_visit_at ? $patient->last_visit_at->format('M d, Y') : '-' }}</td>
-                                    <td class="row-actions">
-                                        <button type="button" title="View Records" onclick="window.location.href='{{ route('emr.patient-records', ['patient' => $patient->id]) }}'"><i class="fa-regular fa-eye"></i></button>
-                                        <button type="button" title="Edit" data-bs-toggle="modal" data-bs-target="#editPatientModal-{{ $patient->id }}"><i class="fa-regular fa-pen-to-square"></i></button>
-                                        <div class="dropdown">
-                                            <button type="button" class="row-more-btn" data-bs-toggle="dropdown" aria-expanded="false" title="More actions"><i class="fa-solid fa-ellipsis"></i></button>
-                                            <ul class="dropdown-menu dropdown-menu-end">
-                                                <li><button type="button" class="dropdown-item" onclick="window.location.href='{{ route('emr.patient-records', ['patient' => $patient->id]) }}'"><i class="fa-regular fa-eye"></i> View Patient Records</button></li>
-                                                <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#editPatientModal-{{ $patient->id }}"><i class="fa-regular fa-pen-to-square"></i> Edit Patient</button></li>
-                                                <li><button type="button" class="dropdown-item" onclick="window.location.href='{{ route('emr.medical-history', ['patient' => $patient->id]) }}'"><i class="fa-solid fa-notes-medical"></i> Medical History</button></li>
-                                                <li><hr class="dropdown-divider"></li>
-                                                <li>
-                                                    <form action="{{ route('emr.patients.destroy', $patient) }}" method="POST" onsubmit="return confirm('Permanently delete {{ $patient->full_name }} ({{ $patient->patient_no }})? This will remove all their records and cannot be undone.');">
-                                                        @csrf
-                                                        @method('DELETE')
-                                                        <button type="submit" class="dropdown-item text-danger"><i class="fa-regular fa-trash-can"></i> Delete Patient</button>
-                                                    </form>
-                                                </li>
-                                            </ul>
-                                        </div>
-                                    </td>
-                                </tr>
-
-                                <!-- Edit Patient Modal (one per row, pre-filled) -->
-                                <div class="modal fade" id="editPatientModal-{{ $patient->id }}" tabindex="-1" aria-hidden="true">
-                                    <div class="modal-dialog">
-                                        <div class="modal-content">
-                                            <form action="{{ route('emr.patients.update', $patient) }}" method="POST">
-                                                @csrf
-                                                @method('PUT')
-                                                <div class="modal-header">
-                                                    <h5 class="modal-title">Edit Patient — {{ $patient->full_name }}</h5>
-                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                                </div>
-                                                <div class="modal-body">
-                                                    <div class="mb-3"><label class="form-label">First Name</label><input type="text" name="first_name" class="form-control" value="{{ $patient->first_name }}" required></div>
-                                                    <div class="mb-3"><label class="form-label">Middle Name</label><input type="text" name="middle_name" class="form-control" value="{{ $patient->middle_name }}"></div>
-                                                    <div class="mb-3"><label class="form-label">Last Name</label><input type="text" name="last_name" class="form-control" value="{{ $patient->last_name }}" required></div>
-                                                    <div class="mb-3"><label class="form-label">Birth Date</label><input type="date" name="birth_date" class="form-control" value="{{ $patient->birth_date?->format('Y-m-d') }}" required></div>
-                                                    <div class="mb-3">
-                                                        <label class="form-label">Gender</label>
-                                                        <select name="gender" class="form-select" required>
-                                                            @foreach (['Male', 'Female', 'Other'] as $genderOption)
-                                                                <option value="{{ $genderOption }}" @selected($patient->gender === $genderOption)>{{ $genderOption }}</option>
-                                                            @endforeach
-                                                        </select>
-                                                    </div>
-                                                    <div class="mb-3"><label class="form-label">Contact Number</label><input type="text" name="contact_number" class="form-control" value="{{ $patient->contact_number }}"></div>
-                                                    <div class="mb-3"><label class="form-label">Email</label><input type="email" name="email" class="form-control" value="{{ $patient->email }}"></div>
-                                                    <div class="mb-3"><label class="form-label">Address</label><input type="text" name="address" class="form-control" value="{{ $patient->address }}"></div>
-                                                    <div class="mb-3">
-                                                        <label class="form-label">Blood Type</label>
-                                                        <select name="blood_type" class="form-select">
-                                                            <option value="">Not specified</option>
-                                                            @foreach (['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as $bloodOption)
-                                                                <option value="{{ $bloodOption }}" @selected($patient->blood_type === $bloodOption)>{{ $bloodOption }}</option>
-                                                            @endforeach
-                                                        </select>
-                                                    </div>
-                                                    <div class="mb-3"><label class="form-label">Emergency Contact</label><input type="text" name="emergency_contact" class="form-control" value="{{ $patient->emergency_contact }}"></div>
-                                                    <div class="mb-3">
-                                                        <label class="form-label">Status</label>
-                                                        <select name="status" class="form-select" required>
-                                                            @foreach (['Inpatient', 'Outpatient', 'Discharged'] as $statusOption)
-                                                                <option value="{{ $statusOption }}" @selected($patient->status === $statusOption)>{{ $statusOption }}</option>
-                                                            @endforeach
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                                <div class="modal-footer">
-                                                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                                                    <button type="submit" class="btn btn-primary">Save Changes</button>
-                                                </div>
-                                            </form>
-                                        </div>
-                                    </div>
-                                </div>
-                            @empty
-                                <tr>
-                                    <td colspan="8" class="text-center">No patients found.</td>
-                                </tr>
-                            @endforelse
-
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="table-pagination">
-                    <p>Showing {{ $patients->firstItem() ?? 0 }} to {{ $patients->lastItem() ?? 0 }} of {{ number_format($patients->total()) }} entries</p>
-                    <div class="pagination-controls">
-                        <button class="page-btn {{ $patients->onFirstPage() ? 'disabled' : '' }}"
-                            onclick="window.location.href='{{ $patients->previousPageUrl() }}'"
-                            {{ $patients->onFirstPage() ? 'disabled' : '' }}>
-                            <i class="fa-solid fa-chevron-left"></i>
-                        </button>
-
-                        @foreach ($pageNumbers as $pageNumber)
-                            @if ($pageNumber === '...')
-                                <span class="page-ellipsis">&hellip;</span>
-                            @else
-                                <button class="page-btn {{ $pageNumber === $currentPage ? 'active' : '' }}"
-                                    onclick="window.location.href='{{ $patients->url($pageNumber) }}'">
-                                    {{ $pageNumber }}
-                                </button>
-                            @endif
-                        @endforeach
-
-                        <button class="page-btn {{ $patients->hasMorePages() ? '' : 'disabled' }}"
-                            onclick="window.location.href='{{ $patients->nextPageUrl() }}'"
-                            {{ $patients->hasMorePages() ? '' : 'disabled' }}>
-                            <i class="fa-solid fa-chevron-right"></i>
-                        </button>
-                    </div>
+                <div id="patientTableWrap">
+                    @include('pages.emr.partials.patient-table')
                 </div>
 
             </div>
@@ -468,41 +313,45 @@
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
-                        <div class="mb-3"><label class="form-label">First Name</label><input type="text" name="first_name" class="form-control" value="{{ old('first_name') }}" required></div>
-                        <div class="mb-3"><label class="form-label">Middle Name</label><input type="text" name="middle_name" class="form-control" value="{{ old('middle_name') }}"></div>
-                        <div class="mb-3"><label class="form-label">Last Name</label><input type="text" name="last_name" class="form-control" value="{{ old('last_name') }}" required></div>
-                        <div class="mb-3"><label class="form-label">Birth Date</label><input type="date" name="birth_date" class="form-control" value="{{ old('birth_date') }}" required></div>
-                        <div class="mb-3">
-                            <label class="form-label">Gender</label>
-                            <select name="gender" class="form-select" required>
-                                <option value="" disabled {{ old('gender') ? '' : 'selected' }}>Select gender</option>
-                                @foreach (['Male', 'Female', 'Other'] as $genderOption)
-                                    <option value="{{ $genderOption }}" @selected(old('gender') === $genderOption)>{{ $genderOption }}</option>
-                                @endforeach
-                            </select>
+                        <div class="row g-3">
+                            <div class="col-md-6"><label class="form-label">First Name</label><input type="text" name="first_name" class="form-control" value="{{ old('first_name') }}" required></div>
+                            <div class="col-md-6"><label class="form-label">Middle Name</label><input type="text" name="middle_name" class="form-control" value="{{ old('middle_name') }}"></div>
+                            <div class="col-md-6"><label class="form-label">Last Name</label><input type="text" name="last_name" class="form-control" value="{{ old('last_name') }}" required></div>
+                            <div class="col-md-6"><label class="form-label">Birth Date</label><input type="date" name="birth_date" class="form-control" value="{{ old('birth_date') }}" required></div>
+                            <div class="col-md-6">
+                                <label class="form-label">Gender</label>
+                                <select name="gender" class="form-select" required>
+                                    <option value="" disabled {{ old('gender') ? '' : 'selected' }}>Select gender</option>
+                                    @foreach (['Male', 'Female', 'Other'] as $genderOption)
+                                        <option value="{{ $genderOption }}" @selected(old('gender') === $genderOption)>{{ $genderOption }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6"><label class="form-label">Contact Number</label><input type="text" name="contact_number" class="form-control" value="{{ old('contact_number') }}"></div>
+                            <div class="col-md-6"><label class="form-label">Email</label><input type="email" name="email" class="form-control" value="{{ old('email') }}"></div>
+                            <div class="col-md-6"><label class="form-label">Address</label><input type="text" name="address" class="form-control" value="{{ old('address') }}"></div>
+                            <div class="col-md-6">
+                                <label class="form-label">Blood Type</label>
+                                <select name="blood_type" class="form-select">
+                                    <option value="">Not specified</option>
+                                    @foreach (['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as $bloodOption)
+                                        <option value="{{ $bloodOption }}" @selected(old('blood_type') === $bloodOption)>{{ $bloodOption }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6"><label class="form-label">Emergency Contact</label><input type="text" name="emergency_contact" class="form-control" value="{{ old('emergency_contact') }}"></div>
+                            <div class="col-md-6">
+                                <label class="form-label">Status</label>
+                                <select name="status" class="form-select" required>
+                                    @foreach (['Inpatient', 'Outpatient', 'Discharged'] as $statusOption)
+                                        <option value="{{ $statusOption }}" @selected(old('status', 'Outpatient') === $statusOption)>{{ $statusOption }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <p style="font-size:12px;color:var(--text-secondary);margin:0;">A unique patient number (P-&hellip;) will be assigned automatically.</p>
+                            </div>
                         </div>
-                        <div class="mb-3"><label class="form-label">Contact Number</label><input type="text" name="contact_number" class="form-control" value="{{ old('contact_number') }}"></div>
-                        <div class="mb-3"><label class="form-label">Email</label><input type="email" name="email" class="form-control" value="{{ old('email') }}"></div>
-                        <div class="mb-3"><label class="form-label">Address</label><input type="text" name="address" class="form-control" value="{{ old('address') }}"></div>
-                        <div class="mb-3">
-                            <label class="form-label">Blood Type</label>
-                            <select name="blood_type" class="form-select">
-                                <option value="">Not specified</option>
-                                @foreach (['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as $bloodOption)
-                                    <option value="{{ $bloodOption }}" @selected(old('blood_type') === $bloodOption)>{{ $bloodOption }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="mb-3"><label class="form-label">Emergency Contact</label><input type="text" name="emergency_contact" class="form-control" value="{{ old('emergency_contact') }}"></div>
-                        <div class="mb-3">
-                            <label class="form-label">Status</label>
-                            <select name="status" class="form-select" required>
-                                @foreach (['Inpatient', 'Outpatient', 'Discharged'] as $statusOption)
-                                    <option value="{{ $statusOption }}" @selected(old('status', 'Outpatient') === $statusOption)>{{ $statusOption }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <p style="font-size:12px;color:var(--text-secondary);margin:0;">A unique patient number (P-&hellip;) will be assigned automatically.</p>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>

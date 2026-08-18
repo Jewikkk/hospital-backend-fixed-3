@@ -51,22 +51,110 @@ buildSparkline("activePatientsRegSpark", [880, 900, 915, 930, 950, 965, 982], "#
 buildSparkline("inpatientsRegSpark", [150, 158, 162, 170, 175, 180, 184], "#D97706");
 buildSparkline("outpatientsRegSpark", [700, 720, 735, 750, 770, 790, 804], "#E0538A");
 buildSparkline("dischargedRegSpark", [50, 55, 58, 62, 65, 68, 72], "#0FA98A");
-// ---- Patient row selection -> highlights selected row (same pattern as billing.js) ----
 
 document.addEventListener("DOMContentLoaded", function () {
 
-    const rows = document.querySelectorAll(".patient-table tbody tr");
+    const tableWrap = document.getElementById("patientTableWrap");
+    const filterForm = document.getElementById("patientListFilters");
 
-    rows.forEach(function (row) {
+    let searchTimer = null;
+    let loadCounter = 0;
 
-        row.addEventListener("click", function (e) {
+    // ---- Live search + filter + pagination (all AJAX, no page reload) ----
 
-            if (e.target.closest("button")) return;
+    function loadPatients(page) {
 
-            rows.forEach(function (r) { r.classList.remove("row-selected"); });
-            row.classList.add("row-selected");
+        if (!tableWrap || !filterForm) return;
 
+        const params = new URLSearchParams(new FormData(filterForm));
+
+        if (page && page > 1) {
+            params.set("page", page);
+        } else {
+            params.delete("page");
+        }
+
+        const url = filterForm.action + (params.toString() ? "?" + params.toString() : "");
+        const requestId = ++loadCounter;
+
+        tableWrap.classList.add("table-loading");
+
+        fetch(url, {
+            headers: { "X-Requested-With": "XMLHttpRequest" }
+        })
+            .then(function (response) { return response.text(); })
+            .then(function (html) {
+                // Ignore stale responses that arrived after a newer request.
+                if (requestId !== loadCounter) return;
+                tableWrap.innerHTML = html;
+            })
+            .catch(function () {})
+            .finally(function () {
+                if (requestId === loadCounter) {
+                    tableWrap.classList.remove("table-loading");
+                }
+            });
+
+    }
+
+    // Search input: live results as you type (small debounce, no Enter needed).
+    const searchInput = filterForm ? filterForm.querySelector('input[name="search"]') : null;
+
+    if (searchInput) {
+        searchInput.addEventListener("input", function () {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(function () { loadPatients(1); }, 300);
         });
+    }
+
+    // Filter dropdowns: apply instantly on change.
+    if (filterForm) {
+        filterForm.querySelectorAll('select[name="status"], select[name="gender"], select[name="age"]')
+            .forEach(function (select) {
+                select.addEventListener("change", function () { loadPatients(1); });
+            });
+    }
+
+    // Prevent the filter form from doing a full-page submit (the sliders button).
+    if (filterForm) {
+        filterForm.addEventListener("submit", function (e) {
+            e.preventDefault();
+            loadPatients(1);
+        });
+    }
+
+    // ---- Pagination (delegated, since buttons are re-rendered by AJAX) ----
+
+    document.addEventListener("click", function (e) {
+
+        const btn = e.target.closest(".page-btn");
+
+        if (!btn || btn.disabled) return;
+
+        const page = parseInt(btn.getAttribute("data-page"), 10);
+
+        if (!page || page < 1) return;
+
+        e.preventDefault();
+        loadPatients(page);
+
+    });
+
+    // ---- Patient row selection -> highlights selected row (delegated) ----
+
+    document.addEventListener("click", function (e) {
+
+        if (e.target.closest("button")) return;
+
+        const row = e.target.closest(".patient-table tbody tr");
+
+        if (!row) return;
+
+        document.querySelectorAll(".patient-table tbody tr.row-selected").forEach(function (r) {
+            r.classList.remove("row-selected");
+        });
+
+        row.classList.add("row-selected");
 
     });
 

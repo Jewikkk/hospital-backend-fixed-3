@@ -71,6 +71,11 @@ class EmrController extends Controller
 
         $patients = $query->orderByDesc('created_at')->paginate(10)->withQueryString();
 
+        // Live search / instant pagination: return only the table partial.
+        if (request()->ajax()) {
+            return view('pages.emr.partials.patient-table', compact('patients'))->render();
+        }
+
         $totalPatients = Patient::count();
         $activePatients = Patient::where('status', '!=', 'Discharged')->count();
         $inpatients = Patient::where('status', 'Inpatient')->count();
@@ -300,17 +305,17 @@ class EmrController extends Controller
 
     public function patientRecords()
     {
-        // SECURITY: previously defaulted to patient ID 1 when no `patient`
-        // query param was supplied, so simply visiting the page with no
-        // parameters exposed a specific patient's chart by default. Now
-        // the param is required and validated, and a missing/invalid one
-        // sends the user back to pick a patient explicitly instead of
-        // silently disclosing a record.
-        $validated = request()->validate([
-            'patient' => ['required', 'integer', 'exists:patients,id'],
-        ]);
+        // SECURITY: a patient must be explicitly selected. Previously this
+        // defaulted to patient ID 1 when no `patient` query param was supplied,
+        // so simply visiting the page exposed a specific patient's chart. Now a
+        // missing/invalid patient renders an empty state instead of disclosing
+        // a record.
+        $patient = Patient::find(request('patient'));
 
-        $patient = Patient::findOrFail($validated['patient']);
+        if (! $patient) {
+            return view('pages.emr.patient-records-no-patient');
+        }
+
         $conditions = PatientCondition::where('patient_id', $patient->id)->get();
         $allergies = PatientAllergy::where('patient_id', $patient->id)->get();
         $vitals = VitalSign::where('patient_id', $patient->id)->orderByDesc('recorded_at')->get();
@@ -349,11 +354,14 @@ class EmrController extends Controller
 
     public function medicalHistory()
     {
-        $validated = request()->validate([
-            'patient' => ['required', 'integer', 'exists:patients,id'],
-        ]);
+        // A patient must be explicitly selected — missing/invalid one shows
+        // an empty state instead of disclosing a specific patient's history.
+        $patient = Patient::find(request('patient'));
 
-        $patient = Patient::findOrFail($validated['patient']);
+        if (! $patient) {
+            return view('pages.emr.medical-history-no-patient');
+        }
+
         $conditions = PatientCondition::where('patient_id', $patient->id)->get();
         $surgeries = PatientSurgery::where('patient_id', $patient->id)->get();
         $allergies = PatientAllergy::where('patient_id', $patient->id)->get();

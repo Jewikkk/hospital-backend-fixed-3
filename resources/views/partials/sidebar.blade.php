@@ -33,9 +33,9 @@
         </button>
         <ul class="submenu" data-accordion-panel>
             <li><a class="submenu-item {{ $route === 'emr.patient-registry' ? 'active' : '' }}" href="{{ route('emr.patient-registry') }}">Patient Registry</a></li>
-            <li><a class="submenu-item {{ $route === 'emr.patient-records' ? 'active' : '' }}" href="{{ route('emr.patient-registry') }}" title="Select a patient in the registry to view their records">Patient Records</a></li>
+            <li><a class="submenu-item {{ $route === 'emr.patient-records' ? 'active' : '' }}" href="{{ route('emr.patient-records') }}" title="Select a patient in the registry to view their records">Patient Records</a></li>
             <li><a class="submenu-item {{ $route === 'emr.admission-history' ? 'active' : '' }}" href="{{ route('emr.admission-history') }}">Admission History</a></li>
-            <li><a class="submenu-item {{ $route === 'emr.medical-history' ? 'active' : '' }}" href="{{ route('emr.patient-registry') }}" title="Select a patient in the registry to view their medical history">Medical History</a></li>
+            <li><a class="submenu-item {{ $route === 'emr.medical-history' ? 'active' : '' }}" href="{{ route('emr.medical-history') }}" title="Select a patient in the registry to view their medical history">Medical History</a></li>
             <li><a class="submenu-item {{ $route === 'emr.laboratory-results' ? 'active' : '' }}" href="{{ route('emr.laboratory-results') }}">Laboratory Results</a></li>
             <li><a class="submenu-item {{ $route === 'emr.prescriptions' ? 'active' : '' }}" href="{{ route('emr.prescriptions') }}">Prescriptions</a></li>
         </ul>
