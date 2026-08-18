@@ -26,6 +26,10 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
     // Electronic Medical Records — Physicians, Nurses, Admins
     Route::prefix('emr')->name('emr.')->middleware('module:emr')->group(function () {
         Route::get('patient-registry', [EmrController::class, 'patientRegistry'])->name('patient-registry');
+        Route::post('patients', [EmrController::class, 'storePatient'])->name('patients.store');
+        Route::put('patients/{patient}', [EmrController::class, 'updatePatient'])->name('patients.update');
+        Route::delete('patients/{patient}', [EmrController::class, 'destroyPatient'])->name('patients.destroy');
+        Route::post('patients/import', [EmrController::class, 'importPatients'])->name('patients.import');
         Route::get('patient-records', [EmrController::class, 'patientRecords'])->name('patient-records');
         Route::get('admission-history', [EmrController::class, 'admissionHistory'])->name('admission-history');
         Route::get('medical-history', [EmrController::class, 'medicalHistory'])->name('medical-history');

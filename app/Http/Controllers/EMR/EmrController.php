@@ -4,6 +4,7 @@ namespace App\Http\Controllers\EMR;
 
 use App\Http\Controllers\Controller;
 
+use App\Models\ActivityLog;
 use App\Models\Admission;
 use App\Models\LaboratoryRequest;
 use App\Models\Patient;
@@ -15,6 +16,8 @@ use App\Models\PatientMedication;
 use App\Models\PatientSurgery;
 use App\Models\Prescription;
 use App\Models\VitalSign;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class EmrController extends Controller
 {
@@ -102,6 +105,197 @@ class EmrController extends Controller
         $recentPatients = Patient::orderByDesc('created_at')->limit(3)->get();
 
         return view('pages.emr.patient-registry', compact('patients', 'stats', 'summaryPatient', 'recentPatients'));
+    }
+
+    protected function validatedPatientData(Request $request, ?Patient $patient = null): array
+    {
+        return $request->validate([
+            'first_name' => ['required', 'string', 'max:255'],
+            'middle_name' => ['nullable', 'string', 'max:255'],
+            'last_name' => ['required', 'string', 'max:255'],
+            'birth_date' => ['required', 'date', 'before:today'],
+            'gender' => ['required', Rule::in(['Male', 'Female', 'Other'])],
+            'contact_number' => ['nullable', 'string', 'max:30'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'blood_type' => ['nullable', Rule::in(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'])],
+            'emergency_contact' => ['nullable', 'string', 'max:30'],
+            'status' => ['required', Rule::in(['Inpatient', 'Outpatient', 'Discharged'])],
+        ]);
+    }
+
+    protected function nextPatientNo(): string
+    {
+        $last = Patient::orderByDesc('patient_no')->value('patient_no');
+        $num = $last ? ((int) substr($last, 2)) + 1 : 1;
+
+        do {
+            $candidate = 'P-' . str_pad($num, 7, '0', STR_PAD_LEFT);
+            $num++;
+        } while (Patient::where('patient_no', $candidate)->exists());
+
+        return $candidate;
+    }
+
+    public function storePatient(Request $request)
+    {
+        $data = $this->validatedPatientData($request);
+
+        $patient = Patient::create(array_merge($data, ['patient_no' => $this->nextPatientNo()]));
+
+        ActivityLog::create([
+            'user' => $request->user()->name,
+            'action' => "Registered new patient {$patient->full_name} ({$patient->patient_no})",
+            'module' => 'EMR',
+            'status' => 'Success',
+            'severity' => 'Info',
+            'logged_at' => now(),
+        ]);
+
+        return back()->with('status', "Patient {$patient->full_name} registered successfully.");
+    }
+
+    public function updatePatient(Request $request, Patient $patient)
+    {
+        $data = $this->validatedPatientData($request);
+
+        $patient->update($data);
+
+        ActivityLog::create([
+            'user' => $request->user()->name,
+            'action' => "Updated patient {$patient->full_name} ({$patient->patient_no})",
+            'module' => 'EMR',
+            'status' => 'Success',
+            'severity' => 'Info',
+            'logged_at' => now(),
+        ]);
+
+        return back()->with('status', "Patient {$patient->full_name} updated successfully.");
+    }
+
+    public function destroyPatient(Request $request, Patient $patient)
+    {
+        $name = $patient->full_name;
+        $patient->delete();
+
+        ActivityLog::create([
+            'user' => $request->user()->name,
+            'action' => "Deleted patient {$name} ({$patient->patient_no})",
+            'module' => 'EMR',
+            'status' => 'Success',
+            'severity' => 'Warning',
+            'logged_at' => now(),
+        ]);
+
+        return back()->with('status', "Patient {$name} deleted.");
+    }
+
+    public function importPatients(Request $request)
+    {
+        $request->validate([
+            'patients_csv' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
+        ]);
+
+        $rows = $this->parseCsv($request->file('patients_csv')->getRealPath());
+
+        if (count($rows) === 0) {
+            return back()->withErrors(['patients_csv' => 'The CSV file does not contain any rows.']);
+        }
+
+        // Skip a header row if it looks like one.
+        $first = array_map('strtolower', array_map('trim', $rows[0]));
+        if (array_intersect($first, ['first_name', 'last_name', 'birth_date', 'patient_no'])) {
+            array_shift($rows);
+        }
+
+        if (count($rows) === 0) {
+            return back()->withErrors(['patients_csv' => 'The CSV file does not contain any data rows.']);
+        }
+
+        // Detect whether the first column holds a patient_no (e.g. P-0001245).
+        $hasPatientNo = str_starts_with(trim($rows[0][0] ?? ''), 'P-');
+
+        $baseColumns = ['first_name', 'middle_name', 'last_name', 'birth_date', 'gender', 'contact_number', 'email', 'address', 'blood_type', 'emergency_contact', 'status'];
+        $columns = $hasPatientNo ? array_merge(['patient_no'], $baseColumns) : $baseColumns;
+
+        $imported = 0;
+        $skipped = [];
+
+        foreach ($rows as $index => $row) {
+            $values = array_pad($row, count($columns), null);
+            $data = array_combine($columns, $values);
+
+            if (empty($data['first_name']) || empty($data['last_name']) || empty($data['birth_date'])) {
+                $skipped[] = $index + 2;
+                continue;
+            }
+
+            try {
+                $birthDate = \Carbon\Carbon::parse($data['birth_date']);
+            } catch (\Throwable $e) {
+                $skipped[] = $index + 2;
+                continue;
+            }
+
+            $gender = in_array($data['gender'], ['Male', 'Female', 'Other'], true) ? $data['gender'] : 'Other';
+            $status = in_array($data['status'], ['Inpatient', 'Outpatient', 'Discharged'], true) ? $data['status'] : 'Outpatient';
+
+            Patient::create([
+                'patient_no' => !empty($data['patient_no']) ? $data['patient_no'] : $this->nextPatientNo(),
+                'first_name' => $data['first_name'],
+                'middle_name' => $data['middle_name'] ?? null,
+                'last_name' => $data['last_name'],
+                'birth_date' => $birthDate->toDateString(),
+                'gender' => $gender,
+                'contact_number' => $data['contact_number'] ?? null,
+                'email' => $data['email'] ?? null,
+                'address' => $data['address'] ?? null,
+                'blood_type' => $data['blood_type'] ?? null,
+                'emergency_contact' => $data['emergency_contact'] ?? null,
+                'status' => $status,
+            ]);
+
+            $imported++;
+        }
+
+        ActivityLog::create([
+            'user' => $request->user()->name,
+            'action' => "Imported {$imported} patients from CSV",
+            'module' => 'EMR',
+            'status' => 'Success',
+            'severity' => 'Info',
+            'logged_at' => now(),
+        ]);
+
+        $message = "Imported {$imported} patient(s) successfully.";
+        if (count($skipped) > 0) {
+            $message .= ' Skipped ' . count($skipped) . ' invalid row(s): ' . implode(', ', $skipped) . '.';
+        }
+
+        return back()->with('status', $message);
+    }
+
+    protected function parseCsv(string $path): array
+    {
+        $handle = fopen($path, 'r');
+        $rows = [];
+
+        if ($handle === false) {
+            return $rows;
+        }
+
+        $first = true;
+        while (($row = fgetcsv($handle)) !== false) {
+            if ($first && isset($row[0])) {
+                $row[0] = str_replace("\xEF\xBB\xBF", '', $row[0]);
+                $first = false;
+            }
+            $rows[] = array_map(fn ($cell) => trim($cell ?? ''), $row);
+        }
+
+        fclose($handle);
+
+        return array_values(array_filter($rows, fn ($row) => !empty(array_filter($row))));
     }
 
     public function patientRecords()

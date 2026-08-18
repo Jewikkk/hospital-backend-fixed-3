@@ -58,11 +58,11 @@
         </div>
 
         <div class="page-header-actions">
-            <button class="btn-primary-pill">
+            <button class="btn-primary-pill" data-bs-toggle="modal" data-bs-target="#addPatientModal">
                 <i class="fa-solid fa-plus"></i>
                 Register New Patient
             </button>
-            <button class="btn-outline-pill">
+            <button class="btn-outline-pill" data-bs-toggle="modal" data-bs-target="#importPatientsModal">
                 <i class="fa-solid fa-arrow-up-from-bracket"></i>
                 Import Patients
             </button>
@@ -71,6 +71,19 @@
             </button>
         </div>
     </div>
+
+    @if (session('status'))
+        <div class="alert alert-success" role="alert" style="margin:16px 0;">{{ session('status') }}</div>
+    @endif
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert" style="margin:16px 0;">
+            <ul style="margin:0;padding-left:18px;">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     <div class="row g-4 mb-4">
 
@@ -215,11 +228,81 @@
                                     <td><span class="status {{ Str::lower($patient->status) }}">{{ $patient->status }}</span></td>
                                     <td>{{ $patient->last_visit_at ? $patient->last_visit_at->format('M d, Y') : '-' }}</td>
                                     <td class="row-actions">
-                                        <button onclick="window.location.href='{{ route('emr.patient-records', ['patient' => $patient->id]) }}'"><i class="fa-regular fa-eye"></i></button>
-                                        <button><i class="fa-regular fa-pen-to-square"></i></button>
-                                        <button><i class="fa-solid fa-ellipsis"></i></button>
+                                        <button type="button" title="View Records" onclick="window.location.href='{{ route('emr.patient-records', ['patient' => $patient->id]) }}'"><i class="fa-regular fa-eye"></i></button>
+                                        <button type="button" title="Edit" data-bs-toggle="modal" data-bs-target="#editPatientModal-{{ $patient->id }}"><i class="fa-regular fa-pen-to-square"></i></button>
+                                        <div class="dropdown">
+                                            <button type="button" class="row-more-btn" data-bs-toggle="dropdown" aria-expanded="false" title="More actions"><i class="fa-solid fa-ellipsis"></i></button>
+                                            <ul class="dropdown-menu dropdown-menu-end">
+                                                <li><button type="button" class="dropdown-item" onclick="window.location.href='{{ route('emr.patient-records', ['patient' => $patient->id]) }}'"><i class="fa-regular fa-eye"></i> View Patient Records</button></li>
+                                                <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#editPatientModal-{{ $patient->id }}"><i class="fa-regular fa-pen-to-square"></i> Edit Patient</button></li>
+                                                <li><button type="button" class="dropdown-item" onclick="window.location.href='{{ route('emr.medical-history', ['patient' => $patient->id]) }}'"><i class="fa-solid fa-notes-medical"></i> Medical History</button></li>
+                                                <li><hr class="dropdown-divider"></li>
+                                                <li>
+                                                    <form action="{{ route('emr.patients.destroy', $patient) }}" method="POST" onsubmit="return confirm('Permanently delete {{ $patient->full_name }} ({{ $patient->patient_no }})? This will remove all their records and cannot be undone.');">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit" class="dropdown-item text-danger"><i class="fa-regular fa-trash-can"></i> Delete Patient</button>
+                                                    </form>
+                                                </li>
+                                            </ul>
+                                        </div>
                                     </td>
                                 </tr>
+
+                                <!-- Edit Patient Modal (one per row, pre-filled) -->
+                                <div class="modal fade" id="editPatientModal-{{ $patient->id }}" tabindex="-1" aria-hidden="true">
+                                    <div class="modal-dialog">
+                                        <div class="modal-content">
+                                            <form action="{{ route('emr.patients.update', $patient) }}" method="POST">
+                                                @csrf
+                                                @method('PUT')
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title">Edit Patient — {{ $patient->full_name }}</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    <div class="mb-3"><label class="form-label">First Name</label><input type="text" name="first_name" class="form-control" value="{{ $patient->first_name }}" required></div>
+                                                    <div class="mb-3"><label class="form-label">Middle Name</label><input type="text" name="middle_name" class="form-control" value="{{ $patient->middle_name }}"></div>
+                                                    <div class="mb-3"><label class="form-label">Last Name</label><input type="text" name="last_name" class="form-control" value="{{ $patient->last_name }}" required></div>
+                                                    <div class="mb-3"><label class="form-label">Birth Date</label><input type="date" name="birth_date" class="form-control" value="{{ $patient->birth_date?->format('Y-m-d') }}" required></div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label">Gender</label>
+                                                        <select name="gender" class="form-select" required>
+                                                            @foreach (['Male', 'Female', 'Other'] as $genderOption)
+                                                                <option value="{{ $genderOption }}" @selected($patient->gender === $genderOption)>{{ $genderOption }}</option>
+                                                            @endforeach
+                                                        </select>
+                                                    </div>
+                                                    <div class="mb-3"><label class="form-label">Contact Number</label><input type="text" name="contact_number" class="form-control" value="{{ $patient->contact_number }}"></div>
+                                                    <div class="mb-3"><label class="form-label">Email</label><input type="email" name="email" class="form-control" value="{{ $patient->email }}"></div>
+                                                    <div class="mb-3"><label class="form-label">Address</label><input type="text" name="address" class="form-control" value="{{ $patient->address }}"></div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label">Blood Type</label>
+                                                        <select name="blood_type" class="form-select">
+                                                            <option value="">Not specified</option>
+                                                            @foreach (['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as $bloodOption)
+                                                                <option value="{{ $bloodOption }}" @selected($patient->blood_type === $bloodOption)>{{ $bloodOption }}</option>
+                                                            @endforeach
+                                                        </select>
+                                                    </div>
+                                                    <div class="mb-3"><label class="form-label">Emergency Contact</label><input type="text" name="emergency_contact" class="form-control" value="{{ $patient->emergency_contact }}"></div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label">Status</label>
+                                                        <select name="status" class="form-select" required>
+                                                            @foreach (['Inpatient', 'Outpatient', 'Discharged'] as $statusOption)
+                                                                <option value="{{ $statusOption }}" @selected($patient->status === $statusOption)>{{ $statusOption }}</option>
+                                                            @endforeach
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
                             @empty
                                 <tr>
                                     <td colspan="8" class="text-center">No patients found.</td>
@@ -312,27 +395,27 @@
 
                 <div class="quick-actions-grid quick-actions-grid-5">
 
-                    <button class="quick-action-btn">
+                    <button class="quick-action-btn" data-bs-toggle="modal" data-bs-target="#addPatientModal">
                         <span class="quick-action-icon green-soft"><i class="fa-solid fa-user-plus"></i></span>
                         Register New Patient
                     </button>
 
-                    <button class="quick-action-btn">
+                    <button class="quick-action-btn" data-quick-action="view-records">
                         <span class="quick-action-icon blue-soft"><i class="fa-regular fa-folder-open"></i></span>
                         View Patient Records
                     </button>
 
-                    <button class="quick-action-btn">
+                    <button class="quick-action-btn" data-quick-action="print-id">
                         <span class="quick-action-icon purple-soft"><i class="fa-solid fa-id-card"></i></span>
                         Print Patient ID
                     </button>
 
-                    <button class="quick-action-btn">
+                    <button class="quick-action-btn" data-quick-action="schedule">
                         <span class="quick-action-icon orange-soft"><i class="fa-regular fa-calendar-check"></i></span>
                         Schedule Appointment
                     </button>
 
-                    <button class="quick-action-btn">
+                    <button class="quick-action-btn" data-bs-toggle="modal" data-bs-target="#importPatientsModal">
                         <span class="quick-action-icon teal-soft"><i class="fa-solid fa-arrow-up-from-bracket"></i></span>
                         Import Patient Data
                     </button>
@@ -374,9 +457,111 @@
 
     </div>
 
+    <!-- Add Patient Modal -->
+    <div class="modal fade" id="addPatientModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form action="{{ route('emr.patients.store') }}" method="POST">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">Register New Patient</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3"><label class="form-label">First Name</label><input type="text" name="first_name" class="form-control" value="{{ old('first_name') }}" required></div>
+                        <div class="mb-3"><label class="form-label">Middle Name</label><input type="text" name="middle_name" class="form-control" value="{{ old('middle_name') }}"></div>
+                        <div class="mb-3"><label class="form-label">Last Name</label><input type="text" name="last_name" class="form-control" value="{{ old('last_name') }}" required></div>
+                        <div class="mb-3"><label class="form-label">Birth Date</label><input type="date" name="birth_date" class="form-control" value="{{ old('birth_date') }}" required></div>
+                        <div class="mb-3">
+                            <label class="form-label">Gender</label>
+                            <select name="gender" class="form-select" required>
+                                <option value="" disabled {{ old('gender') ? '' : 'selected' }}>Select gender</option>
+                                @foreach (['Male', 'Female', 'Other'] as $genderOption)
+                                    <option value="{{ $genderOption }}" @selected(old('gender') === $genderOption)>{{ $genderOption }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="mb-3"><label class="form-label">Contact Number</label><input type="text" name="contact_number" class="form-control" value="{{ old('contact_number') }}"></div>
+                        <div class="mb-3"><label class="form-label">Email</label><input type="email" name="email" class="form-control" value="{{ old('email') }}"></div>
+                        <div class="mb-3"><label class="form-label">Address</label><input type="text" name="address" class="form-control" value="{{ old('address') }}"></div>
+                        <div class="mb-3">
+                            <label class="form-label">Blood Type</label>
+                            <select name="blood_type" class="form-select">
+                                <option value="">Not specified</option>
+                                @foreach (['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as $bloodOption)
+                                    <option value="{{ $bloodOption }}" @selected(old('blood_type') === $bloodOption)>{{ $bloodOption }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="mb-3"><label class="form-label">Emergency Contact</label><input type="text" name="emergency_contact" class="form-control" value="{{ old('emergency_contact') }}"></div>
+                        <div class="mb-3">
+                            <label class="form-label">Status</label>
+                            <select name="status" class="form-select" required>
+                                @foreach (['Inpatient', 'Outpatient', 'Discharged'] as $statusOption)
+                                    <option value="{{ $statusOption }}" @selected(old('status', 'Outpatient') === $statusOption)>{{ $statusOption }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <p style="font-size:12px;color:var(--text-secondary);margin:0;">A unique patient number (P-&hellip;) will be assigned automatically.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Register Patient</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Import Patients Modal -->
+    <div class="modal fade" id="importPatientsModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form action="{{ route('emr.patients.import') }}" method="POST" enctype="multipart/form-data">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">Import Patients</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">CSV File</label>
+                            <input type="file" name="patients_csv" class="form-control" accept=".csv,.txt" required>
+                        </div>
+                        <p style="font-size:12px;color:var(--text-secondary);margin:0;">
+                            Columns (in order): <code>first_name, middle_name, last_name, birth_date (Y-m-d), gender, contact_number, email, address, blood_type, emergency_contact, status</code>.
+                            An optional leading <code>patient_no</code> column is supported (e.g. P-0001246); if omitted, patient numbers are generated automatically.
+                            An optional header row is skipped automatically. Rows missing first name, last name, or a valid birth date are skipped.
+                        </p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-arrow-up-from-bracket"></i> Import</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
 @endsection
 
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/patient-registry.js') }}"></script>
+    @if ($errors->any())
+    <script>
+        // If Add/Import validation failed, the page reloaded with the modal
+        // closed by default — reopen the relevant one so nothing is lost.
+        document.addEventListener('DOMContentLoaded', function () {
+            var modalEl = document.getElementById(
+                @if ($errors->has('patients_csv')) 'importPatientsModal'
+                @else 'addPatientModal'
+                @endif
+            );
+            if (modalEl && window.bootstrap) {
+                new bootstrap.Modal(modalEl).show();
+            }
+        });
+    </script>
+    @endif
 @endpush

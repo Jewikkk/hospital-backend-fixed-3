@@ -167,7 +167,8 @@
 }
 
 .dash-kpi-trend.up{ color:var(--primary); }
-.dash-kpi-trend.down{ color:var(--primary); }
+.dash-kpi-trend.down{ color:var(--danger-red); }
+.dash-kpi-trend.neutral{ color:var(--text-muted); }
 .dash-kpi-trend.orange{ color:var(--warning-dark); }
 .dash-kpi-trend.danger{ color:var(--danger-red); }
 
@@ -469,7 +470,8 @@
 }
 
 .dash-overview-delta.up{ color:var(--primary); }
-.dash-overview-delta.down{ color:var(--primary); }
+.dash-overview-delta.down{ color:var(--danger-red); }
+.dash-overview-delta.neutral{ color:var(--text-muted); }
 
 /* ---- Executive Insights card ---- */
 

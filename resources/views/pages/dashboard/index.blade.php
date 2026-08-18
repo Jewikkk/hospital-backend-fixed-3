@@ -8,6 +8,17 @@
 
 @section('content')
 
+    @php
+        $trend = static function ($value, $suffix, $unit = '%') {
+            if ((float) $value == 0) {
+                return ['dir' => 'neutral', 'label' => $unit === '%' ? '0% ' . $suffix : '0 ' . $unit . ' ' . $suffix];
+            }
+            $dir = $value > 0 ? 'up' : 'down';
+            $sign = $value > 0 ? '+' : '';
+            return ['dir' => $dir, 'label' => $sign . $value . ($unit === '%' ? '% ' : ' ' . $unit . ' ') . $suffix];
+        };
+    @endphp
+
     <div class="dash-header-row">
         <div>
             <h1 class="dash-title">Welcome back, {{ auth()->user()->name ?? 'Administrator' }}</h1>
@@ -31,7 +42,8 @@
             <div class="dash-kpi-icon green"><i class="fa-solid fa-users"></i></div>
             <p class="dash-kpi-label">Total Registered Patients</p>
             <h3 class="dash-kpi-value">{{ number_format($stats['total_patients']) }}</h3>
-            <div class="dash-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 12.4% from last month</div>
+            @php($t = $trend($deltas['total_patients'], 'from last month'))
+            <div class="dash-kpi-trend {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</div>
             <div class="dash-kpi-spark"><canvas id="totalPatientsSparkline"></canvas></div>
         </div>
 
@@ -39,7 +51,8 @@
             <div class="dash-kpi-icon purple"><i class="fa-solid fa-bed-pulse"></i></div>
             <p class="dash-kpi-label">Today's Admissions</p>
             <h3 class="dash-kpi-value">{{ $stats['today_admissions'] }}</h3>
-            <div class="dash-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 8.7% from yesterday</div>
+            @php($t = $trend($deltas['today_admissions'], 'from yesterday'))
+            <div class="dash-kpi-trend {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</div>
             <div class="dash-kpi-spark"><canvas id="todayAdmissionsSparkline"></canvas></div>
         </div>
 
@@ -47,7 +60,8 @@
             <div class="dash-kpi-icon lavender"><i class="fa-solid fa-right-from-bracket"></i></div>
             <p class="dash-kpi-label">Today's Discharges</p>
             <h3 class="dash-kpi-value">{{ $stats['today_discharges'] }}</h3>
-            <div class="dash-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 5.2% from yesterday</div>
+            @php($t = $trend($deltas['today_discharges'], 'from yesterday'))
+            <div class="dash-kpi-trend {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</div>
             <div class="dash-kpi-spark"><canvas id="todayDischargesSparkline"></canvas></div>
         </div>
 
@@ -55,7 +69,8 @@
             <div class="dash-kpi-icon green"><i class="fa-solid fa-peso-sign"></i></div>
             <p class="dash-kpi-label">Daily Revenue</p>
             <h3 class="dash-kpi-value">&#8369;{{ number_format($stats['daily_revenue']) }}</h3>
-            <div class="dash-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 14.6% from yesterday</div>
+            @php($t = $trend($deltas['daily_revenue'], 'from yesterday'))
+            <div class="dash-kpi-trend {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</div>
             <div class="dash-kpi-spark"><canvas id="dailyRevenueSparkline"></canvas></div>
         </div>
 
@@ -63,7 +78,8 @@
             <div class="dash-kpi-icon orange"><i class="fa-solid fa-file-invoice"></i></div>
             <p class="dash-kpi-label">Pending Insurance Claims</p>
             <h3 class="dash-kpi-value">{{ $stats['pending_claims'] }}</h3>
-            <div class="dash-kpi-trend orange"><i class="fa-solid fa-arrow-up"></i> 6.3% from yesterday</div>
+            @php($t = $trend($deltas['pending_claims'], 'from last month'))
+            <div class="dash-kpi-trend {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</div>
             <div class="dash-kpi-spark"><canvas id="pendingClaimsSparkline"></canvas></div>
         </div>
 
@@ -71,7 +87,8 @@
             <div class="dash-kpi-icon danger"><i class="fa-solid fa-shield-halved"></i></div>
             <p class="dash-kpi-label">High Readmission Risk</p>
             <h3 class="dash-kpi-value danger">{{ $stats['high_readmission_risk'] }}</h3>
-            <div class="dash-kpi-trend danger"><i class="fa-solid fa-arrow-up"></i> 9.1% from last month</div>
+            @php($t = $trend($deltas['readmission_risk'], 'vs prior 6-month period'))
+            <div class="dash-kpi-trend {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</div>
             <div class="dash-kpi-spark"><canvas id="readmissionRiskSparkline"></canvas></div>
         </div>
 
@@ -177,7 +194,8 @@
                 <div>
                     <p class="dash-overview-label">Current Inpatients</p>
                     <h3 class="dash-overview-value">{{ $overview['current_inpatients'] }}</h3>
-                    <p class="dash-overview-delta up"><i class="fa-solid fa-arrow-up"></i> 3.2% from yesterday</p>
+                    @php($t = $trend($overviewDeltas['current_inpatients'], 'from yesterday'))
+                    <p class="dash-overview-delta {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</p>
                 </div>
             </div>
 
@@ -186,7 +204,8 @@
                 <div>
                     <p class="dash-overview-label">Average Length of Stay</p>
                     <h3 class="dash-overview-value">{{ $overview['avg_length_of_stay'] }} days</h3>
-                    <p class="dash-overview-delta down"><i class="fa-solid fa-arrow-down"></i> 0.3 days from last month</p>
+                    @php($t = $trend($overviewDeltas['avg_length_of_stay'], 'from last month', 'days'))
+                    <p class="dash-overview-delta {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</p>
                 </div>
             </div>
 
@@ -195,7 +214,8 @@
                 <div>
                     <p class="dash-overview-label">Readmission Rate (30 Days)</p>
                     <h3 class="dash-overview-value">{{ $overview['readmission_rate_30'] }}%</h3>
-                    <p class="dash-overview-delta up"><i class="fa-solid fa-arrow-up"></i> 1.1% from last month</p>
+                    @php($t = $trend($overviewDeltas['readmission_rate'], 'vs prior period'))
+                    <p class="dash-overview-delta {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</p>
                 </div>
             </div>
 
@@ -204,7 +224,8 @@
                 <div>
                     <p class="dash-overview-label">Insurance Approval Rate</p>
                     <h3 class="dash-overview-value">{{ $overview['insurance_approval_rate'] }}%</h3>
-                    <p class="dash-overview-delta up"><i class="fa-solid fa-arrow-up"></i> 2.7% from last month</p>
+                    @php($t = $trend($overviewDeltas['insurance_approval'], 'from last month'))
+                    <p class="dash-overview-delta {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</p>
                 </div>
             </div>
 
@@ -213,7 +234,8 @@
                 <div>
                     <p class="dash-overview-label">Billing Collection Rate</p>
                     <h3 class="dash-overview-value">{{ $overview['billing_collection_rate'] }}%</h3>
-                    <p class="dash-overview-delta up"><i class="fa-solid fa-arrow-up"></i> 3.4% from last month</p>
+                    @php($t = $trend($overviewDeltas['collection_rate'], 'from last month'))
+                    <p class="dash-overview-delta {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</p>
                 </div>
             </div>
 
@@ -222,7 +244,8 @@
                 <div>
                     <p class="dash-overview-label">Outstanding Balance</p>
                     <h3 class="dash-overview-value">&#8369;{{ number_format($overview['outstanding_balance']) }}</h3>
-                    <p class="dash-overview-delta down"><i class="fa-solid fa-arrow-down"></i> 4.8% from last month</p>
+                    @php($t = $trend($overviewDeltas['outstanding_balance'], 'from last month'))
+                    <p class="dash-overview-delta {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</p>
                 </div>
             </div>
 

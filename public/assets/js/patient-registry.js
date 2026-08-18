@@ -70,4 +70,24 @@ document.addEventListener("DOMContentLoaded", function () {
 
     });
 
+    // ---- Quick action buttons (toasts for actions without a dedicated page) ----
+
+    document.querySelectorAll("[data-quick-action]").forEach(function (btn) {
+
+        btn.addEventListener("click", function () {
+
+            const action = btn.getAttribute("data-quick-action");
+
+            if (action === "view-records") {
+                HIMS.toast("Select a patient row to view their records.", { type: "success" });
+            } else if (action === "print-id") {
+                HIMS.toast("Select a patient to print their ID card.", { type: "success" });
+            } else if (action === "schedule") {
+                HIMS.toast("Appointment scheduling is coming soon.", { type: "warning" });
+            }
+
+        });
+
+    });
+
 });

@@ -355,6 +355,60 @@
     color:var(--primary);
 }
 
+.row-actions .dropdown{
+    display:inline-flex;
+}
+
+.row-actions .row-more-btn{
+    width:30px;
+    height:30px;
+    border-radius:8px;
+    border:1px solid var(--border-navbar);
+    background:var(--white);
+    color:var(--text-secondary);
+    font-size:12px;
+    transition:.2s;
+}
+
+.row-actions .row-more-btn:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.row-actions .dropdown-menu{
+    min-width:210px;
+    padding:6px;
+    border-radius:10px;
+    border:1px solid var(--border-navbar);
+    box-shadow:0 8px 24px rgba(15,23,42,.12);
+    z-index:1080;
+}
+
+.row-actions .dropdown-item{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-size:13px;
+    padding:8px 12px;
+    border-radius:8px;
+    color:var(--text-secondary);
+}
+
+.row-actions .dropdown-item i{
+    width:16px;
+    text-align:center;
+}
+
+.row-actions .dropdown-item:hover{
+    background:var(--bg-soft);
+    color:var(--primary);
+}
+
+.row-actions .dropdown-item.text-danger:hover{
+    background:var(--danger-bg-tint, #fef2f2);
+    color:var(--danger-red);
+}
+
 /* ---- Pagination ---- */
 
 .table-pagination{
