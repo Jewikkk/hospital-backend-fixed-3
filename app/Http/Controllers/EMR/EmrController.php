@@ -16,6 +16,7 @@ use App\Models\PatientImmunization;
 use App\Models\PatientMedication;
 use App\Models\PatientSurgery;
 use App\Models\Prescription;
+use App\Models\User;
 use App\Models\VitalSign;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
