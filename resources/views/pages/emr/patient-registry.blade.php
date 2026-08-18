@@ -255,7 +255,7 @@
                         Print Patient ID
                     </button>
 
-                    <button class="quick-action-btn" data-quick-action="schedule">
+                    <button class="quick-action-btn" data-quick-action="schedule" data-schedule-url="{{ route('emr.appointments') }}">
                         <span class="quick-action-icon orange-soft"><i class="fa-regular fa-calendar-check"></i></span>
                         Schedule Appointment
                     </button>
