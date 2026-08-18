@@ -321,30 +321,130 @@ class EmrController extends Controller
 
     public function admissionHistory()
     {
-        $admissions = Admission::with('patient')->orderByDesc('admission_date')->get();
+        $search = trim((string) request('search'));
+        $status = request('status');
+        $type = request('admission_type');
+        $card = request('card');
 
-        $completed = $admissions->whereNotNull('discharge_date');
-        $avgStay = $completed->isNotEmpty()
-            ? round($completed->avg(fn ($a) => $a->admission_date->diffInDays($a->discharge_date)), 1)
-            : 0;
+        $now = now();
+        $startOfMonth = $now->copy()->startOfMonth();
+        $startOfLastMonth = $now->copy()->subMonth()->startOfMonth();
 
-        $readmissionPatientIds = Admission::where('admission_date', '>=', now()->subDays(30))
+        $query = Admission::with('patient');
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('admission_no', 'like', "%{$search}%")
+                    ->orWhere('diagnosis', 'like', "%{$search}%")
+                    ->orWhere('attending_physician', 'like', "%{$search}%")
+                    ->orWhereHas('patient', function ($p) use ($search) {
+                        $p->where('first_name', 'like', "%{$search}%")
+                            ->orWhere('middle_name', 'like', "%{$search}%")
+                            ->orWhere('last_name', 'like', "%{$search}%")
+                            ->orWhere('patient_no', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        if (in_array($status, ['Admitted', 'Discharged'])) {
+            $query->where('status', $status);
+        }
+
+        if (in_array($type, ['Emergency', 'Elective', 'Observation', 'Transfer'])) {
+            $query->where('admission_type', $type);
+        }
+
+        // Stat cards act as quick filters for the table.
+        if ($card === 'this_month') {
+            $query->where('admission_date', '>=', $startOfMonth);
+        } elseif ($card === 'readmissions') {
+            $query->whereIn('patient_id', $this->readmissionPatientIdsSince($now->copy()->subDays(30)));
+        }
+
+        $admissions = $query->orderByDesc('admission_date')->paginate(10)->withQueryString();
+
+        // Live search / instant pagination: return only the table partial.
+        if (request()->ajax()) {
+            return view('pages.emr.partials.admission-table', compact('admissions'))->render();
+        }
+
+        $totalAdmissions = Admission::count();
+        $totalBeforeMonth = Admission::where('admission_date', '<', $startOfMonth)->count();
+        $thisMonth = Admission::where('admission_date', '>=', $startOfMonth)->count();
+        $lastMonth = Admission::where('admission_date', '>=', $startOfLastMonth)
+            ->where('admission_date', '<', $startOfMonth)->count();
+
+        $stayLengths = function ($start = null, $end = null) {
+            $q = Admission::whereNotNull('admission_date')->whereNotNull('discharge_date');
+            if ($start) {
+                $q->where('admission_date', '>=', $start);
+            }
+            if ($end) {
+                $q->where('admission_date', '<', $end);
+            }
+            return $q->get()->map(fn ($a) => max(1, $a->admission_date->diffInDays($a->discharge_date)));
+        };
+        $avgStay = round($stayLengths()->avg() ?? 0, 1);
+        $avgStayThisMonth = round($stayLengths($startOfMonth)->avg() ?? 0, 1);
+        $avgStayLastMonth = round($stayLengths($startOfLastMonth, $startOfMonth)->avg() ?? 0, 1);
+
+        $readmissionIds30 = $this->readmissionPatientIdsSince($now->copy()->subDays(30));
+        $readmissionIdsThisMonth = $this->readmissionPatientIdsSince($startOfMonth);
+        $readmissionIdsLastMonth = $this->readmissionPatientIdsSince($startOfLastMonth);
+
+        $patientsInWindow = Admission::where('admission_date', '>=', $now->copy()->subDays(30))
+            ->pluck('patient_id')->unique()->count();
+        $patientsInLastMonth = Admission::where('admission_date', '>=', $startOfLastMonth)
+            ->where('admission_date', '<', $startOfMonth)
+            ->pluck('patient_id')->unique()->count();
+
+        $rate = $patientsInWindow > 0 ? round(($readmissionIds30->count() / $patientsInWindow) * 100, 1) : 0;
+        $rateLastMonth = $patientsInLastMonth > 0 ? round(($readmissionIdsLastMonth->count() / $patientsInLastMonth) * 100, 1) : 0;
+
+        $stats = [
+            'total_admissions' => $totalAdmissions,
+            'total_delta' => $totalBeforeMonth > 0
+                ? round((($totalAdmissions - $totalBeforeMonth) / $totalBeforeMonth) * 100, 1) : 0,
+            'this_month' => $thisMonth,
+            'this_month_delta' => $lastMonth > 0
+                ? round((($thisMonth - $lastMonth) / $lastMonth) * 100, 1) : 0,
+            'avg_stay' => $avgStay,
+            'avg_stay_delta' => round($avgStayThisMonth - $avgStayLastMonth, 1),
+            'readmissions_30' => $readmissionIds30->count(),
+            'readmissions_30_delta' => $readmissionIdsLastMonth->count() > 0
+                ? round((($readmissionIds30->count() - $readmissionIdsLastMonth->count()) / $readmissionIdsLastMonth->count()) * 100, 1) : 0,
+            'readmission_rate' => $rate,
+            'readmission_rate_delta' => $rateLastMonth > 0
+                ? round((($rate - $rateLastMonth) / $rateLastMonth) * 100, 1) : 0,
+        ];
+
+        $detailsAdmission = Admission::with('patient')->orderByDesc('admission_date')->first();
+
+        $typeCounts = Admission::selectRaw('admission_type, COUNT(*) as total')
+            ->groupBy('admission_type')
+            ->pluck('total', 'admission_type');
+
+        $typeTotal = max(1, array_sum($typeCounts->all()));
+
+        $admissionTypes = collect(['Emergency', 'Elective', 'Observation', 'Transfer'])->map(function ($t) use ($typeCounts, $typeTotal) {
+            $count = (int) ($typeCounts[$t] ?? 0);
+            return [
+                'type' => $t,
+                'count' => $count,
+                'pct' => round(($count / $typeTotal) * 100, 1),
+            ];
+        });
+
+        return view('pages.emr.admission-history', compact('admissions', 'stats', 'detailsAdmission', 'admissionTypes'));
+    }
+
+    protected function readmissionPatientIdsSince($since)
+    {
+        return Admission::where('admission_date', '>=', $since)
             ->select('patient_id')
             ->groupBy('patient_id')
             ->havingRaw('COUNT(*) >= 2')
             ->pluck('patient_id');
-
-        $totalPatients = $admissions->pluck('patient_id')->unique()->count();
-
-        $stats = [
-            'total_admissions' => Admission::count(),
-            'this_month' => Admission::whereMonth('admission_date', now()->month)->count(),
-            'avg_stay' => $avgStay,
-            'readmissions_30' => $readmissionPatientIds->count(),
-            'readmission_rate' => $totalPatients > 0 ? round(($readmissionPatientIds->count() / $totalPatients) * 100, 1) : 0,
-        ];
-
-        return view('pages.emr.admission-history', compact('admissions', 'stats'));
     }
 
     public function medicalHistory()

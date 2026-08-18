@@ -12,7 +12,29 @@
         $initials = static function ($name) {
             return collect(explode(' ', $name))->take(2)->map(fn ($word) => strtoupper(mb_substr($word, 0, 1)))->implode('');
         };
-        $detailsAdmission = $admissions->first();
+
+        $deltaLabel = static function ($delta, $suffix = '%') {
+            if ($delta > 0) {
+                return '+' . $delta . $suffix;
+            }
+            if ($delta < 0) {
+                return $delta . $suffix;
+            }
+            return '0.0' . $suffix;
+        };
+
+        $deltaClass = static function ($delta, $color = null) {
+            if ($delta == 0) {
+                return 'neutral';
+            }
+            $base = $delta > 0 ? 'up' : 'down';
+            return $color && $delta > 0 ? $base . ' ' . $color : $base;
+        };
+
+        $typeColors = ['Emergency' => '#D62828', 'Elective' => '#2563EB', 'Observation' => '#F59E0B', 'Transfer' => '#0AA66A'];
+        $donutLabels = $admissionTypes->pluck('type')->all();
+        $donutValues = $admissionTypes->pluck('count')->all();
+        $donutColors = collect($donutLabels)->map(fn ($t) => $typeColors[$t] ?? '#0AA66A')->all();
     @endphp
 
     <div class="page-header-row">
@@ -48,19 +70,19 @@
                 <p class="stat-label">Total Admissions</p>
                 </div>
                 <h2 class="stat-value">{{ number_format($stats['total_admissions']) }}</h2>
-                <p class="stat-delta up">+12.5% from last month</p>
+                <p class="stat-delta {{ $deltaClass($stats['total_delta']) }}">{{ $deltaLabel($stats['total_delta']) }} from last month</p>
                 <div class="mini-sparkline"><canvas id="totalAdmissionsSpark"></canvas></div>
             </div>
         </div>
 
         <div class="col-xl-4 col-lg-4 col-md-6">
-            <div class="stat-card">
+            <div class="stat-card {{ request('card') === 'this_month' ? 'active' : '' }}" data-card="this_month" role="button" tabindex="0" title="Filter admissions this month">
                 <div class="stat-card-header">
                     <div class="stat-icon lavender"><i class="fa-solid fa-cart-shopping"></i></div>
                 <p class="stat-label">This Month</p>
                 </div>
                 <h2 class="stat-value">{{ $stats['this_month'] }}</h2>
-                <p class="stat-delta up">+8.2% from last month</p>
+                <p class="stat-delta {{ $deltaClass($stats['this_month_delta']) }}">{{ $deltaLabel($stats['this_month_delta']) }} from last month</p>
                 <div class="mini-sparkline"><canvas id="thisMonthSpark"></canvas></div>
             </div>
         </div>
@@ -72,19 +94,19 @@
                 <p class="stat-label">Average Length of Stay</p>
                 </div>
                 <h2 class="stat-value">{{ $stats['avg_stay'] }} days</h2>
-                <p class="stat-delta down">-0.3 days from last month</p>
+                <p class="stat-delta {{ $deltaClass($stats['avg_stay_delta']) }}">{{ $deltaLabel($stats['avg_stay_delta'], ' days') }} from last month</p>
                 <div class="mini-sparkline"><canvas id="avgStaySpark"></canvas></div>
             </div>
         </div>
 
         <div class="col-xl-4 col-lg-4 col-md-6">
-            <div class="stat-card">
+            <div class="stat-card {{ request('card') === 'readmissions' ? 'active' : '' }}" data-card="readmissions" role="button" tabindex="0" title="Filter patients readmitted within 30 days">
                 <div class="stat-card-header">
                     <div class="stat-icon orange"><i class="fa-solid fa-chart-line"></i></div>
                 <p class="stat-label">Readmissions <span class="stat-label-sub">(30 days)</span></p>
                 </div>
                 <h2 class="stat-value">{{ number_format($stats['readmissions_30']) }}</h2>
-                <p class="stat-delta up orange-text">+5.7% from last month</p>
+                <p class="stat-delta {{ $deltaClass($stats['readmissions_30_delta'], 'orange-text') }}">{{ $deltaLabel($stats['readmissions_30_delta']) }} from last month</p>
                 <div class="mini-sparkline"><canvas id="readmissions30Spark"></canvas></div>
             </div>
         </div>
@@ -96,7 +118,7 @@
                 <p class="stat-label">Re-admission Rate</p>
                 </div>
                 <h2 class="stat-value">{{ $stats['readmission_rate'] }}%</h2>
-                <p class="stat-delta up danger-text">+1.2% from last month</p>
+                <p class="stat-delta {{ $deltaClass($stats['readmission_rate_delta'], 'danger-text') }}">{{ $deltaLabel($stats['readmission_rate_delta']) }} from last month</p>
                 <div class="mini-sparkline"><canvas id="readmissionRateSpark"></canvas></div>
             </div>
         </div>
@@ -112,91 +134,31 @@
                     <h4>Admission History List</h4>
                 </div>
 
-                <div class="patient-list-filters">
+                <form id="admissionListFilters" action="{{ route('emr.admission-history') }}" method="GET" class="patient-list-filters">
+                    <input type="hidden" name="card" value="{{ request('card') }}">
+
                     <div class="search-box table-search">
                         <i class="fa-solid fa-magnifying-glass"></i>
-                        <input type="text" placeholder="Search by patient name, ID, or diagnosis...">
+                        <input type="text" name="search" value="{{ request('search') }}" placeholder="Search by patient name, ID, or diagnosis...">
                     </div>
 
-                    <select class="analytics-filter">
-                        <option>All Status</option>
-                        <option>Admitted</option>
-                        <option>Discharged</option>
+                    <select class="analytics-filter" name="status">
+                        <option value="">All Status</option>
+                        <option value="Admitted" @selected(request('status') === 'Admitted')>Admitted</option>
+                        <option value="Discharged" @selected(request('status') === 'Discharged')>Discharged</option>
                     </select>
 
-                    <select class="analytics-filter">
-                        <option>All Admission Type</option>
-                        <option>Emergency</option>
-                        <option>Elective</option>
-                        <option>Observation</option>
-                        <option>Transfer</option>
+                    <select class="analytics-filter" name="admission_type">
+                        <option value="">All Admission Type</option>
+                        <option value="Emergency" @selected(request('admission_type') === 'Emergency')>Emergency</option>
+                        <option value="Elective" @selected(request('admission_type') === 'Elective')>Elective</option>
+                        <option value="Observation" @selected(request('admission_type') === 'Observation')>Observation</option>
+                        <option value="Transfer" @selected(request('admission_type') === 'Transfer')>Transfer</option>
                     </select>
+                </form>
 
-                    <button class="date-range-btn">
-                        <span>Select Date Range</span>
-                        <i class="fa-regular fa-calendar"></i>
-                    </button>
-                </div>
-
-                <div class="table-responsive">
-                    <table class="table align-middle admission-table">
-                        <thead>
-                            <tr>
-                                <th>Admission ID</th>
-                                <th>Patient Name</th>
-                                <th>Admission Date</th>
-                                <th>Discharge Date</th>
-                                <th>Admission Type</th>
-                                <th>Diagnosis</th>
-                                <th>Length of Stay</th>
-                                <th>Status</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-
-                            @forelse ($admissions as $admission)
-                                <tr>
-                                    <td>{{ $admission->admission_no }}</td>
-                                    <td>{{ $admission->patient->full_name }}</td>
-                                    <td>{{ $admission->admission_date ? $admission->admission_date->format('M d, Y') : '-' }}</td>
-                                    <td>{{ $admission->discharge_date ? $admission->discharge_date->format('M d, Y') : '-' }}</td>
-                                    <td><span class="type-badge {{ Str::lower($admission->admission_type) }}">{{ $admission->admission_type }}</span></td>
-                                    <td>{{ $admission->diagnosis }}</td>
-                                    <td>
-                                        @if ($admission->admission_date && $admission->discharge_date)
-                                            {{ $admission->admission_date->diffInDays($admission->discharge_date) }} days
-                                        @else
-                                            Ongoing
-                                        @endif
-                                    </td>
-                                    <td><span class="status {{ Str::lower($admission->status) }}">{{ $admission->status }}</span></td>
-                                    <td class="row-actions">
-                                        <button onclick="window.location.href='{{ route('emr.patient-records', ['patient' => $admission->patient_id]) }}'"><i class="fa-regular fa-eye"></i></button>
-                                        <button><i class="fa-solid fa-table-cells"></i></button>
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="9" class="text-center">No admission records found.</td>
-                                </tr>
-                            @endforelse
-
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="table-pagination">
-                    <p>Showing 1 to {{ $admissions->count() }} of {{ number_format($stats['total_admissions']) }} entries</p>
-                    <div class="pagination-controls">
-                        <button class="page-btn"><i class="fa-solid fa-chevron-left"></i></button>
-                        <button class="page-btn active">1</button>
-                        <button class="page-btn">2</button>
-                        <button class="page-btn">3</button>
-                        <span class="page-ellipsis">&hellip;</span>
-                        <button class="page-btn">156</button>
-                        <button class="page-btn"><i class="fa-solid fa-chevron-right"></i></button>
-                    </div>
+                <div id="admissionTableWrap">
+                    @include('pages.emr.partials.admission-table')
                 </div>
 
             </div>
@@ -277,38 +239,25 @@
 
                 <div class="donut-with-legend">
                     <div class="donut-wrapper small-donut">
-                        <canvas id="admissionTypeDonutChart"></canvas>
+                        <canvas id="admissionTypeDonutChart"
+                            data-labels="{{ json_encode($donutLabels) }}"
+                            data-values="{{ json_encode($donutValues) }}"
+                            data-colors="{{ json_encode($donutColors) }}"></canvas>
                         <div class="donut-center">
-                            <h2>{{ $stats['this_month'] }}</h2>
+                            <h2>{{ number_format($stats['total_admissions']) }}</h2>
                             <p>Total</p>
                         </div>
                     </div>
 
                     <ul class="risk-legend">
-                        <li>
-                            <span class="dot" style="background:var(--danger-red)"></span>
-                            <span class="risk-name">Emergency</span>
-                            <span class="risk-count">68</span>
-                            <span class="risk-pct">(43.6&nbsp;%)</span>
-                        </li>
-                        <li>
-                            <span class="dot" style="background:var(--info)"></span>
-                            <span class="risk-name">Elective</span>
-                            <span class="risk-count">52</span>
-                            <span class="risk-pct">(33.3&nbsp;%)</span>
-                        </li>
-                        <li>
-                            <span class="dot" style="background:var(--warning)"></span>
-                            <span class="risk-name">Observation</span>
-                            <span class="risk-count">20</span>
-                            <span class="risk-pct">(12.8&nbsp;%)</span>
-                        </li>
-                        <li>
-                            <span class="dot" style="background:var(--primary)"></span>
-                            <span class="risk-name">Transfer</span>
-                            <span class="risk-count">16</span>
-                            <span class="risk-pct">(10.3&nbsp;%)</span>
-                        </li>
+                        @foreach ($admissionTypes as $type)
+                            <li>
+                                <span class="dot" style="background:{{ $typeColors[$type['type']] }}"></span>
+                                <span class="risk-name">{{ $type['type'] }}</span>
+                                <span class="risk-count">{{ $type['count'] }}</span>
+                                <span class="risk-pct">({{ $type['pct'] }}&nbsp;%)</span>
+                            </li>
+                        @endforeach
                     </ul>
                 </div>
             </div>
