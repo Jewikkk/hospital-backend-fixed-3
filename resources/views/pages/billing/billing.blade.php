@@ -107,7 +107,7 @@
 
             <div class="bill-field">
                 <label>Invoice Date</label>
-                <button class="bill-date-btn">
+                <button class="bill-date-btn" data-no-global-action>
                     <span>07/01/2026 &ndash; 07/11/2026</span>
                     <i class="fa-regular fa-calendar"></i>
                 </button>
@@ -252,7 +252,6 @@
                                     <div class="bill-row-actions">
                                         <button title="View"><i class="fa-regular fa-eye"></i></button>
                                         <button title="Print"><i class="fa-solid fa-print"></i></button>
-                                        <button title="More"><i class="fa-solid fa-ellipsis"></i></button>
                                     </div>
                                 </td>
                             </tr>
@@ -286,10 +285,6 @@
 
             <div class="bill-summary-header">
                 <h4><i class="fa-regular fa-file-lines"></i> Invoice Summary</h4>
-                <div class="bill-icon-group">
-                    <button class="btn-bill-icon" title="Expand"><i class="fa-solid fa-expand"></i></button>
-                    <button class="btn-bill-icon" title="Close"><i class="fa-solid fa-xmark"></i></button>
-                </div>
             </div>
 
             @if ($summaryInvoice)
@@ -360,11 +355,6 @@
                     Print Invoice
                 </button>
             </div>
-
-            <button class="btn-bill-outline full-width" style="margin-bottom:8px;">
-                <i class="fa-regular fa-clock"></i>
-                View Payment History
-            </button>
 
             <button class="btn-bill-outline full-width danger">
                 <i class="fa-solid fa-ban"></i>

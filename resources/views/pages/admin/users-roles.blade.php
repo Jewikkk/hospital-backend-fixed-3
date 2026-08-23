@@ -87,7 +87,7 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-primary">Create Account</button>
+                        <button type="submit" class="btn btn-primary" data-no-global-action>Create Account</button>
                     </div>
                 </form>
             </div>
@@ -196,12 +196,12 @@
                                         <form action="{{ route('admin.users.toggle-lock', $user) }}" method="POST" style="display:inline;" onsubmit="return confirm('{{ $user->status === 'Locked' ? 'Unlock' : 'Lock' }} {{ $user->name }}\'s account?');">
                                             @csrf
                                             @method('PATCH')
-                                            <button type="submit" title="{{ $user->status === 'Locked' ? 'Unlock' : 'Lock' }}"><i class="fa-solid {{ $user->status === 'Locked' ? 'fa-lock-open' : 'fa-lock' }}"></i></button>
+                                            <button type="submit" title="{{ $user->status === 'Locked' ? 'Unlock' : 'Lock' }}" data-no-global-action><i class="fa-solid {{ $user->status === 'Locked' ? 'fa-lock-open' : 'fa-lock' }}"></i></button>
                                         </form>
                                         <form action="{{ route('admin.users.destroy', $user) }}" method="POST" style="display:inline;" onsubmit="return confirm('Permanently delete {{ $user->name }}\'s account? This cannot be undone.');">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" title="Delete"><i class="fa-regular fa-trash-can"></i></button>
+                                            <button type="submit" title="Delete" data-no-global-action><i class="fa-regular fa-trash-can"></i></button>
                                         </form>
                                     </div>
                                 </td>

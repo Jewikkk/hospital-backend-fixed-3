@@ -38,6 +38,7 @@
             <li><a class="submenu-item {{ $route === 'emr.medical-history' ? 'active' : '' }}" href="{{ route('emr.medical-history') }}" title="Select a patient in the registry to view their medical history">Medical History</a></li>
             <li><a class="submenu-item {{ $route === 'emr.laboratory-results' ? 'active' : '' }}" href="{{ route('emr.laboratory-results') }}">Laboratory Results</a></li>
             <li><a class="submenu-item {{ $route === 'emr.prescriptions' ? 'active' : '' }}" href="{{ route('emr.prescriptions') }}">Prescriptions</a></li>
+            <li><a class="submenu-item {{ $route === 'emr.appointments' ? 'active' : '' }}" href="{{ route('emr.appointments') }}">Appointments</a></li>
         </ul>
     </div>
     @endif

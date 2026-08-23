@@ -171,7 +171,10 @@ document.addEventListener("DOMContentLoaded", function () {
             } else if (action === "print-id") {
                 HIMS.toast("Select a patient to print their ID card.", { type: "success" });
             } else if (action === "schedule") {
-                HIMS.toast("Appointment scheduling is coming soon.", { type: "warning" });
+                const url = btn.getAttribute("data-schedule-url");
+                if (url) {
+                    window.location.href = url;
+                }
             }
 
         });

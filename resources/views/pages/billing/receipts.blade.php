@@ -125,7 +125,7 @@
 
             <div class="rc-field">
                 <label>Date Range</label>
-                <button class="rc-date-btn">
+                <button class="rc-date-btn" data-no-global-action>
                     <span>07/01/2026 &ndash; 07/11/2026</span>
                     <i class="fa-regular fa-calendar"></i>
                 </button>
@@ -254,7 +254,6 @@
                                     <div class="rc-row-actions">
                                         <button title="View"><i class="fa-regular fa-eye"></i></button>
                                         <button title="Print"><i class="fa-solid fa-print"></i></button>
-                                        <button title="More"><i class="fa-solid fa-ellipsis-vertical"></i></button>
                                     </div>
                                 </td>
                             </tr>
@@ -289,10 +288,6 @@
 
             <div class="rc-details-header">
                 <h4><i class="fa-regular fa-file-lines"></i> Receipt Details</h4>
-                <div class="rc-details-header-actions">
-                    <button class="btn-rc-icon" title="Expand"><i class="fa-solid fa-expand"></i></button>
-                    <button class="btn-rc-icon" title="Close"><i class="fa-solid fa-xmark"></i></button>
-                </div>
             </div>
 
             <div class="rc-hospital-block">

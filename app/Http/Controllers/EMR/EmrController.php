@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 
 use App\Models\ActivityLog;
 use App\Models\Admission;
+use App\Models\Appointment;
 use App\Models\LaboratoryRequest;
 use App\Models\Patient;
 use App\Models\PatientAllergy;
@@ -15,6 +16,7 @@ use App\Models\PatientImmunization;
 use App\Models\PatientMedication;
 use App\Models\PatientSurgery;
 use App\Models\Prescription;
+use App\Models\User;
 use App\Models\VitalSign;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -484,5 +486,48 @@ class EmrController extends Controller
         $prescriptions = Prescription::with('patient')->orderByDesc('date_prescribed')->get();
 
         return view('pages.emr.prescriptions', compact('prescriptions'));
+    }
+
+    public function appointments()
+    {
+        $appointments = Appointment::with('patient')->orderByDesc('scheduled_at')->get();
+
+        $stats = [
+            'total' => Appointment::count(),
+            'today' => Appointment::whereDate('scheduled_at', today())->whereIn('status', ['Scheduled', 'Confirmed'])->count(),
+            'scheduled' => Appointment::where('status', 'Scheduled')->count(),
+            'completed' => Appointment::where('status', 'Completed')->count(),
+            'cancelled' => Appointment::where('status', 'Cancelled')->count(),
+        ];
+
+        $patients = Patient::orderBy('last_name')->get(['id', 'first_name', 'middle_name', 'last_name', 'patient_no']);
+        $physicians = User::where('role', 'Physician')->where('status', 'Active')->orderBy('name')->get(['id', 'name']);
+
+        return view('pages.emr.appointments', compact('appointments', 'stats', 'patients', 'physicians'));
+    }
+
+    public function storeAppointment(Request $request)
+    {
+        $validated = $request->validate([
+            'patient_id' => ['required', 'exists:patients,id'],
+            'physician' => ['required', 'string', 'max:255'],
+            'scheduled_at' => ['required', 'date'],
+            'reason' => ['nullable', 'string', 'max:255'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $appointment = Appointment::create($validated);
+
+        ActivityLog::create([
+            'user' => $request->user()->name,
+            'action' => "Scheduled an appointment for {$appointment->patient->full_name} with {$appointment->physician} on {$appointment->scheduled_at->format('M d, Y h:i A')}",
+            'module' => 'EMR',
+            'status' => 'Success',
+            'severity' => 'Info',
+            'logged_at' => now(),
+        ]);
+
+        return redirect()->route('emr.appointments')
+            ->with('success', "Appointment scheduled for {$appointment->patient->full_name} on {$appointment->scheduled_at->format('M d, Y h:i A')}.");
     }
 }

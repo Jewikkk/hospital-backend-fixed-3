@@ -296,6 +296,11 @@
         "[data-tab]",
         "[data-goto-tab]",
         "[data-no-global-action]",
+        "[data-ss-tab]",
+        "[data-card]",
+        "[data-quick-action]",
+        "[data-apt-goto-form]",
+        ".apt-day-chip",
         "#sidebarToggleBtn"
     ].join(",");
 
@@ -354,11 +359,16 @@
             return;
         }
 
-        if ((hasIcon("fa-arrows-rotate") || hasIcon("fa-rotate-left")) && (has("reset") || label === "")) {
+        if ((hasIcon("fa-arrows-rotate") || hasIcon("fa-rotate-left")) && (has("reset") || has("clear") || label === "")) {
             const container = btn.closest(".pay-filters, .bill-filters, .dc-filters, .rc-filters, .br-filters, .lab-filter-card, .filter-grid, form") || document;
             container.querySelectorAll("input[type=text], input[type=number], input:not([type])").forEach(function (i) { i.value = ""; });
             container.querySelectorAll("select").forEach(function (s) { s.selectedIndex = 0; });
             toast("Filters have been reset.", { type: "success" });
+            return;
+        }
+
+        if (has("refresh") || (hasIcon("fa-rotate") && !hasIcon("fa-arrows-rotate") && !hasIcon("fa-rotate-left") && label === "")) {
+            window.location.reload();
             return;
         }
 

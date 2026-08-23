@@ -33,8 +33,6 @@
         </div>
 
         <div class="cdoc-header-actions">
-            <button class="btn-cdoc-outline"><i class="fa-regular fa-file-lines"></i> Document Templates</button>
-            <button class="btn-cdoc-outline"><i class="fa-solid fa-arrow-up-from-bracket"></i> Upload Document</button>
             <button class="btn-cdoc-primary"><i class="fa-solid fa-download"></i> Export Report</button>
         </div>
     </div>
@@ -133,7 +131,7 @@
 
             <div class="cdoc-field">
                 <label>Date Range</label>
-                <button class="cdoc-date-btn">
+                <button class="cdoc-date-btn" data-no-global-action>
                     <span>07/01/2026 &ndash; 07/11/2026</span>
                     <i class="fa-regular fa-calendar"></i>
                 </button>
@@ -229,7 +227,6 @@
                                     <div class="cdoc-row-actions">
                                         <button title="View"><i class="fa-regular fa-eye"></i></button>
                                         <button title="Download"><i class="fa-solid fa-download"></i></button>
-                                        <button title="More"><i class="fa-solid fa-ellipsis-vertical"></i></button>
                                     </div>
                                 </td>
                             </tr>
@@ -327,16 +324,6 @@
                 </ul>
 
                 <a href="#" class="cdoc-view-all-uploads">View All Uploads <i class="fa-solid fa-arrow-right"></i></a>
-            </div>
-
-            <div class="cdoc-side-card">
-                <h4>Quick Actions</h4>
-
-                <div class="cdoc-quick-actions-list">
-                    <button class="cdoc-quick-action-btn primary"><i class="fa-solid fa-arrow-up-from-bracket"></i> Upload Document</button>
-                    <button class="cdoc-quick-action-btn outline"><i class="fa-regular fa-folder-open"></i> Create New Folder</button>
-                    <button class="cdoc-quick-action-btn outline"><i class="fa-regular fa-file-lines"></i> Document Templates</button>
-                </div>
             </div>
 
         </div>

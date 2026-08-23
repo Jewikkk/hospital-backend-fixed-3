@@ -44,11 +44,6 @@
         </div>
 
         <div class="pc-header-actions">
-            @canEdit('claims')
-            <button class="btn-pc-primary"><i class="fa-solid fa-plus"></i> New Claim</button>
-            @else
-            <button class="btn-pc-primary" disabled title="Read-only access — your role can view claims but not file new ones"><i class="fa-solid fa-plus"></i> New Claim</button>
-            @endcanEdit
             <button class="btn-pc-outline">
                 <i class="fa-solid fa-file-export"></i>
                 Export
@@ -172,7 +167,7 @@
 
             <div class="pc-field">
                 <label>Admission Date</label>
-                <button class="pc-date-btn">
+                <button class="pc-date-btn" data-no-global-action>
                     <span>07/01/2026 &ndash; 07/11/2026</span>
                     <i class="fa-regular fa-calendar"></i>
                 </button>
@@ -250,8 +245,6 @@
                                 <td>
                                     <div class="pc-row-actions">
                                         <button title="View"><i class="fa-regular fa-eye"></i></button>
-                                        <button title="Edit"><i class="fa-regular fa-file-lines"></i></button>
-                                        <button title="More"><i class="fa-solid fa-ellipsis-vertical"></i></button>
                                     </div>
                                 </td>
                             </tr>
@@ -286,10 +279,6 @@
 
             <div class="pc-details-header">
                 <h4><i class="fa-solid fa-circle-info"></i> Claim Details</h4>
-                <div class="pc-details-header-actions">
-                    <button class="btn-pc-icon" title="Expand"><i class="fa-solid fa-expand"></i></button>
-                    <button class="btn-pc-icon" title="Close"><i class="fa-solid fa-xmark"></i></button>
-                </div>
             </div>
 
             <div class="pc-detail-section">
@@ -319,7 +308,6 @@
                     Please submit the required documents to proceed with claim processing.
                 </div>
 
-                <button class="btn-pc-upload"><i class="fa-solid fa-upload"></i> Upload Documents</button>
                 <button class="btn-pc-outline full-width"><i class="fa-regular fa-eye"></i> View Claim</button>
             </div>
 

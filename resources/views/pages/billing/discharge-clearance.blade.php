@@ -223,7 +223,6 @@
                                 <td>
                                     <div class="dc-row-actions">
                                         <button title="View"><i class="fa-regular fa-eye"></i></button>
-                                        <button title="More"><i class="fa-solid fa-ellipsis-vertical"></i></button>
                                     </div>
                                 </td>
                             </tr>
@@ -256,7 +255,6 @@
 
             <div class="dc-details-header">
                 <h4><i class="fa-solid fa-circle-info"></i> Patient Clearance Details</h4>
-                <button class="btn-dc-icon" title="Close"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <div class="dc-detail-section">
@@ -392,7 +390,6 @@
                     Patient is suitable for discharge. All critical clearances have been completed.
                     <span class="risk">Readmission risk score: 18% (Low Risk)</span>
                 </div>
-                <button class="btn-dc-outline full-width">View Risk Details</button>
             </div>
 
             <div class="dc-details-btn-row" style="margin-top:18px;">

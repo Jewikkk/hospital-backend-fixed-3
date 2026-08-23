@@ -37,17 +37,13 @@
         </div>
 
         <div class="page-header-actions">
-            <button class="btn-outline-pill" onclick="window.location.href='{{ route('emr.patient-registry') }}'">
+            <button class="btn-outline-pill" data-no-global-action onclick="window.location.href='{{ route('emr.patient-registry') }}'">
                 <i class="fa-solid fa-arrow-left"></i>
                 Back to Patient List
             </button>
             <button class="btn-outline-pill">
                 <i class="fa-solid fa-print"></i>
                 Print Record
-            </button>
-            <button class="btn-primary-pill">
-                <i class="fa-solid fa-pen"></i>
-                Edit Record
             </button>
         </div>
     </div>
@@ -261,7 +257,6 @@
                         <div class="analytics-card">
                             <div class="analytics-header">
                                 <h4>Patient Summary</h4>
-                                <button class="btn-icon-plain"><i class="fa-solid fa-ellipsis"></i></button>
                             </div>
                             <ul class="kv-list">
                                 <li><span>Date of Birth</span><strong>{{ $patient->birth_date ? $patient->birth_date->format('F d, Y') . ' (' . $patient->age . ')' : '-' }}</strong></li>

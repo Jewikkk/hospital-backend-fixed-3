@@ -158,7 +158,7 @@
 
             <div class="apc-field">
                 <label>Approval Date</label>
-                <button class="apc-date-btn">
+                <button class="apc-date-btn" data-no-global-action>
                     <span>07/01/2026 &ndash; 07/11/2026</span>
                     <i class="fa-regular fa-calendar"></i>
                 </button>
@@ -234,8 +234,6 @@
                                 <td>
                                     <div class="apc-row-actions">
                                         <button title="View"><i class="fa-regular fa-eye"></i></button>
-                                        <button title="Summary"><i class="fa-regular fa-file-lines"></i></button>
-                                        <button title="More"><i class="fa-solid fa-ellipsis-vertical"></i></button>
                                     </div>
                                 </td>
                             </tr>
@@ -270,10 +268,6 @@
 
             <div class="apc-details-header">
                 <h4><i class="fa-regular fa-circle-check"></i> Claim Details</h4>
-                <div class="apc-details-header-actions">
-                    <button class="btn-apc-icon" title="Expand"><i class="fa-solid fa-expand"></i></button>
-                    <button class="btn-apc-icon" title="Close"><i class="fa-solid fa-xmark"></i></button>
-                </div>
             </div>
 
             <div class="apc-detail-section">
@@ -301,7 +295,6 @@
                 <h6>Actions</h6>
 
                 <button class="btn-apc-primary full-width" style="justify-content:center;margin-bottom:10px;"><i class="fa-regular fa-eye"></i> View Claim Details</button>
-                <button class="btn-apc-outline full-width" style="margin-bottom:10px;"><i class="fa-regular fa-file-lines"></i> Generate Claim Summary</button>
                 <button class="btn-apc-outline full-width"><i class="fa-solid fa-download"></i> Download Approval Letter</button>
             </div>
 

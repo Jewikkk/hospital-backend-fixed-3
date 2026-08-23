@@ -210,8 +210,6 @@
                                     <td>
                                         <div class="cd-row-actions">
                                             <button title="View"><i class="fa-regular fa-eye"></i></button>
-                                            <button title="Edit"><i class="fa-regular fa-file-lines"></i></button>
-                                            <button title="More"><i class="fa-solid fa-ellipsis-vertical"></i></button>
                                         </div>
                                     </td>
                                 </tr>
@@ -300,17 +298,6 @@
         </div>
 
         <div class="cd-sidebar">
-
-            <div class="cd-side-card">
-                <h4>Quick Actions</h4>
-
-                <div class="cd-quick-actions-list">
-                    <button class="cd-quick-action-btn primary"><i class="fa-solid fa-plus"></i> New Claim</button>
-                    <button class="cd-quick-action-btn purple"><i class="fa-solid fa-shield-halved"></i> Verify Claim Eligibility</button>
-                    <button class="cd-quick-action-btn blue"><i class="fa-solid fa-magnifying-glass"></i> Check Claim Status</button>
-                    <button class="cd-quick-action-btn teal"><i class="fa-solid fa-file-lines"></i> Generate Report</button>
-                </div>
-            </div>
 
             <div class="cd-side-card">
                 <h4>Claims Processing Pipeline</h4>

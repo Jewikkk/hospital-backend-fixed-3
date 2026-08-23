@@ -35,6 +35,8 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
         Route::get('medical-history', [EmrController::class, 'medicalHistory'])->name('medical-history');
         Route::get('laboratory-results', [EmrController::class, 'laboratoryResults'])->name('laboratory-results');
         Route::get('prescriptions', [EmrController::class, 'prescriptions'])->name('prescriptions');
+        Route::get('appointments', [EmrController::class, 'appointments'])->name('appointments');
+        Route::post('appointments', [EmrController::class, 'storeAppointment'])->name('appointments.store');
     });
 
     // Billing & Discharge — Billing Staff, Admins

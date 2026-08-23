@@ -1,0 +1,377 @@
+/* ======================================================
+   ELECTRONIC MEDICAL RECORDS — APPOINTMENTS
+   (self-contained page stylesheet)
+====================================================== */
+
+.page-content *{
+    box-sizing:border-box;
+}
+
+.page-content p,
+.page-content ul,
+.page-content li{
+    margin:0;
+    padding:0;
+}
+
+/* ---- Page header ---- */
+
+.page-header-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    flex-wrap:wrap;
+    gap:16px;
+    margin-bottom:28px;
+}
+
+.page-title{
+    font-size:26px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin-bottom:8px;
+}
+
+.page-header-actions{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+.btn-primary-pill{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.25s;
+}
+
+.btn-primary-pill:hover{
+    background:var(--primary-hover-alt);
+}
+
+/* ---- KPI stat cards ---- */
+
+.stat-card{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:18px;
+    min-width:0;
+    overflow:hidden;
+    height:100%;
+    transition:.25s;
+}
+
+.stat-card:hover{
+    transform:translateY(-3px);
+    box-shadow:0 10px 25px rgba(0,0,0,.06);
+}
+
+.stat-card-header{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:12px;
+}
+
+.stat-icon{
+    width:34px;
+    height:34px;
+    min-width:34px;
+    border-radius:9px;
+    background:var(--primary-light);
+    color:var(--primary);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:14px;
+}
+
+.stat-icon.lavender{ background:var(--info-bg); color:var(--info); }
+.stat-icon.purple{ background:var(--purple-bg); color:var(--purple); }
+.stat-icon.orange{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.stat-icon.rose{ background:var(--danger-bg); color:var(--pink); }
+
+.stat-label{
+    font-size:13px;
+    color:var(--text-secondary);
+    line-height:1.35;
+}
+
+.stat-value{
+    font-size:22px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin-bottom:8px;
+    white-space:nowrap;
+}
+
+.stat-delta{
+    font-size:12px;
+    font-weight:600;
+    color:var(--text-light);
+    display:flex;
+    align-items:center;
+    gap:4px;
+}
+
+.stat-delta.neutral{ color:var(--text-light); }
+
+/* ---- Analytics card ---- */
+
+.analytics-card{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+}
+
+.analytics-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.analytics-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.analytics-filter{
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:10px 14px;
+    font-size:13px;
+    color:var(--text-muted);
+}
+
+/* ---- Week strip ---- */
+
+.apt-week-strip{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    flex-wrap:wrap;
+    margin-bottom:18px;
+}
+
+.apt-day-chip{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:2px;
+    min-width:52px;
+    padding:10px 8px;
+    border:1px solid var(--border-navbar);
+    border-radius:10px;
+    background:var(--white);
+    color:var(--text-secondary);
+    font-size:12px;
+    font-weight:600;
+    transition:.2s;
+}
+
+.apt-day-chip .apt-day-label{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.04em;
+    color:var(--text-light);
+}
+
+.apt-day-chip .apt-day-num{
+    font-size:15px;
+    color:var(--text-dark);
+}
+
+.apt-day-chip:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.apt-day-chip.active{
+    background:var(--primary);
+    border-color:var(--primary);
+}
+
+.apt-day-chip.active .apt-day-label,
+.apt-day-chip.active .apt-day-num{
+    color:var(--white);
+}
+
+.apt-day-chip.today:not(.active){
+    border-color:var(--primary);
+    background:var(--primary-light);
+}
+
+/* ---- Appointment table ---- */
+
+.appointment-table thead th{
+    text-align:left;
+    color:var(--text-light);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    font-weight:600;
+    padding:0 10px 12px 10px;
+    border-bottom:1px solid var(--border-lighter);
+    white-space:nowrap;
+}
+
+.appointment-table tbody td{
+    padding:14px 10px;
+    font-size:13.5px;
+    color:var(--text-primary);
+    border-bottom:1px solid var(--border-subtle);
+    vertical-align:middle;
+}
+
+.appointment-table tbody tr{
+    transition:.15s;
+}
+
+.appointment-table tbody tr:hover{
+    background:var(--bg-soft);
+}
+
+.appointment-table tbody tr.apt-hidden{
+    display:none;
+}
+
+.appointment-table tbody tr:last-child td{
+    border-bottom:none;
+}
+
+.apt-patient{
+    display:flex;
+    align-items:center;
+    gap:10px;
+}
+
+.apt-avatar{
+    width:34px;
+    height:34px;
+    min-width:34px;
+    border-radius:50%;
+    background:var(--primary-light);
+    color:var(--primary);
+    font-weight:700;
+    font-size:14px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+}
+
+.apt-patient-name{
+    display:block;
+    font-weight:600;
+    color:var(--text-dark);
+    line-height:1.2;
+}
+
+.apt-patient-id{
+    display:block;
+    font-size:11.5px;
+    color:var(--text-light);
+}
+
+.apt-schedule{
+    display:flex;
+    flex-direction:column;
+    font-weight:600;
+    color:var(--text-dark);
+    white-space:nowrap;
+}
+
+.apt-schedule-time{
+    font-size:12px;
+    color:var(--text-secondary);
+    font-weight:500;
+}
+
+.apt-status{
+    display:inline-block;
+    padding:6px 14px;
+    border-radius:30px;
+    font-size:12px;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.apt-status.scheduled{ background:var(--primary-light); color:var(--primary); }
+.apt-status.confirmed{ background:var(--info-bg); color:var(--info); }
+.apt-status.completed{ background:var(--purple-bg); color:var(--purple); }
+.apt-status.cancelled{ background:var(--danger-bg); color:var(--danger-red); }
+.apt-status.no-show{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+
+/* ---- Booking form ---- */
+
+.apt-booking-card{
+    display:flex;
+    flex-direction:column;
+}
+
+.apt-booking-form .form-label{
+    font-size:12.5px;
+    font-weight:600;
+    color:var(--text-secondary);
+    margin-bottom:6px;
+}
+
+.apt-booking-form .form-control,
+.apt-booking-form .form-select{
+    border:1px solid var(--border-input);
+    border-radius:10px;
+    padding:11px 14px;
+    font-size:13.5px;
+    color:var(--text-primary);
+    background:var(--white);
+}
+
+.apt-booking-form .form-control:focus,
+.apt-booking-form .form-select:focus{
+    border-color:var(--primary);
+    box-shadow:0 0 0 3px var(--primary-light);
+}
+
+.btn-apt-primary{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:10px;
+    padding:13px;
+    font-weight:600;
+    font-size:14px;
+    transition:.2s;
+}
+
+.btn-apt-primary:hover{
+    background:var(--primary-hover-alt);
+}
+
+@media (max-width:1440px){
+    .page-title{ font-size:22px; }
+}
+
+@media (max-width:991px){
+    .apt-week-strip{
+        flex-wrap:wrap;
+    }
+}
