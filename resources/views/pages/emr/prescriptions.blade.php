@@ -219,7 +219,6 @@
                             <option>Last Week</option>
                             <option>This Month</option>
                         </select>
-                        <button class="btn-lab-primary btn-new-rx"><i class="fa-solid fa-plus"></i> New Prescription</button>
                     </div>
                 </div>
 
@@ -249,7 +248,6 @@
                                     <td><span class="badge-priority {{ Str::lower($prescription->priority) }}">{{ $prescription->priority }}</span></td>
                                     <td>
                                         <button class="lab-action-btn"><i class="fa-regular fa-eye"></i></button>
-                                        <button class="lab-action-btn"><i class="fa-solid fa-ellipsis-vertical"></i></button>
                                     </td>
                                 </tr>
                             @empty
@@ -283,10 +281,6 @@
 
                 <div class="analytics-header">
                     <h4><i class="fa-regular fa-clipboard rx-header-icon"></i> Prescription Details</h4>
-                    <div class="rx-panel-actions">
-                        <button class="rx-icon-btn"><i class="fa-solid fa-expand"></i></button>
-                        <button class="rx-icon-btn"><i class="fa-solid fa-xmark"></i></button>
-                    </div>
                 </div>
 
                 <div class="lab-preview-patient">
@@ -349,7 +343,6 @@
                 <div class="lab-preview-actions">
                     <button class="btn-lab-secondary"><i class="fa-solid fa-print"></i> Print</button>
                     <button class="btn-lab-secondary"><i class="fa-solid fa-download"></i> Download PDF</button>
-                    <button class="btn-lab-primary"><i class="fa-solid fa-paper-plane"></i> Send to Pharmacy</button>
                 </div>
 
             </div>

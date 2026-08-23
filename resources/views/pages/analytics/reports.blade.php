@@ -59,17 +59,16 @@
 
             <div class="rp-field">
                 <label>Date Range</label>
-                <button class="rp-date-btn"><span>May 01, 2026 - May 31, 2026</span><i class="fa-regular fa-calendar"></i></button>
+                <button class="rp-date-btn" data-no-global-action><span>May 01, 2026 - May 31, 2026</span><i class="fa-regular fa-calendar"></i></button>
             </div>
 
             <div class="rp-field">
                 <label>Compare With (Optional)</label>
-                <button class="rp-date-btn"><span>Apr 01, 2026 - Apr 30, 2026</span><i class="fa-solid fa-arrows-left-right"></i></button>
+                <button class="rp-date-btn" data-no-global-action><span>Apr 01, 2026 - Apr 30, 2026</span><i class="fa-solid fa-arrows-left-right"></i></button>
             </div>
 
             <div class="rp-field rp-filters-actions">
                 <button class="btn-rp-outline"><i class="fa-solid fa-xmark"></i> Clear Filters</button>
-                <button class="btn-rp-primary"><i class="fa-solid fa-plus"></i> Generate Custom Report</button>
             </div>
 
         </div>
@@ -89,7 +88,6 @@
             <div class="rp-quick-report-icon"><i class="fa-solid fa-brain"></i></div>
             <h5>Readmission Intelligence Report</h5>
             <p>AI-powered predictive readmission analysis, risk distribution, and intervention insights.</p>
-            <button class="btn-rp-generate">Generate</button>
         </div>
 
         <div class="rp-quick-report-card">
@@ -97,7 +95,6 @@
             <div class="rp-quick-report-icon"><i class="fa-solid fa-bed"></i></div>
             <h5>Admission &amp; Discharge Report</h5>
             <p>Detailed report of admissions, discharges and length of stay.</p>
-            <button class="btn-rp-generate">Generate</button>
         </div>
 
         <div class="rp-quick-report-card">
@@ -105,7 +102,6 @@
             <div class="rp-quick-report-icon"><i class="fa-solid fa-user-group"></i></div>
             <h5>Patient Summary Report</h5>
             <p>Overview of patient registration, demographics, and status.</p>
-            <button class="btn-rp-generate">Generate</button>
         </div>
 
         <div class="rp-quick-report-card">
@@ -113,7 +109,6 @@
             <div class="rp-quick-report-icon"><i class="fa-solid fa-sack-dollar"></i></div>
             <h5>Financial Summary Report</h5>
             <p>Revenue, expenses, collections and financial performance.</p>
-            <button class="btn-rp-generate">Generate</button>
         </div>
 
         <div class="rp-quick-report-card">
@@ -121,7 +116,6 @@
             <div class="rp-quick-report-icon"><i class="fa-solid fa-shield-halved"></i></div>
             <h5>Insurance Claims Report</h5>
             <p>Claims status, approvals, rejections and aging analysis.</p>
-            <button class="btn-rp-generate">Generate</button>
         </div>
 
         <div class="rp-quick-report-card">
@@ -129,7 +123,6 @@
             <div class="rp-quick-report-icon"><i class="fa-solid fa-chart-column"></i></div>
             <h5>Department Performance Report</h5>
             <p>Operational KPIs and performance metrics by department.</p>
-            <button class="btn-rp-generate">Generate</button>
         </div>
 
     </div>
@@ -169,7 +162,7 @@
                     <h4>Generated Reports</h4>
                     <div class="rp-table-header-actions">
                         <div class="rp-search-box"><i class="fa-solid fa-magnifying-glass"></i><input type="text" placeholder="Search reports..."></div>
-                        <button class="btn-rp-outline small"><i class="fa-solid fa-filter"></i> Filter</button>
+                        <button class="btn-rp-outline small" data-no-global-action><i class="fa-solid fa-filter"></i> Filter</button>
                     </div>
                 </div>
 
@@ -190,7 +183,7 @@
                                     <td>{{ $report->date_range }}</td>
                                     <td><span class="rp-format-tag {{ Str::lower($report->format) }}">{{ $report->format }}</span></td>
                                     <td>{{ $report->size }}</td>
-                                    <td><div class="rp-row-actions"><button title="Download"><i class="fa-solid fa-download"></i></button><button title="More"><i class="fa-solid fa-ellipsis-vertical"></i></button></div></td>
+                                    <td><div class="rp-row-actions"><button title="Download"><i class="fa-solid fa-download"></i></button></div></td>
                                 </tr>
                             @empty
                                 <tr>
@@ -210,10 +203,10 @@
                         <table class="rp-schedule-table">
                             <thead><tr><th></th><th>Report Name</th><th>Frequency</th><th>Next Run</th><th>Status</th><th>Actions</th></tr></thead>
                             <tbody>
-                                <tr><td><i class="fa-regular fa-circle"></i></td><td>Daily Readmission Risk Report</td><td>Daily at 08:00 AM</td><td>Jun 01, 2026 08:00 AM</td><td><span class="rp-status-pill active">Active</span></td><td><div class="rp-row-actions"><button><i class="fa-regular fa-pen-to-square"></i></button><button><i class="fa-solid fa-ellipsis-vertical"></i></button></div></td></tr>
-                                <tr><td><i class="fa-regular fa-circle"></i></td><td>Weekly Financial Summary</td><td>Weekly on Mon at 09:00 AM</td><td>Jun 02, 2026 09:00 AM</td><td><span class="rp-status-pill active">Active</span></td><td><div class="rp-row-actions"><button><i class="fa-regular fa-pen-to-square"></i></button><button><i class="fa-solid fa-ellipsis-vertical"></i></button></div></td></tr>
-                                <tr><td><i class="fa-regular fa-circle"></i></td><td>Monthly Executive Report</td><td>Monthly on 1st at 10:00 AM</td><td>Jun 01, 2026 10:00 AM</td><td><span class="rp-status-pill active">Active</span></td><td><div class="rp-row-actions"><button><i class="fa-regular fa-pen-to-square"></i></button><button><i class="fa-solid fa-ellipsis-vertical"></i></button></div></td></tr>
-                                <tr><td><i class="fa-regular fa-circle"></i></td><td>Quarterly Department Review</td><td>Quarterly</td><td>Jul 01, 2026 10:00 AM</td><td><span class="rp-status-pill active">Active</span></td><td><div class="rp-row-actions"><button><i class="fa-regular fa-pen-to-square"></i></button><button><i class="fa-solid fa-ellipsis-vertical"></i></button></div></td></tr>
+                                <tr><td><i class="fa-regular fa-circle"></i></td><td>Daily Readmission Risk Report</td><td>Daily at 08:00 AM</td><td>Jun 01, 2026 08:00 AM</td><td><span class="rp-status-pill active">Active</span></td><td></td></tr>
+                                <tr><td><i class="fa-regular fa-circle"></i></td><td>Weekly Financial Summary</td><td>Weekly on Mon at 09:00 AM</td><td>Jun 02, 2026 09:00 AM</td><td><span class="rp-status-pill active">Active</span></td><td></td></tr>
+                                <tr><td><i class="fa-regular fa-circle"></i></td><td>Monthly Executive Report</td><td>Monthly on 1st at 10:00 AM</td><td>Jun 01, 2026 10:00 AM</td><td><span class="rp-status-pill active">Active</span></td><td></td></tr>
+                                <tr><td><i class="fa-regular fa-circle"></i></td><td>Quarterly Department Review</td><td>Quarterly</td><td>Jul 01, 2026 10:00 AM</td><td><span class="rp-status-pill active">Active</span></td><td></td></tr>
                             </tbody>
                         </table>
                     </div>

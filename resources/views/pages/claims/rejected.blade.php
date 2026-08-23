@@ -44,7 +44,6 @@
 
         <div class="rjc-header-actions">
             <button class="btn-rjc-outline"><i class="fa-regular fa-calendar-check"></i> Schedule Report</button>
-            <button class="btn-rjc-outline"><i class="fa-regular fa-file-lines"></i> Generate Appeal Report</button>
             <button class="btn-rjc-primary">
                 <i class="fa-solid fa-download"></i>
                 Export Report
@@ -169,7 +168,7 @@
 
             <div class="rjc-field">
                 <label>Date Range</label>
-                <button class="rjc-date-btn">
+                <button class="rjc-date-btn" data-no-global-action>
                     <span>07/01/2026 &ndash; 07/11/2026</span>
                     <i class="fa-regular fa-calendar"></i>
                 </button>
@@ -246,7 +245,6 @@
                                 <td>
                                     <div class="rjc-row-actions">
                                         <button title="View"><i class="fa-regular fa-eye"></i></button>
-                                        <button title="More"><i class="fa-solid fa-ellipsis-vertical"></i></button>
                                     </div>
                                 </td>
                             </tr>
@@ -280,7 +278,6 @@
 
             <div class="rjc-details-header">
                 <h4><i class="fa-regular fa-circle-xmark"></i> Rejected Claim Details</h4>
-                <button class="btn-rjc-icon" title="Close"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <div class="rjc-detail-section">
@@ -315,8 +312,6 @@
             </div>
 
             <div class="rjc-detail-section">
-                <button class="btn-rjc-submit-appeal"><i class="fa-solid fa-scale-balanced"></i> Submit Appeal</button>
-                <button class="btn-rjc-outline full-width" style="margin-bottom:10px;"><i class="fa-solid fa-upload"></i> Upload Missing Documents</button>
                 <button class="btn-rjc-outline full-width"><i class="fa-regular fa-eye"></i> View Full Claim</button>
             </div>
 

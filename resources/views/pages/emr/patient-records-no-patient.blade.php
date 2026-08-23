@@ -21,7 +21,7 @@
         </div>
 
         <div class="page-header-actions">
-            <button class="btn-outline-pill" onclick="window.location.href='{{ route('emr.patient-registry') }}'">
+            <button class="btn-outline-pill" data-no-global-action onclick="window.location.href='{{ route('emr.patient-registry') }}'">
                 <i class="fa-solid fa-arrow-left"></i>
                 Back to Patient List
             </button>

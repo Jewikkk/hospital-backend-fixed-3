@@ -225,7 +225,6 @@
                                     <div class="pay-row-actions">
                                         <button title="View"><i class="fa-regular fa-eye"></i></button>
                                         <button title="Print"><i class="fa-solid fa-print"></i></button>
-                                        <button title="More"><i class="fa-solid fa-ellipsis-vertical"></i></button>
                                     </div>
                                 </td>
                             </tr>
@@ -260,10 +259,6 @@
 
             <div class="pay-details-header">
                 <h4>Payment Details</h4>
-                <div class="pay-details-header-actions">
-                    <button title="Expand"><i class="fa-solid fa-expand"></i></button>
-                    <button title="Close"><i class="fa-solid fa-xmark"></i></button>
-                </div>
             </div>
 
             @if ($summaryPayment)

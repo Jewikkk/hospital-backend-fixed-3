@@ -211,7 +211,6 @@
                 <h4>Export &amp; Archive</h4>
                 <div class="al-export-grid">
                     <button class="al-export-btn"><i class="fa-solid fa-download"></i><strong>Export Logs</strong><span>Export filtered logs in CSV, Excel or PDF</span></button>
-                    <button class="al-export-btn"><i class="fa-solid fa-box-archive"></i><strong>Archive Logs</strong><span>Archive old logs for storage management</span></button>
                 </div>
             </div>
 

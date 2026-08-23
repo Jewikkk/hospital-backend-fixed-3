@@ -54,7 +54,7 @@
                 <i class="fa-solid fa-arrow-down-to-line"></i>
                 Export Report
             </button>
-            <button class="btn-primary-pill">
+            <button class="btn-primary-pill" data-no-global-action>
                 <i class="fa-solid fa-filter"></i>
                 Filter
             </button>
@@ -169,7 +169,6 @@
 
                 <div class="analytics-header">
                     <h4>Admission Details</h4>
-                    <button class="btn-icon-plain"><i class="fa-solid fa-ellipsis"></i></button>
                 </div>
 
                 <div class="patient-summary-head">
@@ -197,7 +196,7 @@
                 </ul>
 
                 @if ($detailsAdmission)
-                    <button class="btn-readmission-intel" onclick="window.location.href='{{ route('emr.patient-records', ['patient' => $detailsAdmission->patient_id]) }}'">
+                    <button class="btn-readmission-intel" data-no-global-action onclick="window.location.href='{{ route('emr.patient-records', ['patient' => $detailsAdmission->patient_id]) }}'">
                         View Full Record
                         <i class="fa-solid fa-arrow-up-right-from-square"></i>
                     </button>

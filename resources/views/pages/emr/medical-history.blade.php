@@ -45,7 +45,7 @@
 
         <div class="mh-header-actions">
 
-            <button class="btn-mh" onclick="window.location.href='{{ route('emr.patient-records', ['patient' => $patient->id]) }}'">
+            <button class="btn-mh" data-no-global-action onclick="window.location.href='{{ route('emr.patient-records', ['patient' => $patient->id]) }}'">
                 <i class="fa-solid fa-arrow-left"></i>
                 Back to Patient Records
             </button>
@@ -293,7 +293,6 @@
                     <div class="mh-notes-card">
                         <div class="mh-notes-header">
                             <h5><i class="fa-regular fa-note-sticky"></i> Important Notes</h5>
-                            <button><i class="fa-solid fa-ellipsis"></i></button>
                         </div>
                         <div class="mh-notes-body">
                             <p>Patient has a history of hypertension and diabetes. Monitor blood pressure and blood sugar levels regularly. Advise low-salt diet and regular exercise.</p>

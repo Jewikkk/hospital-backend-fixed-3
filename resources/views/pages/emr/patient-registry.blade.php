@@ -46,7 +46,7 @@
                 <i class="fa-solid fa-arrow-up-from-bracket"></i>
                 Import Patients
             </button>
-            <button class="btn-icon-square">
+            <button class="btn-icon-square" data-no-global-action>
                 <i class="fa-solid fa-sliders"></i>
             </button>
         </div>
@@ -177,7 +177,7 @@
                         <option value="60-plus" {{ request('age') === '60-plus' ? 'selected' : '' }}>60+</option>
                     </select>
 
-                    <button class="btn-icon-square" type="submit" title="Apply filters">
+                    <button class="btn-icon-square" type="submit" title="Apply filters" data-no-global-action>
                         <i class="fa-solid fa-sliders"></i>
                     </button>
                 </form>
@@ -194,7 +194,6 @@
 
                 <div class="analytics-header">
                     <h4>Patient Summary</h4>
-                    <button class="btn-icon-plain"><i class="fa-solid fa-ellipsis"></i></button>
                 </div>
 
                 <div class="patient-summary-head">
@@ -219,7 +218,7 @@
                 </ul>
 
                 @if ($summaryPatient)
-                    <button class="btn-readmission-intel" onclick="window.location.href='{{ route('emr.patient-records', ['patient' => $summaryPatient->id]) }}'">
+                    <button class="btn-readmission-intel" data-no-global-action onclick="window.location.href='{{ route('emr.patient-records', ['patient' => $summaryPatient->id]) }}'">
                         View Full Record
                         <i class="fa-solid fa-arrow-right"></i>
                     </button>
@@ -355,7 +354,7 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-primary">Register Patient</button>
+                        <button type="submit" class="btn btn-primary" data-no-global-action>Register Patient</button>
                     </div>
                 </form>
             </div>
@@ -385,7 +384,7 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-arrow-up-from-bracket"></i> Import</button>
+                        <button type="submit" class="btn btn-primary" data-no-global-action><i class="fa-solid fa-arrow-up-from-bracket"></i> Import</button>
                     </div>
                 </form>
             </div>

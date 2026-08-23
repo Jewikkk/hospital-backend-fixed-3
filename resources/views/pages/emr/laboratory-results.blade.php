@@ -375,9 +375,9 @@
                 <p class="lab-section-label">Result Interpretation</p>
 
                 <div class="lab-interpretation-btns">
-                    <button class="interp-btn normal active">Normal</button>
-                    <button class="interp-btn abnormal">Abnormal</button>
-                    <button class="interp-btn critical">Critical</button>
+                    <button type="button" class="interp-btn normal active" data-no-global-action>Normal</button>
+                    <button type="button" class="interp-btn abnormal" data-no-global-action>Abnormal</button>
+                    <button type="button" class="interp-btn critical" data-no-global-action>Critical</button>
                 </div>
 
                 <p class="lab-section-label">Doctor's Notes</p>
@@ -411,7 +411,6 @@
                 <div class="lab-preview-actions">
                     <button class="btn-lab-secondary"><i class="fa-solid fa-download"></i> Download PDF</button>
                     <button class="btn-lab-secondary"><i class="fa-solid fa-print"></i> Print Report</button>
-                    <button class="btn-lab-primary"><i class="fa-solid fa-paper-plane"></i> Send to EMR</button>
                 </div>
 
             </div>

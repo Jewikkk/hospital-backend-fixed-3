@@ -243,7 +243,7 @@
                         @error('notes')<span class="text-danger small">{{ $message }}</span>@enderror
                     </div>
 
-                    <button type="submit" class="btn-apt-primary">
+                    <button type="submit" class="btn-apt-primary" data-no-global-action>
                         <i class="fa-regular fa-calendar-check"></i>
                         Schedule Appointment
                     </button>

@@ -25,7 +25,7 @@
         <div class="fa-header-actions">
             <span class="fa-date-range"><i class="fa-regular fa-calendar"></i> May 01, 2026 &ndash; May 31, 2026</span>
             <span class="fa-compare-range"><i class="fa-solid fa-arrows-left-right"></i> Compare to: Apr 01 - Apr 30, 2026</span>
-            <button class="btn-fa-outline"><i class="fa-solid fa-filter"></i> Filter</button>
+            <button class="btn-fa-outline" data-no-global-action><i class="fa-solid fa-filter"></i> Filter</button>
             <button class="btn-fa-primary"><i class="fa-solid fa-download"></i> Export Report</button>
         </div>
     </div>

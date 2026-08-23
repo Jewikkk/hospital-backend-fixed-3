@@ -35,8 +35,6 @@
 
         <div class="bkr-header-actions">
             <button class="btn-bkr-outline"><i class="fa-solid fa-gear"></i> Backup Settings</button>
-            <button class="btn-bkr-outline"><i class="fa-solid fa-flask"></i> Test Backup</button>
-            <button class="btn-bkr-primary"><i class="fa-solid fa-plus"></i> Create Backup Now</button>
         </div>
     </div>
 
@@ -105,7 +103,7 @@
                                 <td>{{ $schedule->time }}</td>
                                 <td>{{ $schedule->retention_days }} days</td>
                                 <td><span class="bkr-status-pill {{ Str::lower($schedule->status) }}">{{ $schedule->status }}</span></td>
-                                <td><div class="bkr-row-actions"><button><i class="fa-regular fa-pen-to-square"></i></button><button><i class="fa-solid fa-ellipsis-vertical"></i></button></div></td>
+                                <td><div class="bkr-row-actions"></div></td>
                             </tr>
                         @empty
                             <tr>
@@ -169,7 +167,7 @@
                                 <td>{{ $item->size }}</td>
                                 <td><span class="bkr-status-pill {{ Str::lower($item->status) === 'success' ? 'active' : Str::lower($item->status) }}">{{ $item->status }}</span></td>
                                 <td>{{ $item->created_by }}</td>
-                                <td><div class="bkr-row-actions"><button><i class="fa-solid fa-download"></i></button><button><i class="fa-solid fa-circle-info"></i></button><button><i class="fa-regular fa-trash-can"></i></button></div></td>
+                                <td><div class="bkr-row-actions"><button><i class="fa-solid fa-download"></i></button></div></td>
                             </tr>
                         @empty
                             <tr>
@@ -221,8 +219,6 @@
                     <label class="bkr-radio"><input type="radio" name="restoreTo"><span>New Location</span></label>
                 </div>
             </div>
-
-            <button class="btn-bkr-start-restore"><i class="fa-solid fa-rotate-left"></i> Start Restore</button>
         </div>
 
     </div>

@@ -391,7 +391,6 @@
                             <li><i class="fa-solid fa-trash-can"></i><span>Auto-purge temp files</span><strong>Weekly</strong></li>
                             <li><i class="fa-solid fa-clock-rotate-left"></i><span>Cache lifetime</span><strong>24 hours</strong></li>
                         </ul>
-                        <button class="btn-ss-outline full-width"><i class="fa-solid fa-broom"></i> Clear System Cache Now</button>
                     </div>
                     <div class="ss-panel-card">
                         <h4>Maintenance Mode</h4>
