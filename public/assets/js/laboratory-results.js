@@ -133,4 +133,83 @@ buildLabSparkline("pendingTestsSparkline", [30, 34, 32, 38, 36, 40, 42], "#F59E0
 buildLabSparkline("processingSparkline", [22, 20, 24, 19, 21, 20, 18], "#8B5CF6");
 buildLabSparkline("releasedSparkline", [210, 225, 220, 240, 235, 250, 268], "#0AA66A");
 buildLabSparkline("criticalSparkline", [4, 5, 6, 5, 7, 6, 8], "#D62828");
-buildLabSparkline("turnaroundSparkline", [3.2, 3.0, 2.9, 2.8, 2.6, 2.5, 2.4], "#0AA66A");
+
+// ---- Live search + filter + pagination (AJAX) ----
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    var tableWrap = document.getElementById("labTableWrap");
+    var filterForm = document.getElementById("labListFilters");
+
+    if (!tableWrap || !filterForm) return;
+
+    var searchTimer = null;
+    var loadCounter = 0;
+
+    function loadLabResults(page) {
+
+        var params = new URLSearchParams(new FormData(filterForm));
+
+        if (page && page > 1) {
+            params.set("page", page);
+        } else {
+            params.delete("page");
+        }
+
+        var url = filterForm.action + (params.toString() ? "?" + params.toString() : "");
+        var requestId = ++loadCounter;
+
+        tableWrap.classList.add("table-loading");
+
+        fetch(url, {
+            headers: { "X-Requested-With": "XMLHttpRequest" }
+        })
+            .then(function (response) { return response.text(); })
+            .then(function (html) {
+                if (requestId !== loadCounter) return;
+                tableWrap.innerHTML = html;
+            })
+            .catch(function () {})
+            .finally(function () {
+                if (requestId === loadCounter) {
+                    tableWrap.classList.remove("table-loading");
+                }
+            });
+
+    }
+
+    var searchInput = filterForm.querySelector('input[name="search"]');
+
+    if (searchInput) {
+        searchInput.addEventListener("input", function () {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(function () { loadLabResults(1); }, 300);
+        });
+    }
+
+    filterForm.querySelectorAll('select[name="test_type"], select[name="status"], select[name="priority"]')
+        .forEach(function (select) {
+            select.addEventListener("change", function () { loadLabResults(1); });
+        });
+
+    filterForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        loadLabResults(1);
+    });
+
+    document.addEventListener("click", function (e) {
+
+        var btn = e.target.closest(".page-btn");
+
+        if (!btn || btn.disabled) return;
+
+        var page = parseInt(btn.getAttribute("data-page"), 10);
+
+        if (!page || page < 1) return;
+
+        e.preventDefault();
+        loadLabResults(page);
+
+    });
+
+});

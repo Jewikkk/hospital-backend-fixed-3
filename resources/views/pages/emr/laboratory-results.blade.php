@@ -8,18 +8,6 @@
 
 @section('content')
 
-    @php
-        $labStatus = static function ($status) {
-            return match (Str::lower($status)) {
-                'processing' => 'processing',
-                'pending' => 'pending',
-                'released', 'completed' => 'released',
-                'cancelled' => 'cancelled',
-                default => Str::slug($status),
-            };
-        };
-    @endphp
-
     <div class="dashboard-header">
         <h1 class="dashboard-title lab-title">Laboratory Results</h1>
         <p class="dashboard-subtitle">Manage patient laboratory requests and diagnostic results.</p>
@@ -38,10 +26,9 @@
             <div class="stat-card lab-kpi-card">
                 <div class="stat-card-header">
                     <div class="stat-icon"><i class="fa-solid fa-flask-vial"></i></div>
-                <p class="stat-label">Total Tests Today</p>
+                <p class="stat-label">Total Requests</p>
                 </div>
-                <h2 class="stat-value">328</h2>
-                <p class="stat-delta up"><i class="fa-solid fa-arrow-up"></i> 12% from yesterday</p>
+                <h2 class="stat-value">{{ number_format($stats['total_requests']) }}</h2>
                 <div class="mini-sparkline"><canvas id="totalTestsSparkline"></canvas></div>
             </div>
         </div>
@@ -52,8 +39,7 @@
                     <div class="stat-icon orange"><i class="fa-solid fa-hourglass-half"></i></div>
                 <p class="stat-label">Pending Tests</p>
                 </div>
-                <h2 class="stat-value">42</h2>
-                <p class="stat-delta up orange-text"><i class="fa-solid fa-arrow-up"></i> 5% from yesterday</p>
+                <h2 class="stat-value">{{ $stats['pending'] }}</h2>
                 <div class="mini-sparkline"><canvas id="pendingTestsSparkline"></canvas></div>
             </div>
         </div>
@@ -64,8 +50,7 @@
                     <div class="stat-icon lavender"><i class="fa-solid fa-microscope"></i></div>
                 <p class="stat-label">Processing</p>
                 </div>
-                <h2 class="stat-value">18</h2>
-                <p class="stat-delta down"><i class="fa-solid fa-arrow-down"></i> 3% from yesterday</p>
+                <h2 class="stat-value">{{ $stats['processing'] }}</h2>
                 <div class="mini-sparkline"><canvas id="processingSparkline"></canvas></div>
             </div>
         </div>
@@ -74,10 +59,9 @@
             <div class="stat-card lab-kpi-card">
                 <div class="stat-card-header">
                     <div class="stat-icon"><i class="fa-solid fa-circle-check"></i></div>
-                <p class="stat-label">Released Today</p>
+                <p class="stat-label">Released</p>
                 </div>
-                <h2 class="stat-value">268</h2>
-                <p class="stat-delta up"><i class="fa-solid fa-arrow-up"></i> 15% from yesterday</p>
+                <h2 class="stat-value">{{ $stats['released'] }}</h2>
                 <div class="mini-sparkline"><canvas id="releasedSparkline"></canvas></div>
             </div>
         </div>
@@ -88,21 +72,8 @@
                     <div class="stat-icon danger"><i class="fa-solid fa-triangle-exclamation"></i></div>
                 <p class="stat-label">Critical Results</p>
                 </div>
-                <h2 class="stat-value text-danger">8</h2>
-                <p class="stat-delta up danger-text"><i class="fa-solid fa-arrow-up"></i> 33% from yesterday</p>
+                <h2 class="stat-value text-danger">{{ $stats['critical'] }}</h2>
                 <div class="mini-sparkline"><canvas id="criticalSparkline"></canvas></div>
-            </div>
-        </div>
-
-        <div class="col-xl-4 col-lg-4 col-md-6">
-            <div class="stat-card lab-kpi-card">
-                <div class="stat-card-header">
-                    <div class="stat-icon purple"><i class="fa-regular fa-clock"></i></div>
-                <p class="stat-label">Avg Turnaround Time</p>
-                </div>
-                <h2 class="stat-value">2.4 hrs</h2>
-                <p class="stat-delta down"><i class="fa-solid fa-arrow-down"></i> 0.6 hrs from yesterday</p>
-                <div class="mini-sparkline"><canvas id="turnaroundSparkline"></canvas></div>
             </div>
         </div>
 
@@ -110,92 +81,54 @@
 
     <div class="lab-filter-card mb-4">
 
+        <form id="labListFilters" action="{{ route('emr.laboratory-results') }}" method="GET">
         <div class="row g-3">
 
             <div class="col-xl-2 col-lg-4 col-md-6">
-                <label class="lab-filter-label">Search Patient</label>
+                <label class="lab-filter-label">Search</label>
                 <div class="lab-search-input">
                     <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" placeholder="Search name or ID...">
+                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Search patient, test, or ID...">
                 </div>
-            </div>
-
-            <div class="col-xl-2 col-lg-4 col-md-6">
-                <label class="lab-filter-label">Patient ID</label>
-                <input type="text" class="lab-filter-field" placeholder="Enter patient ID">
             </div>
 
             <div class="col-xl-2 col-lg-4 col-md-6">
                 <label class="lab-filter-label">Test Category</label>
-                <select class="lab-filter-field">
-                    <option>All Categories</option>
-                    <option>Complete Blood Count</option>
-                    <option>Blood Chemistry</option>
-                    <option>Urinalysis</option>
-                    <option>Lipid Profile</option>
-                    <option>Microbiology</option>
+                <select class="lab-filter-field" name="test_type">
+                    <option value="">All Categories</option>
+                    @foreach (['Complete Blood Count', 'Blood Chemistry', 'Urinalysis', 'Lipid Profile', 'Microbiology'] as $category)
+                        <option value="{{ $category }}" @selected(request('test_type') === $category)>{{ $category }}</option>
+                    @endforeach
                 </select>
             </div>
 
             <div class="col-xl-2 col-lg-4 col-md-6">
-                <label class="lab-filter-label">Department</label>
-                <select class="lab-filter-field">
-                    <option>All Departments</option>
-                    <option>Internal Medicine</option>
-                    <option>General Medicine</option>
-                    <option>Cardiology</option>
-                    <option>Microbiology</option>
+                <label class="lab-filter-label">Status</label>
+                <select class="lab-filter-field" name="status">
+                    <option value="">All Status</option>
+                    @foreach (['Pending', 'Processing', 'Released'] as $s)
+                        <option value="{{ $s }}" @selected(request('status') === $s)>{{ $s }}</option>
+                    @endforeach
                 </select>
             </div>
 
             <div class="col-xl-2 col-lg-4 col-md-6">
-                <label class="lab-filter-label">Request Date</label>
-                <div class="lab-search-input">
-                    <input type="text" value="07/11/2026 - 07/11/2026">
-                    <i class="fa-regular fa-calendar"></i>
-                </div>
+                <label class="lab-filter-label">Priority</label>
+                <select class="lab-filter-field" name="priority">
+                    <option value="">All Priorities</option>
+                    @foreach (['Routine', 'Urgent', 'High'] as $p)
+                        <option value="{{ $p }}" @selected(request('priority') === $p)>{{ $p }}</option>
+                    @endforeach
+                </select>
             </div>
 
             <div class="col-xl-2 col-lg-4 col-md-6 lab-filter-actions">
-                <button class="btn-lab-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
-                <button class="btn-lab-reset"><i class="fa-solid fa-rotate-left"></i> Reset</button>
+                <button type="submit" class="btn-lab-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+                <button type="button" class="btn-lab-reset" onclick="window.location.href='{{ route('emr.laboratory-results') }}'"><i class="fa-solid fa-rotate-left"></i> Reset</button>
             </div>
 
         </div>
-
-        <div class="row g-3 mt-1">
-
-            <div class="col-xl-4 col-lg-6 col-md-6">
-                <label class="lab-filter-label">Status</label>
-                <select class="lab-filter-field">
-                    <option>All Status</option>
-                    <option>Pending</option>
-                    <option>Processing</option>
-                    <option>Released</option>
-                </select>
-            </div>
-
-            <div class="col-xl-4 col-lg-6 col-md-6">
-                <label class="lab-filter-label">Priority</label>
-                <select class="lab-filter-field">
-                    <option>All Priorities</option>
-                    <option>Routine</option>
-                    <option>Urgent</option>
-                    <option>High</option>
-                </select>
-            </div>
-
-            <div class="col-xl-4 col-lg-6 col-md-6">
-                <label class="lab-filter-label">Doctor</label>
-                <select class="lab-filter-field">
-                    <option>All Doctors</option>
-                    <option>Dr. Santos</option>
-                    <option>Dr. Garcia</option>
-                    <option>Dr. Reyes</option>
-                </select>
-            </div>
-
-        </div>
+        </form>
 
     </div>
 
@@ -260,55 +193,8 @@
                             <h4>Laboratory Requests</h4>
                         </div>
 
-                        <div class="table-responsive lab-table-wrap">
-                            <table class="table lab-table align-middle">
-                                <thead>
-                                    <tr>
-                                        <th>Request ID</th>
-                                        <th>Patient Name</th>
-                                        <th>Test Type</th>
-                                        <th>Department</th>
-                                        <th>Requested By</th>
-                                        <th>Priority</th>
-                                        <th>Status</th>
-                                        <th>Date Requested</th>
-                                        <th>Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @forelse ($requests as $request)
-                                        <tr>
-                                            <td><a href="#" class="lab-req-link">{{ $request->request_no }}</a></td>
-                                            <td>{{ $request->patient->full_name }}</td>
-                                            <td>{{ $request->test_type }}</td>
-                                            <td>{{ $request->department }}</td>
-                                            <td>{{ $request->requested_by }}</td>
-                                            <td><span class="badge-priority {{ Str::lower($request->priority) }}">{{ $request->priority }}</span></td>
-                                            <td><span class="badge-status {{ $labStatus($request->status) }}">{{ $request->status }}</span></td>
-                                            <td>{{ $request->date_requested ? $request->date_requested->format('M d, Y h:i A') : '-' }}</td>
-                                            <td><button class="lab-action-btn"><i class="fa-regular fa-eye"></i></button></td>
-                                        </tr>
-                                    @empty
-                                        <tr>
-                                            <td colspan="9" class="text-center">No laboratory requests found.</td>
-                                        </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <div class="lab-table-footer">
-                            <span>Showing 1 to {{ $requests->count() }} of {{ $requests->count() }} results</span>
-                            <nav class="lab-pagination">
-                                <button class="page-btn"><i class="fa-solid fa-chevron-left"></i></button>
-                                <button class="page-btn active">1</button>
-                                <button class="page-btn">2</button>
-                                <button class="page-btn">3</button>
-                                <button class="page-btn">4</button>
-                                <button class="page-btn">5</button>
-                                <span class="page-dots">...</span>
-                                <button class="page-btn"><i class="fa-solid fa-chevron-right"></i></button>
-                            </nav>
+                        <div id="labTableWrap">
+                            @include('pages.emr.partials.lab-table')
                         </div>
 
                     </div>

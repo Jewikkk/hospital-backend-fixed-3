@@ -496,9 +496,60 @@ class EmrController extends Controller
 
     public function laboratoryResults()
     {
-        $requests = LaboratoryRequest::with('patient')->orderByDesc('date_requested')->get();
+        $search = trim((string) request('search'));
+        $status = request('status');
+        $priority = request('priority');
+        $testType = request('test_type');
 
-        return view('pages.emr.laboratory-results', compact('requests'));
+        $query = LaboratoryRequest::with('patient');
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('request_no', 'like', "%{$search}%")
+                    ->orWhere('test_type', 'like', "%{$search}%")
+                    ->orWhere('requested_by', 'like', "%{$search}%")
+                    ->orWhereHas('patient', function ($p) use ($search) {
+                        $p->where('first_name', 'like', "%{$search}%")
+                            ->orWhere('middle_name', 'like', "%{$search}%")
+                            ->orWhere('last_name', 'like', "%{$search}%")
+                            ->orWhere('patient_no', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        if (in_array($status, ['Pending', 'Processing', 'Released', 'Cancelled'])) {
+            $query->where('status', $status);
+        }
+
+        if (in_array($priority, ['Routine', 'Urgent', 'High'])) {
+            $query->where('priority', $priority);
+        }
+
+        if ($testType !== '' && $testType !== null) {
+            $query->where('test_type', $testType);
+        }
+
+        $requests = $query->orderByDesc('date_requested')->paginate(10)->withQueryString();
+
+        if (request()->ajax()) {
+            return view('pages.emr.partials.lab-table', compact('requests'))->render();
+        }
+
+        $totalRequests = LaboratoryRequest::count();
+        $pendingCount = LaboratoryRequest::where('status', 'Pending')->count();
+        $processingCount = LaboratoryRequest::where('status', 'Processing')->count();
+        $releasedCount = LaboratoryRequest::where('status', 'Released')->count();
+        $criticalCount = LaboratoryRequest::where('priority', 'High')->where('status', '!=', 'Released')->count();
+
+        $stats = [
+            'total_requests' => $totalRequests,
+            'pending' => $pendingCount,
+            'processing' => $processingCount,
+            'released' => $releasedCount,
+            'critical' => $criticalCount,
+        ];
+
+        return view('pages.emr.laboratory-results', compact('requests', 'stats'));
     }
 
     public function prescriptions()
