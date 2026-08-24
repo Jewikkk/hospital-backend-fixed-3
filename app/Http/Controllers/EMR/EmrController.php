@@ -144,20 +144,33 @@ class EmrController extends Controller
         return $candidate;
     }
 
+    protected function logPatientActivity(Request $request, string $action, string $severity = 'Info', ?string $details = null): void
+    {
+        ActivityLog::create([
+            'user' => $request->user()->name,
+            'action' => $action,
+            'module' => 'EMR',
+            'details' => $details,
+            'ip_address' => $request->ip(),
+            'device' => $request->userAgent(),
+            'severity' => $severity,
+            'status' => 'Success',
+            'logged_at' => now(),
+        ]);
+    }
+
     public function storePatient(Request $request)
     {
         $data = $this->validatedPatientData($request);
 
         $patient = Patient::create(array_merge($data, ['patient_no' => $this->nextPatientNo()]));
 
-        ActivityLog::create([
-            'user' => $request->user()->name,
-            'action' => "Registered new patient {$patient->full_name} ({$patient->patient_no})",
-            'module' => 'EMR',
-            'status' => 'Success',
-            'severity' => 'Info',
-            'logged_at' => now(),
-        ]);
+        $this->logPatientActivity(
+            $request,
+            "Registered new patient {$patient->full_name} ({$patient->patient_no})",
+            'Info',
+            json_encode(['patient_id' => $patient->id, 'patient_no' => $patient->patient_no, 'name' => $patient->full_name])
+        );
 
         return back()->with('status', "Patient {$patient->full_name} registered successfully.");
     }
@@ -165,17 +178,20 @@ class EmrController extends Controller
     public function updatePatient(Request $request, Patient $patient)
     {
         $data = $this->validatedPatientData($request);
+        $old = $patient->only(array_keys($data));
 
         $patient->update($data);
 
-        ActivityLog::create([
-            'user' => $request->user()->name,
-            'action' => "Updated patient {$patient->full_name} ({$patient->patient_no})",
-            'module' => 'EMR',
-            'status' => 'Success',
-            'severity' => 'Info',
-            'logged_at' => now(),
-        ]);
+        $changed = collect($data)->reject(fn ($v, $k) => ($old[$k] ?? null) === $v)
+            ->mapWithKeys(fn ($v, $k) => [$k => ['old' => $old[$k] ?? null, 'new' => $v]])
+            ->toArray();
+
+        $this->logPatientActivity(
+            $request,
+            "Updated patient {$patient->full_name} ({$patient->patient_no})",
+            'Info',
+            json_encode(['patient_id' => $patient->id, 'patient_no' => $patient->patient_no, 'name' => $patient->full_name, 'changed_fields' => $changed])
+        );
 
         return back()->with('status', "Patient {$patient->full_name} updated successfully.");
     }
@@ -183,16 +199,17 @@ class EmrController extends Controller
     public function destroyPatient(Request $request, Patient $patient)
     {
         $name = $patient->full_name;
+        $patientNo = $patient->patient_no;
+        $patientId = $patient->id;
+
         $patient->delete();
 
-        ActivityLog::create([
-            'user' => $request->user()->name,
-            'action' => "Deleted patient {$name} ({$patient->patient_no})",
-            'module' => 'EMR',
-            'status' => 'Success',
-            'severity' => 'Warning',
-            'logged_at' => now(),
-        ]);
+        $this->logPatientActivity(
+            $request,
+            "Deleted patient {$name} ({$patientNo})",
+            'Warning',
+            json_encode(['patient_id' => $patientId, 'patient_no' => $patientNo, 'name' => $name])
+        );
 
         return back()->with('status', "Patient {$name} deleted.");
     }
@@ -269,6 +286,9 @@ class EmrController extends Controller
             'user' => $request->user()->name,
             'action' => "Imported {$imported} patients from CSV",
             'module' => 'EMR',
+            'details' => json_encode(['imported' => $imported, 'skipped_rows' => $skipped]),
+            'ip_address' => $request->ip(),
+            'device' => $request->userAgent(),
             'status' => 'Success',
             'severity' => 'Info',
             'logged_at' => now(),
@@ -522,6 +542,9 @@ class EmrController extends Controller
             'user' => $request->user()->name,
             'action' => "Scheduled an appointment for {$appointment->patient->full_name} with {$appointment->physician} on {$appointment->scheduled_at->format('M d, Y h:i A')}",
             'module' => 'EMR',
+            'details' => json_encode(['appointment_id' => $appointment->id, 'patient_id' => $appointment->patient_id, 'patient_name' => $appointment->patient->full_name]),
+            'ip_address' => $request->ip(),
+            'device' => $request->userAgent(),
             'status' => 'Success',
             'severity' => 'Info',
             'logged_at' => now(),
