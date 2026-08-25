@@ -303,12 +303,18 @@
                         <div class="analytics-card flex-grow-1">
                             <div class="analytics-header">
                                 <h4>Important Notes</h4>
-                                <a href="#" class="card-link-more small-link" data-goto-tab="clinical-notes">Add Note</a>
+                                <a href="#" class="card-link-more small-link" data-bs-toggle="modal" data-bs-target="#addNoteModal">Add Note</a>
                             </div>
-                            <div class="important-note-box">
-                                <p>Patient should follow low-salt diet and regular exercise. Monitor BP daily.</p>
-                                <p class="note-meta">Dr. Maria Santos &nbsp;&bull;&nbsp; July 10, 2026</p>
-                            </div>
+                            @forelse ($notes->take(1) as $note)
+                                <div class="important-note-box">
+                                    <p>{{ $note->note }}</p>
+                                    <p class="note-meta">{{ $note->authored_by ? $note->authored_by . ' &nbsp;&bull;&nbsp; ' : '' }}{{ $note->created_at->format('M d, Y') }}</p>
+                                </div>
+                            @empty
+                                <div class="important-note-box">
+                                    <p>No notes recorded yet.</p>
+                                </div>
+                            @endforelse
                         </div>
 
                     </div>
@@ -757,20 +763,18 @@
             <div class="analytics-card mb-4">
                 <div class="analytics-header">
                     <h4>Clinical Notes</h4>
-                    <a href="#" class="card-link-more small-link">Add Note</a>
+                    <a href="#" class="card-link-more small-link" data-bs-toggle="modal" data-bs-target="#addNoteModal">Add Note</a>
                 </div>
-                <div class="important-note-box mb-3">
-                    <p>Patient should follow low-salt diet and regular exercise. Monitor BP daily.</p>
-                    <p class="note-meta">Dr. Maria Santos &nbsp;&bull;&nbsp; July 10, 2026, 03:00 PM</p>
-                </div>
-                <div class="important-note-box mb-3">
-                    <p>Blood glucose remains elevated despite oral hypoglycemics. Consider insulin therapy if fasting blood sugar does not normalize within 3 days.</p>
-                    <p class="note-meta">Dr. Maria Santos &nbsp;&bull;&nbsp; July 10, 2026, 02:35 PM</p>
-                </div>
-                <div class="important-note-box">
-                    <p>Patient counseled on medication compliance and lifestyle modification. Follow-up scheduled after discharge.</p>
-                    <p class="note-meta">Dr. Maria Santos &nbsp;&bull;&nbsp; July 10, 2026, 10:20 AM</p>
-                </div>
+                @forelse ($notes as $note)
+                    <div class="important-note-box {{ !$loop->last ? 'mb-3' : '' }}">
+                        <p>{{ $note->note }}</p>
+                        <p class="note-meta">{{ $note->authored_by ? $note->authored_by . ' &nbsp;&bull;&nbsp; ' : '' }}{{ $note->created_at->format('M d, Y, h:i A') }}</p>
+                    </div>
+                @empty
+                    <div class="important-note-box">
+                        <p>No clinical notes recorded yet.</p>
+                    </div>
+                @endforelse
             </div>
 
         </div>
@@ -819,6 +823,35 @@
 
         </div>
 
+    </div>
+
+    <div class="modal fade" id="addNoteModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content" style="border-radius:16px;border:none;">
+                <form action="{{ route('emr.patient-records.notes.store') }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="patient_id" value="{{ $patient->id }}">
+                    <div class="modal-header" style="border-bottom:1px solid var(--border-lighter);">
+                        <h5 class="modal-title" style="font-weight:700;">Add Clinical Note</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Note <span class="text-danger">*</span></label>
+                            <textarea name="note" class="form-control" rows="5" placeholder="Enter clinical note..." required></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Authored By</label>
+                            <input type="text" name="authored_by" class="form-control" placeholder="e.g. Dr. Maria Santos">
+                        </div>
+                    </div>
+                    <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Note</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 
 @endsection

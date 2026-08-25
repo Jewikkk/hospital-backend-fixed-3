@@ -14,6 +14,7 @@ use App\Models\PatientCondition;
 use App\Models\PatientFamilyHistory;
 use App\Models\PatientImmunization;
 use App\Models\PatientMedication;
+use App\Models\PatientNote;
 use App\Models\PatientSurgery;
 use App\Models\Prescription;
 use App\Models\User;
@@ -342,8 +343,23 @@ class EmrController extends Controller
         $allergies = PatientAllergy::where('patient_id', $patient->id)->get();
         $vitals = VitalSign::where('patient_id', $patient->id)->orderByDesc('recorded_at')->get();
         $medications = PatientMedication::where('patient_id', $patient->id)->get();
+        $notes = PatientNote::where('patient_id', $patient->id)->orderByDesc('created_at')->get();
 
-        return view('pages.emr.patient-records', compact('patient', 'conditions', 'allergies', 'vitals', 'medications'));
+        return view('pages.emr.patient-records', compact('patient', 'conditions', 'allergies', 'vitals', 'medications', 'notes'));
+    }
+
+    public function storeNote(Request $request)
+    {
+        $validated = $request->validate([
+            'patient_id' => 'required|exists:patients,id',
+            'note' => 'required|string',
+            'authored_by' => 'nullable|string|max:255',
+        ]);
+
+        PatientNote::create($validated);
+
+        return redirect()->route('emr.patient-records', ['patient' => $request->patient_id])
+            ->with('success', 'Note added successfully.');
     }
 
     public function admissionHistory()
