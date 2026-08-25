@@ -1,7 +1,7 @@
-/* ======================================================
-   APP.CSS — GLOBAL STYLES ONLY
+﻿/* ======================================================
+   APP.CSS â€” GLOBAL STYLES ONLY
    Loaded on every page, before that page's own stylesheet.
-   Page-specific styles do NOT belong here — each page links
+   Page-specific styles do NOT belong here â€” each page links
    its own file directly (assets/css/pages/<page>.css).
 ====================================================== */
 
@@ -23,12 +23,12 @@
 @import url('components/breadcrumb.css');
 @import url('components/toast.css');
 
-/* Mobile responsiveness safety net — see file header for how
+/* Mobile responsiveness safety net â€” see file header for how
    this works across every module without per-page changes. */
 @import url('mobile-responsive.css');
 
 /* ==========================================
-   NOT YET BUILT — uncomment as each file is added.
+   NOT YET BUILT â€” uncomment as each file is added.
    Referencing missing files here fails silently in the
    browser, so keep this list truthful to what exists.
 ========================================== */
@@ -37,7 +37,7 @@
 /* @import url('components/buttons.css'); */
 /* @import url('components/forms.css'); */
 /* @import url('components/tables.css'); */
-/* @import url('components/modal.css'); */
+@import url('components/modal.css');
 /* @import url('components/badges.css'); */
 /* @import url('components/alerts.css'); */
 /* @import url('components/charts.css'); */
