@@ -5,6 +5,42 @@
    used on this page is fully defined here)
 ====================================================== */
 
+/* Page header row (matches patient-registry pattern) */
+.page-header-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    flex-wrap:wrap;
+    gap:16px;
+    margin-bottom:28px;
+}
+.page-title{
+    font-size:26px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin-bottom:8px;
+}
+.page-header-actions{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+.btn-primary-pill{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--primary);
+    color:var(--white);
+    border:none;
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.25s;
+}
+
 .page-content *{
     box-sizing:border-box;
 }

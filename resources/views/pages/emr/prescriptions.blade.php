@@ -20,22 +20,24 @@
         };
     @endphp
 
-    <div class="dashboard-header">
-        <h1 class="dashboard-title lab-title">Prescriptions</h1>
-        <p class="dashboard-subtitle">Create, manage, and track patient prescriptions and medication orders.</p>
-        <p class="breadcrumb">
+    <div class="page-header-row">
+        <div>
+            <h1 class="page-title">Electronic Medical Records <span class="page-title-sep">/</span> Prescriptions</h1>
+            <p class="breadcrumb">
                 <a href="{{ route('dashboard') }}">Dashboard</a>
                 <i class="fa-solid fa-chevron-right breadcrumb-sep"></i>
                 <span>Electronic Medical Records</span>
                 <i class="fa-solid fa-chevron-right breadcrumb-sep"></i>
                 <span class="current">Prescriptions</span>
             </p>
-    </div>
+        </div>
 
-    <div class="d-flex justify-content-end mb-4">
-        <button class="btn-lab-primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addPrescriptionModal">
-            <i class="fa-solid fa-plus"></i> New Prescription
-        </button>
+        <div class="page-header-actions">
+            <button class="btn-primary-pill" data-bs-toggle="modal" data-bs-target="#addPrescriptionModal">
+                <i class="fa-solid fa-plus"></i>
+                New Prescription
+            </button>
+        </div>
     </div>
 
     <div class="row g-4 mb-4">
