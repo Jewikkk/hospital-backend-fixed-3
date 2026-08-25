@@ -17,6 +17,7 @@ use App\Models\PatientMedication;
 use App\Models\PatientNote;
 use App\Models\PatientSurgery;
 use App\Models\Prescription;
+use App\Models\PrescriptionItem;
 use App\Models\User;
 use App\Models\VitalSign;
 use Illuminate\Http\Request;
@@ -741,7 +742,9 @@ class EmrController extends Controller
             'critical' => $criticalCount,
         ];
 
-        return view('pages.emr.laboratory-results', compact('requests', 'stats'));
+        $patients = Patient::orderBy('last_name')->get(['id', 'first_name', 'middle_name', 'last_name', 'patient_no']);
+
+        return view('pages.emr.laboratory-results', compact('requests', 'stats', 'patients'));
     }
 
     public function prescriptions()
@@ -787,7 +790,61 @@ class EmrController extends Controller
             'cancelled' => Prescription::where('status', 'Cancelled')->count(),
         ];
 
-        return view('pages.emr.prescriptions', compact('prescriptions', 'stats'));
+        $patients = Patient::orderBy('last_name')->get(['id', 'first_name', 'middle_name', 'last_name', 'patient_no']);
+
+        return view('pages.emr.prescriptions', compact('prescriptions', 'stats', 'patients'));
+    }
+
+    public function storeLabRequest(Request $request)
+    {
+        $validated = $request->validate([
+            'patient_id' => 'required|exists:patients,id',
+            'test_type' => 'required|string|max:255',
+            'department' => 'nullable|string|max:255',
+            'requested_by' => 'nullable|string|max:255',
+            'priority' => 'nullable|string|max:50',
+        ]);
+
+        $validated['request_no'] = 'LR-' . strtoupper(uniqid());
+        $validated['status'] = 'Pending';
+        $validated['date_requested'] = now();
+
+        LaboratoryRequest::create($validated);
+
+        return redirect()->route('emr.laboratory-results')
+            ->with('success', 'Lab request created successfully.');
+    }
+
+    public function storePrescription(Request $request)
+    {
+        $validated = $request->validate([
+            'patient_id' => 'required|exists:patients,id',
+            'prescribed_by' => 'nullable|string|max:255',
+            'date_prescribed' => 'required|date',
+            'priority' => 'nullable|string|max:50',
+            'items' => 'required|array|min:1',
+            'items.*.medication' => 'required|string|max:255',
+            'items.*.dosage' => 'required|string|max:255',
+            'items.*.route' => 'nullable|string|max:255',
+            'items.*.frequency' => 'nullable|string|max:255',
+            'items.*.duration' => 'nullable|string|max:255',
+        ]);
+
+        $prescription = Prescription::create([
+            'rx_no' => 'RX-' . strtoupper(uniqid()),
+            'patient_id' => $validated['patient_id'],
+            'prescribed_by' => $validated['prescribed_by'] ?? null,
+            'date_prescribed' => $validated['date_prescribed'],
+            'priority' => $validated['priority'] ?? 'Routine',
+            'status' => 'Pending',
+        ]);
+
+        foreach ($validated['items'] as $item) {
+            $prescription->items()->create($item);
+        }
+
+        return redirect()->route('emr.prescriptions')
+            ->with('success', 'Prescription created successfully.');
     }
 
     public function appointments()
