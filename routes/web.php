@@ -31,6 +31,7 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
         Route::delete('patients/{patient}', [EmrController::class, 'destroyPatient'])->name('patients.destroy');
         Route::post('patients/import', [EmrController::class, 'importPatients'])->name('patients.import');
         Route::get('patient-records', [EmrController::class, 'patientRecords'])->name('patient-records');
+        Route::post('patient-records/notes', [EmrController::class, 'storeNote'])->name('patient-records.notes.store');
         Route::get('admission-history', [EmrController::class, 'admissionHistory'])->name('admission-history');
         Route::get('medical-history', [EmrController::class, 'medicalHistory'])->name('medical-history');
         Route::post('medical-history/conditions', [EmrController::class, 'storeCondition'])->name('medical-history.conditions.store');
