@@ -1,5 +1,4 @@
-{{-- Laboratory results table rows + pagination. Included by laboratory-results.blade.php
-     and re-rendered standalone via AJAX for live search / instant pagination. }}
+{{-- Laboratory results table rows + pagination. Included by laboratory-results.blade.php and re-rendered standalone via AJAX for live search / instant pagination. --}}
 
 @php
     $currentPage = $requests->currentPage();

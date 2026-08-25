@@ -8,22 +8,24 @@
 
 @section('content')
 
-    <div class="dashboard-header">
-        <h1 class="dashboard-title lab-title">Laboratory Results</h1>
-        <p class="dashboard-subtitle">Manage patient laboratory requests and diagnostic results.</p>
-        <p class="breadcrumb">
+    <div class="page-header-row">
+        <div>
+            <h1 class="page-title">Electronic Medical Records <span class="page-title-sep">/</span> Laboratory Results</h1>
+            <p class="breadcrumb">
                 <a href="{{ route('dashboard') }}">Dashboard</a>
                 <i class="fa-solid fa-chevron-right breadcrumb-sep"></i>
                 <span>Electronic Medical Records</span>
                 <i class="fa-solid fa-chevron-right breadcrumb-sep"></i>
                 <span class="current">Laboratory Results</span>
             </p>
-    </div>
+        </div>
 
-    <div class="d-flex justify-content-end mb-4">
-        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addLabRequestModal">
-            <i class="fa-solid fa-plus"></i> New Lab Request
-        </button>
+        <div class="page-header-actions">
+            <button class="btn-primary-pill" data-bs-toggle="modal" data-bs-target="#addLabRequestModal">
+                <i class="fa-solid fa-plus"></i>
+                New Lab Request
+            </button>
+        </div>
     </div>
 
     <div class="row g-4 mb-4">
@@ -388,8 +390,8 @@
                     <div class="modal-body">
                         <div class="row g-3">
                             <div class="col-md-6">
-                                <label class="form-label">Patient <span class="text-danger">*</span></label>
-                                <select name="patient_id" class="form-select" required>
+                                <label class="lab-filter-label">Patient <span class="text-danger">*</span></label>
+                                <select name="patient_id" class="lab-filter-field" required>
                                     <option value="">Select patient...</option>
                                     @if(isset($patients))
                                         @foreach ($patients as $p)
@@ -399,8 +401,8 @@
                                 </select>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label">Test Type <span class="text-danger">*</span></label>
-                                <select name="test_type" class="form-select" required>
+                                <label class="lab-filter-label">Test Type <span class="text-danger">*</span></label>
+                                <select name="test_type" class="lab-filter-field" required>
                                     <option value="">Select test type...</option>
                                     <option>Complete Blood Count</option>
                                     <option>Blood Chemistry</option>
@@ -413,16 +415,16 @@
                                 </select>
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label">Department</label>
-                                <input type="text" name="department" class="form-control" placeholder="e.g. Internal Medicine">
+                                <label class="lab-filter-label">Department</label>
+                                <input type="text" name="department" class="lab-filter-field" placeholder="e.g. Internal Medicine">
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label">Requested By</label>
-                                <input type="text" name="requested_by" class="form-control" placeholder="e.g. Dr. Santos">
+                                <label class="lab-filter-label">Requested By</label>
+                                <input type="text" name="requested_by" class="lab-filter-field" placeholder="e.g. Dr. Santos">
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label">Priority</label>
-                                <select name="priority" class="form-select">
+                                <label class="lab-filter-label">Priority</label>
+                                <select name="priority" class="lab-filter-field">
                                     <option value="Routine">Routine</option>
                                     <option value="Urgent">Urgent</option>
                                     <option value="High">High</option>
@@ -431,8 +433,8 @@
                         </div>
                     </div>
                     <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-primary">Create Request</button>
+                        <button type="button" class="btn-lab-secondary" style="padding:8px 16px;font-size:13px;" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn-lab-primary" style="padding:8px 16px;font-size:13px;">Create Request</button>
                     </div>
                 </form>
             </div>
