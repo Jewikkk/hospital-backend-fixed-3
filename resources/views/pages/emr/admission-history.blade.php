@@ -50,7 +50,7 @@
         </div>
 
         <div class="page-header-actions">
-            <button class="btn-outline-pill">
+            <button class="btn-outline-pill" data-export-url="{{ route('emr.admission-history.export') }}">
                 <i class="fa-solid fa-arrow-down-to-line"></i>
                 Export Report
             </button>

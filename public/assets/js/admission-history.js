@@ -265,6 +265,29 @@ document.addEventListener("DOMContentLoaded", function () {
 
     });
 
+    // ---- Filter button: toggle filter section visibility ----
+
+    const filterToggleBtn = document.querySelector(".page-header-actions .btn-primary-pill");
+    const filterSection = filterForm ? filterForm.closest(".analytics-card") : null;
+
+    if (filterToggleBtn && filterSection) {
+        filterToggleBtn.addEventListener("click", function () {
+            filterSection.classList.toggle("filter-collapsed");
+        });
+    }
+
+    // ---- Export Report button: download CSV of current filtered results ----
+
+    const exportBtn = document.querySelector(".page-header-actions .btn-outline-pill");
+
+    if (exportBtn) {
+        exportBtn.addEventListener("click", function () {
+            const params = new URLSearchParams(new FormData(filterForm));
+            const exportUrl = exportBtn.getAttribute("data-export-url") + (params.toString() ? "?" + params.toString() : "");
+            window.location.href = exportUrl;
+        });
+    }
+
     // ---- Admission row selection -> highlights selected row (delegated) ----
 
     document.addEventListener("click", function (e) {
