@@ -481,6 +481,81 @@ class EmrController extends Controller
         return view('pages.emr.admission-history', compact('admissions', 'stats', 'detailsAdmission', 'admissionTypes'));
     }
 
+    public function exportAdmissionHistory()
+    {
+        $search = trim((string) request('search'));
+        $status = request('status');
+        $type = request('admission_type');
+        $card = request('card');
+
+        $now = now();
+        $startOfMonth = $now->copy()->startOfMonth();
+
+        $query = Admission::with('patient');
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('admission_no', 'like', "%{$search}%")
+                    ->orWhere('diagnosis', 'like', "%{$search}%")
+                    ->orWhere('attending_physician', 'like', "%{$search}%")
+                    ->orWhereHas('patient', function ($p) use ($search) {
+                        $p->where('first_name', 'like', "%{$search}%")
+                            ->orWhere('middle_name', 'like', "%{$search}%")
+                            ->orWhere('last_name', 'like', "%{$search}%")
+                            ->orWhere('patient_no', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        if (in_array($status, ['Admitted', 'Discharged'])) {
+            $query->where('status', $status);
+        }
+
+        if (in_array($type, ['Emergency', 'Elective', 'Observation', 'Transfer'])) {
+            $query->where('admission_type', $type);
+        }
+
+        if ($card === 'this_month') {
+            $query->where('admission_date', '>=', $startOfMonth);
+        } elseif ($card === 'readmissions') {
+            $query->whereIn('patient_id', $this->readmissionPatientIdsSince($now->copy()->subDays(30)));
+        }
+
+        $admissions = $query->orderByDesc('admission_date')->get();
+
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="admission-history-' . now()->format('Y-m-d') . '.csv"',
+        ];
+
+        $callback = function () use ($admissions) {
+            $handle = fopen('php://output', 'w');
+
+            fputcsv($handle, [
+                'Admission No', 'Patient No', 'Patient Name', 'Admission Date',
+                'Discharge Date', 'Diagnosis', 'Type', 'Status', 'Attending Physician',
+            ]);
+
+            foreach ($admissions as $admission) {
+                fputcsv($handle, [
+                    $admission->admission_no,
+                    $admission->patient->patient_no ?? '',
+                    $admission->patient->full_name ?? '',
+                    $admission->admission_date?->format('M d, Y'),
+                    $admission->discharge_date?->format('M d, Y') ?? '-',
+                    $admission->diagnosis,
+                    $admission->admission_type,
+                    $admission->status,
+                    $admission->attending_physician,
+                ]);
+            }
+
+            fclose($handle);
+        };
+
+        return response()->stream($callback, 200, $headers);
+    }
+
     protected function readmissionPatientIdsSince($since)
     {
         return Admission::where('admission_date', '>=', $since)
