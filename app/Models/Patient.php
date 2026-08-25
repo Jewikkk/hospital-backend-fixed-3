@@ -63,6 +63,26 @@ class Patient extends Model
         return $this->hasMany(PatientAllergy::class);
     }
 
+    public function surgeries(): HasMany
+    {
+        return $this->hasMany(PatientSurgery::class);
+    }
+
+    public function medications(): HasMany
+    {
+        return $this->hasMany(PatientMedication::class);
+    }
+
+    public function immunizations(): HasMany
+    {
+        return $this->hasMany(PatientImmunization::class);
+    }
+
+    public function familyHistory(): HasMany
+    {
+        return $this->hasMany(PatientFamilyHistory::class);
+    }
+
     public function prescriptions(): HasMany
     {
         return $this->hasMany(Prescription::class);

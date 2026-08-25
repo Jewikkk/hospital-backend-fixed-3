@@ -33,6 +33,12 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
         Route::get('patient-records', [EmrController::class, 'patientRecords'])->name('patient-records');
         Route::get('admission-history', [EmrController::class, 'admissionHistory'])->name('admission-history');
         Route::get('medical-history', [EmrController::class, 'medicalHistory'])->name('medical-history');
+        Route::post('medical-history/conditions', [EmrController::class, 'storeCondition'])->name('medical-history.conditions.store');
+        Route::post('medical-history/surgeries', [EmrController::class, 'storeSurgery'])->name('medical-history.surgeries.store');
+        Route::post('medical-history/allergies', [EmrController::class, 'storeAllergy'])->name('medical-history.allergies.store');
+        Route::post('medical-history/medications', [EmrController::class, 'storeMedication'])->name('medical-history.medications.store');
+        Route::post('medical-history/immunizations', [EmrController::class, 'storeImmunization'])->name('medical-history.immunizations.store');
+        Route::post('medical-history/family-history', [EmrController::class, 'storeFamilyHistory'])->name('medical-history.family-history.store');
         Route::get('laboratory-results', [EmrController::class, 'laboratoryResults'])->name('laboratory-results');
         Route::get('prescriptions', [EmrController::class, 'prescriptions'])->name('prescriptions');
         Route::get('appointments', [EmrController::class, 'appointments'])->name('appointments');
