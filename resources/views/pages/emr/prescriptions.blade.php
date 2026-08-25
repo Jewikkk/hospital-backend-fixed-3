@@ -33,7 +33,7 @@
     </div>
 
     <div class="d-flex justify-content-end mb-4">
-        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addPrescriptionModal">
+        <button class="btn-lab-primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addPrescriptionModal">
             <i class="fa-solid fa-plus"></i> New Prescription
         </button>
     </div>
@@ -332,8 +332,8 @@
                     <div class="modal-body">
                         <div class="row g-3 mb-4">
                             <div class="col-md-6">
-                                <label class="form-label">Patient <span class="text-danger">*</span></label>
-                                <select name="patient_id" class="form-select" required>
+                                <label class="lab-filter-label">Patient <span class="text-danger">*</span></label>
+                                <select name="patient_id" class="lab-filter-field" required>
                                     <option value="">Select patient...</option>
                                     @if(isset($patients))
                                         @foreach ($patients as $p)
@@ -343,16 +343,16 @@
                                 </select>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label">Prescribed By</label>
-                                <input type="text" name="prescribed_by" class="form-control" placeholder="e.g. Dr. Santos">
+                                <label class="lab-filter-label">Prescribed By</label>
+                                <input type="text" name="prescribed_by" class="lab-filter-field" placeholder="e.g. Dr. Santos">
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label">Date Prescribed <span class="text-danger">*</span></label>
-                                <input type="date" name="date_prescribed" class="form-control" value="{{ date('Y-m-d') }}" required>
+                                <label class="lab-filter-label">Date Prescribed <span class="text-danger">*</span></label>
+                                <input type="date" name="date_prescribed" class="lab-filter-field" value="{{ date('Y-m-d') }}" required>
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label">Priority</label>
-                                <select name="priority" class="form-select">
+                                <label class="lab-filter-label">Priority</label>
+                                <select name="priority" class="lab-filter-field">
                                     <option value="Routine">Routine</option>
                                     <option value="High">High</option>
                                 </select>
@@ -363,32 +363,32 @@
                         <div id="medicationRows">
                             <div class="row g-2 mb-2 medication-row">
                                 <div class="col-md-3">
-                                    <input type="text" name="items[0][medication]" class="form-control form-control-sm" placeholder="Medication" required>
+                                    <input type="text" name="items[0][medication]" class="lab-filter-field" placeholder="Medication" required>
                                 </div>
                                 <div class="col-md-2">
-                                    <input type="text" name="items[0][dosage]" class="form-control form-control-sm" placeholder="Dosage" required>
+                                    <input type="text" name="items[0][dosage]" class="lab-filter-field" placeholder="Dosage" required>
                                 </div>
                                 <div class="col-md-2">
-                                    <input type="text" name="items[0][route]" class="form-control form-control-sm" placeholder="Route">
+                                    <input type="text" name="items[0][route]" class="lab-filter-field" placeholder="Route">
                                 </div>
                                 <div class="col-md-2">
-                                    <input type="text" name="items[0][frequency]" class="form-control form-control-sm" placeholder="Frequency">
+                                    <input type="text" name="items[0][frequency]" class="lab-filter-field" placeholder="Frequency">
                                 </div>
                                 <div class="col-md-2">
-                                    <input type="text" name="items[0][duration]" class="form-control form-control-sm" placeholder="Duration">
+                                    <input type="text" name="items[0][duration]" class="lab-filter-field" placeholder="Duration">
                                 </div>
                                 <div class="col-md-1">
-                                    <button type="button" class="btn btn-outline-danger btn-sm remove-med-row" title="Remove"><i class="fa-solid fa-xmark"></i></button>
+                                    <button type="button" class="btn-lab-reset remove-med-row" style="padding:6px 10px;font-size:12px;" title="Remove"><i class="fa-solid fa-xmark"></i></button>
                                 </div>
                             </div>
                         </div>
-                        <button type="button" class="btn btn-outline-secondary btn-sm mt-2" id="addMedRow">
+                        <button type="button" class="btn-lab-secondary mt-2" style="padding:6px 14px;font-size:12px;" id="addMedRow">
                             <i class="fa-solid fa-plus"></i> Add Medication
                         </button>
                     </div>
                     <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-primary">Create Prescription</button>
+                        <button type="button" class="btn-lab-secondary" style="padding:8px 16px;font-size:13px;" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn-lab-primary" style="padding:8px 16px;font-size:13px;">Create Prescription</button>
                     </div>
                 </form>
             </div>
@@ -408,12 +408,12 @@
                 var row = document.createElement("div");
                 row.className = "row g-2 mb-2 medication-row";
                 row.innerHTML =
-                    '<div class="col-md-3"><input type="text" name="items[' + idx + '][medication]" class="form-control form-control-sm" placeholder="Medication" required></div>' +
-                    '<div class="col-md-2"><input type="text" name="items[' + idx + '][dosage]" class="form-control form-control-sm" placeholder="Dosage" required></div>' +
-                    '<div class="col-md-2"><input type="text" name="items[' + idx + '][route]" class="form-control form-control-sm" placeholder="Route"></div>' +
-                    '<div class="col-md-2"><input type="text" name="items[' + idx + '][frequency]" class="form-control form-control-sm" placeholder="Frequency"></div>' +
-                    '<div class="col-md-2"><input type="text" name="items[' + idx + '][duration]" class="form-control form-control-sm" placeholder="Duration"></div>' +
-                    '<div class="col-md-1"><button type="button" class="btn btn-outline-danger btn-sm remove-med-row" title="Remove"><i class="fa-solid fa-xmark"></i></button></div>';
+                    '<div class="col-md-3"><input type="text" name="items[' + idx + '][medication]" class="lab-filter-field" placeholder="Medication" required></div>' +
+                    '<div class="col-md-2"><input type="text" name="items[' + idx + '][dosage]" class="lab-filter-field" placeholder="Dosage" required></div>' +
+                    '<div class="col-md-2"><input type="text" name="items[' + idx + '][route]" class="lab-filter-field" placeholder="Route"></div>' +
+                    '<div class="col-md-2"><input type="text" name="items[' + idx + '][frequency]" class="lab-filter-field" placeholder="Frequency"></div>' +
+                    '<div class="col-md-2"><input type="text" name="items[' + idx + '][duration]" class="lab-filter-field" placeholder="Duration"></div>' +
+                    '<div class="col-md-1"><button type="button" class="btn-lab-reset remove-med-row" style="padding:6px 10px;font-size:12px;" title="Remove"><i class="fa-solid fa-xmark"></i></button></div>';
                 container.appendChild(row);
                 idx++;
             });
