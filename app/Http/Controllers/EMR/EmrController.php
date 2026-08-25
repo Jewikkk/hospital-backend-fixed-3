@@ -494,6 +494,107 @@ class EmrController extends Controller
         return view('pages.emr.medical-history', compact('patient', 'conditions', 'surgeries', 'allergies', 'familyHistory', 'immunizations', 'medications'));
     }
 
+    public function storeCondition(Request $request)
+    {
+        $validated = $request->validate([
+            'patient_id' => 'required|exists:patients,id',
+            'condition' => 'required|string|max:255',
+            'diagnosis_date' => 'nullable|date',
+            'status' => 'nullable|string|max:50',
+            'severity' => 'nullable|string|max:50',
+            'notes' => 'nullable|string',
+        ]);
+
+        PatientCondition::create($validated);
+
+        return redirect()->route('emr.medical-history', ['patient' => $request->patient_id])
+            ->with('success', 'Condition added successfully.');
+    }
+
+    public function storeSurgery(Request $request)
+    {
+        $validated = $request->validate([
+            'patient_id' => 'required|exists:patients,id',
+            'procedure' => 'required|string|max:255',
+            'surgery_date' => 'required|date',
+            'surgeon' => 'required|string|max:255',
+            'facility' => 'nullable|string|max:255',
+            'notes' => 'nullable|string',
+        ]);
+
+        PatientSurgery::create($validated);
+
+        return redirect()->route('emr.medical-history', ['patient' => $request->patient_id])
+            ->with('success', 'Surgery added successfully.');
+    }
+
+    public function storeAllergy(Request $request)
+    {
+        $validated = $request->validate([
+            'patient_id' => 'required|exists:patients,id',
+            'allergen' => 'required|string|max:255',
+            'reaction' => 'required|string|max:255',
+            'severity' => 'nullable|string|max:50',
+            'date_identified' => 'nullable|date',
+        ]);
+
+        PatientAllergy::create($validated);
+
+        return redirect()->route('emr.medical-history', ['patient' => $request->patient_id])
+            ->with('success', 'Allergy added successfully.');
+    }
+
+    public function storeMedication(Request $request)
+    {
+        $validated = $request->validate([
+            'patient_id' => 'required|exists:patients,id',
+            'medication' => 'required|string|max:255',
+            'dosage' => 'required|string|max:255',
+            'frequency' => 'required|string|max:255',
+            'start_date' => 'required|date',
+            'end_date' => 'nullable|date',
+            'prescribed_by' => 'nullable|string|max:255',
+            'status' => 'nullable|string|max:50',
+        ]);
+
+        PatientMedication::create($validated);
+
+        return redirect()->route('emr.medical-history', ['patient' => $request->patient_id])
+            ->with('success', 'Medication added successfully.');
+    }
+
+    public function storeImmunization(Request $request)
+    {
+        $validated = $request->validate([
+            'patient_id' => 'required|exists:patients,id',
+            'vaccine' => 'required|string|max:255',
+            'date_administered' => 'required|date',
+            'next_due' => 'nullable|date',
+            'status' => 'nullable|string|max:50',
+        ]);
+
+        PatientImmunization::create($validated);
+
+        return redirect()->route('emr.medical-history', ['patient' => $request->patient_id])
+            ->with('success', 'Immunization added successfully.');
+    }
+
+    public function storeFamilyHistory(Request $request)
+    {
+        $validated = $request->validate([
+            'patient_id' => 'required|exists:patients,id',
+            'condition' => 'required|string|max:255',
+            'relation' => 'required|string|max:255',
+            'family_member' => 'required|string|max:255',
+            'notes' => 'nullable|string',
+        ]);
+
+        PatientFamilyHistory::create($validated);
+
+        return redirect()->route('emr.medical-history', ['patient' => $request->patient_id])
+            ->with('success', 'Family history record added successfully.');
+    }
+
     public function laboratoryResults()
     {
         $search = trim((string) request('search'));

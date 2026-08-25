@@ -55,7 +55,7 @@
                 Print History
             </button>
 
-            <button class="btn-mh primary" data-bs-toggle="modal" data-bs-target="#addMedicalHistoryModal">
+            <button class="btn-mh primary" data-bs-toggle="modal" data-bs-target="#addConditionModal">
                 <i class="fa-solid fa-plus"></i>
                 Add Medical History
             </button>
@@ -512,7 +512,7 @@
             <div class="mh-panel">
                 <div class="mh-panel-header">
                     <h5>Chronic Conditions</h5>
-                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;"><i class="fa-solid fa-plus"></i> Add Condition</button>
+                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addConditionModal"><i class="fa-solid fa-plus"></i> Add Condition</button>
                 </div>
                 <div class="table-responsive">
                     <table class="mh-table">
@@ -549,7 +549,7 @@
             <div class="mh-panel">
                 <div class="mh-panel-header">
                     <h5>Past Surgeries</h5>
-                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;"><i class="fa-solid fa-plus"></i> Add Surgery</button>
+                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addSurgeryModal"><i class="fa-solid fa-plus"></i> Add Surgery</button>
                 </div>
                 <div class="table-responsive">
                     <table class="mh-table">
@@ -586,7 +586,7 @@
             <div class="mh-panel">
                 <div class="mh-panel-header">
                     <h5>Allergies</h5>
-                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;"><i class="fa-solid fa-plus"></i> Add Allergy</button>
+                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addAllergyModal"><i class="fa-solid fa-plus"></i> Add Allergy</button>
                 </div>
                 <div class="table-responsive">
                     <table class="mh-table">
@@ -621,7 +621,7 @@
             <div class="mh-panel">
                 <div class="mh-panel-header">
                     <h5>Medications History</h5>
-                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;"><i class="fa-solid fa-plus"></i> Add Medication</button>
+                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addMedicationModal"><i class="fa-solid fa-plus"></i> Add Medication</button>
                 </div>
                 <div class="table-responsive">
                     <table class="mh-table">
@@ -662,7 +662,7 @@
             <div class="mh-panel">
                 <div class="mh-panel-header">
                     <h5>Family History</h5>
-                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;"><i class="fa-solid fa-plus"></i> Add Record</button>
+                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addFamilyHistoryModal"><i class="fa-solid fa-plus"></i> Add Record</button>
                 </div>
                 <div class="table-responsive">
                     <table class="mh-table">
@@ -697,7 +697,7 @@
             <div class="mh-panel">
                 <div class="mh-panel-header">
                     <h5>Immunization History</h5>
-                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;"><i class="fa-solid fa-plus"></i> Add Immunization</button>
+                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addImmunizationModal"><i class="fa-solid fa-plus"></i> Add Immunization</button>
                 </div>
                 <div class="table-responsive">
                     <table class="mh-table">
@@ -805,45 +805,276 @@
 
     </div>
 
-    <div class="modal fade" id="addMedicalHistoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="addConditionModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content" style="border-radius:16px;border:none;">
-                <div class="modal-header" style="border-bottom:1px solid var(--border-lighter);">
-                    <h5 class="modal-title" style="font-weight:700;">Add Medical History Record</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="form-label">Record Type</label>
-                        <select class="form-select">
-                            <option>Chronic Condition</option>
-                            <option>Past Surgery</option>
-                            <option>Allergy</option>
-                            <option>Medication</option>
-                            <option>Family History</option>
-                            <option>Immunization</option>
-                            <option>Clinical Note</option>
-                        </select>
+                <form action="{{ route('emr.medical-history.conditions.store') }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="patient_id" value="{{ $patient->id }}">
+                    <div class="modal-header" style="border-bottom:1px solid var(--border-lighter);">
+                        <h5 class="modal-title" style="font-weight:700;">Add Chronic Condition</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label class="form-label">Title / Condition Name</label>
-                            <input type="text" class="form-control" placeholder="e.g. Hypertension">
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-12">
+                                <label class="form-label">Condition Name <span class="text-danger">*</span></label>
+                                <input type="text" name="condition" class="form-control" placeholder="e.g. Hypertension" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Diagnosis Date</label>
+                                <input type="date" name="diagnosis_date" class="form-control">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Status</label>
+                                <select name="status" class="form-select">
+                                    <option value="Active">Active</option>
+                                    <option value="Resolved">Resolved</option>
+                                    <option value="Chronic">Chronic</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Severity</label>
+                                <select name="severity" class="form-select">
+                                    <option value="Mild">Mild</option>
+                                    <option value="Moderate" selected>Moderate</option>
+                                    <option value="Severe">Severe</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Notes</label>
+                                <textarea name="notes" class="form-control" rows="3" placeholder="Additional details..."></textarea>
+                            </div>
                         </div>
-                        <div class="col-md-6">
-                            <label class="form-label">Date</label>
-                            <input type="date" class="form-control">
+                    </div>
+                    <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
+                        <button type="button" class="btn-mh" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn-mh primary">Save Condition</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="addSurgeryModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content" style="border-radius:16px;border:none;">
+                <form action="{{ route('emr.medical-history.surgeries.store') }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="patient_id" value="{{ $patient->id }}">
+                    <div class="modal-header" style="border-bottom:1px solid var(--border-lighter);">
+                        <h5 class="modal-title" style="font-weight:700;">Add Past Surgery</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-12">
+                                <label class="form-label">Surgery / Procedure <span class="text-danger">*</span></label>
+                                <input type="text" name="procedure" class="form-control" placeholder="e.g. Appendectomy" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Surgery Date <span class="text-danger">*</span></label>
+                                <input type="date" name="surgery_date" class="form-control" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Surgeon <span class="text-danger">*</span></label>
+                                <input type="text" name="surgeon" class="form-control" placeholder="e.g. Dr. Santos" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Facility</label>
+                                <input type="text" name="facility" class="form-control" placeholder="e.g. St. Luke's Medical Center">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Notes</label>
+                                <textarea name="notes" class="form-control" rows="3" placeholder="Additional details..."></textarea>
+                            </div>
                         </div>
                     </div>
-                    <div class="mb-3 mt-3">
-                        <label class="form-label">Notes</label>
-                        <textarea class="form-control" rows="3" placeholder="Additional details..."></textarea>
+                    <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
+                        <button type="button" class="btn-mh" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn-mh primary">Save Surgery</button>
                     </div>
-                </div>
-                <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
-                    <button type="button" class="btn-mh" data-bs-dismiss="modal">Cancel</button>
-                    <button type="button" class="btn-mh primary">Save Record</button>
-                </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="addAllergyModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content" style="border-radius:16px;border:none;">
+                <form action="{{ route('emr.medical-history.allergies.store') }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="patient_id" value="{{ $patient->id }}">
+                    <div class="modal-header" style="border-bottom:1px solid var(--border-lighter);">
+                        <h5 class="modal-title" style="font-weight:700;">Add Allergy</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Allergen <span class="text-danger">*</span></label>
+                                <input type="text" name="allergen" class="form-control" placeholder="e.g. Penicillin" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Reaction <span class="text-danger">*</span></label>
+                                <input type="text" name="reaction" class="form-control" placeholder="e.g. Skin rash, anaphylaxis" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Severity</label>
+                                <select name="severity" class="form-select">
+                                    <option value="Mild">Mild</option>
+                                    <option value="Moderate">Moderate</option>
+                                    <option value="Severe">Severe</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Date Identified</label>
+                                <input type="date" name="date_identified" class="form-control">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
+                        <button type="button" class="btn-mh" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn-mh primary">Save Allergy</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="addMedicationModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content" style="border-radius:16px;border:none;">
+                <form action="{{ route('emr.medical-history.medications.store') }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="patient_id" value="{{ $patient->id }}">
+                    <div class="modal-header" style="border-bottom:1px solid var(--border-lighter);">
+                        <h5 class="modal-title" style="font-weight:700;">Add Medication</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Medication <span class="text-danger">*</span></label>
+                                <input type="text" name="medication" class="form-control" placeholder="e.g. Metformin" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Dosage <span class="text-danger">*</span></label>
+                                <input type="text" name="dosage" class="form-control" placeholder="e.g. 500mg" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Frequency <span class="text-danger">*</span></label>
+                                <input type="text" name="frequency" class="form-control" placeholder="e.g. Twice daily" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Start Date <span class="text-danger">*</span></label>
+                                <input type="date" name="start_date" class="form-control" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">End Date</label>
+                                <input type="date" name="end_date" class="form-control">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Prescribed By</label>
+                                <input type="text" name="prescribed_by" class="form-control" placeholder="e.g. Dr. Reyes">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Status</label>
+                                <select name="status" class="form-select">
+                                    <option value="Active">Active</option>
+                                    <option value="Completed">Completed</option>
+                                    <option value="Discontinued">Discontinued</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
+                        <button type="button" class="btn-mh" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn-mh primary">Save Medication</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="addFamilyHistoryModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content" style="border-radius:16px;border:none;">
+                <form action="{{ route('emr.medical-history.family-history.store') }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="patient_id" value="{{ $patient->id }}">
+                    <div class="modal-header" style="border-bottom:1px solid var(--border-lighter);">
+                        <h5 class="modal-title" style="font-weight:700;">Add Family History</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Condition <span class="text-danger">*</span></label>
+                                <input type="text" name="condition" class="form-control" placeholder="e.g. Diabetes" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Family Member <span class="text-danger">*</span></label>
+                                <input type="text" name="family_member" class="form-control" placeholder="e.g. Father" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Relation <span class="text-danger">*</span></label>
+                                <input type="text" name="relation" class="form-control" placeholder="e.g. Paternal" required>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Notes</label>
+                                <textarea name="notes" class="form-control" rows="3" placeholder="Additional details..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
+                        <button type="button" class="btn-mh" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn-mh primary">Save Record</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="addImmunizationModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content" style="border-radius:16px;border:none;">
+                <form action="{{ route('emr.medical-history.immunizations.store') }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="patient_id" value="{{ $patient->id }}">
+                    <div class="modal-header" style="border-bottom:1px solid var(--border-lighter);">
+                        <h5 class="modal-title" style="font-weight:700;">Add Immunization</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Vaccine <span class="text-danger">*</span></label>
+                                <input type="text" name="vaccine" class="form-control" placeholder="e.g. COVID-19 Vaccine" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Status</label>
+                                <select name="status" class="form-select">
+                                    <option value="Completed">Completed</option>
+                                    <option value="Up to date">Up to date</option>
+                                    <option value="Ongoing">Ongoing</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Date Administered <span class="text-danger">*</span></label>
+                                <input type="date" name="date_administered" class="form-control" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Next Due</label>
+                                <input type="date" name="next_due" class="form-control">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
+                        <button type="button" class="btn-mh" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn-mh primary">Save Immunization</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
