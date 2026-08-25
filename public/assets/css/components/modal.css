@@ -1,0 +1,28 @@
+﻿/* ======================================================
+   MODAL.CSS — Global modal / backdrop fixes
+   Loaded on every page via app.css.
+====================================================== */
+
+/* html{zoom:var(--ui-scale)} (see variables.css) shrinks Bootstrap's
+   100vw/100vh modal backdrop, so it no longer covers the whole screen.
+   Stretching to the initial containing block with inset:0 covers the
+   full viewport regardless of the zoom level. */
+.modal-backdrop {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    height: auto;
+}
+
+/* Same zoom issue applies to the .modal scroll container — stretch it
+   to the full viewport too so the dialog stays centered on screen. */
+.modal {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    height: auto;
+}
