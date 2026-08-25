@@ -554,9 +554,48 @@ class EmrController extends Controller
 
     public function prescriptions()
     {
-        $prescriptions = Prescription::with('patient')->orderByDesc('date_prescribed')->get();
+        $search = trim((string) request('search'));
+        $status = request('status');
+        $priority = request('priority');
 
-        return view('pages.emr.prescriptions', compact('prescriptions'));
+        $query = Prescription::with('patient');
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('rx_no', 'like', "%{$search}%")
+                    ->orWhere('prescribed_by', 'like', "%{$search}%")
+                    ->orWhereHas('patient', function ($p) use ($search) {
+                        $p->where('first_name', 'like', "%{$search}%")
+                            ->orWhere('middle_name', 'like', "%{$search}%")
+                            ->orWhere('last_name', 'like', "%{$search}%")
+                            ->orWhere('patient_no', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        if (in_array($status, ['Pending', 'Pending Review', 'Dispensed', 'Cancelled'])) {
+            $query->where('status', $status);
+        }
+
+        if (in_array($priority, ['Routine', 'High'])) {
+            $query->where('priority', $priority);
+        }
+
+        $prescriptions = $query->orderByDesc('date_prescribed')->paginate(10)->withQueryString();
+
+        if (request()->ajax()) {
+            return view('pages.emr.partials.prescription-table', compact('prescriptions'))->render();
+        }
+
+        $stats = [
+            'total' => Prescription::count(),
+            'pending_review' => Prescription::where('status', 'Pending Review')->count(),
+            'dispensed_today' => Prescription::where('status', 'Dispensed')->whereDate('date_prescribed', today())->count(),
+            'pending' => Prescription::where('status', 'Pending')->count(),
+            'cancelled' => Prescription::where('status', 'Cancelled')->count(),
+        ];
+
+        return view('pages.emr.prescriptions', compact('prescriptions', 'stats'));
     }
 
     public function appointments()

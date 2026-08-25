@@ -40,8 +40,8 @@
                     <div class="stat-icon"><i class="fa-solid fa-clipboard-list"></i></div>
                 <p class="stat-label">Prescriptions Today</p>
                 </div>
-                <h2 class="stat-value">126</h2>
-                <p class="stat-delta up"><i class="fa-solid fa-arrow-up"></i> 15% from yesterday</p>
+                <h2 class="stat-value">{{ $stats['total'] }}</h2>
+                <p class="stat-delta"><i class="fa-solid fa-clipboard-list"></i> All prescriptions</p>
                 <div class="mini-sparkline"><canvas id="rxTodaySparkline"></canvas></div>
             </div>
         </div>
@@ -52,8 +52,8 @@
                     <div class="stat-icon orange"><i class="fa-solid fa-hourglass-half"></i></div>
                 <p class="stat-label">Pending Review</p>
                 </div>
-                <h2 class="stat-value">18</h2>
-                <p class="stat-delta up orange-text"><i class="fa-solid fa-arrow-up"></i> 6% from yesterday</p>
+                <h2 class="stat-value">{{ $stats['pending_review'] }}</h2>
+                <p class="stat-delta up orange-text"><i class="fa-solid fa-arrow-up"></i> Needs review</p>
                 <div class="mini-sparkline"><canvas id="pendingReviewSparkline"></canvas></div>
             </div>
         </div>
@@ -64,8 +64,8 @@
                     <div class="stat-icon blue"><i class="fa-solid fa-circle-check"></i></div>
                 <p class="stat-label">Dispensed Today</p>
                 </div>
-                <h2 class="stat-value">98</h2>
-                <p class="stat-delta up"><i class="fa-solid fa-arrow-up"></i> 12% from yesterday</p>
+                <h2 class="stat-value">{{ $stats['dispensed_today'] }}</h2>
+                <p class="stat-delta"><i class="fa-solid fa-circle-check"></i> Dispensed today</p>
                 <div class="mini-sparkline"><canvas id="dispensedSparkline"></canvas></div>
             </div>
         </div>
@@ -76,8 +76,8 @@
                     <div class="stat-icon lavender"><i class="fa-solid fa-pills"></i></div>
                 <p class="stat-label">Active Medications</p>
                 </div>
-                <h2 class="stat-value">342</h2>
-                <p class="stat-delta up"><i class="fa-solid fa-arrow-up"></i> 8% from last week</p>
+                <h2 class="stat-value">{{ $stats['pending'] }}</h2>
+                <p class="stat-delta"><i class="fa-solid fa-hourglass-half"></i> Pending prescriptions</p>
                 <div class="mini-sparkline"><canvas id="activeMedsSparkline"></canvas></div>
             </div>
         </div>
@@ -88,8 +88,8 @@
                     <div class="stat-icon danger"><i class="fa-solid fa-triangle-exclamation"></i></div>
                 <p class="stat-label">Allergy Alerts</p>
                 </div>
-                <h2 class="stat-value text-danger">7</h2>
-                <p class="stat-delta up danger-text"><i class="fa-solid fa-arrow-up"></i> 40% from last week</p>
+                <h2 class="stat-value text-danger">{{ $stats['cancelled'] }}</h2>
+                <p class="stat-delta danger-text"><i class="fa-solid fa-triangle-exclamation"></i> Cancelled</p>
                 <div class="mini-sparkline"><canvas id="allergyAlertsSparkline"></canvas></div>
             </div>
         </div>
@@ -108,7 +108,7 @@
 
     </div>
 
-    <div class="lab-filter-card mb-4">
+    <form class="lab-filter-card mb-4" method="GET" action="{{ route('emr.prescriptions') }}" id="rxListFilters">
 
         <div class="row g-3">
 
@@ -116,95 +116,38 @@
                 <label class="lab-filter-label">Search Patient</label>
                 <div class="lab-search-input">
                     <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" placeholder="Search name or ID...">
+                    <input type="text" name="search" placeholder="Search name, ID, or RX number..." value="{{ request('search') }}">
                 </div>
             </div>
 
             <div class="col-xl-2 col-lg-4 col-md-6">
                 <label class="lab-filter-label">Status</label>
-                <select class="lab-filter-field">
-                    <option>All Status</option>
-                    <option>Pending</option>
-                    <option>Pending Review</option>
-                    <option>Dispensed</option>
-                    <option>Cancelled</option>
+                <select class="lab-filter-field" name="status">
+                    <option value="">All Status</option>
+                    <option value="Pending" {{ request('status') === 'Pending' ? 'selected' : '' }}>Pending</option>
+                    <option value="Pending Review" {{ request('status') === 'Pending Review' ? 'selected' : '' }}>Pending Review</option>
+                    <option value="Dispensed" {{ request('status') === 'Dispensed' ? 'selected' : '' }}>Dispensed</option>
+                    <option value="Cancelled" {{ request('status') === 'Cancelled' ? 'selected' : '' }}>Cancelled</option>
                 </select>
             </div>
 
             <div class="col-xl-2 col-lg-4 col-md-6">
-                <label class="lab-filter-label">Prescription Date</label>
-                <div class="lab-search-input">
-                    <input type="text" placeholder="Select date range">
-                    <i class="fa-regular fa-calendar"></i>
-                </div>
-            </div>
-
-            <div class="col-xl-2 col-lg-4 col-md-6">
-                <label class="lab-filter-label">Prescribed By</label>
-                <select class="lab-filter-field">
-                    <option>All Doctors</option>
-                    <option>Dr. Maria Santos</option>
-                    <option>Dr. Pedro Reyes</option>
-                    <option>Dr. Ana Lopez</option>
-                    <option>Dr. James Lee</option>
-                </select>
-            </div>
-
-            <div class="col-xl-3 col-lg-4 col-md-6">
-                <label class="lab-filter-label">Department</label>
-                <select class="lab-filter-field">
-                    <option>All Departments</option>
-                    <option>Internal Medicine</option>
-                    <option>Cardiology</option>
-                    <option>Surgery</option>
-                    <option>OB-GYN</option>
-                    <option>Pediatrics</option>
-                </select>
-            </div>
-
-        </div>
-
-        <div class="row g-3 mt-1">
-
-            <div class="col-xl-3 col-lg-4 col-md-6">
-                <label class="lab-filter-label">Medication Type</label>
-                <select class="lab-filter-field">
-                    <option>All Types</option>
-                    <option>Antibiotic</option>
-                    <option>Analgesic</option>
-                    <option>Antihistamine</option>
-                    <option>Maintenance</option>
-                </select>
-            </div>
-
-            <div class="col-xl-3 col-lg-4 col-md-6">
-                <label class="lab-filter-label">Route</label>
-                <select class="lab-filter-field">
-                    <option>All Routes</option>
-                    <option>Oral</option>
-                    <option>IV</option>
-                    <option>IM</option>
-                    <option>Topical</option>
-                </select>
-            </div>
-
-            <div class="col-xl-3 col-lg-4 col-md-6">
                 <label class="lab-filter-label">Priority</label>
-                <select class="lab-filter-field">
-                    <option>All Priorities</option>
-                    <option>Routine</option>
-                    <option>High</option>
+                <select class="lab-filter-field" name="priority">
+                    <option value="">All Priorities</option>
+                    <option value="Routine" {{ request('priority') === 'Routine' ? 'selected' : '' }}>Routine</option>
+                    <option value="High" {{ request('priority') === 'High' ? 'selected' : '' }}>High</option>
                 </select>
             </div>
 
-            <div class="col-xl-3 col-lg-12 lab-filter-actions">
-                <button class="btn-lab-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
-                <button class="btn-lab-reset"><i class="fa-solid fa-rotate-left"></i> Reset</button>
+            <div class="col-xl-5 col-lg-12 lab-filter-actions">
+                <button type="submit" class="btn-lab-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+                <a href="{{ route('emr.prescriptions') }}" class="btn-lab-reset"><i class="fa-solid fa-rotate-left"></i> Reset</a>
             </div>
 
         </div>
 
-    </div>
+    </form>
 
     <div class="row g-4 mb-4 align-items-stretch">
 
@@ -222,53 +165,8 @@
                     </div>
                 </div>
 
-                <div class="table-responsive lab-table-wrap">
-                    <table class="table lab-table align-middle">
-                        <thead>
-                            <tr>
-                                <th>RX ID</th>
-                                <th>Patient Name</th>
-                                <th>Age / Gender</th>
-                                <th>Prescribed By</th>
-                                <th>Date</th>
-                                <th>Status</th>
-                                <th>Priority</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($prescriptions as $prescription)
-                                <tr class="rx-row {{ $loop->first ? 'active' : '' }}">
-                                    <td><a href="#" class="lab-req-link">{{ $prescription->rx_no }}</a></td>
-                                    <td>{{ $prescription->patient->full_name }}</td>
-                                    <td>{{ $prescription->patient->age }} / {{ $prescription->patient->gender }}</td>
-                                    <td>{{ $prescription->prescribed_by }}</td>
-                                    <td>{{ $prescription->date_prescribed ? $prescription->date_prescribed->format('M d, Y') : '-' }}</td>
-                                    <td><span class="badge-status {{ $rxStatusClass($prescription->status) }}">{{ $prescription->status }}</span></td>
-                                    <td><span class="badge-priority {{ Str::lower($prescription->priority) }}">{{ $prescription->priority }}</span></td>
-                                    <td>
-                                        <button class="lab-action-btn"><i class="fa-regular fa-eye"></i></button>
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="8" class="text-center">No prescriptions found.</td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="lab-table-footer">
-                    <span>Showing 1 to {{ $prescriptions->count() }} of {{ $prescriptions->count() }} results</span>
-                    <nav class="lab-pagination">
-                        <button class="page-btn"><i class="fa-solid fa-chevron-left"></i></button>
-                        <button class="page-btn active">1</button>
-                        <button class="page-btn">2</button>
-                        <button class="page-btn">3</button>
-                        <button class="page-btn">4</button>
-                        <button class="page-btn"><i class="fa-solid fa-chevron-right"></i></button>
-                    </nav>
+                <div class="table-responsive lab-table-wrap" id="rxTableWrap">
+                    @include('pages.emr.partials.prescription-table')
                 </div>
 
             </div>
