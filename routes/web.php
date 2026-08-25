@@ -42,7 +42,9 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
         Route::post('medical-history/immunizations', [EmrController::class, 'storeImmunization'])->name('medical-history.immunizations.store');
         Route::post('medical-history/family-history', [EmrController::class, 'storeFamilyHistory'])->name('medical-history.family-history.store');
         Route::get('laboratory-results', [EmrController::class, 'laboratoryResults'])->name('laboratory-results');
+        Route::post('laboratory-results', [EmrController::class, 'storeLabRequest'])->name('laboratory-results.store');
         Route::get('prescriptions', [EmrController::class, 'prescriptions'])->name('prescriptions');
+        Route::post('prescriptions', [EmrController::class, 'storePrescription'])->name('prescriptions.store');
         Route::get('appointments', [EmrController::class, 'appointments'])->name('appointments');
         Route::post('appointments', [EmrController::class, 'storeAppointment'])->name('appointments.store');
     });

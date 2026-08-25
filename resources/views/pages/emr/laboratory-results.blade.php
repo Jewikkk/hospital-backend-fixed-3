@@ -20,6 +20,12 @@
             </p>
     </div>
 
+    <div class="d-flex justify-content-end mb-4">
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addLabRequestModal">
+            <i class="fa-solid fa-plus"></i> New Lab Request
+        </button>
+    </div>
+
     <div class="row g-4 mb-4">
 
         <div class="col-xl-4 col-lg-4 col-md-6">
@@ -367,6 +373,69 @@
                 </div>
             </div>
 
+        </div>
+    </div>
+
+    <div class="modal fade" id="addLabRequestModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content" style="border-radius:16px;border:none;">
+                <form action="{{ route('emr.laboratory-results.store') }}" method="POST">
+                    @csrf
+                    <div class="modal-header" style="border-bottom:1px solid var(--border-lighter);">
+                        <h5 class="modal-title" style="font-weight:700;">New Lab Request</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Patient <span class="text-danger">*</span></label>
+                                <select name="patient_id" class="form-select" required>
+                                    <option value="">Select patient...</option>
+                                    @if(isset($patients))
+                                        @foreach ($patients as $p)
+                                            <option value="{{ $p->id }}">{{ $p->full_name }} ({{ $p->patient_no }})</option>
+                                        @endforeach
+                                    @endif
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Test Type <span class="text-danger">*</span></label>
+                                <select name="test_type" class="form-select" required>
+                                    <option value="">Select test type...</option>
+                                    <option>Complete Blood Count</option>
+                                    <option>Blood Chemistry</option>
+                                    <option>Urinalysis</option>
+                                    <option>Lipid Profile</option>
+                                    <option>Microbiology</option>
+                                    <option>Coagulation Study</option>
+                                    <option>Thyroid Function</option>
+                                    <option>Hepatitis Panel</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Department</label>
+                                <input type="text" name="department" class="form-control" placeholder="e.g. Internal Medicine">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Requested By</label>
+                                <input type="text" name="requested_by" class="form-control" placeholder="e.g. Dr. Santos">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Priority</label>
+                                <select name="priority" class="form-select">
+                                    <option value="Routine">Routine</option>
+                                    <option value="Urgent">Urgent</option>
+                                    <option value="High">High</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Create Request</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 

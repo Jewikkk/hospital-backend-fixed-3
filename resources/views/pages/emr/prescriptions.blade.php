@@ -32,6 +32,12 @@
             </p>
     </div>
 
+    <div class="d-flex justify-content-end mb-4">
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addPrescriptionModal">
+            <i class="fa-solid fa-plus"></i> New Prescription
+        </button>
+    </div>
+
     <div class="row g-4 mb-4">
 
         <div class="col-xl-4 col-lg-4 col-md-6">
@@ -314,9 +320,112 @@
         </div>
     </div>
 
+    <div class="modal fade" id="addPrescriptionModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content" style="border-radius:16px;border:none;">
+                <form action="{{ route('emr.prescriptions.store') }}" method="POST" id="prescriptionForm">
+                    @csrf
+                    <div class="modal-header" style="border-bottom:1px solid var(--border-lighter);">
+                        <h5 class="modal-title" style="font-weight:700;">New Prescription</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label">Patient <span class="text-danger">*</span></label>
+                                <select name="patient_id" class="form-select" required>
+                                    <option value="">Select patient...</option>
+                                    @if(isset($patients))
+                                        @foreach ($patients as $p)
+                                            <option value="{{ $p->id }}">{{ $p->full_name }} ({{ $p->patient_no }})</option>
+                                        @endforeach
+                                    @endif
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Prescribed By</label>
+                                <input type="text" name="prescribed_by" class="form-control" placeholder="e.g. Dr. Santos">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Date Prescribed <span class="text-danger">*</span></label>
+                                <input type="date" name="date_prescribed" class="form-control" value="{{ date('Y-m-d') }}" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Priority</label>
+                                <select name="priority" class="form-select">
+                                    <option value="Routine">Routine</option>
+                                    <option value="High">High</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <h6 class="mb-3">Medications</h6>
+                        <div id="medicationRows">
+                            <div class="row g-2 mb-2 medication-row">
+                                <div class="col-md-3">
+                                    <input type="text" name="items[0][medication]" class="form-control form-control-sm" placeholder="Medication" required>
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="text" name="items[0][dosage]" class="form-control form-control-sm" placeholder="Dosage" required>
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="text" name="items[0][route]" class="form-control form-control-sm" placeholder="Route">
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="text" name="items[0][frequency]" class="form-control form-control-sm" placeholder="Frequency">
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="text" name="items[0][duration]" class="form-control form-control-sm" placeholder="Duration">
+                                </div>
+                                <div class="col-md-1">
+                                    <button type="button" class="btn btn-outline-danger btn-sm remove-med-row" title="Remove"><i class="fa-solid fa-xmark"></i></button>
+                                </div>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-outline-secondary btn-sm mt-2" id="addMedRow">
+                            <i class="fa-solid fa-plus"></i> Add Medication
+                        </button>
+                    </div>
+                    <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Create Prescription</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
 @endsection
 
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/prescriptions.js') }}"></script>
+    <script>
+        (function () {
+            var idx = 1;
+            document.getElementById("addMedRow").addEventListener("click", function () {
+                var container = document.getElementById("medicationRows");
+                var row = document.createElement("div");
+                row.className = "row g-2 mb-2 medication-row";
+                row.innerHTML =
+                    '<div class="col-md-3"><input type="text" name="items[' + idx + '][medication]" class="form-control form-control-sm" placeholder="Medication" required></div>' +
+                    '<div class="col-md-2"><input type="text" name="items[' + idx + '][dosage]" class="form-control form-control-sm" placeholder="Dosage" required></div>' +
+                    '<div class="col-md-2"><input type="text" name="items[' + idx + '][route]" class="form-control form-control-sm" placeholder="Route"></div>' +
+                    '<div class="col-md-2"><input type="text" name="items[' + idx + '][frequency]" class="form-control form-control-sm" placeholder="Frequency"></div>' +
+                    '<div class="col-md-2"><input type="text" name="items[' + idx + '][duration]" class="form-control form-control-sm" placeholder="Duration"></div>' +
+                    '<div class="col-md-1"><button type="button" class="btn btn-outline-danger btn-sm remove-med-row" title="Remove"><i class="fa-solid fa-xmark"></i></button></div>';
+                container.appendChild(row);
+                idx++;
+            });
+            document.getElementById("medicationRows").addEventListener("click", function (e) {
+                var btn = e.target.closest(".remove-med-row");
+                if (btn) {
+                    var rows = document.querySelectorAll(".medication-row");
+                    if (rows.length > 1) {
+                        btn.closest(".medication-row").remove();
+                    }
+                }
+            });
+        })();
+    </script>
 @endpush
