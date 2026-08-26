@@ -4,8 +4,11 @@ namespace App\Http\Controllers\Claims;
 
 use App\Http\Controllers\Controller;
 
+use App\Models\ActivityLog;
 use App\Models\Claim;
 use App\Models\ClaimDocument;
+
+use Illuminate\Http\Request;
 
 class ClaimsController extends Controller
 {
@@ -267,5 +270,130 @@ return view('pages.claims.documents', compact('documents', 'stats'));
             ->distinct()
             ->orderBy($column)
             ->pluck($column);
+    }
+
+    /**
+     * Approve a claim: sets the approved amount (defaults to the claimed
+     * amount) and stamps the approval date.
+     */
+    public function approve(Request $request, Claim $claim)
+    {
+        $this->authorizeClaimsEdit();
+
+        if ($this->claimAlreadyDecided($claim)) {
+            return redirect()->back()->with('error', "Claim {$claim->claim_no} has already been {$claim->status}.");
+        }
+
+        $validated = $request->validate([
+            'amount_approved' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        $claim->update([
+            'status' => 'Approved',
+            'date_approved' => now(),
+            'amount_approved' => $validated['amount_approved'] ?? $claim->amount_claimed,
+            'payment_status' => 'Pending',
+            'next_action' => 'Process Payment',
+        ]);
+
+        $this->logClaimAction($request, $claim, 'Approved claim');
+
+        return redirect()->back()
+            ->with('success', "Claim {$claim->claim_no} approved (" . number_format((float) $claim->amount_approved, 2) . ").");
+    }
+
+    /**
+     * Reject a claim: requires a rejection reason; the rejected amount
+     * defaults to the full claimed amount unless specified.
+     */
+    public function reject(Request $request, Claim $claim)
+    {
+        $this->authorizeClaimsEdit();
+
+        if ($this->claimAlreadyDecided($claim)) {
+            return redirect()->back()->with('error', "Claim {$claim->claim_no} has already been {$claim->status}.");
+        }
+
+        $validated = $request->validate([
+            'rejection_reason' => ['required', 'string', 'max:255'],
+            'amount_rejected' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        $claim->update([
+            'status' => 'Rejected',
+            'rejection_reason' => $validated['rejection_reason'],
+            'amount_rejected' => $validated['amount_rejected'] ?? $claim->amount_claimed,
+            'next_action' => 'Assess appeal eligibility',
+        ]);
+
+        $this->logClaimAction($request, $claim, 'Rejected claim');
+
+        return redirect()->back()
+            ->with('success', "Claim {$claim->claim_no} rejected — {$claim->rejection_reason}");
+    }
+
+    /**
+     * Return a claim for additional requirements (also used to re-open
+     * rejected claims that will be re-filed).
+     */
+    public function returnForRequirements(Request $request, Claim $claim)
+    {
+        $this->authorizeClaimsEdit();
+
+        if ($claim->status === 'Awaiting Requirements') {
+            return redirect()->back()->with('error', "Claim {$claim->claim_no} is already awaiting requirements.");
+        }
+
+        $validated = $request->validate([
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $note = trim($validated['note'] ?? '');
+
+        $claim->update([
+            'status' => 'Awaiting Requirements',
+            'next_action' => $note !== ''
+                ? 'Returned for additional requirements: ' . $note
+                : 'Submit missing requirements',
+        ]);
+
+        $this->logClaimAction($request, $claim, 'Returned claim for requirements');
+
+        return redirect()->back()
+            ->with('success', "Claim {$claim->claim_no} returned for additional requirements.");
+    }
+
+    private function authorizeClaimsEdit(): void
+    {
+        if (!auth()->check() || !auth()->user()->canEditModule('claims')) {
+            abort(403, 'You do not have permission to modify claims.');
+        }
+    }
+
+    private function claimAlreadyDecided(Claim $claim): bool
+    {
+        return in_array($claim->status, ['Approved', 'Rejected']);
+    }
+
+    private function logClaimAction(Request $request, Claim $claim, string $action): void
+    {
+        ActivityLog::create([
+            'user' => $request->user()->name,
+            'action' => "{$action} {$claim->claim_no} ({$claim->status})",
+            'module' => 'Claims',
+            'details' => json_encode([
+                'claim_id' => $claim->id,
+                'claim_no' => $claim->claim_no,
+                'patient_name' => $claim->patient->full_name ?? null,
+                'provider' => $claim->insurance_provider,
+                'amount_claimed' => $claim->amount_claimed,
+                'status' => $claim->status,
+            ]),
+            'ip_address' => $request->ip(),
+            'device' => $request->userAgent(),
+            'status' => 'Success',
+            'severity' => 'Info',
+            'logged_at' => now(),
+        ]);
     }
 }

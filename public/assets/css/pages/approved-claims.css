@@ -1169,3 +1169,30 @@
     opacity:.45;
     pointer-events:none;
 }
+
+/* ---- Claim workflow action buttons ---- */
+
+.pc-row-actions form,
+.rjc-row-actions form,
+.cd-row-actions form{
+    display:flex;
+}
+
+.claim-action.approve{
+    background:var(--success-bg, #E6F7F0);
+    color:var(--primary);
+}
+
+.claim-action.reject{
+    background:var(--danger-bg, #FDECEC);
+    color:var(--danger-red);
+}
+
+.claim-action.return{
+    background:#FFF7E6;
+    color:var(--warning-dark, #D97706);
+}
+
+.claim-action:hover{
+    filter:brightness(.94);
+}

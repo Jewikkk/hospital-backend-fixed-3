@@ -66,6 +66,9 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
         Route::get('/pending', [ClaimsController::class, 'pending'])->name('pending');
         Route::get('/approved', [ClaimsController::class, 'approved'])->name('approved');
         Route::get('/rejected', [ClaimsController::class, 'rejected'])->name('rejected');
+        Route::post('/{claim}/approve', [ClaimsController::class, 'approve'])->name('approve');
+        Route::post('/{claim}/reject', [ClaimsController::class, 'reject'])->name('reject');
+        Route::post('/{claim}/return', [ClaimsController::class, 'returnForRequirements'])->name('return');
         Route::get('/documents', [ClaimsController::class, 'documents'])->name('documents');
     });
 

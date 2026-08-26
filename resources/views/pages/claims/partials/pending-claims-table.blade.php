@@ -70,6 +70,7 @@
                     <td>
                         <div class="pc-row-actions">
                             <button title="View"><i class="fa-regular fa-eye"></i></button>
+                            @include('pages.claims.partials.claim-actions', ['claim' => $claim])
                         </div>
                     </td>
                 </tr>
