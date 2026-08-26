@@ -149,7 +149,7 @@
 
             <div class="dc-field">
                 <label>Discharge Date</label>
-                <div class="dc-input-icon">
+                <div class="dc-date-range">
                     <input type="date" name="date_from" value="{{ request('date_from') }}" title="From date">
                     <span>&ndash;</span>
                     <input type="date" name="date_to" value="{{ request('date_to') }}" title="To date">

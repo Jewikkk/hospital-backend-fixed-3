@@ -269,6 +269,29 @@
     outline:none;
 }
 
+/* ---- Date range pair (each picker keeps its own border) ---- */
+
+.dc-date-range{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.dc-date-range input{
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 12px;
+    font-size:13px;
+    color:var(--text-dark);
+    min-width:0;
+}
+
+.dc-date-range span{
+    color:var(--text-light);
+}
+
 .dc-filters-actions{
     display:flex;
     gap:12px;
