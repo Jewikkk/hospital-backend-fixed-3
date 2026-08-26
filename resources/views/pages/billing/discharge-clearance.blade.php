@@ -101,7 +101,7 @@
 
     </div>
 
-    <div class="dc-filters">
+    <form class="dc-filters" method="GET" action="{{ route('billing.discharge-clearance') }}" id="dischargeFilters">
 
         <div class="dc-filters-grid">
 
@@ -109,70 +109,61 @@
                 <label>Search Patient / Admission</label>
                 <div class="dc-input-icon">
                     <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" placeholder="Search name, patient ID, or admission no...">
+                    <input type="text" name="search" placeholder="Search name, patient ID, or admission no..." value="{{ request('search') }}">
                 </div>
             </div>
 
             <div class="dc-field">
                 <label>Department</label>
-                <select class="dc-select">
-                    <option>All Departments</option>
-                    <option>Internal Medicine</option>
-                    <option>Cardiology</option>
-                    <option>Surgery</option>
-                    <option>Ob-Gyn</option>
-                    <option>Orthopedics</option>
+                <select class="dc-select" name="department">
+                    <option value="">All Departments</option>
+                    @foreach ($departments as $departmentOption)
+                        @if ($departmentOption)
+                            <option value="{{ $departmentOption }}" {{ request('department') === $departmentOption ? 'selected' : '' }}>{{ $departmentOption }}</option>
+                        @endif
+                    @endforeach
                 </select>
             </div>
 
             <div class="dc-field">
                 <label>Status</label>
-                <select class="dc-select">
-                    <option>All Status</option>
-                    <option>Ready for Discharge</option>
-                    <option>Waiting Billing</option>
-                    <option>Pending Insurance</option>
-                    <option>Pending Pharmacy</option>
-                    <option>Pending Laboratory</option>
+                <select class="dc-select" name="status">
+                    <option value="">All Status</option>
+                    @foreach (['Ready for Discharge', 'Waiting Billing', 'Pending Insurance', 'Pending Pharmacy', 'Pending Laboratory'] as $statusOption)
+                        <option value="{{ $statusOption }}" {{ request('status') === $statusOption ? 'selected' : '' }}>{{ $statusOption }}</option>
+                    @endforeach
                 </select>
             </div>
 
             <div class="dc-field">
                 <label>Doctor</label>
-                <select class="dc-select">
-                    <option>All Physicians</option>
-                    <option>Dr. Maria Santos</option>
-                    <option>Dr. Allen Reyes</option>
-                    <option>Dr. Kevin Lee</option>
-                    <option>Dr. Carla Gomez</option>
-                    <option>Dr. Jose Rivera</option>
+                <select class="dc-select" name="physician">
+                    <option value="">All Physicians</option>
+                    @foreach ($physicians as $physicianOption)
+                        @if ($physicianOption)
+                            <option value="{{ $physicianOption }}" {{ request('physician') === $physicianOption ? 'selected' : '' }}>{{ $physicianOption }}</option>
+                        @endif
+                    @endforeach
                 </select>
             </div>
 
             <div class="dc-field">
-                <label>Date Range</label>
-                <input type="text" class="dc-input" value="07/01/2026 - 07/11/2026">
-            </div>
-
-            <div class="dc-field">
-                <label>Ward / Floor</label>
-                <select class="dc-select">
-                    <option>All Wards</option>
-                    <option>Ward A</option>
-                    <option>Ward B</option>
-                    <option>Private Rooms</option>
-                </select>
+                <label>Discharge Date</label>
+                <div class="dc-input-icon">
+                    <input type="date" name="date_from" value="{{ request('date_from') }}" title="From date">
+                    <span>&ndash;</span>
+                    <input type="date" name="date_to" value="{{ request('date_to') }}" title="To date">
+                </div>
             </div>
 
         </div>
 
         <div class="dc-filters-actions">
-            <button class="btn-dc-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
-            <button class="btn-dc-outline"><i class="fa-solid fa-arrows-rotate"></i> Reset</button>
-            <button class="btn-dc-outline"><i class="fa-solid fa-file-export"></i> Export</button>
+            <button type="submit" class="btn-dc-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+            <a href="{{ route('billing.discharge-clearance') }}" class="btn-dc-outline"><i class="fa-solid fa-arrows-rotate"></i> Reset</a>
         </div>
 
-    </div>
+    </form>
 
     <div class="dc-main-grid">
 
@@ -182,71 +173,8 @@
                 <h4>Patients for Discharge Clearance</h4>
             </div>
 
-            <div class="table-responsive">
-                <table class="dc-table">
-                    <thead>
-                        <tr>
-                            <th>Patient</th>
-                            <th>Admission No.</th>
-                            <th>Room / Bed</th>
-                            <th>Attending Physician</th>
-                            <th>Discharge Date</th>
-                            <th>Clearance Progress</th>
-                            <th>Status</th>
-                            <th>Last Updated</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-
-                        @forelse ($clearances as $clearance)
-                            <tr data-patient="{{ $clearance->patient->patient_no ?? '' }}">
-                                <td>
-                                    <div class="dc-patient-cell">
-                                        <img src="https://i.pravatar.cc/48?u={{ $clearance->patient_id }}" alt="{{ $clearance->patient->full_name }}">
-                                        <div>
-                                            <div class="name">{{ $clearance->patient->full_name }}</div>
-                                            <div class="id">ID: {{ $clearance->patient->patient_no ?? '-' }}</div>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td>{{ $clearance->admission->admission_no ?? '-' }}</td>
-                                <td>{{ $clearance->room }} / {{ $clearance->bed }}</td>
-                                <td>{{ $clearance->attending_physician }}</td>
-                                <td>{{ $clearance->discharge_date->format('M d, Y') }}<br><span class="dc-cell-sub">10:00 AM</span></td>
-                                <td class="dc-progress-cell">
-                                    <div class="pct">{{ $clearance->progress }}%</div>
-                                    <div class="dc-progress-track"><span class="dc-progress-fill" style="width:{{ $clearance->progress }}%;"></span></div>
-                                </td>
-                                <td><span class="dc-status-pill {{ $statusClass($clearance->status) }}">{{ $clearance->status }}</span></td>
-                                <td>{{ $clearance->last_updated->format('M d, Y') }}<br><span class="dc-cell-sub">{{ $clearance->last_updated->format('h:i A') }}</span></td>
-                                <td>
-                                    <div class="dc-row-actions">
-                                        <button title="View"><i class="fa-regular fa-eye"></i></button>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="9" class="text-center">No discharge clearances found.</td>
-                            </tr>
-                        @endforelse
-
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="dc-table-footer">
-                <span class="showing">Showing 1 to {{ $clearances->count() }} of {{ $stats['waiting'] + $stats['ready'] + $stats['billing'] + $stats['insurance'] + $stats['pharmacy'] }} results</span>
-                <div class="dc-pagination">
-                    <button><i class="fa-solid fa-chevron-left"></i></button>
-                    <button class="active">1</button>
-                    <button>2</button>
-                    <button>3</button>
-                    <button>4</button>
-                    <button>5</button>
-                    <button><i class="fa-solid fa-chevron-right"></i></button>
-                </div>
+            <div id="dischargeTableWrap">
+                @include('pages.billing.partials.discharge-clearance-table')
             </div>
 
         </div>

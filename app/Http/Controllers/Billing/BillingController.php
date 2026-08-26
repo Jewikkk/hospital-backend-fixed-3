@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Billing;
 
 use App\Http\Controllers\Controller;
 
+use App\Models\Admission;
 use App\Models\DischargeClearance;
 use App\Models\Invoice;
 use App\Models\Payment;
@@ -306,7 +307,58 @@ class BillingController extends Controller
 
     public function dischargeClearance()
     {
-        $clearances = DischargeClearance::with('patient')->orderByDesc('last_updated')->get();
+        $search = trim((string) request('search'));
+        $status = request('status');
+        $physician = request('physician');
+        $department = request('department');
+        $dateFrom = request('date_from');
+        $dateTo = request('date_to');
+
+        $query = DischargeClearance::with(['patient', 'admission']);
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('attending_physician', 'like', "%{$search}%")
+                    ->orWhere('room', 'like', "%{$search}%")
+                    ->orWhereHas('patient', function ($p) use ($search) {
+                        $p->where('first_name', 'like', "%{$search}%")
+                            ->orWhere('middle_name', 'like', "%{$search}%")
+                            ->orWhere('last_name', 'like', "%{$search}%")
+                            ->orWhere('patient_no', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('admission', function ($a) use ($search) {
+                        $a->where('admission_no', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        $validStatuses = ['Ready for Discharge', 'Waiting Billing', 'Pending Insurance', 'Pending Pharmacy', 'Pending Laboratory'];
+
+        if (in_array($status, $validStatuses)) {
+            $query->where('status', $status);
+        }
+
+        if ($physician !== null && $physician !== '') {
+            $query->where('attending_physician', $physician);
+        }
+
+        if ($department !== null && $department !== '') {
+            $query->whereHas('admission', fn ($a) => $a->where('department', $department));
+        }
+
+        if ($dateFrom !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) {
+            $query->whereDate('discharge_date', '>=', $dateFrom);
+        }
+
+        if ($dateTo !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
+            $query->whereDate('discharge_date', '<=', $dateTo);
+        }
+
+        $clearances = $query->orderByDesc('last_updated')->paginate(10)->withQueryString();
+
+        if (request()->ajax()) {
+            return view('pages.billing.partials.discharge-clearance-table', compact('clearances'))->render();
+        }
 
         // Real proxy: avg hours between record creation and last update
         // for clearances that reached "Ready for Discharge".
@@ -337,11 +389,25 @@ class BillingController extends Controller
         $dischargeCharts = $this->dischargeChartSeries();
         $statusMix = $this->dischargeStatusMix();
 
+        $physicians = DischargeClearance::query()
+            ->select('attending_physician')
+            ->distinct()
+            ->orderBy('attending_physician')
+            ->pluck('attending_physician');
+
+        $departments = Admission::query()
+            ->select('department')
+            ->distinct()
+            ->orderBy('department')
+            ->pluck('department');
+
         return view('pages.billing.discharge-clearance', compact(
             'clearances',
             'stats',
             'dischargeCharts',
-            'statusMix'
+            'statusMix',
+            'physicians',
+            'departments'
         ));
     }
 
