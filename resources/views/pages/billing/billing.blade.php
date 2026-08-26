@@ -82,7 +82,7 @@
 
     </div>
 
-    <div class="bill-filters">
+    <form class="bill-filters" method="GET" action="{{ route('billing.billing') }}" id="billingFilters">
 
         <div class="bill-filters-grid">
 
@@ -90,107 +90,62 @@
                 <label>Search Patient / Invoice</label>
                 <div class="bill-input-icon">
                     <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" placeholder="Search name or invoice no...">
+                    <input type="text" name="search" placeholder="Search name or invoice no..." value="{{ request('search') }}">
                 </div>
             </div>
 
             <div class="bill-field">
                 <label>Status</label>
-                <select class="bill-select">
-                    <option>All Status</option>
-                    <option>Paid</option>
-                    <option>Partially Paid</option>
-                    <option>Unpaid</option>
-                    <option>Overdue</option>
+                <select class="bill-select" name="status">
+                    <option value="">All Status</option>
+                    @foreach (['Paid', 'Partially Paid', 'Unpaid', 'Overdue'] as $statusOption)
+                        <option value="{{ $statusOption }}" {{ request('status') === $statusOption ? 'selected' : '' }}>{{ $statusOption }}</option>
+                    @endforeach
                 </select>
             </div>
 
             <div class="bill-field">
                 <label>Invoice Date</label>
-                <button class="bill-date-btn" data-no-global-action>
-                    <span>07/01/2026 &ndash; 07/11/2026</span>
-                    <i class="fa-regular fa-calendar"></i>
-                </button>
+                <div class="bill-amount-range">
+                    <input type="date" name="date_from" value="{{ request('date_from') }}" title="From date">
+                    <span>&ndash;</span>
+                    <input type="date" name="date_to" value="{{ request('date_to') }}" title="To date">
+                </div>
             </div>
 
             <div class="bill-field">
                 <label>Department</label>
-                <select class="bill-select">
-                    <option>All Departments</option>
-                    <option>Internal Medicine</option>
-                    <option>Cardiology</option>
-                    <option>Surgery</option>
-                    <option>Ob-Gyn</option>
-                    <option>Pediatrics</option>
-                    <option>Orthopedics</option>
-                    <option>ENT</option>
-                </select>
-            </div>
-
-            <div class="bill-field">
-                <label>Billing Type</label>
-                <select class="bill-select">
-                    <option>All Types</option>
-                    <option>Final Bill</option>
-                    <option>Interim Bill</option>
-                    <option>Professional Fee</option>
-                </select>
-            </div>
-
-            <div class="bill-field">
-                <label>Payment Status</label>
-                <select class="bill-select">
-                    <option>All Payment Status</option>
-                    <option>Paid</option>
-                    <option>Partially Paid</option>
-                    <option>Unpaid</option>
-                    <option>Overdue</option>
-                </select>
-            </div>
-
-            <div class="bill-field">
-                <label>Attending Physician</label>
-                <select class="bill-select">
-                    <option>All Physicians</option>
-                    <option>Dr. Maria Santos</option>
-                    <option>Dr. Jose Ramirez</option>
-                    <option>Dr. Ana Villanueva</option>
-                </select>
-            </div>
-
-            <div class="bill-field">
-                <label>Payer Type</label>
-                <select class="bill-select">
-                    <option>All Payers</option>
-                    <option>Self-Pay / Cash</option>
-                    <option>HMO / Insurance</option>
-                    <option>PhilHealth</option>
+                <select class="bill-select" name="department">
+                    <option value="">All Departments</option>
+                    @foreach ($departments as $departmentOption)
+                        <option value="{{ $departmentOption }}" {{ request('department') === $departmentOption ? 'selected' : '' }}>{{ $departmentOption }}</option>
+                    @endforeach
                 </select>
             </div>
 
             <div class="bill-field">
                 <label>Invoice Amount</label>
                 <div class="bill-amount-range">
-                    <input type="text" placeholder="Min">
+                    <input type="number" step="0.01" min="0" name="min_amount" placeholder="Min" value="{{ request('min_amount') }}">
                     <span>&ndash;</span>
-                    <input type="text" placeholder="Max">
+                    <input type="number" step="0.01" min="0" name="max_amount" placeholder="Max" value="{{ request('max_amount') }}">
                 </div>
             </div>
 
             <div class="bill-field bill-filters-actions">
-                <button class="btn-bill-primary">
+                <button type="submit" class="btn-bill-primary">
                     <i class="fa-solid fa-magnifying-glass"></i>
                     Search
                 </button>
-                <button class="btn-bill-outline">
+                <a href="{{ route('billing.billing') }}" class="btn-bill-outline">
                     <i class="fa-solid fa-rotate-left"></i>
                     Reset
-                </button>
+                </a>
             </div>
 
         </div>
 
-    </div>
+    </form>
 
     <div class="bill-main-grid">
 
@@ -217,66 +172,8 @@
                 </div>
             </div>
 
-            <div class="table-responsive">
-                <table class="bill-table">
-                    <thead>
-                        <tr>
-                            <th><input type="checkbox"></th>
-                            <th>Invoice No.</th>
-                            <th>Patient Name</th>
-                            <th>Admission No.</th>
-                            <th>Department</th>
-                            <th>Invoice Date</th>
-                            <th>Total Amount</th>
-                            <th>Paid Amount</th>
-                            <th>Balance</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-
-                        @forelse ($invoices as $invoice)
-                            <tr data-invoice="{{ $invoice->invoice_no }}">
-                                <td><input type="checkbox"></td>
-                                <td><a href="#" class="bill-invoice-link">{{ $invoice->invoice_no }}</a></td>
-                                <td>{{ $invoice->patient->full_name }}</td>
-                                <td>{{ $invoice->admission->admission_no ?? '-' }}</td>
-                                <td>{{ $invoice->department }}</td>
-                                <td>{{ $invoice->invoice_date->format('M d, Y') }} <span class="bill-cell-sub">{{ $invoice->invoice_date->format('h:i A') }}</span></td>
-                                <td>&#8369;{{ number_format($invoice->total_amount, 2) }}</td>
-                                <td>&#8369;{{ number_format($invoice->paid_amount, 2) }}</td>
-                                <td>&#8369;{{ number_format($invoice->balance, 2) }}</td>
-                                <td><span class="bill-status-pill {{ Str::lower(str_replace(' ', '-', $invoice->status)) }}">{{ $invoice->status }}</span></td>
-                                <td>
-                                    <div class="bill-row-actions">
-                                        <button title="View"><i class="fa-regular fa-eye"></i></button>
-                                        <button title="Print"><i class="fa-solid fa-print"></i></button>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="11" class="text-center">No invoices found.</td>
-                            </tr>
-                        @endforelse
-
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="bill-table-footer">
-                <span class="showing">Showing 1 to {{ $invoices->count() }} of {{ number_format($stats['invoices_generated']) }} results</span>
-                <div class="bill-pagination">
-                    <button><i class="fa-solid fa-chevron-left"></i></button>
-                    <button class="active">1</button>
-                    <button>2</button>
-                    <button>3</button>
-                    <button>4</button>
-                    <button>5</button>
-                    <span class="ellipsis">&hellip;</span>
-                    <button><i class="fa-solid fa-chevron-right"></i></button>
-                </div>
+            <div id="invoiceTableWrap">
+                @include('pages.billing.partials.invoice-table')
             </div>
 
         </div>
@@ -398,12 +295,12 @@
                     </div>
                     <div>
                         <p class="bill-fact-label">Total Collections</p>
-                        <p class="bill-revenue-stat-value">&#8369;{{ number_format($invoices->sum('paid_amount'), 2) }}</p>
+                        <p class="bill-revenue-stat-value">&#8369;{{ number_format($stats['total_collected'], 2) }}</p>
                     </div>
                     <div>
                         <p class="bill-fact-label">Collection Rate</p>
-                        <p class="bill-revenue-stat-value green">{{ $invoices->sum('total_amount') > 0 ? number_format(($invoices->sum('paid_amount') / $invoices->sum('total_amount')) * 100, 1) : 0 }}%</p>
-                        <div class="bill-rate-bar-track"><div class="bill-rate-bar-fill" style="width:{{ $invoices->sum('total_amount') > 0 ? ($invoices->sum('paid_amount') / $invoices->sum('total_amount')) * 100 : 0 }}%;"></div></div>
+                        <p class="bill-revenue-stat-value green">{{ $stats['total_billed'] > 0 ? number_format(($stats['total_collected'] / $stats['total_billed']) * 100, 1) : 0 }}%</p>
+                        <div class="bill-rate-bar-track"><div class="bill-rate-bar-fill" style="width:{{ $stats['total_billed'] > 0 ? ($stats['total_collected'] / $stats['total_billed']) * 100 : 0 }}%;"></div></div>
                     </div>
                 </div>
 
@@ -420,14 +317,6 @@
                 </select>
             </div>
 
-            @php
-                $byDept = $invoices->groupBy('department')->map(fn ($g) => [
-                    'name' => $g->first()->department,
-                    'billed' => $g->sum('total_amount'),
-                    'count' => $g->count(),
-                ])->sortByDesc('billed')->take(6)->values();
-            @endphp
-
             <div class="bill-donut-with-legend">
 
                 <div class="bill-donut-wrap">
@@ -435,12 +324,12 @@
                 </div>
 
                 <ul class="bill-donut-legend">
-                    @foreach ($byDept as $dept)
+                    @foreach ($revenueByDept as $dept)
                         <li>
                             <span class="dot" style="background:var(--primary);"></span>
-                            <span class="name">{{ $dept['name'] }}</span>
-                            <span class="pct">{{ $byDept->sum('billed') > 0 ? round(($dept['billed'] / $byDept->sum('billed')) * 100) : 0 }}%</span>
-                            <span class="amount">&#8369;{{ number_format($dept['billed'], 2) }}</span>
+                            <span class="name">{{ $dept->department }}</span>
+                            <span class="pct">{{ $revenueByDept->sum('billed') > 0 ? round(($dept->billed / $revenueByDept->sum('billed')) * 100) : 0 }}%</span>
+                            <span class="amount">&#8369;{{ number_format($dept->billed, 2) }}</span>
                         </li>
                     @endforeach
                 </ul>
@@ -458,7 +347,7 @@
 
         <div class="bill-activity-flow">
 
-            @forelse ($invoices->take(5) as $activity)
+            @forelse ($recentActivity as $activity)
                 <div class="bill-activity-item">
                     <span class="bill-activity-icon blue"><i class="fa-regular fa-file-lines"></i></span>
                     <div class="bill-activity-text">

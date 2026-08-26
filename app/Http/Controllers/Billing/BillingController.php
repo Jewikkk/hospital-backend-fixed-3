@@ -12,7 +12,57 @@ class BillingController extends Controller
 {
     public function billing()
     {
-        $invoices = Invoice::with('patient')->orderByDesc('invoice_date')->get();
+        $search = trim((string) request('search'));
+        $status = request('status');
+        $department = request('department');
+        $dateFrom = request('date_from');
+        $dateTo = request('date_to');
+        $minAmount = request('min_amount');
+        $maxAmount = request('max_amount');
+
+        $query = Invoice::with(['patient', 'admission']);
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('invoice_no', 'like', "%{$search}%")
+                    ->orWhereHas('patient', function ($p) use ($search) {
+                        $p->where('first_name', 'like', "%{$search}%")
+                            ->orWhere('middle_name', 'like', "%{$search}%")
+                            ->orWhere('last_name', 'like', "%{$search}%")
+                            ->orWhere('patient_no', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        if (in_array($status, ['Paid', 'Partially Paid', 'Unpaid', 'Overdue'])) {
+            $query->where('status', $status);
+        }
+
+        if ($department !== null && $department !== '') {
+            $query->where('department', $department);
+        }
+
+        if ($dateFrom !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) {
+            $query->whereDate('invoice_date', '>=', $dateFrom);
+        }
+
+        if ($dateTo !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
+            $query->whereDate('invoice_date', '<=', $dateTo);
+        }
+
+        if ($minAmount !== null && is_numeric($minAmount)) {
+            $query->where('total_amount', '>=', (float) $minAmount);
+        }
+
+        if ($maxAmount !== null && is_numeric($maxAmount)) {
+            $query->where('total_amount', '<=', (float) $maxAmount);
+        }
+
+        $invoices = $query->orderByDesc('invoice_date')->paginate(10)->withQueryString();
+
+        if (request()->ajax()) {
+            return view('pages.billing.partials.invoice-table', compact('invoices'))->render();
+        }
 
         // Real proxy: avg days between an invoice being raised and being
         // marked Paid (using updated_at as the paid timestamp, since
@@ -29,9 +79,34 @@ class BillingController extends Controller
             'paid_invoices_today' => Invoice::whereDate('invoice_date', '=', today(), 'and')->where('status', 'Paid')->count(),
             'overdue_invoices' => Invoice::where('status', 'Overdue')->count(),
             'avg_collection_time' => $avgCollectionDays,
+            // Whole-ledger aggregates so the analytics cards stay correct
+            // while the table itself is paginated/filtered.
+            'total_billed' => (float) Invoice::sum('total_amount'),
+            'total_collected' => (float) Invoice::sum('paid_amount'),
         ];
 
-        return view('pages.billing.billing', compact('invoices', 'stats'));
+        $departments = Invoice::query()
+            ->select('department')
+            ->distinct()
+            ->orderBy('department')
+            ->pluck('department');
+
+        $revenueByDept = Invoice::query()
+            ->selectRaw('department, SUM(total_amount) AS billed, COUNT(*) AS invoice_count')
+            ->groupBy('department')
+            ->orderByDesc('billed')
+            ->limit(6)
+            ->get();
+
+        $recentActivity = Invoice::orderByDesc('invoice_date')->orderByDesc('id')->take(5)->get(['invoice_no', 'invoice_date']);
+
+        return view('pages.billing.billing', compact(
+            'invoices',
+            'stats',
+            'departments',
+            'revenueByDept',
+            'recentActivity'
+        ));
     }
 
     public function payments()

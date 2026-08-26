@@ -360,13 +360,24 @@
     gap:10px;
 }
 
-.bill-filters-actions button{
+.bill-filters-actions button,
+.bill-filters-actions a{
     flex:1;
     padding:11px 14px;
     font-size:13px;
+    text-decoration:none;
 }
 
 /* ---- Main grid: invoices table + summary panel ---- */
+
+#invoiceTableWrap{
+    transition:opacity .15s ease;
+}
+
+#invoiceTableWrap.table-loading{
+    opacity:.45;
+    pointer-events:none;
+}
 
 .bill-main-grid{
     display:grid;
