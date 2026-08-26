@@ -428,5 +428,20 @@
                 if (placeholder) placeholder.style.display = name ? 'none' : '';
             });
         });
+
+        /* Prevent layout shift when Bootstrap modal opens.
+           Bootstrap adds overflow:hidden to body which removes the
+           scrollbar (~15px on Windows) and shifts all page content. */
+        (function() {
+            var scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+            var modal = document.getElementById('uploadDocumentModal');
+            if (!modal) return;
+            modal.addEventListener('show.bs.modal', function() {
+                document.body.style.paddingRight = scrollbarWidth + 'px';
+            });
+            modal.addEventListener('hidden.bs.modal', function() {
+                document.body.style.paddingRight = '';
+            });
+        })();
     </script>
 @endpush
