@@ -219,7 +219,9 @@
 
 .dc-filters-grid{
     display:grid;
-    grid-template-columns:1.6fr 1fr 1fr 1fr 1fr 1fr;
+    /* five fields since Ward/Floor was removed — the last column is
+       wider so both mm/dd/yyyy pickers in the date range fit fully */
+    grid-template-columns:1.5fr 1fr 1fr 1fr 1.7fr;
     gap:16px;
     margin-bottom:16px;
 }
