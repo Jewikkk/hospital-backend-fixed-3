@@ -361,49 +361,54 @@
 {{-- Upload Document modal --}}
 <div class="modal fade" id="uploadDocumentModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
+        <div class="modal-content cdoc-modal-content">
             <form method="POST" action="{{ route('claims.documents.store') }}" enctype="multipart/form-data">
                 @csrf
-                <div class="modal-header">
-                    <h5 class="modal-title">Upload Claim Document</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <div class="cdoc-modal-header">
+                    <h5 class="cdoc-modal-title">Upload Claim Document</h5>
+                    <button type="button" class="cdoc-modal-close" data-bs-dismiss="modal" aria-label="Close">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
                 </div>
-                <div class="modal-body">
-                    <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px;">Attach to Claim <span style="color:var(--danger-red);">*</span></label>
-                    <select name="claim_id" required
-                        style="width:100%;border:1px solid var(--border-input);background:var(--bg-soft,#F7FAF9);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px;">
+                <div class="cdoc-modal-body">
+                    <label class="cdoc-modal-label">Attach to Claim <span class="required">*</span></label>
+                    <select name="claim_id" required class="cdoc-select cdoc-modal-field">
                         <option value="">Select claim...</option>
                         @foreach ($claims as $claimOption)
                             <option value="{{ $claimOption->id }}">{{ $claimOption->claim_no }}</option>
                         @endforeach
                     </select>
 
-                    <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px;">Document Type</label>
-                    <select name="document_type"
-                        style="width:100%;border:1px solid var(--border-input);background:var(--bg-soft,#F7FAF9);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px;">
+                    <label class="cdoc-modal-label">Document Type</label>
+                    <select name="document_type" class="cdoc-select cdoc-modal-field">
                         @foreach ($documentTypes as $type)
                             <option value="{{ $type }}" {{ $type === 'Claim Form' ? 'selected' : '' }}>{{ $type }}</option>
                         @endforeach
                     </select>
 
-                    <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px;">Linked To</label>
-                    <select name="linked_to"
-                        style="width:100%;border:1px solid var(--border-input);background:var(--bg-soft,#F7FAF9);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px;">
+                    <label class="cdoc-modal-label">Linked To</label>
+                    <select name="linked_to" class="cdoc-select cdoc-modal-field">
                         @foreach (['Claim', 'Patient', 'Admission'] as $link)
                             <option value="{{ $link }}">{{ $link }}</option>
                         @endforeach
                     </select>
 
-                    <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px;">File <span style="color:var(--danger-red);">*</span></label>
-                    <input type="file" name="document" required accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
-                        style="width:100%;border:1px solid var(--border-input);border-radius:10px;padding:8px 10px;font-size:13px;background:var(--bg-soft,#F7FAF9);">
-                    <p style="font-size:12px;color:var(--text-secondary,#64748B);margin-top:8px;">
+                    <label class="cdoc-modal-label">File <span class="required">*</span></label>
+                    <div class="cdoc-modal-file-wrap">
+                        <input type="file" name="document" required accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="cdoc-modal-file-input" id="claimDocFileInput">
+                        <label for="claimDocFileInput" class="cdoc-modal-file-label">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                            <span class="cdoc-modal-file-placeholder">Choose file or drag here</span>
+                            <span class="cdoc-modal-file-name"></span>
+                        </label>
+                    </div>
+                    <p class="cdoc-modal-hint">
                         Accepted: PDF, JPG, PNG, DOC, DOCX &bull; Max size 5 MB. New uploads start as <strong>Pending</strong> verification.
                     </p>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Upload Document</button>
+                <div class="cdoc-modal-footer">
+                    <button type="button" class="btn-cdoc-outline" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn-cdoc-primary"><i class="fa-solid fa-cloud-arrow-up"></i> Upload Document</button>
                 </div>
             </form>
         </div>
@@ -413,4 +418,15 @@
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/claim-documents.js') }}"></script>
+    <script>
+        document.querySelectorAll('#uploadDocumentModal input[type="file"]').forEach(function(input) {
+            input.addEventListener('change', function() {
+                var name = this.files[0] ? this.files[0].name : '';
+                var label = this.closest('.cdoc-modal-file-wrap').querySelector('.cdoc-modal-file-name');
+                var placeholder = this.closest('.cdoc-modal-file-wrap').querySelector('.cdoc-modal-file-placeholder');
+                if (label) label.textContent = name;
+                if (placeholder) placeholder.style.display = name ? 'none' : '';
+            });
+        });
+    </script>
 @endpush

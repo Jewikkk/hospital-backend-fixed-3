@@ -1018,6 +1018,135 @@
 }
 
 /* ======================================================
+   UPLOAD DOCUMENT MODAL
+   (matches the cdoc-* design system used on this page)
+====================================================== */
+
+.cdoc-modal-content{
+    border:none;
+    border-radius:16px;
+    box-shadow:var(--shadow-lg);
+    overflow:hidden;
+}
+
+.cdoc-modal-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:20px 24px;
+    border-bottom:1px solid var(--border-subtle);
+}
+
+.cdoc-modal-title{
+    font-size:17px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.cdoc-modal-close{
+    border:none;
+    background:transparent;
+    color:var(--text-light);
+    width:28px;
+    height:28px;
+    border-radius:8px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:16px;
+    transition:.15s;
+}
+
+.cdoc-modal-close:hover{
+    background:var(--bg-soft);
+    color:var(--text-primary);
+}
+
+.cdoc-modal-body{
+    padding:24px;
+}
+
+.cdoc-modal-label{
+    display:block;
+    font-size:13px;
+    font-weight:600;
+    color:var(--text-dark);
+    margin-bottom:6px;
+}
+
+.cdoc-modal-label .required{
+    color:var(--danger-red);
+}
+
+.cdoc-modal-field{
+    margin-bottom:16px;
+}
+
+.cdoc-modal-file-wrap{
+    position:relative;
+    margin-bottom:8px;
+}
+
+.cdoc-modal-file-input{
+    position:absolute;
+    width:1px;
+    height:1px;
+    opacity:0;
+    pointer-events:none;
+}
+
+.cdoc-modal-file-label{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    width:100%;
+    border:1px dashed var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:14px 16px;
+    font-size:13px;
+    color:var(--text-secondary);
+    cursor:pointer;
+    transition:.15s;
+}
+
+.cdoc-modal-file-label:hover{
+    border-color:var(--primary);
+    background:var(--success-bg);
+}
+
+.cdoc-modal-file-label i{
+    color:var(--primary);
+    font-size:16px;
+}
+
+.cdoc-modal-file-name{
+    font-weight:600;
+    color:var(--text-dark);
+}
+
+.cdoc-modal-hint{
+    font-size:12px;
+    color:var(--text-light);
+    margin:0;
+    line-height:1.5;
+}
+
+.cdoc-modal-hint strong{
+    color:var(--text-dark);
+}
+
+.cdoc-modal-footer{
+    display:flex;
+    justify-content:flex-end;
+    align-items:center;
+    gap:10px;
+    padding:16px 24px;
+    border-top:1px solid var(--border-subtle);
+}
+
+/* ======================================================
    CLAIM DOCUMENTS — additional components
    (folders list, storage donut, recent uploads, quick
    actions, document table extras)
