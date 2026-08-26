@@ -2,6 +2,14 @@
 // HIMS — Prescriptions
 // ==========================================
 
+// Real chart data injected from EmrController (falls back to zeros).
+const rxChart = window.rxChartData || {};
+
+const fallbackSeries = [0, 0, 0, 0, 0, 0, 0];
+const seriesOf = function (value) {
+    return Array.isArray(value) && value.length > 0 ? value : fallbackSeries;
+};
+
 // ---- Small helper to build sparkline (mini line) charts ----
 
 function buildRxSparkline(canvasId, data, color) {
@@ -47,12 +55,12 @@ function buildRxSparkline(canvasId, data, color) {
 
 }
 
-buildRxSparkline("rxTodaySparkline", [95, 102, 98, 110, 115, 120, 126], "#0AA66A");
-buildRxSparkline("pendingReviewSparkline", [14, 15, 13, 16, 15, 17, 18], "#F59E0B");
-buildRxSparkline("dispensedSparkline", [70, 75, 78, 82, 88, 92, 98], "#2563EB");
-buildRxSparkline("activeMedsSparkline", [300, 308, 312, 320, 328, 335, 342], "#8B5CF6");
-buildRxSparkline("allergyAlertsSparkline", [3, 4, 3, 5, 4, 6, 7], "#D62828");
-buildRxSparkline("rxTurnaroundSparkline", [45, 42, 40, 38, 36, 34, 32], "#0D9488");
+buildRxSparkline("rxTodaySparkline", seriesOf(rxChart.today), "#0AA66A");
+buildRxSparkline("pendingReviewSparkline", seriesOf(rxChart.pendingReview), "#F59E0B");
+buildRxSparkline("dispensedSparkline", seriesOf(rxChart.dispensed), "#2563EB");
+buildRxSparkline("activeMedsSparkline", seriesOf(rxChart.pending), "#8B5CF6");
+buildRxSparkline("allergyAlertsSparkline", seriesOf(rxChart.cancelled), "#D62828");
+buildRxSparkline("rxTurnaroundSparkline", seriesOf(rxChart.turnaround), "#0D9488");
 
 // ---- Live search, filter, and pagination (AJAX) ----
 

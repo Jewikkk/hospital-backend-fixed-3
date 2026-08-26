@@ -176,18 +176,22 @@
                             <div class="donut-wrapper lab-donut">
                                 <canvas id="testCategoryDonutChart"></canvas>
                                 <div class="donut-center">
-                                    <h2>1,090</h2>
+                                    <h2>{{ number_format($labCharts['donut']['total']) }}</h2>
                                     <p>Total Tests</p>
                                 </div>
                             </div>
 
                             <ul class="lab-category-legend">
-                                <li><span class="dot" style="background:var(--primary)"></span> Complete Blood Count <b>38%</b> <small>(412)</small></li>
-                                <li><span class="dot" style="background:var(--info)"></span> Blood Chemistry <b>24%</b> <small>(265)</small></li>
-                                <li><span class="dot" style="background:var(--warning)"></span> Urinalysis <b>16%</b> <small>(174)</small></li>
-                                <li><span class="dot" style="background:var(--success-mint-light)"></span> Lipid Profile <b>10%</b> <small>(109)</small></li>
-                                <li><span class="dot" style="background:var(--purple-alt)"></span> Microbiology <b>7%</b> <small>(76)</small></li>
-                                <li><span class="dot" style="background:var(--text-light)"></span> Others <b>5%</b> <small>(54)</small></li>
+                                @forelse ($labCharts['donut']['labels'] as $index => $categoryName)
+                                    <li>
+                                        <span class="dot" style="background: {{ $labCharts['donut']['colors'][$index] }}"></span>
+                                        {{ $categoryName }}
+                                        <b>{{ $labCharts['donut']['total'] > 0 ? round(($labCharts['donut']['counts'][$index] / $labCharts['donut']['total']) * 100) : 0 }}%</b>
+                                        <small>({{ number_format($labCharts['donut']['counts'][$index]) }})</small>
+                                    </li>
+                                @empty
+                                    <li><span class="dot" style="background: var(--text-light)"></span> No laboratory requests yet</li>
+                                @endforelse
                             </ul>
                         </div>
 
@@ -444,6 +448,7 @@
 @endsection
 
 @push('scripts')
+    <script>window.labChartData = @json($labCharts);</script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/laboratory-results.js') }}"></script>
 @endpush

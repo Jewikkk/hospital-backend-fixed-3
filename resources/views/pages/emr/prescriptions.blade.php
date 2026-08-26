@@ -108,8 +108,8 @@
                     <div class="stat-icon teal"><i class="fa-regular fa-clock"></i></div>
                 <p class="stat-label">Avg. Turnaround Time</p>
                 </div>
-                <h2 class="stat-value">32 mins</h2>
-                <p class="stat-delta down"><i class="fa-solid fa-arrow-down"></i> 10 mins from yesterday</p>
+                <h2 class="stat-value">{{ $avgTurnaroundMinutes }} mins</h2>
+                <p class="stat-delta"><i class="fa-regular fa-clock"></i> Raised to dispensed (proxy)</p>
                 <div class="mini-sparkline"><canvas id="rxTurnaroundSparkline"></canvas></div>
             </div>
         </div>
@@ -400,6 +400,7 @@
 @endsection
 
 @push('scripts')
+    <script>window.rxChartData = @json($rxCharts);</script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/prescriptions.js') }}"></script>
     <script>

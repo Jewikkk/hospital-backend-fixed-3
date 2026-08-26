@@ -2,7 +2,18 @@
 // HIMS — Laboratory Results
 // ==========================================
 
-const labDayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+// Real chart data injected from EmrController (falls back to zeros).
+const labChart = window.labChartData || {};
+
+const fallbackSeries = [0, 0, 0, 0, 0, 0, 0];
+const seriesOf = function (value) {
+    return Array.isArray(value) && value.length > 0 ? value : fallbackSeries;
+};
+
+const labDayLabels = Array.isArray(labChart.dailyLabels) && labChart.dailyLabels.length > 0
+    ? labChart.dailyLabels
+    : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const dailyLabTotals = seriesOf(labChart.dailyTotals);
 
 // ---- Daily Laboratory Tests (bar) ----
 
@@ -17,7 +28,7 @@ if (dailyLabTestsCtx) {
         data: {
             labels: labDayLabels,
             datasets: [{
-                data: [245, 289, 312, 298, 328, 276, 264],
+                data: dailyLabTotals,
                 backgroundColor: "#0AA66A",
                 borderRadius: 6,
                 maxBarThickness: 42
@@ -34,8 +45,8 @@ if (dailyLabTestsCtx) {
             scales: {
                 y: {
                     beginAtZero: true,
-                    max: 400,
-                    ticks: { stepSize: 100, font: { size: 11 }, color: "#64748B" },
+                    suggestedMax: Math.max(...dailyLabTotals, 4),
+                    ticks: { precision: 0, font: { size: 11 }, color: "#64748B" },
                     grid: { color: "#E5ECEB", drawBorder: false }
                 },
                 x: {
@@ -52,6 +63,10 @@ if (dailyLabTestsCtx) {
 // ---- Test Category Distribution (donut) ----
 
 const testCategoryDonutCtx = document.getElementById("testCategoryDonutChart");
+const donutData = labChart.donut || {};
+const donutLabels = Array.isArray(donutData.labels) && donutData.labels.length > 0 ? donutData.labels : ["No requests"];
+const donutCounts = seriesOf(donutData.counts);
+const donutColors = Array.isArray(donutData.colors) && donutData.colors.length > 0 ? donutData.colors : ["#94A3B8"];
 
 if (testCategoryDonutCtx) {
 
@@ -60,10 +75,10 @@ if (testCategoryDonutCtx) {
         type: "doughnut",
 
         data: {
-            labels: ["Complete Blood Count", "Blood Chemistry", "Urinalysis", "Lipid Profile", "Microbiology", "Others"],
+            labels: donutLabels,
             datasets: [{
-                data: [412, 265, 174, 109, 76, 54],
-                backgroundColor: ["#0AA66A", "#2563EB", "#F59E0B", "#7DD3C0", "#8B5CF6", "#94A3B8"],
+                data: donutCounts,
+                backgroundColor: donutColors,
                 borderWidth: 0,
                 hoverOffset: 4
             }]
@@ -128,11 +143,11 @@ function buildLabSparkline(canvasId, data, color) {
 
 }
 
-buildLabSparkline("totalTestsSparkline", [268, 280, 275, 295, 302, 310, 328], "#0AA66A");
-buildLabSparkline("pendingTestsSparkline", [30, 34, 32, 38, 36, 40, 42], "#F59E0B");
-buildLabSparkline("processingSparkline", [22, 20, 24, 19, 21, 20, 18], "#8B5CF6");
-buildLabSparkline("releasedSparkline", [210, 225, 220, 240, 235, 250, 268], "#0AA66A");
-buildLabSparkline("criticalSparkline", [4, 5, 6, 5, 7, 6, 8], "#D62828");
+buildLabSparkline("totalTestsSparkline", seriesOf(labChart.sparkTotal), "#0AA66A");
+buildLabSparkline("pendingTestsSparkline", seriesOf(labChart.sparkPending), "#F59E0B");
+buildLabSparkline("processingSparkline", seriesOf(labChart.sparkProcessing), "#8B5CF6");
+buildLabSparkline("releasedSparkline", seriesOf(labChart.sparkReleased), "#0AA66A");
+buildLabSparkline("criticalSparkline", seriesOf(labChart.sparkCritical), "#D62828");
 
 // ---- Live search + filter + pagination (AJAX) ----
 

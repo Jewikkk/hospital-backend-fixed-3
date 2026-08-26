@@ -21,6 +21,7 @@ use App\Models\PrescriptionItem;
 use App\Models\User;
 use App\Models\VitalSign;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 class EmrController extends Controller
@@ -744,7 +745,9 @@ class EmrController extends Controller
 
         $patients = Patient::orderBy('last_name')->get(['id', 'first_name', 'middle_name', 'last_name', 'patient_no']);
 
-        return view('pages.emr.laboratory-results', compact('requests', 'stats', 'patients'));
+        $labCharts = $this->laboratoryChartData();
+
+        return view('pages.emr.laboratory-results', compact('requests', 'stats', 'patients', 'labCharts'));
     }
 
     public function prescriptions()
@@ -792,7 +795,15 @@ class EmrController extends Controller
 
         $patients = Patient::orderBy('last_name')->get(['id', 'first_name', 'middle_name', 'last_name', 'patient_no']);
 
-        return view('pages.emr.prescriptions', compact('prescriptions', 'stats', 'patients'));
+        $rxChartData = $this->prescriptionChartData();
+
+        return view('pages.emr.prescriptions', [
+            'prescriptions' => $prescriptions,
+            'stats' => $stats,
+            'patients' => $patients,
+            'rxCharts' => $rxChartData['series'],
+            'avgTurnaroundMinutes' => $rxChartData['avg_turnaround_minutes'],
+        ]);
     }
 
     public function storeLabRequest(Request $request)
@@ -891,5 +902,173 @@ class EmrController extends Controller
 
         return redirect()->route('emr.appointments')
             ->with('success', "Appointment scheduled for {$appointment->patient->full_name} on {$appointment->scheduled_at->format('M d, Y h:i A')}.");
+    }
+
+    /**
+     * Real counts backing the Laboratory Results charts.
+     *
+     * The 7-day window is anchored on the most recent request (falling back
+     * to today on an empty table) so seeded/demo data still renders a
+     * meaningful trend; with live data the anchor is simply "now".
+     */
+    private function laboratoryChartData(): array
+    {
+        $anchor = LaboratoryRequest::max('date_requested');
+        $anchor = $anchor ? Carbon::parse($anchor)->startOfDay() : now()->startOfDay();
+        $windowStart = $anchor->copy()->subDays(6);
+
+        $days = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $day = $anchor->copy()->subDays($i);
+            $days[$day->toDateString()] = [
+                'label' => $day->format('D'),
+                'total' => 0,
+                'pending' => 0,
+                'processing' => 0,
+                'released' => 0,
+                'critical' => 0,
+            ];
+        }
+
+        LaboratoryRequest::query()
+            ->whereBetween('date_requested', [$windowStart->copy()->startOfDay(), $anchor->copy()->endOfDay()])
+            ->get(['date_requested', 'status', 'priority'])
+            ->each(function ($request) use (&$days) {
+                $key = Carbon::parse($request->date_requested)->toDateString();
+
+                if (!isset($days[$key])) {
+                    return;
+                }
+
+                $bucket = &$days[$key];
+                $bucket['total']++;
+
+                $statusKey = strtolower((string) $request->status);
+                if (isset($bucket[$statusKey])) {
+                    $bucket[$statusKey]++;
+                }
+
+                if (in_array($request->priority, ['High', 'Urgent']) && $request->status !== 'Released') {
+                    $bucket['critical']++;
+                }
+            });
+
+        // Test category distribution across all requests (top 5 + Others).
+        $categoryRows = LaboratoryRequest::query()
+            ->selectRaw('test_type, COUNT(*) AS total')
+            ->groupBy('test_type')
+            ->orderByDesc('total')
+            ->get();
+
+        $palette = ['#0AA66A', '#2563EB', '#F59E0B', '#7DD3C0', '#8B5CF6'];
+        $topCategories = $categoryRows->take(5);
+        $othersCount = $categoryRows->skip(5)->sum('total');
+
+        $donutLabels = $topCategories->pluck('test_type')->all();
+        $donutCounts = $topCategories->pluck('total')->map(fn ($count) => (int) $count)->all();
+        $donutColors = array_slice(array_merge($palette, ['#94A3B8']), 0, count($donutLabels));
+
+        if ($othersCount > 0) {
+            $donutLabels[] = 'Others';
+            $donutCounts[] = (int) $othersCount;
+            $donutColors[] = '#94A3B8';
+        }
+
+        return [
+            'dailyLabels' => array_column($days, 'label'),
+            'dailyTotals' => array_map('intval', array_column($days, 'total')),
+            'sparkTotal' => array_map('intval', array_column($days, 'total')),
+            'sparkPending' => array_map('intval', array_column($days, 'pending')),
+            'sparkProcessing' => array_map('intval', array_column($days, 'processing')),
+            'sparkReleased' => array_map('intval', array_column($days, 'released')),
+            'sparkCritical' => array_map('intval', array_column($days, 'critical')),
+            'donut' => [
+                'labels' => $donutLabels,
+                'counts' => $donutCounts,
+                'colors' => $donutColors,
+                'total' => (int) $categoryRows->sum('total'),
+            ],
+        ];
+    }
+
+    /**
+     * Real counts backing the Prescriptions sparklines plus an average
+     * turnaround proxy (created -> last updated for Dispensed prescriptions),
+     * mirroring the collection-time proxy used in BillingController.
+     */
+    private function prescriptionChartData(): array
+    {
+        $anchor = Prescription::max('date_prescribed');
+        $anchor = $anchor ? Carbon::parse($anchor)->startOfDay() : now()->startOfDay();
+        $windowStart = $anchor->copy()->subDays(6);
+
+        $days = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $day = $anchor->copy()->subDays($i);
+            $days[$day->toDateString()] = [
+                'today' => 0,
+                'pending_review' => 0,
+                'dispensed' => 0,
+                'pending' => 0,
+                'cancelled' => 0,
+                'turnaround_sum' => 0.0,
+                'turnaround_n' => 0,
+            ];
+        }
+
+        Prescription::query()
+            ->whereBetween('date_prescribed', [$windowStart->toDateString(), $anchor->toDateString()])
+            ->get(['date_prescribed', 'status', 'created_at', 'updated_at'])
+            ->each(function ($prescription) use (&$days) {
+                $key = Carbon::parse($prescription->date_prescribed)->toDateString();
+
+                if (!isset($days[$key])) {
+                    return;
+                }
+
+                $bucket = &$days[$key];
+                $bucket['today']++;
+
+                switch ($prescription->status) {
+                    case 'Pending Review':
+                        $bucket['pending_review']++;
+                        break;
+                    case 'Dispensed':
+                        $bucket['dispensed']++;
+                        break;
+                    case 'Pending':
+                        $bucket['pending']++;
+                        break;
+                    case 'Cancelled':
+                        $bucket['cancelled']++;
+                        break;
+                }
+
+                if ($prescription->status === 'Dispensed') {
+                    $minutes = max(0.0, (float) $prescription->created_at->diffInMinutes($prescription->updated_at));
+                    $bucket['turnaround_sum'] += $minutes;
+                    $bucket['turnaround_n']++;
+                }
+            });
+
+        $dispensed = Prescription::where('status', 'Dispensed')->get(['created_at', 'updated_at']);
+        $avgTurnaroundMinutes = $dispensed->isNotEmpty()
+            ? (int) round($dispensed->avg(fn ($p) => max(0.0, (float) $p->created_at->diffInMinutes($p->updated_at))))
+            : 0;
+
+        return [
+            'series' => [
+                'today' => array_map('intval', array_column($days, 'today')),
+                'pendingReview' => array_map('intval', array_column($days, 'pending_review')),
+                'dispensed' => array_map('intval', array_column($days, 'dispensed')),
+                'pending' => array_map('intval', array_column($days, 'pending')),
+                'cancelled' => array_map('intval', array_column($days, 'cancelled')),
+                'turnaround' => array_map(
+                    fn ($day) => $day['turnaround_n'] > 0 ? (int) round($day['turnaround_sum'] / $day['turnaround_n']) : 0,
+                    array_values($days)
+                ),
+            ],
+            'avg_turnaround_minutes' => $avgTurnaroundMinutes,
+        ];
     }
 }
