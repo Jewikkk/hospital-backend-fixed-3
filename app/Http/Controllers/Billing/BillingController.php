@@ -125,7 +125,15 @@ class BillingController extends Controller
 
     public function payments()
     {
-        $payments = Payment::with(['patient', 'invoice'])->orderByDesc('payment_date')->get();
+        $query = Payment::with(['patient', 'invoice']);
+
+        $this->applyPaymentFilters($query);
+
+        $payments = $query->orderByDesc('payment_date')->paginate(10)->withQueryString();
+
+        if (request()->ajax()) {
+            return view('pages.billing.partials.payment-table', compact('payments'))->render();
+        }
 
         // Real proxy: avg minutes between a payment record being created
         // and marked Completed (created_at -> updated_at).
@@ -145,12 +153,155 @@ class BillingController extends Controller
             'average' => Payment::avg('amount_paid'),
             'processing' => $avgProcessingMinutes,
             'collection_rate' => $totalBilled > 0 ? round(($totalCollected / $totalBilled) * 100, 1) : 0,
+            // Whole-ledger totals so the analytics cards stay correct
+            // while the table itself is paginated/filtered.
+            'total_collected' => (float) Payment::where('status', '!=', 'Refunded')->sum('amount_paid'),
+            'total_refunds' => (float) Payment::where('status', 'Refunded')->sum('amount_paid'),
+            'payment_count' => Payment::count(),
         ];
 
         $paymentsCharts = $this->paymentsChartSeries();
         $methodBreakdown = $this->paymentSlices('payment_method');
 
-        return view('pages.billing.payments', compact('payments', 'stats', 'paymentsCharts', 'methodBreakdown'));
+        // Top paying departments across the whole ledger (mirrors the
+        // invoice department via each payment's linked invoice).
+        $deptBreakdown = Invoice::query()
+            ->join('payments', function ($join) {
+                $join->on('payments.invoice_id', '=', 'invoices.id')
+                    ->where('payments.status', '!=', 'Refunded');
+            })
+            ->selectRaw("COALESCE(invoices.department, 'Unassigned') AS department, SUM(payments.amount_paid) AS amount")
+            ->groupBy('department')
+            ->orderByDesc('amount')
+            ->limit(5)
+            ->get();
+
+        $recentPayments = Payment::with('patient')->orderByDesc('payment_date')->orderByDesc('id')->take(6)->get();
+
+        $methods = Payment::query()->select('payment_method')->distinct()->orderBy('payment_method')->pluck('payment_method');
+        $payers = Payment::query()->select('payer')->distinct()->orderBy('payer')->pluck('payer');
+        $departments = Invoice::query()->select('department')->distinct()->orderBy('department')->pluck('department');
+
+        return view('pages.billing.payments', compact(
+            'payments',
+            'stats',
+            'paymentsCharts',
+            'methodBreakdown',
+            'deptBreakdown',
+            'recentPayments',
+            'methods',
+            'payers',
+            'departments'
+        ));
+    }
+
+    /**
+     * CSV export of the filtered payment list (same filters as the page,
+     * applied by applyPaymentFilters).
+     */
+    public function exportPayments()
+    {
+        $query = Payment::with(['patient', 'invoice']);
+
+        $this->applyPaymentFilters($query);
+
+        $payments = $query->orderByDesc('payment_date')->get();
+
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="payments-' . now()->format('Y-m-d') . '.csv"',
+        ];
+
+        $callback = function () use ($payments) {
+            $handle = fopen('php://output', 'w');
+
+            fputcsv($handle, [
+                'Receipt No', 'Invoice No', 'Patient No', 'Patient Name', 'Payment Date',
+                'Payment Method', 'Payer', 'Amount Paid', 'Status',
+            ]);
+
+            foreach ($payments as $payment) {
+                fputcsv($handle, [
+                    $payment->receipt_no,
+                    $payment->invoice->invoice_no ?? '-',
+                    $payment->patient->patient_no ?? '',
+                    $payment->patient->full_name ?? '',
+                    $payment->payment_date?->format('Y-m-d'),
+                    $payment->payment_method,
+                    $payment->payer,
+                    number_format((float) $payment->amount_paid, 2, '.', ''),
+                    $payment->status,
+                ]);
+            }
+
+            fclose($handle);
+        };
+
+        return response()->stream($callback, 200, $headers);
+    }
+
+    /**
+     * Shared payment filters for the Payments page and its CSV export.
+     */
+    private function applyPaymentFilters($query): void
+    {
+        $search = trim((string) request('search'));
+        $status = request('status');
+        $method = request('method');
+        $payer = request('payer');
+        $department = request('department');
+        $dateFrom = request('date_from');
+        $dateTo = request('date_to');
+        $minAmount = request('min_amount');
+        $maxAmount = request('max_amount');
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('receipt_no', 'like', "%{$search}%")
+                    ->orWhere('payer', 'like', "%{$search}%")
+                    ->orWhereHas('invoice', function ($i) use ($search) {
+                        $i->where('invoice_no', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('patient', function ($p) use ($search) {
+                        $p->where('first_name', 'like', "%{$search}%")
+                            ->orWhere('middle_name', 'like', "%{$search}%")
+                            ->orWhere('last_name', 'like', "%{$search}%")
+                            ->orWhere('patient_no', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        if (in_array($status, ['Completed', 'Pending', 'Refunded'])) {
+            $query->where('status', $status);
+        }
+
+        if ($method !== null && $method !== '') {
+            $query->where('payment_method', $method);
+        }
+
+        if ($payer !== null && $payer !== '') {
+            $query->where('payer', $payer);
+        }
+
+        if ($department !== null && $department !== '') {
+            $query->whereHas('invoice', fn ($i) => $i->where('department', $department));
+        }
+
+        if ($dateFrom !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) {
+            $query->whereDate('payment_date', '>=', $dateFrom);
+        }
+
+        if ($dateTo !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
+            $query->whereDate('payment_date', '<=', $dateTo);
+        }
+
+        if ($minAmount !== null && is_numeric($minAmount)) {
+            $query->where('amount_paid', '>=', (float) $minAmount);
+        }
+
+        if ($maxAmount !== null && is_numeric($maxAmount)) {
+            $query->where('amount_paid', '<=', (float) $maxAmount);
+        }
     }
 
     public function dischargeClearance()

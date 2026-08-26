@@ -277,11 +277,23 @@
     font-weight:600;
     font-size:14px;
     white-space:nowrap;
+    text-decoration:none;
 }
 
 .btn-pay-outline:hover{
     border-color:var(--primary);
     color:var(--primary);
+}
+
+/* ---- AJAX table refresh state ---- */
+
+#paymentsTableWrap{
+    transition:opacity .15s ease;
+}
+
+#paymentsTableWrap.table-loading{
+    opacity:.45;
+    pointer-events:none;
 }
 
 /* ---- Layout: table + side panel ---- */

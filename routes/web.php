@@ -53,6 +53,7 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
     Route::prefix('billing')->name('billing.')->middleware('module:billing')->group(function () {
         Route::get('/', [BillingController::class, 'billing'])->name('billing');
         Route::get('/payments', [BillingController::class, 'payments'])->name('payments');
+        Route::get('/payments/export', [BillingController::class, 'exportPayments'])->name('payments.export');
         Route::get('/discharge-clearance', [BillingController::class, 'dischargeClearance'])->name('discharge-clearance');
         Route::get('/receipts', [BillingController::class, 'receipts'])->name('receipts');
         Route::get('/billing-reports', [BillingController::class, 'billingReports'])->name('billing-reports');

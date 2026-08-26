@@ -22,7 +22,6 @@
         $statusClass = static function ($status) {
             return collect(explode(' ', $status))->map(fn ($word) => Str::lower($word))->implode('');
         };
-        $refundTotal = $payments->where('status', 'Refunded')->sum('amount_paid');
     @endphp
 
     <div class="pay-header-row">
@@ -102,7 +101,7 @@
 
     </div>
 
-    <div class="pay-filters">
+    <form class="pay-filters" method="GET" action="{{ route('billing.payments') }}" id="paymentsFilters">
 
         <div class="pay-filters-grid">
 
@@ -110,44 +109,46 @@
                 <label>Search Patient / Invoice / Receipt</label>
                 <div class="pay-input-icon">
                     <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" class="pay-input" placeholder="Search by name, invoice no., receipt no...">
+                    <input type="text" class="pay-input" name="search" placeholder="Search by name, invoice no., receipt no..." value="{{ request('search') }}">
                 </div>
             </div>
 
             <div class="pay-field">
                 <label>Payment Date</label>
-                <input type="text" class="pay-input" value="07/01/2026 - 07/11/2026">
+                <div class="pay-amount-range">
+                    <input type="date" class="pay-input" name="date_from" value="{{ request('date_from') }}" title="From date">
+                    <span>-</span>
+                    <input type="date" class="pay-input" name="date_to" value="{{ request('date_to') }}" title="To date">
+                </div>
             </div>
 
             <div class="pay-field">
                 <label>Payment Method</label>
-                <select class="pay-select">
-                    <option>All Methods</option>
-                    <option>Cash</option>
-                    <option>GCash / eWallet</option>
-                    <option>Bank Transfer</option>
-                    <option>Credit Card</option>
-                    <option>HMO / Insurance</option>
+                <select class="pay-select" name="method">
+                    <option value="">All Methods</option>
+                    @foreach ($methods as $methodOption)
+                        <option value="{{ $methodOption }}" {{ request('method') === $methodOption ? 'selected' : '' }}>{{ $methodOption }}</option>
+                    @endforeach
                 </select>
             </div>
 
             <div class="pay-field">
                 <label>Payment Status</label>
-                <select class="pay-select">
-                    <option>All Statuses</option>
-                    <option>Completed</option>
-                    <option>Pending</option>
-                    <option>Refunded</option>
+                <select class="pay-select" name="status">
+                    <option value="">All Statuses</option>
+                    @foreach (['Completed', 'Pending', 'Refunded'] as $statusOption)
+                        <option value="{{ $statusOption }}" {{ request('status') === $statusOption ? 'selected' : '' }}>{{ $statusOption }}</option>
+                    @endforeach
                 </select>
             </div>
 
             <div class="pay-field">
                 <label>Payer Type</label>
-                <select class="pay-select">
-                    <option>All Payers</option>
-                    <option>Patient</option>
-                    <option>HMO</option>
-                    <option>Insurance</option>
+                <select class="pay-select" name="payer">
+                    <option value="">All Payers</option>
+                    @foreach ($payers as $payerOption)
+                        <option value="{{ $payerOption }}" {{ request('payer') === $payerOption ? 'selected' : '' }}>{{ $payerOption }}</option>
+                    @endforeach
                 </select>
             </div>
 
@@ -157,34 +158,32 @@
 
             <div class="pay-field">
                 <label>Department</label>
-                <select class="pay-select">
-                    <option>All Departments</option>
-                    <option>Internal Medicine</option>
-                    <option>Surgery</option>
-                    <option>Cardiology</option>
-                    <option>OB-GYN</option>
-                    <option>Pediatrics</option>
+                <select class="pay-select" name="department">
+                    <option value="">All Departments</option>
+                    @foreach ($departments as $departmentOption)
+                        <option value="{{ $departmentOption }}" {{ request('department') === $departmentOption ? 'selected' : '' }}>{{ $departmentOption }}</option>
+                    @endforeach
                 </select>
             </div>
 
             <div class="pay-field" style="grid-column:span 1;">
                 <label>Amount Range</label>
                 <div class="pay-amount-range">
-                    <input type="text" class="pay-input" placeholder="Min Amount">
+                    <input type="number" step="0.01" min="0" class="pay-input" name="min_amount" placeholder="Min Amount" value="{{ request('min_amount') }}">
                     <span>-</span>
-                    <input type="text" class="pay-input" placeholder="Max Amount">
+                    <input type="number" step="0.01" min="0" class="pay-input" name="max_amount" placeholder="Max Amount" value="{{ request('max_amount') }}">
                 </div>
             </div>
 
             <div class="pay-field pay-filters-actions" style="align-items:end;display:flex;">
-                <button class="btn-pay-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
-                <button class="btn-pay-outline"><i class="fa-solid fa-arrows-rotate"></i> Reset</button>
-                <button class="btn-pay-outline"><i class="fa-solid fa-file-export"></i> Export</button>
+                <button type="submit" class="btn-pay-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+                <a href="{{ route('billing.payments') }}" class="btn-pay-outline"><i class="fa-solid fa-arrows-rotate"></i> Reset</a>
+                <button type="button" class="btn-pay-outline" data-export-url="{{ route('billing.payments.export') }}"><i class="fa-solid fa-file-export"></i> Export</button>
             </div>
 
         </div>
 
-    </div>
+    </form>
 
     <div class="pay-main-grid">
 
@@ -194,63 +193,8 @@
                 <h4>Payment Transactions</h4>
             </div>
 
-            <div class="table-responsive">
-                <table class="pay-table">
-                    <thead>
-                        <tr>
-                            <th>Receipt No.</th>
-                            <th>Invoice No.</th>
-                            <th>Patient Name</th>
-                            <th>Payment Date</th>
-                            <th>Payment Method</th>
-                            <th>Payer</th>
-                            <th>Amount Paid</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-
-                        @forelse ($payments as $payment)
-                            <tr data-receipt="{{ $payment->receipt_no }}">
-                                <td><a href="#" class="pay-receipt-link">{{ $payment->receipt_no }}</a></td>
-                                <td>{{ $payment->invoice->invoice_no ?? '-' }}</td>
-                                <td>{{ $payment->patient->full_name }}</td>
-                                <td>{{ $payment->payment_date->format('M d, Y') }}<br><small style="color:var(--text-light);">{{ $payment->payment_date->format('h:i A') }}</small></td>
-                                <td><span class="pay-method-chip {{ $methodBadge($payment->payment_method)[0] }}"><span class="dot"><i class="fa-solid {{ $methodBadge($payment->payment_method)[1] }}"></i></span> {{ $payment->payment_method }}</span></td>
-                                <td>{{ $payment->payer }}</td>
-                                <td>&#8369;{{ number_format($payment->amount_paid, 2) }}</td>
-                                <td><span class="pay-status-pill {{ $statusClass($payment->status) }}">{{ $payment->status }}</span></td>
-                                <td>
-                                    <div class="pay-row-actions">
-                                        <button title="View"><i class="fa-regular fa-eye"></i></button>
-                                        <button title="Print"><i class="fa-solid fa-print"></i></button>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="9" class="text-center">No payments found.</td>
-                            </tr>
-                        @endforelse
-
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="pay-table-footer">
-                <span class="showing">Showing 1 to {{ $payments->count() }} of {{ number_format($stats['success']) }} results</span>
-                <div class="pay-pagination">
-                    <button><i class="fa-solid fa-chevron-left"></i></button>
-                    <button class="active">1</button>
-                    <button>2</button>
-                    <button>3</button>
-                    <button>4</button>
-                    <button>5</button>
-                    <button>&hellip;</button>
-                    <button>12</button>
-                    <button><i class="fa-solid fa-chevron-right"></i></button>
-                </div>
+            <div id="paymentsTableWrap">
+                @include('pages.billing.partials.payment-table')
             </div>
 
         </div>
@@ -400,20 +344,15 @@
             </div>
 
             @php
-                $deptTotals = $payments->loadMissing('invoice')->groupBy(fn ($p) => $p->invoice->department ?? 'Unassigned')
-                    ->map(fn ($g) => ['name' => $g->first()->invoice->department ?? 'Unassigned', 'amount' => $g->sum('amount_paid')])
-                    ->sortByDesc('amount')
-                    ->take(5);
-                $deptMax = $deptTotals->max('amount') ?: 1;
-                $deptColors = ['var(--primary)'];
+                $deptMax = $deptBreakdown->max('amount') ?: 1;
             @endphp
 
             <ul class="pay-dept-list">
 
-                @forelse ($deptTotals as $dept)
+                @forelse ($deptBreakdown as $dept)
                     <li class="pay-dept-row">
-                        <div class="top"><span>{{ $dept['name'] }}</span><span>&#8369;{{ number_format($dept['amount'], 2) }}</span></div>
-                        <div class="pay-dept-bar"><span style="width:{{ $deptMax > 0 ? ($dept['amount'] / $deptMax) * 100 : 0 }}%;"></span></div>
+                        <div class="top"><span>{{ $dept->department }}</span><span>&#8369;{{ number_format($dept->amount, 2) }}</span></div>
+                        <div class="pay-dept-bar"><span style="width:{{ $deptMax > 0 ? ($dept->amount / $deptMax) * 100 : 0 }}%;"></span></div>
                     </li>
                 @empty
                     <li class="pay-dept-row">
@@ -435,7 +374,7 @@
 
         <div class="pay-activity-strip">
 
-            @forelse ($payments->take(6) as $activity)
+            @forelse ($recentPayments as $activity)
                 <div class="pay-activity-item">
                     <div class="pay-activity-icon blue"><i class="fa-solid fa-money-bill-transfer"></i></div>
                     <div class="pay-activity-text">
