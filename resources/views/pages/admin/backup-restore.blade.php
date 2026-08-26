@@ -15,8 +15,25 @@
             'Incremental Backup' => ['icon' => 'fa-solid fa-rotate', 'color' => 'blue', 'sub' => 'Changes since last backup'],
             'Transaction Log Backup' => ['icon' => 'fa-solid fa-gear', 'color' => 'orange', 'sub' => 'Database transaction logs'],
             'Archive Backup' => ['icon' => 'fa-solid fa-box-archive', 'color' => 'pink', 'sub' => 'Monthly archive backup'],
+            'Database Backup' => ['icon' => 'fa-solid fa-database', 'color' => 'violet', 'sub' => 'Database-only backup'],
         ];
+        $lastBackup = $history->firstWhere('status', 'Success');
+        $totalBackups = $history->count();
+        $successfulBackups = $history->where('status', 'Success')->count();
     @endphp
+
+    @if (session('success'))
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+    @if (session('error'))
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            {{ session('error') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
 
     <div class="bkr-header-row">
         <div>
@@ -34,7 +51,18 @@
         </div>
 
         <div class="bkr-header-actions">
-            <button class="btn-bkr-outline"><i class="fa-solid fa-gear"></i> Backup Settings</button>
+            @canEdit('admin')
+            <form method="POST" action="{{ route('admin.backup-restore.run') }}" style="display:inline;">
+                @csrf
+                <button type="submit" class="btn-bkr-primary" onclick="return confirm('Create a new backup now?')">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> Run Backup Now
+                </button>
+            </form>
+            @else
+            <button class="btn-bkr-primary" disabled title="Read-only access">
+                <i class="fa-solid fa-cloud-arrow-up"></i> Run Backup Now
+            </button>
+            @endcanEdit
         </div>
     </div>
 
@@ -45,25 +73,16 @@
         <div class="bkr-stat-card">
             <span class="bkr-stat-icon green"><i class="fa-solid fa-database"></i></span>
             <p>Last Successful Backup</p>
-            <strong>May 31, 2026 02:30 AM</strong>
-            <span class="bkr-stat-sub">Full Backup</span>
-            <span class="bkr-stat-tag success"><i class="fa-solid fa-circle-check"></i> Success</span>
+            <strong>{{ $lastBackup ? $lastBackup->run_at->format('M d, Y h:i A') : 'Never' }}</strong>
+            <span class="bkr-stat-sub">{{ $lastBackup->backup_type ?? '--' }}</span>
+            <span class="bkr-stat-tag success"><i class="fa-solid fa-circle-check"></i> {{ $lastBackup->status ?? 'None' }}</span>
         </div>
 
         <div class="bkr-stat-card">
-            <span class="bkr-stat-icon blue"><i class="fa-regular fa-clock"></i></span>
-            <p>Next Scheduled Backup</p>
-            <strong>Jun 01, 2026 02:30 AM</strong>
-            <span class="bkr-stat-sub">Full Backup</span>
-            <span class="bkr-stat-tag pending"><i class="fa-regular fa-clock"></i> In 21h 45m</span>
-        </div>
-
-        <div class="bkr-stat-card">
-            <span class="bkr-stat-icon violet"><i class="fa-solid fa-server"></i></span>
+            <span class="bkr-stat-icon blue"><i class="fa-solid fa-server"></i></span>
             <p>Total Backups <span class="sub">(All Time)</span></p>
-            <strong>128</strong>
-            <span class="bkr-stat-sub">Full: 96 &bull; Incremental: 32</span>
-            <a href="#" class="bkr-stat-link">View all backups <i class="fa-solid fa-arrow-right"></i></a>
+            <strong>{{ number_format($totalBackups) }}</strong>
+            <span class="bkr-stat-sub">Successful: {{ $successfulBackups }} &bull; Failed: {{ $totalBackups - $successfulBackups }}</span>
         </div>
 
         <div class="bkr-stat-card">
@@ -167,7 +186,15 @@
                                 <td>{{ $item->size }}</td>
                                 <td><span class="bkr-status-pill {{ Str::lower($item->status) === 'success' ? 'active' : Str::lower($item->status) }}">{{ $item->status }}</span></td>
                                 <td>{{ $item->created_by }}</td>
-                                <td><div class="bkr-row-actions"><button><i class="fa-solid fa-download"></i></button></div></td>
+                                <td><div class="bkr-row-actions">
+                                    <a href="{{ route('admin.backup-restore.download', $item) }}" title="Download"><i class="fa-solid fa-download"></i></a>
+                                    @canEdit('admin')
+                                    <form method="POST" action="{{ route('admin.backup-restore.restore', $item) }}" style="display:inline;" onsubmit="return confirm('Restore from {{ $item->backup_name }}? This will overwrite current data.')">
+                                        @csrf
+                                        <button type="submit" title="Restore"><i class="fa-solid fa-rotate"></i></button>
+                                    </form>
+                                    @endcanEdit
+                                </div></td>
                             </tr>
                         @empty
                             <tr>
@@ -201,24 +228,48 @@
                 <div><strong>Restoring data will overwrite current data.</strong><p>Please ensure you have the latest backup before proceeding.</p></div>
             </div>
 
+            @canEdit('admin')
+            <form method="POST" action="{{ route('admin.backup-restore.restore', ['backup' => '__ID__']) }}" id="restoreForm" onsubmit="return confirm('Restore this backup? This will overwrite current data.')">
+                @csrf
+                <div class="bkr-form-grid">
+                    <div class="bkr-form-field">
+                        <label>Select Backup</label>
+                        <select class="bkr-select" name="backup_id" id="restoreBackupSelect" required onchange="this.form.action='{{ url('admin/backup-restore') }}/' + this.value + '/restore'">
+                            <option value="">Choose a backup...</option>
+                            @foreach ($history->where('status', 'Success') as $item)
+                                <option value="{{ $item->id }}">{{ $item->backup_name }} ({{ $item->size ?? 'unknown' }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="bkr-form-field">
+                        <label>Restore Type</label>
+                        <select class="bkr-select" disabled>
+                            <option>Full System Restore</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="bkr-form-field">
+                    <label>Restore To</label>
+                    <div class="bkr-radio-row">
+                        <label class="bkr-radio"><input type="radio" name="restoreTo" checked disabled><span>Original Location (Overwrite)</span></label>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-bkr-primary" style="margin-top:16px;width:100%;">
+                    <i class="fa-solid fa-rotate"></i> Restore from Backup
+                </button>
+            </form>
+            @else
             <div class="bkr-form-grid">
                 <div class="bkr-form-field">
                     <label>Select Backup</label>
-                    <select class="bkr-select"><option>Full Backup - May 31, 2026 02:30 AM (85.42 GB)</option></select>
-                </div>
-                <div class="bkr-form-field">
-                    <label>Restore Type</label>
-                    <select class="bkr-select"><option>Full System Restore</option><option>Selective Restore</option></select>
+                    <select class="bkr-select" disabled>
+                        <option>Read-only access — restore not available</option>
+                    </select>
                 </div>
             </div>
-
-            <div class="bkr-form-field">
-                <label>Restore To</label>
-                <div class="bkr-radio-row">
-                    <label class="bkr-radio"><input type="radio" name="restoreTo" checked><span>Original Location (Overwrite)</span></label>
-                    <label class="bkr-radio"><input type="radio" name="restoreTo"><span>New Location</span></label>
-                </div>
-            </div>
+            @endcanEdit
         </div>
 
     </div>

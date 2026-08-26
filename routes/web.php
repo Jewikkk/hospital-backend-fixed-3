@@ -94,6 +94,9 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
         Route::get('/activity-logs', [AdminController::class, 'activityLogs'])->name('activity-logs');
         Route::get('/system-settings', [AdminController::class, 'systemSettings'])->name('system-settings');
         Route::get('/backup-restore', [AdminController::class, 'backupRestore'])->name('backup-restore');
+        Route::post('/backup-restore/run', [AdminController::class, 'runBackup'])->name('backup-restore.run');
+        Route::post('/backup-restore/{backup}/restore', [AdminController::class, 'restoreBackup'])->name('backup-restore.restore');
+        Route::get('/backup-restore/{backup}/download', [AdminController::class, 'downloadBackup'])->name('backup-restore.download');
     });
 });
 
