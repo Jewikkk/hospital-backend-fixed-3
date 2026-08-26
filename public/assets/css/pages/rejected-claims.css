@@ -1225,3 +1225,14 @@
     font-weight:700;
     color:var(--text-dark);
 }
+
+/* ---- AJAX table refresh state ---- */
+
+#rejectedClaimsTableWrap{
+    transition:opacity .15s ease;
+}
+
+#rejectedClaimsTableWrap.table-loading{
+    opacity:.45;
+    pointer-events:none;
+}

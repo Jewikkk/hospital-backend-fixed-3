@@ -106,7 +106,7 @@
 
     </div>
 
-    <div class="pc-filters">
+    <form class="pc-filters" method="GET" action="{{ route('claims.pending') }}" id="pendingClaimsFilters">
 
         <div class="pc-filters-grid">
 
@@ -114,50 +114,53 @@
                 <label>Search Claim</label>
                 <div class="pc-input-icon">
                     <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" placeholder="Search claim no., patient name, policy no...">
+                    <input type="text" name="search" placeholder="Search claim no., patient name, policy no..." value="{{ request('search') }}">
                 </div>
             </div>
 
             <div class="pc-field">
                 <label>Insurance Provider</label>
-                <select class="pc-select">
-                    <option>All Providers</option>
-                    <option>Maxicare</option>
-                    <option>PhilHealth</option>
-                    <option>MediCard</option>
-                    <option>Intellicare</option>
+                <select class="pc-select" name="provider">
+                    <option value="">All Providers</option>
+                    @foreach ($providers as $providerOption)
+                        @if ($providerOption)
+                            <option value="{{ $providerOption }}" {{ request('provider') === $providerOption ? 'selected' : '' }}>{{ $providerOption }}</option>
+                        @endif
+                    @endforeach
                 </select>
             </div>
 
             <div class="pc-field">
                 <label>Department</label>
-                <select class="pc-select">
-                    <option>All Departments</option>
-                    <option>Internal Medicine</option>
-                    <option>Surgery</option>
-                    <option>Cardiology</option>
-                    <option>OB-GYN</option>
+                <select class="pc-select" name="department">
+                    <option value="">All Departments</option>
+                    @foreach ($departments as $departmentOption)
+                        @if ($departmentOption)
+                            <option value="{{ $departmentOption }}" {{ request('department') === $departmentOption ? 'selected' : '' }}>{{ $departmentOption }}</option>
+                        @endif
+                    @endforeach
                 </select>
             </div>
 
             <div class="pc-field">
                 <label>Claim Type</label>
-                <select class="pc-select">
-                    <option>All Claim Types</option>
-                    <option>Inpatient</option>
-                    <option>Outpatient</option>
-                    <option>Surgery</option>
+                <select class="pc-select" name="claim_type">
+                    <option value="">All Claim Types</option>
+                    @foreach ($claimTypes as $typeOption)
+                        @if ($typeOption)
+                            <option value="{{ $typeOption }}" {{ request('claim_type') === $typeOption ? 'selected' : '' }}>{{ $typeOption }}</option>
+                        @endif
+                    @endforeach
                 </select>
             </div>
 
             <div class="pc-field">
                 <label>Status</label>
-                <select class="pc-select">
-                    <option>All Pending Status</option>
-                    <option>For Review</option>
-                    <option>Awaiting Requirements</option>
-                    <option>Pending Authorization</option>
-                    <option>Document Verification</option>
+                <select class="pc-select" name="status">
+                    <option value="">All Pending Status</option>
+                    @foreach (['Pending', 'For Review', 'Awaiting Requirements', 'Pending Authorization', 'Document Verification'] as $statusOption)
+                        <option value="{{ $statusOption }}" {{ request('status') === $statusOption ? 'selected' : '' }}>{{ $statusOption }}</option>
+                    @endforeach
                 </select>
             </div>
 
@@ -166,42 +169,35 @@
         <div class="pc-filters-grid row-2">
 
             <div class="pc-field">
-                <label>Admission Date</label>
-                <button class="pc-date-btn" data-no-global-action>
-                    <span>07/01/2026 &ndash; 07/11/2026</span>
-                    <i class="fa-regular fa-calendar"></i>
-                </button>
-            </div>
-
-            <div class="pc-field">
                 <label>Date Filed</label>
-                <select class="pc-select">
-                    <option>All Dates</option>
-                    <option>Today</option>
-                    <option>This Week</option>
-                    <option>This Month</option>
-                </select>
+                <div class="pc-amount-range">
+                    <input type="date" name="date_from" value="{{ request('date_from') }}" title="From date">
+                    <span>&ndash;</span>
+                    <input type="date" name="date_to" value="{{ request('date_to') }}" title="To date">
+                </div>
             </div>
 
             <div class="pc-field">
                 <label>Amount Range</label>
                 <div class="pc-amount-range">
-                    <input type="text" placeholder="Min Amount">
+                    <input type="number" step="0.01" min="0" name="min_amount" placeholder="Min Amount" value="{{ request('min_amount') }}">
                     <span>&ndash;</span>
-                    <input type="text" placeholder="Max Amount">
+                    <input type="number" step="0.01" min="0" name="max_amount" placeholder="Max Amount" value="{{ request('max_amount') }}">
                 </div>
             </div>
 
             <div class="pc-field"></div>
 
+            <div class="pc-field"></div>
+
             <div class="pc-field pc-filters-actions">
-                <button class="btn-pc-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
-                <button class="btn-pc-outline"><i class="fa-solid fa-arrows-rotate"></i> Reset</button>
+                <button type="submit" class="btn-pc-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+                <a href="{{ route('claims.pending') }}" class="btn-pc-outline"><i class="fa-solid fa-arrows-rotate"></i> Reset</a>
             </div>
 
         </div>
 
-    </div>
+    </form>
 
     <div class="pc-main-grid">
 
@@ -211,66 +207,8 @@
                 <h4>Pending Claims List</h4>
             </div>
 
-            <div class="table-responsive">
-                <table class="pc-table">
-                    <thead>
-                        <tr>
-                            <th>Claim No.</th>
-                            <th>Patient Name</th>
-                            <th>Insurance Provider</th>
-                            <th>Admission No.</th>
-                            <th>Date Filed</th>
-                            <th>Claim Type</th>
-                            <th>Amount Claimed</th>
-                            <th>Status</th>
-                            <th>Days Pending</th>
-                            <th>Next Action</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-
-                        @forelse ($claims as $claim)
-                            <tr data-claim="{{ $claim->claim_no }}">
-                                <td><a href="#" class="pc-claim-link">{{ $claim->claim_no }}</a></td>
-                                <td>{{ $claim->patient->full_name }}</td>
-                                <td>{{ $claim->insurance_provider }}</td>
-                                <td>{{ $claim->admission->admission_no ?? '-' }}</td>
-                                <td>{{ $claim->date_filed->format('M d, Y') }}</td>
-                                <td>{{ $claim->claim_type }}</td>
-                                <td>&#8369;{{ number_format($claim->amount_claimed, 2) }}</td>
-                                <td><span class="pc-status-pill {{ $statusClass($claim->status) }}">{{ $claim->status }}</span></td>
-                                <td><span class="pc-days-pending {{ $pendingDaysClass($claim->days_pending) }}">{{ $claim->days_pending }} days</span></td>
-                                <td>{{ $claim->next_action }}</td>
-                                <td>
-                                    <div class="pc-row-actions">
-                                        <button title="View"><i class="fa-regular fa-eye"></i></button>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="11" class="text-center">No pending claims found.</td>
-                            </tr>
-                        @endforelse
-
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="pc-table-footer">
-                <span class="showing">Showing 1 to {{ $claims->count() }} of {{ number_format($stats['total_pending']) }} results</span>
-                <div class="pc-pagination">
-                    <button><i class="fa-solid fa-chevron-left"></i></button>
-                    <button class="active">1</button>
-                    <button>2</button>
-                    <button>3</button>
-                    <button>4</button>
-                    <button>5</button>
-                    <span class="ellipsis">&hellip;</span>
-                    <button>8</button>
-                    <button><i class="fa-solid fa-chevron-right"></i></button>
-                </div>
+            <div id="claimsTableWrap">
+                @include('pages.claims.partials.pending-claims-table')
             </div>
 
         </div>

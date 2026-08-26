@@ -28,55 +28,162 @@ class ClaimsController extends Controller
 
     public function pending()
     {
-        $claims = Claim::with('patient')
-            ->whereIn('status', ['Pending', 'For Review', 'Awaiting Requirements', 'Document Verification', 'Pending Authorization'])
-            ->orderByDesc('date_filed')
-            ->get();
+        $search = trim((string) request('search'));
+        $status = request('status');
+        $dateFrom = request('date_from');
+        $dateTo = request('date_to');
+
+        $query = Claim::with(['patient', 'admission'])
+            ->whereIn('status', ['Pending', 'For Review', 'Awaiting Requirements', 'Document Verification', 'Pending Authorization']);
+
+        $this->applyClaimFilters($query);
+
+        if (in_array($status, ['Pending', 'For Review', 'Awaiting Requirements', 'Document Verification', 'Pending Authorization'])) {
+            $query->where('status', $status);
+        }
+
+        if ($dateFrom !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) {
+            $query->whereDate('date_filed', '>=', $dateFrom);
+        }
+
+        if ($dateTo !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
+            $query->whereDate('date_filed', '<=', $dateTo);
+        }
+
+        $claims = $query->orderByDesc('date_filed')->paginate(10)->withQueryString();
+
+        if (request()->ajax()) {
+            return view('pages.claims.partials.pending-claims-table', compact('claims'))->render();
+        }
+
+        // Whole-ledger stats so the KPI cards stay stable while the
+        // table itself is paginated/filtered.
+        $base = Claim::whereIn('status', ['Pending', 'For Review', 'Awaiting Requirements', 'Document Verification', 'Pending Authorization']);
         $stats = [
-            'total_pending' => $claims->count(),
-            'for_review' => $claims->where('status', 'For Review')->count(),
-            'awaiting' => $claims->where('status', 'Awaiting Requirements')->count(),
-            'authorization' => $claims->where('status', 'Pending Authorization')->count(),
-            'verification' => $claims->where('status', 'Document Verification')->count(),
-            'amount_pending' => $claims->sum('amount_claimed'),
+            'total_pending' => (clone $base)->count(),
+            'for_review' => (clone $base)->where('status', 'For Review')->count(),
+            'awaiting' => (clone $base)->where('status', 'Awaiting Requirements')->count(),
+            'authorization' => (clone $base)->where('status', 'Pending Authorization')->count(),
+            'verification' => (clone $base)->where('status', 'Document Verification')->count(),
+            'amount_pending' => (float) (clone $base)->sum('amount_claimed'),
         ];
 
-        return view('pages.claims.pending', compact('claims', 'stats'));
+        return view('pages.claims.pending', [
+            'claims' => $claims,
+            'stats' => $stats,
+            'providers' => $this->distinctClaimValues('insurance_provider'),
+            'claimTypes' => $this->distinctClaimValues('claim_type'),
+            'departments' => \App\Models\Admission::query()->select('department')->distinct()->orderBy('department')->pluck('department'),
+        ]);
     }
 
     public function approved()
     {
-        $claims = Claim::with('patient')->where('status', 'Approved')->orderByDesc('date_approved')->get();
+        $dateFrom = request('date_from');
+        $dateTo = request('date_to');
+
+        $query = Claim::with(['patient', 'admission'])->where('status', 'Approved');
+
+        $this->applyClaimFilters($query);
+
+        if ($dateFrom !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) {
+            $query->whereDate('date_approved', '>=', $dateFrom);
+        }
+
+        if ($dateTo !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
+            $query->whereDate('date_approved', '<=', $dateTo);
+        }
+
+        $claims = $query->orderByDesc('date_approved')->paginate(10)->withQueryString();
+
+        if (request()->ajax()) {
+            return view('pages.claims.partials.approved-claims-table', compact('claims'))->render();
+        }
+
         $decided = Claim::whereIn('status', ['Approved', 'Rejected'])->count();
+        $approvedBase = Claim::where('status', 'Approved');
         $stats = [
-            'total_approved' => $claims->count(),
-            'amount_approved' => $claims->sum('amount_approved'),
-            'avg_claim' => $claims->avg('amount_approved'),
-            'approval_rate' => $decided > 0 ? round((Claim::where('status', 'Approved')->count() / $decided) * 100, 1) : 0,
-            'paid_amount' => $claims->where('status', 'Approved')->where('payment_status', 'Paid')->sum('amount_approved'),
-            'outstanding' => $claims->whereIn('payment_status', ['Pending', 'Partially Paid'])->sum('amount_approved'),
+            'total_approved' => (clone $approvedBase)->count(),
+            'amount_approved' => (float) (clone $approvedBase)->sum('amount_approved'),
+            'avg_claim' => (clone $approvedBase)->avg('amount_approved'),
+            'approval_rate' => $decided > 0 ? round(((clone $approvedBase)->count() / $decided) * 100, 1) : 0,
+            'paid_amount' => (float) (clone $approvedBase)->where('payment_status', 'Paid')->sum('amount_approved'),
+            'outstanding' => (float) (clone $approvedBase)->whereIn('payment_status', ['Pending', 'Partially Paid'])->sum('amount_approved'),
         ];
 
-        return view('pages.claims.approved', compact('claims', 'stats'));
+        return view('pages.claims.approved', [
+            'claims' => $claims,
+            'stats' => $stats,
+            'providers' => $this->distinctClaimValues('insurance_provider'),
+            'claimTypes' => $this->distinctClaimValues('claim_type'),
+            'paymentStatuses' => $this->distinctClaimValues('payment_status'),
+            'departments' => \App\Models\Admission::query()->select('department')->distinct()->orderBy('department')->pluck('department'),
+        ]);
     }
 
     public function rejected()
     {
-        $claims = Claim::with('patient')->where('status', 'Rejected')->orderByDesc('date_filed')->get();
+        $appealStatus = request('appeal_status');
+        $rejectionReason = request('rejection_reason');
+        $reviewer = request('reviewer');
+        $dateFrom = request('date_from');
+        $dateTo = request('date_to');
+
+        $query = Claim::with(['patient', 'admission'])->where('status', 'Rejected');
+
+        $this->applyClaimFilters($query);
+
+        if ($appealStatus !== null && $appealStatus !== '') {
+            $query->where('appeal_status', $appealStatus);
+        }
+
+        if ($rejectionReason !== null && $rejectionReason !== '') {
+            $query->where('rejection_reason', $rejectionReason);
+        }
+
+        if ($reviewer !== null && $reviewer !== '') {
+            $query->where('reviewer', $reviewer);
+        }
+
+        if ($dateFrom !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) {
+            $query->whereDate('date_filed', '>=', $dateFrom);
+        }
+
+        if ($dateTo !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
+            $query->whereDate('date_filed', '<=', $dateTo);
+        }
+
+        $claims = $query->orderByDesc('date_filed')->paginate(10)->withQueryString();
+
+        if (request()->ajax()) {
+            return view('pages.claims.partials.rejected-claims-table', compact('claims'))->render();
+        }
+
+        $rejectedBase = Claim::where('status', 'Rejected');
+        $rejectedCount = (clone $rejectedBase)->count();
         $decided = Claim::whereIn('status', ['Approved', 'Rejected'])->count();
         $stats = [
-            'total_rejected' => $claims->count(),
-            'rejected_amount' => $claims->sum('amount_rejected'),
-            'appeal_eligible' => $claims->where('appeal_status', 'Eligible')->count(),
-            'returned' => $claims->where('appeal_status', 'Returned')->count(),
+            'total_rejected' => $rejectedCount,
+            'rejected_amount' => (float) (clone $rejectedBase)->sum('amount_rejected'),
+            'appeal_eligible' => (clone $rejectedBase)->where('appeal_status', 'Eligible')->count(),
+            'returned' => (clone $rejectedBase)->where('appeal_status', 'Returned')->count(),
             // Uses the existing days_pending column (already tracked on
             // every claim) rather than a computed date diff, since
             // rejected claims don't reliably have date_approved set.
-            'processing_time' => $claims->isNotEmpty() ? round($claims->avg('days_pending'), 1) : 0,
-            'rejection_rate' => $decided > 0 ? round(($claims->count() / $decided) * 100, 1) : 0,
+            'processing_time' => $rejectedCount > 0 ? round((clone $rejectedBase)->avg('days_pending'), 1) : 0,
+            'rejection_rate' => $decided > 0 ? round(($rejectedCount / $decided) * 100, 1) : 0,
         ];
 
-        return view('pages.claims.rejected', compact('claims', 'stats'));
+        return view('pages.claims.rejected', [
+            'claims' => $claims,
+            'stats' => $stats,
+            'providers' => $this->distinctClaimValues('insurance_provider'),
+            'claimTypes' => $this->distinctClaimValues('claim_type'),
+            'rejectionReasons' => $this->distinctClaimValues('rejection_reason'),
+            'appealStatuses' => $this->distinctClaimValues('appeal_status'),
+            'reviewers' => $this->distinctClaimValues('reviewer'),
+            'departments' => \App\Models\Admission::query()->select('department')->distinct()->orderBy('department')->pluck('department'),
+        ]);
     }
 
     public function documents()
@@ -94,5 +201,71 @@ class ClaimsController extends Controller
         ];
 
 return view('pages.claims.documents', compact('documents', 'stats'));
+    }
+
+    /**
+     * Shared claim filters for the Pending / Approved / Rejected lists.
+     * Page-specific filters (sub-status, appeal, dates) are applied by
+     * each controller method; this covers the common ones.
+     */
+    private function applyClaimFilters($query): void
+    {
+        $search = trim((string) request('search'));
+        $provider = request('provider');
+        $claimType = request('claim_type');
+        $department = request('department');
+        $paymentStatus = request('payment_status');
+        $minAmount = request('min_amount');
+        $maxAmount = request('max_amount');
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('claim_no', 'like', "%{$search}%")
+                    ->orWhere('insurance_provider', 'like', "%{$search}%")
+                    ->orWhere('reviewer', 'like', "%{$search}%")
+                    ->orWhereHas('patient', function ($p) use ($search) {
+                        $p->where('first_name', 'like', "%{$search}%")
+                            ->orWhere('middle_name', 'like', "%{$search}%")
+                            ->orWhere('last_name', 'like', "%{$search}%")
+                            ->orWhere('patient_no', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('admission', function ($a) use ($search) {
+                        $a->where('admission_no', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        if ($provider !== null && $provider !== '') {
+            $query->where('insurance_provider', $provider);
+        }
+
+        if ($claimType !== null && $claimType !== '') {
+            $query->where('claim_type', $claimType);
+        }
+
+        if ($paymentStatus !== null && $paymentStatus !== '') {
+            $query->where('payment_status', $paymentStatus);
+        }
+
+        if ($department !== null && $department !== '') {
+            $query->whereHas('admission', fn ($a) => $a->where('department', $department));
+        }
+
+        if ($minAmount !== null && is_numeric($minAmount)) {
+            $query->where('amount_claimed', '>=', (float) $minAmount);
+        }
+
+        if ($maxAmount !== null && is_numeric($maxAmount)) {
+            $query->where('amount_claimed', '<=', (float) $maxAmount);
+        }
+    }
+
+    private function distinctClaimValues(string $column)
+    {
+        return Claim::query()
+            ->select($column)
+            ->distinct()
+            ->orderBy($column)
+            ->pluck($column);
     }
 }

@@ -106,7 +106,7 @@
 
     </div>
 
-    <div class="rjc-filters">
+    <form class="rjc-filters" method="GET" action="{{ route('claims.rejected') }}" id="rejectedClaimsFilters">
 
         <div class="rjc-filters-grid">
 
@@ -114,51 +114,55 @@
                 <label>Search Claim</label>
                 <div class="rjc-input-icon">
                     <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" placeholder="Search claim no., patient name...">
+                    <input type="text" name="search" placeholder="Search claim no., patient name..." value="{{ request('search') }}">
                 </div>
             </div>
 
             <div class="rjc-field">
                 <label>Insurance Provider</label>
-                <select class="rjc-select">
-                    <option>All Providers</option>
-                    <option>Maxicare</option>
-                    <option>PhilHealth</option>
-                    <option>MediCard</option>
-                    <option>Intellicare</option>
+                <select class="rjc-select" name="provider">
+                    <option value="">All Providers</option>
+                    @foreach ($providers as $providerOption)
+                        @if ($providerOption)
+                            <option value="{{ $providerOption }}" {{ request('provider') === $providerOption ? 'selected' : '' }}>{{ $providerOption }}</option>
+                        @endif
+                    @endforeach
                 </select>
             </div>
 
             <div class="rjc-field">
                 <label>Department</label>
-                <select class="rjc-select">
-                    <option>All Departments</option>
-                    <option>Internal Medicine</option>
-                    <option>Surgery</option>
-                    <option>Cardiology</option>
-                    <option>OB-GYN</option>
+                <select class="rjc-select" name="department">
+                    <option value="">All Departments</option>
+                    @foreach ($departments as $departmentOption)
+                        @if ($departmentOption)
+                            <option value="{{ $departmentOption }}" {{ request('department') === $departmentOption ? 'selected' : '' }}>{{ $departmentOption }}</option>
+                        @endif
+                    @endforeach
                 </select>
             </div>
 
             <div class="rjc-field">
                 <label>Claim Type</label>
-                <select class="rjc-select">
-                    <option>All Claim Types</option>
-                    <option>Inpatient</option>
-                    <option>Outpatient</option>
-                    <option>Surgery</option>
+                <select class="rjc-select" name="claim_type">
+                    <option value="">All Claim Types</option>
+                    @foreach ($claimTypes as $typeOption)
+                        @if ($typeOption)
+                            <option value="{{ $typeOption }}" {{ request('claim_type') === $typeOption ? 'selected' : '' }}>{{ $typeOption }}</option>
+                        @endif
+                    @endforeach
                 </select>
             </div>
 
             <div class="rjc-field">
                 <label>Rejection Reason</label>
-                <select class="rjc-select">
-                    <option>All Reasons</option>
-                    <option>Missing Documents</option>
-                    <option>Coding Error</option>
-                    <option>Invalid Coverage</option>
-                    <option>Duplicate Claim</option>
-                    <option>Expired Policy</option>
+                <select class="rjc-select" name="rejection_reason">
+                    <option value="">All Reasons</option>
+                    @foreach ($rejectionReasons as $reasonOption)
+                        @if ($reasonOption)
+                            <option value="{{ $reasonOption }}" {{ request('rejection_reason') === $reasonOption ? 'selected' : '' }}>{{ $reasonOption }}</option>
+                        @endif
+                    @endforeach
                 </select>
             </div>
 
@@ -168,40 +172,54 @@
 
             <div class="rjc-field">
                 <label>Date Range</label>
-                <button class="rjc-date-btn" data-no-global-action>
-                    <span>07/01/2026 &ndash; 07/11/2026</span>
-                    <i class="fa-regular fa-calendar"></i>
-                </button>
+                <div class="rjc-amount-range">
+                    <input type="date" name="date_from" value="{{ request('date_from') }}" title="From date">
+                    <span>&ndash;</span>
+                    <input type="date" name="date_to" value="{{ request('date_to') }}" title="To date">
+                </div>
             </div>
 
             <div class="rjc-field">
                 <label>Reviewer</label>
-                <select class="rjc-select">
-                    <option>All Reviewers</option>
-                    <option>Dr. Allen Reyes</option>
-                    <option>Jane Smith</option>
+                <select class="rjc-select" name="reviewer">
+                    <option value="">All Reviewers</option>
+                    @foreach ($reviewers as $reviewerOption)
+                        @if ($reviewerOption)
+                            <option value="{{ $reviewerOption }}" {{ request('reviewer') === $reviewerOption ? 'selected' : '' }}>{{ $reviewerOption }}</option>
+                        @endif
+                    @endforeach
                 </select>
             </div>
 
             <div class="rjc-field">
-                <label>Status</label>
-                <select class="rjc-select">
-                    <option>All Appeal Statuses</option>
-                    <option>Eligible</option>
-                    <option>Not Eligible</option>
+                <label>Appeal Status</label>
+                <select class="rjc-select" name="appeal_status">
+                    <option value="">All Appeal Statuses</option>
+                    @foreach ($appealStatuses as $appealOption)
+                        @if ($appealOption)
+                            <option value="{{ $appealOption }}" {{ request('appeal_status') === $appealOption ? 'selected' : '' }}>{{ $appealOption }}</option>
+                        @endif
+                    @endforeach
                 </select>
             </div>
 
-            <div class="rjc-field"></div>
+            <div class="rjc-field">
+                <label>Amount Range</label>
+                <div class="rjc-amount-range">
+                    <input type="number" step="0.01" min="0" name="min_amount" placeholder="Min Amount" value="{{ request('min_amount') }}">
+                    <span>&ndash;</span>
+                    <input type="number" step="0.01" min="0" name="max_amount" placeholder="Max Amount" value="{{ request('max_amount') }}">
+                </div>
+            </div>
 
             <div class="rjc-field rjc-filters-actions">
-                <button class="btn-rjc-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
-                <button class="btn-rjc-outline"><i class="fa-solid fa-arrows-rotate"></i> Reset</button>
+                <button type="submit" class="btn-rjc-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+                <a href="{{ route('claims.rejected') }}" class="btn-rjc-outline"><i class="fa-solid fa-arrows-rotate"></i> Reset</a>
             </div>
 
         </div>
 
-    </div>
+    </form>
 
     <div class="rjc-main-grid">
 
@@ -211,65 +229,8 @@
                 <h4>Rejected Claims List</h4>
             </div>
 
-            <div class="table-responsive">
-                <table class="rjc-table">
-                    <thead>
-                        <tr>
-                            <th>Claim No.</th>
-                            <th>Patient Name</th>
-                            <th>Insurance Provider</th>
-                            <th>Admission No.</th>
-                            <th>Claim Amount</th>
-                            <th>Rejected Amount</th>
-                            <th>Reason</th>
-                            <th>Rejected Date</th>
-                            <th>Reviewer</th>
-                            <th>Appeal Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-
-                        @forelse ($claims as $claim)
-                            <tr data-claim="{{ $claim->claim_no }}">
-                                <td><a href="#" class="rjc-claim-link">{{ $claim->claim_no }}</a></td>
-                                <td>{{ $claim->patient->full_name }}</td>
-                                <td>{{ $claim->insurance_provider }}</td>
-                                <td>{{ $claim->admission->admission_no ?? '-' }}</td>
-                                <td>&#8369;{{ number_format($claim->amount_claimed, 2) }}</td>
-                                <td>&#8369;{{ number_format($claim->amount_rejected, 2) }}</td>
-                                <td><span class="rjc-reason-pill {{ $reasonClass($claim->rejection_reason) }}">{{ $claim->rejection_reason }}</span></td>
-                                <td>{{ $claim->date_filed ? $claim->date_filed->format('M d, Y') : '-' }}</td>
-                                <td>{{ $claim->reviewer }}</td>
-                                <td><span class="rjc-appeal-pill {{ $appealClass($claim->appeal_status) }}">{{ $claim->appeal_status }}</span></td>
-                                <td>
-                                    <div class="rjc-row-actions">
-                                        <button title="View"><i class="fa-regular fa-eye"></i></button>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="11" class="text-center">No rejected claims found.</td>
-                            </tr>
-                        @endforelse
-
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="rjc-table-footer">
-                <span class="showing">Showing 1 to {{ $claims->count() }} of {{ number_format($stats['total_rejected']) }} results</span>
-                <div class="rjc-pagination">
-                    <button><i class="fa-solid fa-chevron-left"></i></button>
-                    <button class="active">1</button>
-                    <button>2</button>
-                    <button>3</button>
-                    <button>4</button>
-                    <span class="ellipsis">&hellip;</span>
-                    <button>4</button>
-                    <button><i class="fa-solid fa-chevron-right"></i></button>
-                </div>
+            <div id="rejectedClaimsTableWrap">
+                @include('pages.claims.partials.rejected-claims-table')
             </div>
 
         </div>

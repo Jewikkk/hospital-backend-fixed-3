@@ -1158,3 +1158,14 @@
     color:var(--text-dark);
     font-weight:700;
 }
+
+/* ---- AJAX table refresh state ---- */
+
+#approvedClaimsTableWrap{
+    transition:opacity .15s ease;
+}
+
+#approvedClaimsTableWrap.table-loading{
+    opacity:.45;
+    pointer-events:none;
+}

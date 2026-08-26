@@ -1013,3 +1013,20 @@
         grid-template-columns:1fr;
     }
 }
+
+/* ---- AJAX table refresh state ---- */
+
+#claimsTableWrap{
+    transition:opacity .15s ease;
+}
+
+#claimsTableWrap.table-loading{
+    opacity:.45;
+    pointer-events:none;
+}
+
+.pc-filters-actions a.btn-pc-outline,
+.apc-filters-actions a.btn-apc-outline,
+.rjc-filters-actions a.btn-rjc-outline{
+    text-decoration:none;
+}

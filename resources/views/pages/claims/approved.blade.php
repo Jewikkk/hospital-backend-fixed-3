@@ -98,7 +98,7 @@
 
     </div>
 
-    <div class="apc-filters">
+    <form class="apc-filters" method="GET" action="{{ route('claims.approved') }}" id="approvedClaimsFilters">
 
         <div class="apc-filters-grid">
 
@@ -106,49 +106,55 @@
                 <label>Search Claim</label>
                 <div class="apc-input-icon">
                     <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" placeholder="Search claim no., patient, policy no...">
+                    <input type="text" name="search" placeholder="Search claim no., patient, policy no..." value="{{ request('search') }}">
                 </div>
             </div>
 
             <div class="apc-field">
                 <label>Insurance Provider</label>
-                <select class="apc-select">
-                    <option>All Providers</option>
-                    <option>Maxicare</option>
-                    <option>PhilHealth</option>
-                    <option>MediCard</option>
-                    <option>Intellicare</option>
+                <select class="apc-select" name="provider">
+                    <option value="">All Providers</option>
+                    @foreach ($providers as $providerOption)
+                        @if ($providerOption)
+                            <option value="{{ $providerOption }}" {{ request('provider') === $providerOption ? 'selected' : '' }}>{{ $providerOption }}</option>
+                        @endif
+                    @endforeach
                 </select>
             </div>
 
             <div class="apc-field">
                 <label>Department</label>
-                <select class="apc-select">
-                    <option>All Departments</option>
-                    <option>Internal Medicine</option>
-                    <option>Surgery</option>
-                    <option>Cardiology</option>
-                    <option>OB-GYN</option>
+                <select class="apc-select" name="department">
+                    <option value="">All Departments</option>
+                    @foreach ($departments as $departmentOption)
+                        @if ($departmentOption)
+                            <option value="{{ $departmentOption }}" {{ request('department') === $departmentOption ? 'selected' : '' }}>{{ $departmentOption }}</option>
+                        @endif
+                    @endforeach
                 </select>
             </div>
 
             <div class="apc-field">
                 <label>Claim Type</label>
-                <select class="apc-select">
-                    <option>All Claim Types</option>
-                    <option>Inpatient</option>
-                    <option>Outpatient</option>
-                    <option>Surgery</option>
+                <select class="apc-select" name="claim_type">
+                    <option value="">All Claim Types</option>
+                    @foreach ($claimTypes as $typeOption)
+                        @if ($typeOption)
+                            <option value="{{ $typeOption }}" {{ request('claim_type') === $typeOption ? 'selected' : '' }}>{{ $typeOption }}</option>
+                        @endif
+                    @endforeach
                 </select>
             </div>
 
             <div class="apc-field">
                 <label>Payment Status</label>
-                <select class="apc-select">
-                    <option>All Payment Status</option>
-                    <option>Paid</option>
-                    <option>Partially Paid</option>
-                    <option>For Payment</option>
+                <select class="apc-select" name="payment_status">
+                    <option value="">All Payment Status</option>
+                    @foreach ($paymentStatuses as $paymentOption)
+                        @if ($paymentOption)
+                            <option value="{{ $paymentOption }}" {{ request('payment_status') === $paymentOption ? 'selected' : '' }}>{{ $paymentOption }}</option>
+                        @endif
+                    @endforeach
                 </select>
             </div>
 
@@ -158,41 +164,34 @@
 
             <div class="apc-field">
                 <label>Approval Date</label>
-                <button class="apc-date-btn" data-no-global-action>
-                    <span>07/01/2026 &ndash; 07/11/2026</span>
-                    <i class="fa-regular fa-calendar"></i>
-                </button>
-            </div>
-
-            <div class="apc-field">
-                <label>Date Paid</label>
-                <select class="apc-select">
-                    <option>All Dates</option>
-                    <option>Today</option>
-                    <option>This Week</option>
-                    <option>This Month</option>
-                </select>
+                <div class="apc-amount-range">
+                    <input type="date" name="date_from" value="{{ request('date_from') }}" title="From date">
+                    <span>&ndash;</span>
+                    <input type="date" name="date_to" value="{{ request('date_to') }}" title="To date">
+                </div>
             </div>
 
             <div class="apc-field">
                 <label>Amount Range</label>
                 <div class="apc-amount-range">
-                    <input type="text" placeholder="Min Amount">
+                    <input type="number" step="0.01" min="0" name="min_amount" placeholder="Min Amount" value="{{ request('min_amount') }}">
                     <span>&ndash;</span>
-                    <input type="text" placeholder="Max Amount">
+                    <input type="number" step="0.01" min="0" name="max_amount" placeholder="Max Amount" value="{{ request('max_amount') }}">
                 </div>
             </div>
 
             <div class="apc-field"></div>
 
+            <div class="apc-field"></div>
+
             <div class="apc-field apc-filters-actions">
-                <button class="btn-apc-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
-                <button class="btn-apc-outline"><i class="fa-solid fa-arrows-rotate"></i> Reset</button>
+                <button type="submit" class="btn-apc-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+                <a href="{{ route('claims.approved') }}" class="btn-apc-outline"><i class="fa-solid fa-arrows-rotate"></i> Reset</a>
             </div>
 
         </div>
 
-    </div>
+    </form>
 
     <div class="apc-main-grid">
 
@@ -202,64 +201,8 @@
                 <h4>Approved Claims List</h4>
             </div>
 
-            <div class="table-responsive">
-                <table class="apc-table">
-                    <thead>
-                        <tr>
-                            <th>Claim No.</th>
-                            <th>Patient Name</th>
-                            <th>Insurance Provider</th>
-                            <th>Admission No.</th>
-                            <th>Date Approved</th>
-                            <th>Amount Claimed</th>
-                            <th>Amount Approved</th>
-                            <th>Payment Status</th>
-                            <th>Date Paid</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-
-                        @forelse ($claims as $claim)
-                            <tr data-claim="{{ $claim->claim_no }}">
-                                <td><a href="#" class="apc-claim-link">{{ $claim->claim_no }}</a></td>
-                                <td>{{ $claim->patient->full_name }}</td>
-                                <td>{{ $claim->insurance_provider }}</td>
-                                <td>{{ $claim->admission->admission_no ?? '-' }}</td>
-                                <td>{{ $claim->date_approved ? $claim->date_approved->format('M d, Y') : '-' }}</td>
-                                <td>&#8369;{{ number_format($claim->amount_claimed, 2) }}</td>
-                                <td>&#8369;{{ number_format($claim->amount_approved, 2) }}</td>
-                                <td><span class="apc-status-pill {{ $paymentClass($claim->payment_status) }}">{{ $claim->payment_status }}</span></td>
-                                <td>{{ $claim->date_paid ? $claim->date_paid->format('M d, Y') : '-' }}</td>
-                                <td>
-                                    <div class="apc-row-actions">
-                                        <button title="View"><i class="fa-regular fa-eye"></i></button>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="10" class="text-center">No approved claims found.</td>
-                            </tr>
-                        @endforelse
-
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="apc-table-footer">
-                <span class="showing">Showing 1 to {{ $claims->count() }} of {{ number_format($stats['total_approved']) }} results</span>
-                <div class="apc-pagination">
-                    <button><i class="fa-solid fa-chevron-left"></i></button>
-                    <button class="active">1</button>
-                    <button>2</button>
-                    <button>3</button>
-                    <button>4</button>
-                    <button>5</button>
-                    <span class="ellipsis">&hellip;</span>
-                    <button>15</button>
-                    <button><i class="fa-solid fa-chevron-right"></i></button>
-                </div>
+            <div id="approvedClaimsTableWrap">
+                @include('pages.claims.partials.approved-claims-table')
             </div>
 
         </div>
