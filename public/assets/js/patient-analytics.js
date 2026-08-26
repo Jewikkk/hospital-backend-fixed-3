@@ -44,15 +44,16 @@ buildPaDonut("newVsReturningDonut", [10.1, 20.7, 69.2], ["#0AA66A", "#0FA98A", "
 
 // ---- Patient Trend (line, 3 series) ----
 
+const paData = window.paChartData || {};
 const trendCtx = document.getElementById("patientTrendChart");
 if (trendCtx) {
     new Chart(trendCtx, {
         type: "line",
         data: {
-            labels: ["May 01", "May 05", "May 09", "May 13", "May 17", "May 21", "May 25", "May 29"],
+            labels: paData.labels || ["May 01", "May 05", "May 09", "May 13", "May 17", "May 21", "May 25", "May 29"],
             datasets: [
-                { label: "New Patients", data: [300, 340, 320, 360, 380, 370, 400, 420], borderColor: "#0AA66A", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false },
-                { label: "Returning Patients", data: [500, 540, 520, 560, 580, 570, 600, 630], borderColor: "#0FA98A", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false },
+                { label: "New Patients", data: paData.newPatients || [300, 340, 320, 360, 380, 370, 400, 420], borderColor: "#0AA66A", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false },
+                { label: "Returning Patients", data: paData.returningPatients || [500, 540, 520, 560, 580, 570, 600, 630], borderColor: "#0FA98A", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false },
                 { label: "Active Patients", data: [1400, 1480, 1420, 1520, 1560, 1500, 1600, 1650], borderColor: "#2563EB", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false }
             ]
         },

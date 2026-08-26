@@ -43,15 +43,16 @@ buildFaDonut("payorMixDonut", [28.2, 33.5, 18.8, 17.0, 2.5], ["#0AA66A", "#0FA98
 
 // ---- Revenue Overview (combo bar + line) ----
 
+const faData = window.faChartData || {};
 const revOverviewCtx = document.getElementById("revenueOverviewChart");
 if (revOverviewCtx) {
     new Chart(revOverviewCtx, {
         data: {
-            labels: ["May 01", "May 06", "May 11", "May 16", "May 21", "May 26", "May 31"],
+            labels: faData.labels || ["May 01", "May 06", "May 11", "May 16", "May 21", "May 26", "May 31"],
             datasets: [
-                { type: "bar", label: "Revenue", data: [2.1, 2.4, 2.2, 2.6, 2.3, 2.7, 2.9], backgroundColor: "#0AA66A", borderRadius: 4 },
-                { type: "bar", label: "Expenses", data: [1.5, 1.6, 1.55, 1.7, 1.6, 1.75, 1.8], backgroundColor: "#0FA98A", borderRadius: 4 },
-                { type: "line", label: "Net Income", data: [1.6, 1.75, 1.7, 1.9, 1.85, 2.0, 2.1], borderColor: "#0B3D2E", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2 }
+                { type: "bar", label: "Revenue", data: faData.revenue || [2.1, 2.4, 2.2, 2.6, 2.3, 2.7, 2.9], backgroundColor: "#0AA66A", borderRadius: 4 },
+                { type: "bar", label: "Expenses", data: faData.expenses || [1.5, 1.6, 1.55, 1.7, 1.6, 1.75, 1.8], backgroundColor: "#0FA98A", borderRadius: 4 },
+                { type: "line", label: "Net Income", data: (faData.revenue || []).map((r, i) => r - (faData.expenses || [])[i]), borderColor: "#0B3D2E", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2 }
             ]
         },
         options: {
@@ -71,9 +72,9 @@ if (revTrendCtx) {
     new Chart(revTrendCtx, {
         type: "line",
         data: {
-            labels: ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May"],
+            labels: faData.labels || ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May"],
             datasets: [{
-                data: [18.2, 18.8, 19.5, 19.1, 20.2, 20.8, 20.3, 21.5, 22.1, 21.8, 23.2, 24.25],
+                data: faData.revenue || [18.2, 18.8, 19.5, 19.1, 20.2, 20.8, 20.3, 21.5, 22.1, 21.8, 23.2, 24.25],
                 borderColor: "#0AA66A", backgroundColor: "rgba(10,166,106,0.08)", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: true
             }]
         },

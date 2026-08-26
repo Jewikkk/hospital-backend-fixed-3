@@ -97,7 +97,11 @@
         <div class="oa-chart-card wide">
             <div class="oa-chart-header">
                 <h4>Admissions vs Discharges Trend</h4>
-                <select class="oa-period-select"><option>This Month</option></select>
+                <select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select>
             </div>
             <div class="oa-trend-chart-wrap">
                 <canvas id="admissionsDischargesChart"></canvas>
@@ -109,7 +113,11 @@
         </div>
 
         <div class="oa-chart-card">
-            <div class="oa-chart-header"><h4>Average Length of Stay by Department</h4><select class="oa-period-select"><option>This Month</option></select></div>
+            <div class="oa-chart-header"><h4>Average Length of Stay by Department</h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
             <ul class="oa-bar-list">
                 <li class="oa-bar-row"><span class="oa-bar-label">Intensive Care Unit</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:100%;"></span></div><span class="oa-bar-amount">6.8 days</span></li>
                 <li class="oa-bar-row"><span class="oa-bar-label">Cardiology</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:82%;"></span></div><span class="oa-bar-amount">5.6 days</span></li>
@@ -123,7 +131,11 @@
         </div>
 
         <div class="oa-chart-card">
-            <div class="oa-chart-header"><h4>Bed Occupancy Rate by Unit</h4><select class="oa-period-select"><option>This Month</option></select></div>
+            <div class="oa-chart-header"><h4>Bed Occupancy Rate by Unit</h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
             <div class="table-responsive">
                 <table class="oa-mini-table">
                     <thead><tr><th>Unit</th><th>Occ.</th><th>Cap.</th><th>Rate</th></tr></thead>
@@ -140,7 +152,11 @@
         </div>
 
         <div class="oa-chart-card">
-            <div class="oa-chart-header"><h4>Capacity Overview</h4><select class="oa-period-select"><option>This Month</option></select></div>
+            <div class="oa-chart-header"><h4>Capacity Overview</h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
 
             <ul class="oa-capacity-list">
                 <li>
@@ -167,7 +183,11 @@
     <div class="oa-bottom-row">
 
         <div class="oa-bottom-card">
-            <div class="oa-bottom-card-header"><h4>Operating Room Utilization</h4><select class="oa-period-select"><option>This Month</option></select></div>
+            <div class="oa-bottom-card-header"><h4>Operating Room Utilization</h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
             <div class="oa-donut-wrap">
                 <canvas id="orUtilizationDonut"></canvas>
                 <div class="oa-donut-center"><strong>{{ $stats['surgery_utilization'] }}%</strong><p>Utilization</p></div>
@@ -181,7 +201,11 @@
         </div>
 
         <div class="oa-bottom-card">
-            <div class="oa-bottom-card-header"><h4>Procedure Counts by Type</h4><select class="oa-period-select"><option>This Month</option></select></div>
+            <div class="oa-bottom-card-header"><h4>Procedure Counts by Type</h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
             <div class="table-responsive">
                 <table class="oa-mini-table">
                     <thead><tr><th>Procedure Type</th><th>Count</th><th>%</th></tr></thead>
@@ -197,7 +221,11 @@
         </div>
 
         <div class="oa-bottom-card">
-            <div class="oa-bottom-card-header"><h4>ER Performance Overview</h4><select class="oa-period-select"><option>This Month</option></select></div>
+            <div class="oa-bottom-card-header"><h4>ER Performance Overview</h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
 
             <div class="oa-stat-grid-2x2">
                 <div><p>Average Waiting Time</p><strong>1h 24m</strong><span class="delta up">&#8595; 12m vs Apr 01-30</span></div>
@@ -209,7 +237,11 @@
         </div>
 
         <div class="oa-bottom-card">
-            <div class="oa-bottom-card-header"><h4>Discharge Process Overview</h4><select class="oa-period-select"><option>This Month</option></select></div>
+            <div class="oa-bottom-card-header"><h4>Discharge Process Overview</h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
 
             <ul class="oa-icon-stat-list">
                 <li><span class="icon"><i class="fa-regular fa-clock"></i></span><div><p>Average Discharge Time</p><strong>2h 15m</strong></div><span class="delta up">&#8595; 18m</span></li>
@@ -224,7 +256,11 @@
     <div class="oa-bottom-row">
 
         <div class="oa-bottom-card">
-            <div class="oa-bottom-card-header"><h4>Department Operational Score</h4><select class="oa-select"><option>This Month</option></select></div>
+            <div class="oa-bottom-card-header"><h4>Department Operational Score</h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
             <div class="table-responsive">
                 <table class="oa-mini-table">
                     <thead><tr><th>Department</th><th>Score</th><th>Key Driver</th></tr></thead>
@@ -254,7 +290,11 @@
         </div>
 
         <div class="oa-bottom-card">
-            <div class="oa-bottom-card-header"><h4>Patient Flow Summary</h4><select class="oa-period-select"><option>This Month</option></select></div>
+            <div class="oa-bottom-card-header"><h4>Patient Flow Summary</h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
 
             <div class="oa-flow-diagram">
                 <div class="oa-flow-box"><strong>{{ number_format($stats['admissions']) }}</strong><p>Admissions</p></div>
@@ -271,7 +311,11 @@
         </div>
 
         <div class="oa-bottom-card">
-            <div class="oa-bottom-card-header"><h4>Patient Turnover Rate by Department</h4><select class="oa-period-select"><option>This Month</option></select></div>
+            <div class="oa-bottom-card-header"><h4>Patient Turnover Rate by Department</h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
             <ul class="oa-bar-list">
                 <li class="oa-bar-row"><span class="oa-bar-label">Pediatrics</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:100%;"></span></div><span class="oa-bar-amount">24.6%</span></li>
                 <li class="oa-bar-row"><span class="oa-bar-label">OB-GYN</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:90%;"></span></div><span class="oa-bar-amount">22.1%</span></li>
@@ -294,6 +338,13 @@
 @endsection
 
 @push('scripts')
+    <script>
+        window.oaChartData = {
+            labels: @json($chartLabels ?? []),
+            admissions: @json($chartAdmissions ?? []),
+            discharges: @json($chartDischarges ?? [])
+        };
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/operational-analytics.js') }}"></script>
 @endpush

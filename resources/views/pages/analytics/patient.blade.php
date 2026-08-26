@@ -89,7 +89,11 @@
         <div class="pa-chart-card wide">
             <div class="pa-chart-header">
                 <h4>Patient Trend</h4>
-                <select class="pa-period-select"><option>This Month</option></select>
+                <select class="pa-period-select" onchange="window.location.href='{{ route('analytics.patient') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select>
             </div>
             <div class="pa-trend-chart-wrap">
                 <canvas id="patientTrendChart"></canvas>
@@ -104,7 +108,11 @@
         <div class="pa-chart-card">
             <div class="pa-chart-header">
                 <h4>Patients by Age Group</h4>
-                <select class="pa-period-select"><option>This Month</option></select>
+                <select class="pa-period-select" onchange="window.location.href='{{ route('analytics.patient') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select>
             </div>
             <div class="pa-donut-wrap">
                 <canvas id="ageGroupDonut"></canvas>
@@ -226,7 +234,11 @@
     <div class="pa-bottom-row">
 
         <div class="pa-bottom-card">
-            <div class="pa-bottom-card-header"><h4>Patient Visit Frequency</h4><select class="pa-period-select"><option>This Month</option></select></div>
+            <div class="pa-bottom-card-header"><h4>Patient Visit Frequency</h4><select class="pa-period-select" onchange="window.location.href='{{ route('analytics.patient') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
             <div class="pa-donut-wrap">
                 <canvas id="visitFrequencyDonut"></canvas>
                 <div class="pa-donut-center"><strong>12,482</strong><p>Total Patients</p></div>
@@ -257,7 +269,11 @@
         </div>
 
         <div class="pa-bottom-card">
-            <div class="pa-bottom-card-header"><h4>New vs Returning Patients</h4><select class="pa-period-select"><option>This Month</option></select></div>
+            <div class="pa-bottom-card-header"><h4>New vs Returning Patients</h4><select class="pa-period-select" onchange="window.location.href='{{ route('analytics.patient') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
             <div class="pa-donut-wrap">
                 <canvas id="newVsReturningDonut"></canvas>
                 <div class="pa-donut-center"><strong>12,482</strong><p>Total Patients</p></div>
@@ -300,6 +316,13 @@
 @endsection
 
 @push('scripts')
+    <script>
+        window.paChartData = {
+            labels: @json($chartLabels ?? []),
+            newPatients: @json($chartNew ?? []),
+            returningPatients: @json($chartReturning ?? [])
+        };
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/patient-analytics.js') }}"></script>
 @endpush

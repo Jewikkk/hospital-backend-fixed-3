@@ -53,16 +53,25 @@ buildEdDonut("genderDistributionDonut", [58.4, 41.6], ["#2563EB", "#E0538A"], "6
 
 // ---- Revenue vs Expenses trend ----
 
+const edData = window.edChartData || {};
 const revExpCtx = document.getElementById("revenueExpensesTrendChart");
 if (revExpCtx) {
     new Chart(revExpCtx, {
         type: "line",
         data: {
-            labels: ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May"],
-            datasets: [{
-                data: [18, 19, 20, 19.5, 21, 22, 21.5, 22.5, 23, 22.8, 23.5, 24.25],
-                borderColor: "#0AA66A", backgroundColor: "rgba(10,166,106,0.08)", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: true
-            }]
+            labels: edData.labels || ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov"],
+            datasets: [
+                {
+                    label: "Revenue",
+                    data: edData.revenue || [18, 19, 20, 19.5, 21, 22],
+                    borderColor: "#0AA66A", backgroundColor: "rgba(10,166,106,0.08)", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: true
+                },
+                {
+                    label: "Expenses",
+                    data: edData.expenses || [14, 14.5, 15, 14.8, 15.5, 16],
+                    borderColor: "#2563EB", backgroundColor: "rgba(37,99,235,0.08)", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: true
+                }
+            ]
         },
         options: {
             responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },

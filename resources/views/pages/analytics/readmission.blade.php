@@ -376,6 +376,12 @@
 @endsection
 
 @push('scripts')
+    <script>
+        window.riChartData = {
+            labels: @json($chartLabels ?? []),
+            readmissions: @json($chartReadmissions ?? [])
+        };
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/readmission-intelligence.js') }}"></script>
 @endpush

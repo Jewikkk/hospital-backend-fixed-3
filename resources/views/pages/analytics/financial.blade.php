@@ -87,7 +87,11 @@
     <div class="fa-charts-row">
 
         <div class="fa-chart-card wide">
-            <div class="fa-chart-header"><h4>Revenue Overview</h4><select class="fa-period-select"><option>This Month</option></select></div>
+            <div class="fa-chart-header"><h4>Revenue Overview</h4><select class="fa-period-select" onchange="window.location.href='{{ route('analytics.financial') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
             <div class="fa-trend-chart-wrap">
                 <canvas id="revenueOverviewChart"></canvas>
             </div>
@@ -99,7 +103,11 @@
         </div>
 
         <div class="fa-chart-card">
-            <div class="fa-chart-header"><h4>Revenue by Category</h4><select class="fa-period-select"><option>This Month</option></select></div>
+            <div class="fa-chart-header"><h4>Revenue by Category</h4><select class="fa-period-select" onchange="window.location.href='{{ route('analytics.financial') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
             <div class="fa-donut-wrap">
                 <canvas id="revenueByCategoryDonut"></canvas>
                 <div class="fa-donut-center"><strong>&#8369;{{ number_format($stats['revenue'], 2) }}M</strong><p>Total Revenue</p></div>
@@ -115,7 +123,11 @@
         </div>
 
         <div class="fa-chart-card">
-            <div class="fa-chart-header"><h4>Revenue Trend <span class="sub">(Last 12 Months)</span></h4><select class="fa-period-select"><option>Last 12 Months</option></select></div>
+            <div class="fa-chart-header"><h4>Revenue Trend <span class="sub">(Last 12 Months)</span></h4><select class="fa-period-select" onchange="window.location.href='{{ route('analytics.financial') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
             <div class="fa-trend-chart-wrap">
                 <canvas id="revenueTrend12Chart"></canvas>
             </div>
@@ -126,7 +138,11 @@
     <div class="fa-bottom-row">
 
         <div class="fa-bottom-card">
-            <div class="fa-bottom-card-header"><h4>Expense Breakdown</h4><select class="fa-period-select"><option>This Month</option></select></div>
+            <div class="fa-bottom-card-header"><h4>Expense Breakdown</h4><select class="fa-period-select" onchange="window.location.href='{{ route('analytics.financial') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
             <div class="fa-donut-wrap">
                 <canvas id="expenseBreakdownDonut"></canvas>
                 <div class="fa-donut-center"><strong>&#8369;{{ number_format($stats['expenses'], 2) }}M</strong><p>Total Expenses</p></div>
@@ -142,7 +158,11 @@
         </div>
 
         <div class="fa-bottom-card">
-            <div class="fa-bottom-card-header"><h4>Payor Mix <span class="sub">(Revenue)</span></h4><select class="fa-period-select"><option>This Month</option></select></div>
+            <div class="fa-bottom-card-header"><h4>Payor Mix <span class="sub">(Revenue)</span></h4><select class="fa-period-select" onchange="window.location.href='{{ route('analytics.financial') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
             <div class="fa-donut-wrap">
                 <canvas id="payorMixDonut"></canvas>
                 <div class="fa-donut-center"><strong>&#8369;{{ number_format($stats['revenue'], 2) }}M</strong><p>Total Revenue</p></div>
@@ -193,7 +213,11 @@
     <div class="fa-bottom-row">
 
         <div class="fa-bottom-card">
-            <div class="fa-bottom-card-header"><h4>Cash Flow Summary</h4><select class="fa-period-select"><option>This Month</option></select></div>
+            <div class="fa-bottom-card-header"><h4>Cash Flow Summary</h4><select class="fa-period-select" onchange="window.location.href='{{ route('analytics.financial') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
             <div class="fa-trend-chart-wrap short">
                 <canvas id="cashFlowChart"></canvas>
             </div>
@@ -219,7 +243,11 @@
         </div>
 
         <div class="fa-bottom-card">
-            <div class="fa-bottom-card-header"><h4>Financial Ratio Analysis</h4><select class="fa-period-select"><option>This Month</option></select></div>
+            <div class="fa-bottom-card-header"><h4>Financial Ratio Analysis</h4><select class="fa-period-select" onchange="window.location.href='{{ route('analytics.financial') }}?period='+this.value">
+    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+    @endforeach
+</select></div>
             <ul class="fa-ratio-list">
                 <li><i class="fa-solid fa-percent"></i><span>Gross Profit Margin</span><strong>42.1%</strong><span class="delta up">&#8593; 2.6 pp</span></li>
                 <li><i class="fa-solid fa-chart-line"></i><span>Net Profit Margin</span><strong>27.1%</strong><span class="delta up">&#8593; 2.9 pp</span></li>
@@ -250,6 +278,13 @@
 @endsection
 
 @push('scripts')
+    <script>
+        window.faChartData = {
+            labels: @json($chartLabels ?? []),
+            revenue: @json($chartRevenue ?? []),
+            expenses: @json($chartExpenses ?? [])
+        };
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/financial-analytics.js') }}"></script>
 @endpush

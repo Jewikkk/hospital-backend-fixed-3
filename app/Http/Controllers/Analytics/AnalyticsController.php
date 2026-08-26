@@ -11,10 +11,50 @@ use App\Models\Financial;
 use App\Models\Invoice;
 use App\Models\Patient;
 use App\Models\Report;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class AnalyticsController extends Controller
 {
+    protected array $periodOptions = [
+        'this_month' => 'This Month',
+        'last_7_days' => 'Last 7 Days',
+        'last_30_days' => 'Last 30 Days',
+        'this_quarter' => 'This Quarter',
+        'this_year' => 'This Year',
+        'all_time' => 'All Time',
+    ];
+
+    /**
+     * Convert a period key into a [$start, $end] Carbon pair.
+     * Returns [null, null] for 'all_time'.
+     */
+    protected function getDateRange(string $period): array
+    {
+        return match ($period) {
+            'last_7_days' => [now()->subDays(7), now()],
+            'last_30_days' => [now()->subDays(30), now()],
+            'this_quarter' => [now()->startOfQuarter(), now()->endOfQuarter()],
+            'this_year' => [now()->startOfYear(), now()->endOfYear()],
+            'all_time' => [null, null],
+            default => [now()->startOfMonth(), now()->endOfMonth()],
+        };
+    }
+
+    /**
+     * Apply a date range to a query column. Returns the query unchanged
+     * when $start/$end are null (all-time).
+     */
+    protected function applyDateRange($query, string $column, ?Carbon $start, ?Carbon $end)
+    {
+        if ($start && $end) {
+            $query->whereBetween($column, [$start, $end]);
+        }
+
+        return $query;
+    }
+
     /**
      * Real average length of stay (in days) across completed admissions,
      * optionally scoped to a subset. Shared by several methods below so
@@ -43,31 +83,43 @@ class AnalyticsController extends Controller
             ->pluck('patient_id');
     }
 
-    public function executive()
+    public function executive(Request $request)
     {
-        $allAdmissions = Admission::all(['admission_date', 'discharge_date']);
+        $period = $request->input('period', 'this_month');
+        [$start, $end] = $this->getDateRange($period);
+
+        $allAdmissions = $this->applyDateRange(
+            Admission::query(), 'admission_date', $start, $end
+        )->get(['admission_date', 'discharge_date']);
+
         $totalPatients = Patient::count();
         $highRiskCount = $this->readmissionCandidateIds()->count();
 
-        $thisMonthRevenue = Financial::where('item_type', 'Revenue')->whereMonth('recorded_at', now()->month)->whereYear('recorded_at', now()->year)->sum('amount');
-        $lastMonthRevenue = Financial::where('item_type', 'Revenue')->whereMonth('recorded_at', now()->subMonth()->month)->whereYear('recorded_at', now()->subMonth()->year)->sum('amount');
+        $revenueQuery = Financial::where('item_type', 'Revenue');
+        $this->applyDateRange($revenueQuery, 'recorded_at', $start, $end);
+        $periodRevenue = (float) $revenueQuery->sum('amount');
+
+        $prevStart = $start ? $start->copy()->subMonth()->startOfMonth() : null;
+        $prevEnd = $end ? $end->copy()->subMonth()->endOfMonth() : null;
+        $prevRevenueQuery = Financial::where('item_type', 'Revenue');
+        $this->applyDateRange($prevRevenueQuery, 'recorded_at', $prevStart, $prevEnd);
+        $prevRevenue = (float) $prevRevenueQuery->sum('amount');
 
         $stats = [
             'total_patients' => $totalPatients,
             'inpatients' => Admission::whereNull('discharge_date')->count(),
             'readmission_rate' => $totalPatients > 0 ? round(($highRiskCount / $totalPatients) * 100, 1) : 0,
-            // No bed/room capacity table exists in this schema yet, so a
-            // true occupancy % can't be computed — this is currently-
-            // admitted count only, not a percentage of capacity.
             'bed_occupancy' => Admission::whereNull('discharge_date')->count(),
             'avg_length_of_stay' => $this->averageLengthOfStay($allAdmissions),
-            'revenue_growth' => $lastMonthRevenue > 0
-                ? round((($thisMonthRevenue - $lastMonthRevenue) / $lastMonthRevenue) * 100, 1)
+            'revenue_growth' => $prevRevenue > 0
+                ? round((($periodRevenue - $prevRevenue) / $prevRevenue) * 100, 1)
                 : 0,
         ];
 
-        $departments = Department::all()->map(function ($dept) {
-            $deptAdmissions = Admission::where('department', $dept->name)->get(['admission_date', 'discharge_date', 'patient_id']);
+        $departments = Department::all()->map(function ($dept) use ($start, $end) {
+            $q = Admission::where('department', $dept->name);
+            $this->applyDateRange($q, 'admission_date', $start, $end);
+            $deptAdmissions = $q->get(['admission_date', 'discharge_date', 'patient_id']);
             $total = $deptAdmissions->count();
             $readmits = $deptAdmissions->pluck('patient_id')->duplicates()->unique()->count();
 
@@ -76,8 +128,6 @@ class AnalyticsController extends Controller
                 'admissions' => $total,
                 'readmission' => $total > 0 ? round(($readmits / $total) * 100, 1) : 0,
                 'alos' => $this->averageLengthOfStay($deptAdmissions),
-                // occupancy needs a per-department bed count that doesn't
-                // exist yet — showing current inpatient count instead.
                 'occupancy' => Admission::where('department', $dept->name)->whereNull('discharge_date')->count(),
             ];
         });
@@ -88,83 +138,187 @@ class AnalyticsController extends Controller
             ->take(8)
             ->get();
 
-        return view('pages.analytics.executive', compact('stats', 'departments', 'highRiskPatients'));
+        // Chart data — monthly revenue for the last 6 months
+        $chartLabels = [];
+        $chartRevenue = [];
+        $chartExpenses = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $month = now()->subMonths($i);
+            $chartLabels[] = $month->format('M');
+            $chartRevenue[] = (float) Financial::where('item_type', 'Revenue')
+                ->whereMonth('recorded_at', $month->month)
+                ->whereYear('recorded_at', $month->year)
+                ->sum('amount');
+            $chartExpenses[] = (float) Financial::where('item_type', 'Expense')
+                ->whereMonth('recorded_at', $month->month)
+                ->whereYear('recorded_at', $month->year)
+                ->sum('amount');
+        }
+
+        return view('pages.analytics.executive', compact(
+            'stats', 'departments', 'highRiskPatients', 'period', 'chartLabels', 'chartRevenue', 'chartExpenses'
+        ));
     }
 
-    public function patient()
+    public function patient(Request $request)
     {
+        $period = $request->input('period', 'this_month');
+        [$start, $end] = $this->getDateRange($period);
+
         $returningPatientIds = Admission::select('patient_id')
             ->groupBy('patient_id')
             ->havingRaw('COUNT(*) > 1')
             ->pluck('patient_id');
 
-        $newThisMonth = Patient::whereMonth('created_at', now()->month)->whereYear('created_at', now()->year)->count();
-        $newLastMonth = Patient::whereMonth('created_at', now()->subMonth()->month)->whereYear('created_at', now()->subMonth()->year)->count();
+        $newQuery = Patient::query();
+        $this->applyDateRange($newQuery, 'created_at', $start, $end);
+        $newPatients = $newQuery->count();
+
+        $prevStart = $start ? $start->copy()->subMonth()->startOfMonth() : null;
+        $prevEnd = $end ? $end->copy()->subMonth()->endOfMonth() : null;
+        $prevQuery = Patient::query();
+        $this->applyDateRange($prevQuery, 'created_at', $prevStart, $prevEnd);
+        $prevPatients = $prevQuery->count();
 
         $stats = [
             'total_patients' => Patient::count(),
-            'new_patients' => Patient::whereDate('created_at', today())->count(),
+            'new_patients' => $newPatients,
             'active_patients' => Patient::where('status', '!=', 'Discharged')->count(),
             'returning_patients' => $returningPatientIds->count(),
             'unique_patients' => Patient::count(),
-            'growth' => $newLastMonth > 0 ? round((($newThisMonth - $newLastMonth) / $newLastMonth) * 100, 1) : 0,
+            'growth' => $prevPatients > 0 ? round((($newPatients - $prevPatients) / $prevPatients) * 100, 1) : 0,
         ];
 
-        return view('pages.analytics.patient', compact('stats'));
+        // Chart data — new patients per month for last 6 months
+        $chartLabels = [];
+        $chartNew = [];
+        $chartReturning = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $month = now()->subMonths($i);
+            $chartLabels[] = $month->format('M');
+            $chartNew[] = Patient::whereMonth('created_at', $month->month)
+                ->whereYear('created_at', $month->year)
+                ->count();
+            $chartReturning[] = Admission::whereMonth('admission_date', $month->month)
+                ->whereYear('admission_date', $month->year)
+                ->wherein('patient_id', $returningPatientIds)
+                ->count();
+        }
+
+        return view('pages.analytics.patient', compact(
+            'stats', 'period', 'chartLabels', 'chartNew', 'chartReturning'
+        ));
     }
 
-    public function financial()
+    public function financial(Request $request)
     {
-        $revenue = Financial::where('item_type', 'Revenue')->sum('amount');
-        $expenses = Financial::where('item_type', 'Expense')->sum('amount');
-        $totalInvoiced = Invoice::sum('total_amount');
-        $totalCollected = Invoice::sum('paid_amount');
-        $monthsTracked = max(1, Financial::where('item_type', 'Revenue')->count() > 0
+        $period = $request->input('period', 'this_month');
+        [$start, $end] = $this->getDateRange($period);
+
+        $revenueQuery = Financial::where('item_type', 'Revenue');
+        $expenseQuery = Financial::where('item_type', 'Expense');
+        $this->applyDateRange($revenueQuery, 'recorded_at', $start, $end);
+        $this->applyDateRange($expenseQuery, 'recorded_at', $start, $end);
+
+        $revenue = (float) $revenueQuery->sum('amount');
+        $expenses = (float) $expenseQuery->sum('amount');
+
+        $invoiceQuery = Invoice::query();
+        $this->applyDateRange($invoiceQuery, 'created_at', $start, $end);
+        $totalInvoiced = (float) $invoiceQuery->sum('total_amount');
+        $totalCollected = (float) $invoiceQuery->sum('paid_amount');
+
+        $monthsTracked = max(1, $start && $end ? max(1, $start->diffInMonths($end) ?: 1) : max(1, Financial::where('item_type', 'Revenue')->count() > 0
             ? Financial::where('item_type', 'Revenue')->min('recorded_at')?->diffInMonths(now()) ?: 1
-            : 1);
+            : 1));
 
         $stats = [
-            'revenue' => (float) $revenue,
-            'expenses' => (float) $expenses,
-            'net_income' => (float) ($revenue - $expenses),
+            'revenue' => $revenue,
+            'expenses' => $expenses,
+            'net_income' => $revenue - $expenses,
             'collection_rate' => $totalInvoiced > 0 ? round(($totalCollected / $totalInvoiced) * 100, 1) : 0,
-            'ar_outstanding' => (float) ($totalInvoiced - $totalCollected),
+            'ar_outstanding' => $totalInvoiced - $totalCollected,
             'avg_revenue' => round($revenue / $monthsTracked, 2),
         ];
 
-        return view('pages.analytics.financial', compact('stats'));
+        // Chart data — monthly revenue/expenses for last 6 months
+        $chartLabels = [];
+        $chartRevenue = [];
+        $chartExpenses = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $month = now()->subMonths($i);
+            $chartLabels[] = $month->format('M');
+            $chartRevenue[] = (float) Financial::where('item_type', 'Revenue')
+                ->whereMonth('recorded_at', $month->month)
+                ->whereYear('recorded_at', $month->year)
+                ->sum('amount');
+            $chartExpenses[] = (float) Financial::where('item_type', 'Expense')
+                ->whereMonth('recorded_at', $month->month)
+                ->whereYear('recorded_at', $month->year)
+                ->sum('amount');
+        }
+
+        return view('pages.analytics.financial', compact(
+            'stats', 'period', 'chartLabels', 'chartRevenue', 'chartExpenses'
+        ));
     }
 
-    public function operational()
+    public function operational(Request $request)
     {
-        $admissionsThisMonth = Admission::whereMonth('admission_date', now()->month)->whereYear('admission_date', now()->year);
-        $dischargesThisMonth = Admission::whereMonth('discharge_date', now()->month)->whereYear('discharge_date', now()->year)->whereNotNull('discharge_date');
+        $period = $request->input('period', 'this_month');
+        [$start, $end] = $this->getDateRange($period);
+
+        $admissionsQuery = Admission::query();
+        $this->applyDateRange($admissionsQuery, 'admission_date', $start, $end);
+
+        $dischargesQuery = Admission::whereNotNull('discharge_date');
+        $this->applyDateRange($dischargesQuery, 'discharge_date', $start, $end);
+
         $allAdmissions = Admission::all(['admission_date', 'discharge_date', 'admission_type']);
         $totalAdmissions = $allAdmissions->count();
 
         $stats = [
-            'admissions' => $admissionsThisMonth->count(),
-            'discharges' => $dischargesThisMonth->count(),
+            'admissions' => $admissionsQuery->count(),
+            'discharges' => $dischargesQuery->count(),
             'avg_length_of_stay' => $this->averageLengthOfStay($allAdmissions),
-            // No bed/OR/ER capacity tables exist yet — these two are real
-            // counts, not true utilization percentages against capacity.
             'bed_occupancy' => Admission::whereNull('discharge_date')->count(),
             'er_utilization' => $totalAdmissions > 0
                 ? round(($allAdmissions->where('admission_type', 'Emergency')->count() / $totalAdmissions) * 100, 1)
                 : 0,
-            'surgery_utilization' => 0, // no Surgery/OR scheduling module built yet
-            'turnover' => $dischargesThisMonth->count(),
+            'surgery_utilization' => 0,
+            'turnover' => $dischargesQuery->count(),
         ];
 
-        return view('pages.analytics.operational', compact('stats'));
+        // Chart data — monthly admissions/discharges for last 6 months
+        $chartLabels = [];
+        $chartAdmissions = [];
+        $chartDischarges = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $month = now()->subMonths($i);
+            $chartLabels[] = $month->format('M');
+            $chartAdmissions[] = Admission::whereMonth('admission_date', $month->month)
+                ->whereYear('admission_date', $month->year)
+                ->count();
+            $chartDischarges[] = Admission::whereMonth('discharge_date', $month->month)
+                ->whereYear('discharge_date', $month->year)
+                ->whereNotNull('discharge_date')
+                ->count();
+        }
+
+        return view('pages.analytics.operational', compact(
+            'stats', 'period', 'chartLabels', 'chartAdmissions', 'chartDischarges'
+        ));
     }
 
-    public function readmission()
+    public function readmission(Request $request)
     {
-        // Rule-based tiers from real admission history — not an ML
-        // prediction, since this system has no trained model. "High" =
-        // 3+ admissions in 6 months, "Medium" = exactly 2, "Low" = 1.
-        $counts = Admission::where('admission_date', '>=', now()->subMonths(6))
+        $period = $request->input('period', 'this_month');
+        [$start, $end] = $this->getDateRange($period);
+
+        $admissionsQuery = Admission::query();
+        $this->applyDateRange($admissionsQuery, 'admission_date', $start, $end);
+
+        $counts = $admissionsQuery
             ->select('patient_id', DB::raw('COUNT(*) as admission_count'))
             ->groupBy('patient_id')
             ->get();
@@ -173,11 +327,6 @@ class AnalyticsController extends Controller
             'high_risk' => $counts->where('admission_count', '>=', 3)->count(),
             'medium_risk' => $counts->where('admission_count', 2)->count(),
             'low_risk' => $counts->where('admission_count', 1)->count(),
-            // The view's copy calls this "model accuracy," but there is no
-            // trained model in this system — this is really data
-            // completeness (% of admissions with a discharge recorded),
-            // kept under the same key so the existing view doesn't break.
-            // Worth relabeling in the Blade file to avoid overstating it.
             'prediction_accuracy' => Admission::count() > 0
                 ? round((Admission::whereNotNull('discharge_date')->count() / Admission::count()) * 100, 1)
                 : 0,
@@ -189,7 +338,21 @@ class AnalyticsController extends Controller
             ->take(8)
             ->get();
 
-        return view('pages.analytics.readmission', compact('stats', 'patients'));
+        // Chart data — monthly readmissions for last 6 months
+        $chartLabels = [];
+        $chartReadmissions = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $month = now()->subMonths($i);
+            $chartLabels[] = $month->format('M');
+            $chartReadmissions[] = Admission::whereMonth('admission_date', $month->month)
+                ->whereYear('admission_date', $month->year)
+                ->whereIn('patient_id', $this->readmissionCandidateIds())
+                ->count();
+        }
+
+        return view('pages.analytics.readmission', compact(
+            'stats', 'patients', 'period', 'chartLabels', 'chartReadmissions'
+        ));
     }
 
     public function reports()

@@ -211,11 +211,11 @@
                 <div class="ed-chart-card">
                     <div class="ed-chart-header">
                         <h4>Financial Performance Overview</h4>
-                        <select class="ed-period-select"><option>This Month</option></select>
-                    </div>
-
-                    <div class="ed-fin-stats-row">
-                        <div><p>Total Revenue</p><strong>&#8369;24,250,780</strong><span class="delta up">&#8593; 12.4% vs Apr 01 - Apr 30</span></div>
+                        <select class="ed-period-select" onchange="window.location.href='{{ route('analytics.executive') }}?period='+this.value">
+                            @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+                                <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+                            @endforeach
+                        </select>
                         <div><p>Total Expenses</p><strong>&#8369;17,680,450</strong><span class="delta orange">&#8593; 8.9% vs Apr 01 - Apr 30</span></div>
                         <div><p>Net Income</p><strong class="green">&#8369;6,570,330</strong><span class="delta up">&#8593; 18.7% vs Apr 01 - Apr 30</span></div>
                     </div>
@@ -230,7 +230,11 @@
                 <div class="ed-chart-card">
                     <div class="ed-chart-header">
                         <h4>Hospital Capacity Overview</h4>
-                        <select class="ed-period-select"><option>This Month</option></select>
+                        <select class="ed-period-select" onchange="window.location.href='{{ route('analytics.executive') }}?period='+this.value">
+                            @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+                                <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+                            @endforeach
+                        </select>
                     </div>
 
                     <div class="ed-capacity-grid">
@@ -310,7 +314,11 @@
                 <div class="ed-bottom-card wide">
                     <div class="ed-bottom-card-header">
                         <h4>Readmission Trend <span class="sub">(Last 12 Months)</span></h4>
-                        <select class="ed-period-select"><option>Last 12 Months</option></select>
+                        <select class="ed-period-select" onchange="window.location.href='{{ route('analytics.executive') }}?period='+this.value">
+                            @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+                                <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <div class="ed-trend-chart-wrap tall">
                         <canvas id="readmissionTrend12Chart"></canvas>
@@ -321,7 +329,11 @@
                 <div class="ed-bottom-card">
                     <div class="ed-bottom-card-header">
                         <h4>Population Analytics</h4>
-                        <select class="ed-period-select"><option>This Month</option></select>
+                        <select class="ed-period-select" onchange="window.location.href='{{ route('analytics.executive') }}?period='+this.value">
+                            @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
+                                <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
+                            @endforeach
+                        </select>
                     </div>
 
                     <div class="ed-population-grid">
@@ -422,6 +434,13 @@
 @endsection
 
 @push('scripts')
+    <script>
+        window.edChartData = {
+            labels: @json($chartLabels ?? []),
+            revenue: @json($chartRevenue ?? []),
+            expenses: @json($chartExpenses ?? [])
+        };
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/executive-dashboard.js') }}"></script>
 @endpush
