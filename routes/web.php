@@ -70,6 +70,8 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
         Route::post('/{claim}/reject', [ClaimsController::class, 'reject'])->name('reject');
         Route::post('/{claim}/return', [ClaimsController::class, 'returnForRequirements'])->name('return');
         Route::get('/documents', [ClaimsController::class, 'documents'])->name('documents');
+        Route::post('/documents', [ClaimsController::class, 'storeClaimDocument'])->name('documents.store');
+        Route::get('/documents/{document}/download', [ClaimsController::class, 'downloadClaimDocument'])->name('documents.download');
     });
 
     // Healthcare Analytics — Physicians, Billing Staff, Claims Officers, Admins

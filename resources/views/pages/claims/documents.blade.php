@@ -18,6 +18,19 @@
         };
     @endphp
 
+    @if (session('success'))
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+    @if (session('error'))
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            {{ session('error') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+
     <div class="cdoc-header-row">
         <div>
             <div class="cdoc-title-row">
@@ -33,7 +46,16 @@
         </div>
 
         <div class="cdoc-header-actions">
-            <button class="btn-cdoc-primary"><i class="fa-solid fa-download"></i> Export Report</button>
+            @canEdit('claims')
+            <button type="button" class="btn-cdoc-primary" data-bs-toggle="modal" data-bs-target="#uploadDocumentModal">
+                <i class="fa-solid fa-cloud-arrow-up"></i> Upload Document
+            </button>
+            @else
+            <button type="button" class="btn-cdoc-primary" disabled title="Read-only access — your role can view claim documents but not upload them">
+                <i class="fa-solid fa-cloud-arrow-up"></i> Upload Document
+            </button>
+            @endcanEdit
+            <button class="btn-cdoc-outline"><i class="fa-solid fa-download"></i> Export Report</button>
         </div>
     </div>
 
@@ -226,7 +248,11 @@
                                 <td>
                                     <div class="cdoc-row-actions">
                                         <button title="View"><i class="fa-regular fa-eye"></i></button>
-                                        <button title="Download"><i class="fa-solid fa-download"></i></button>
+                                        @if ($document->file_path)
+                                            <a href="{{ route('claims.documents.download', $document) }}" title="Download"><i class="fa-solid fa-download"></i></a>
+                                        @else
+                                            <button title="No file attached" disabled><i class="fa-solid fa-download"></i></button>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>
@@ -331,6 +357,58 @@
     </div>
 
 @endsection
+
+{{-- Upload Document modal --}}
+<div class="modal fade" id="uploadDocumentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="POST" action="{{ route('claims.documents.store') }}" enctype="multipart/form-data">
+                @csrf
+                <div class="modal-header">
+                    <h5 class="modal-title">Upload Claim Document</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px;">Attach to Claim <span style="color:var(--danger-red);">*</span></label>
+                    <select name="claim_id" required
+                        style="width:100%;border:1px solid var(--border-input);background:var(--bg-soft,#F7FAF9);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px;">
+                        <option value="">Select claim...</option>
+                        @foreach ($claims as $claimOption)
+                            <option value="{{ $claimOption->id }}">{{ $claimOption->claim_no }}</option>
+                        @endforeach
+                    </select>
+
+                    <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px;">Document Type</label>
+                    <select name="document_type"
+                        style="width:100%;border:1px solid var(--border-input);background:var(--bg-soft,#F7FAF9);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px;">
+                        @foreach ($documentTypes as $type)
+                            <option value="{{ $type }}" {{ $type === 'Claim Form' ? 'selected' : '' }}>{{ $type }}</option>
+                        @endforeach
+                    </select>
+
+                    <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px;">Linked To</label>
+                    <select name="linked_to"
+                        style="width:100%;border:1px solid var(--border-input);background:var(--bg-soft,#F7FAF9);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px;">
+                        @foreach (['Claim', 'Patient', 'Admission'] as $link)
+                            <option value="{{ $link }}">{{ $link }}</option>
+                        @endforeach
+                    </select>
+
+                    <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px;">File <span style="color:var(--danger-red);">*</span></label>
+                    <input type="file" name="document" required accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                        style="width:100%;border:1px solid var(--border-input);border-radius:10px;padding:8px 10px;font-size:13px;background:var(--bg-soft,#F7FAF9);">
+                    <p style="font-size:12px;color:var(--text-secondary,#64748B);margin-top:8px;">
+                        Accepted: PDF, JPG, PNG, DOC, DOCX &bull; Max size 5 MB. New uploads start as <strong>Pending</strong> verification.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Upload Document</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>

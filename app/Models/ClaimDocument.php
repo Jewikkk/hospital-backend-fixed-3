@@ -16,6 +16,7 @@ class ClaimDocument extends Model
         'date_uploaded',
         'status',
         'size',
+        'file_path',
     ];
 
     protected $casts = [

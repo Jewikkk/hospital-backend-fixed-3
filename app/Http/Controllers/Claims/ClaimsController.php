@@ -203,7 +203,120 @@ class ClaimsController extends Controller
             'expiring_soon' => 0,
         ];
 
-return view('pages.claims.documents', compact('documents', 'stats'));
+        $claims = Claim::orderByDesc('date_filed')->get(['id', 'claim_no']);
+        $documentTypes = [
+            'Claim Form',
+            'Medical Document',
+            'Required Document',
+            'Supporting Document',
+            'Billing Document',
+            'Insurance Document',
+            'Authorization Document',
+        ];
+
+return view('pages.claims.documents', compact('documents', 'stats', 'claims', 'documentTypes'));
+    }
+
+    /**
+     * Attach an uploaded document to a claim. The file is stored on the
+     * public disk under claim-documents/ and referenced from
+     * claim_documents.file_path.
+     */
+    public function storeClaimDocument(Request $request)
+    {
+        if (!auth()->check() || !auth()->user()->canEditModule('claims')) {
+            abort(403, 'You do not have permission to upload claim documents.');
+        }
+
+        $validated = $request->validate([
+            'claim_id' => ['required', 'exists:claims,id'],
+            'document' => ['required', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png,doc,docx'],
+            'document_type' => ['nullable', 'string', 'max:100'],
+            'linked_to' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $claim = Claim::findOrFail($validated['claim_id']);
+
+        $file = $request->file('document');
+        $path = $file->storeAs(
+            'claim-documents',
+            now()->format('Ymd_His') . '_' . preg_replace('/[^\w.\-]/', '_', $file->getClientOriginalName()),
+            'public'
+        );
+
+        $document = ClaimDocument::create([
+            'claim_id' => $claim->id,
+            'document_name' => $file->getClientOriginalName(),
+            'document_type' => $validated['document_type'] ?? 'Claim Form',
+            'linked_to' => $validated['linked_to'] ?? 'Claim',
+            'uploaded_by' => auth()->user()->name,
+            'date_uploaded' => now(),
+            'status' => 'Pending',
+            'size' => $this->formatFileSize($file->getSize()),
+            'file_path' => $path,
+        ]);
+
+        ActivityLog::create([
+            'user' => auth()->user()->name,
+            'action' => "Uploaded document '{$document->document_name}' to claim {$claim->claim_no}",
+            'module' => 'Claims',
+            'details' => json_encode([
+                'document_id' => $document->id,
+                'claim_id' => $claim->id,
+                'claim_no' => $claim->claim_no,
+                'document_type' => $document->document_type,
+                'size' => $document->size,
+            ]),
+            'ip_address' => $request->ip(),
+            'device' => $request->userAgent(),
+            'status' => 'Success',
+            'severity' => 'Info',
+            'logged_at' => now(),
+        ]);
+
+        return redirect()->route('claims.documents')
+            ->with('success', "Document '{$document->document_name}' attached to claim {$claim->claim_no}.");
+    }
+
+    /**
+     * Download the physical file attached to a claim document.
+     */
+    public function downloadClaimDocument(Request $request, ClaimDocument $document)
+    {
+        if ($document->file_path === null || !\Storage::disk('public')->exists($document->file_path)) {
+            return redirect()->route('claims.documents')
+                ->with('error', "No file is attached to '{$document->document_name}'.");
+        }
+
+        ActivityLog::create([
+            'user' => $request->user()?->name ?? 'Guest',
+            'action' => "Downloaded document '{$document->document_name}'",
+            'module' => 'Claims',
+            'details' => json_encode([
+                'document_id' => $document->id,
+                'claim_no' => $document->claim->claim_no ?? null,
+            ]),
+            'ip_address' => $request->ip(),
+            'device' => $request->userAgent(),
+            'status' => 'Success',
+            'severity' => 'Info',
+            'logged_at' => now(),
+        ]);
+
+        return \Storage::disk('public')->download($document->file_path, $document->document_name);
+    }
+
+    private function formatFileSize(int $bytes): string
+    {
+        if ($bytes >= 1048576) {
+            return round($bytes / 1048576, 1) . ' MB';
+        }
+
+        if ($bytes >= 1024) {
+            return round($bytes / 1024, 1) . ' KB';
+        }
+
+        return $bytes . ' B';
     }
 
     /**
