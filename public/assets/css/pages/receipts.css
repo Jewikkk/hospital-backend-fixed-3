@@ -104,11 +104,23 @@
     font-size:13px;
     white-space:nowrap;
     transition:.2s;
+    text-decoration:none;
 }
 
 .btn-rc-outline:hover{
     border-color:var(--primary);
     color:var(--primary);
+}
+
+/* ---- AJAX table refresh state ---- */
+
+#receiptsTableWrap{
+    transition:opacity .15s ease;
+}
+
+#receiptsTableWrap.table-loading{
+    opacity:.45;
+    pointer-events:none;
 }
 
 .btn-rc-outline.full-width{

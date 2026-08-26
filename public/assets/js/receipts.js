@@ -166,20 +166,126 @@ if (methodDonutCtx) {
 
 // ---- Receipt row selection -> updates the Receipt Details panel ----
 
+// ---- Live search, filters, pagination (AJAX) + CSV export ----
+// ---- Receipt row selection -> updates the Receipt Details panel ----
+
 document.addEventListener("DOMContentLoaded", function () {
 
-    const rows = document.querySelectorAll(".rc-table tbody tr");
+    const tableWrap = document.getElementById("receiptsTableWrap");
+    const filterForm = document.getElementById("receiptsFilters");
 
-    rows.forEach(function (row) {
+    let searchTimer = null;
+    let loadCounter = 0;
 
-        row.addEventListener("click", function (e) {
+    function loadReceipts(page) {
 
-            if (e.target.closest("button") || e.target.closest("a")) return;
+        if (!tableWrap || !filterForm) return;
 
-            rows.forEach(function (r) { r.classList.remove("selected"); });
-            row.classList.add("selected");
+        const params = new URLSearchParams(new FormData(filterForm));
 
+        for (const [key, value] of Array.from(params.entries())) {
+            if (value === "") params.delete(key);
+        }
+
+        if (page && page > 1) {
+            params.set("page", page);
+        } else {
+            params.delete("page");
+        }
+
+        const url = filterForm.action + (params.toString() ? "?" + params.toString() : "");
+        const requestId = ++loadCounter;
+
+        tableWrap.classList.add("table-loading");
+
+        fetch(url, {
+            headers: { "X-Requested-With": "XMLHttpRequest" }
+        })
+            .then(function (response) { return response.text(); })
+            .then(function (html) {
+                if (requestId !== loadCounter) return;
+                tableWrap.innerHTML = html;
+            })
+            .catch(function () {})
+            .finally(function () {
+                if (requestId === loadCounter) {
+                    tableWrap.classList.remove("table-loading");
+                }
+            });
+
+    }
+
+    // Search input: live results as you type (debounce 300ms)
+    const searchInput = filterForm ? filterForm.querySelector('input[name="search"]') : null;
+
+    if (searchInput) {
+        searchInput.addEventListener("input", function () {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(function () { loadReceipts(1); }, 300);
         });
+    }
+
+    // Filter fields: apply instantly on change
+    if (filterForm) {
+        filterForm.querySelectorAll('select[name="status"], select[name="method"], select[name="payer"], select[name="department"], input[name="date_from"], input[name="date_to"], input[name="min_amount"], input[name="max_amount"]')
+            .forEach(function (field) {
+                field.addEventListener("change", function () { loadReceipts(1); });
+            });
+    }
+
+    // Prevent full form submit
+    if (filterForm) {
+        filterForm.addEventListener("submit", function (e) {
+            e.preventDefault();
+            loadReceipts(1);
+        });
+    }
+
+    // Pagination (delegated, since buttons are re-rendered by AJAX)
+    document.addEventListener("click", function (e) {
+
+        const btn = e.target.closest(".rc-pagination button");
+
+        if (!btn || btn.disabled || btn.classList.contains("disabled")) return;
+
+        const page = parseInt(btn.getAttribute("data-page"), 10);
+
+        if (!page || page < 1) return;
+
+        e.preventDefault();
+        loadReceipts(page);
+
+    });
+
+    // Export button: download CSV of the currently filtered receipts
+    const exportBtn = document.querySelector("[data-export-url]");
+
+    if (exportBtn && filterForm) {
+        exportBtn.addEventListener("click", function () {
+            const params = new URLSearchParams(new FormData(filterForm));
+
+            for (const [key, value] of Array.from(params.entries())) {
+                if (value === "") params.delete(key);
+            }
+
+            const exportUrl = exportBtn.getAttribute("data-export-url") + (params.toString() ? "?" + params.toString() : "");
+            window.location.href = exportUrl;
+        });
+    }
+
+    // Receipt row selection (delegated for AJAX-rendered rows)
+    document.addEventListener("click", function (e) {
+
+        const row = e.target.closest(".rc-table tbody tr");
+
+        if (!row) return;
+        if (e.target.closest("button") || e.target.closest("a")) return;
+
+        document.querySelectorAll(".rc-table tbody tr").forEach(function (r) {
+            r.classList.remove("selected");
+        });
+
+        row.classList.add("selected");
 
     });
 

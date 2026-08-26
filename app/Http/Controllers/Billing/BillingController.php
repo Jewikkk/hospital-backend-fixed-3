@@ -347,7 +347,16 @@ class BillingController extends Controller
 
     public function receipts()
     {
-        $receipts = Payment::with('patient')->orderByDesc('payment_date')->get();
+        $query = Payment::with(['patient', 'invoice']);
+
+        $this->applyPaymentFilters($query);
+
+        $receipts = $query->orderByDesc('payment_date')->paginate(10)->withQueryString();
+
+        if (request()->ajax()) {
+            return view('pages.billing.partials.receipt-table', compact('receipts'))->render();
+        }
+
         $stats = [
             'issued' => Payment::whereDate('payment_date', today())->count(),
             'total_amount' => Payment::whereDate('payment_date', today())->sum('amount_paid'),
@@ -360,7 +369,81 @@ class BillingController extends Controller
         $receiptsCharts = $this->receiptsChartSeries();
         $methodBreakdown = $this->paymentSlices('payment_method');
 
-        return view('pages.billing.receipts', compact('receipts', 'stats', 'receiptsCharts', 'methodBreakdown'));
+        // Top receiving departments across the whole ledger (mirrors the
+        // invoice department via each receipt's linked invoice).
+        $deptBreakdown = Invoice::query()
+            ->join('payments', function ($join) {
+                $join->on('payments.invoice_id', '=', 'invoices.id')
+                    ->where('payments.status', '!=', 'Refunded');
+            })
+            ->selectRaw("COALESCE(invoices.department, 'Unassigned') AS department, SUM(payments.amount_paid) AS amount")
+            ->groupBy('department')
+            ->orderByDesc('amount')
+            ->limit(5)
+            ->get();
+
+        $methods = Payment::query()->select('payment_method')->distinct()->orderBy('payment_method')->pluck('payment_method');
+        $payers = Payment::query()->select('payer')->distinct()->orderBy('payer')->pluck('payer');
+        $departments = Invoice::query()->select('department')->distinct()->orderBy('department')->pluck('department');
+
+        $recentReceipts = Payment::with('patient')->orderByDesc('payment_date')->orderByDesc('id')->take(6)->get();
+
+        return view('pages.billing.receipts', compact(
+            'receipts',
+            'stats',
+            'receiptsCharts',
+            'methodBreakdown',
+            'deptBreakdown',
+            'recentReceipts',
+            'methods',
+            'payers',
+            'departments'
+        ));
+    }
+
+    /**
+     * CSV export of the filtered receipts list (same filters as the page,
+     * applied by applyPaymentFilters).
+     */
+    public function exportReceipts()
+    {
+        $query = Payment::with(['patient', 'invoice']);
+
+        $this->applyPaymentFilters($query);
+
+        $receipts = $query->orderByDesc('payment_date')->get();
+
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="receipts-' . now()->format('Y-m-d') . '.csv"',
+        ];
+
+        $callback = function () use ($receipts) {
+            $handle = fopen('php://output', 'w');
+
+            fputcsv($handle, [
+                'Receipt No', 'Invoice No', 'Patient No', 'Patient Name', 'Payment Date',
+                'Payment Method', 'Payer', 'Amount Paid', 'Status',
+            ]);
+
+            foreach ($receipts as $receipt) {
+                fputcsv($handle, [
+                    $receipt->receipt_no,
+                    $receipt->invoice->invoice_no ?? '-',
+                    $receipt->patient->patient_no ?? '',
+                    $receipt->patient->full_name ?? '',
+                    $receipt->payment_date?->format('Y-m-d'),
+                    $receipt->payment_method,
+                    $receipt->payer,
+                    number_format((float) $receipt->amount_paid, 2, '.', ''),
+                    $receipt->status,
+                ]);
+            }
+
+            fclose($handle);
+        };
+
+        return response()->stream($callback, 200, $headers);
     }
 
     public function billingReports()

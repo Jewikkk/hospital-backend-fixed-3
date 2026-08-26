@@ -111,7 +111,7 @@
 
     </div>
 
-    <div class="rc-filters">
+    <form class="rc-filters" method="GET" action="{{ route('billing.receipts') }}" id="receiptsFilters">
 
         <div class="rc-filters-grid">
 
@@ -119,47 +119,46 @@
                 <label>Search Receipt / Patient</label>
                 <div class="rc-input-icon">
                     <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" placeholder="Search name, receipt no., invoice no...">
+                    <input type="text" name="search" placeholder="Search name, receipt no., invoice no..." value="{{ request('search') }}">
                 </div>
             </div>
 
             <div class="rc-field">
                 <label>Date Range</label>
-                <button class="rc-date-btn" data-no-global-action>
-                    <span>07/01/2026 &ndash; 07/11/2026</span>
-                    <i class="fa-regular fa-calendar"></i>
-                </button>
-            </div>
-
-            <div class="rc-field">
-                <label>Receipt Type</label>
-                <select class="rc-select">
-                    <option>All Receipt Types</option>
-                    <option>Official Receipt</option>
-                    <option>Provisional Receipt</option>
-                    <option>Refund Receipt</option>
-                </select>
+                <div class="rc-amount-range">
+                    <input type="date" name="date_from" value="{{ request('date_from') }}" title="From date">
+                    <span>&ndash;</span>
+                    <input type="date" name="date_to" value="{{ request('date_to') }}" title="To date">
+                </div>
             </div>
 
             <div class="rc-field">
                 <label>Payment Method</label>
-                <select class="rc-select">
-                    <option>All Methods</option>
-                    <option>Cash</option>
-                    <option>GCash / eWallet</option>
-                    <option>Bank Transfer</option>
-                    <option>Credit Card</option>
-                    <option>HMO / Insurance</option>
+                <select class="rc-select" name="method">
+                    <option value="">All Methods</option>
+                    @foreach ($methods as $methodOption)
+                        <option value="{{ $methodOption }}" {{ request('method') === $methodOption ? 'selected' : '' }}>{{ $methodOption }}</option>
+                    @endforeach
                 </select>
             </div>
 
             <div class="rc-field">
                 <label>Status</label>
-                <select class="rc-select">
-                    <option>All Statuses</option>
-                    <option>Completed</option>
-                    <option>Pending</option>
-                    <option>Refunded</option>
+                <select class="rc-select" name="status">
+                    <option value="">All Statuses</option>
+                    @foreach (['Completed', 'Pending', 'Refunded'] as $statusOption)
+                        <option value="{{ $statusOption }}" {{ request('status') === $statusOption ? 'selected' : '' }}>{{ $statusOption }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div class="rc-field">
+                <label>Payer Type</label>
+                <select class="rc-select" name="payer">
+                    <option value="">All Payers</option>
+                    @foreach ($payers as $payerOption)
+                        <option value="{{ $payerOption }}" {{ request('payer') === $payerOption ? 'selected' : '' }}>{{ $payerOption }}</option>
+                    @endforeach
                 </select>
             </div>
 
@@ -169,46 +168,36 @@
 
             <div class="rc-field">
                 <label>Department</label>
-                <select class="rc-select">
-                    <option>All Departments</option>
-                    <option>Internal Medicine</option>
-                    <option>Surgery</option>
-                    <option>Cardiology</option>
-                    <option>OB-GYN</option>
-                    <option>Pediatrics</option>
-                </select>
-            </div>
-
-            <div class="rc-field">
-                <label>Payer Type</label>
-                <select class="rc-select">
-                    <option>All Payers</option>
-                    <option>Patient</option>
-                    <option>HMO</option>
-                    <option>Insurance</option>
+                <select class="rc-select" name="department">
+                    <option value="">All Departments</option>
+                    @foreach ($departments as $departmentOption)
+                        <option value="{{ $departmentOption }}" {{ request('department') === $departmentOption ? 'selected' : '' }}>{{ $departmentOption }}</option>
+                    @endforeach
                 </select>
             </div>
 
             <div class="rc-field">
                 <label>Amount Range</label>
                 <div class="rc-amount-range">
-                    <input type="text" placeholder="Min Amount">
+                    <input type="number" step="0.01" min="0" name="min_amount" placeholder="Min Amount" value="{{ request('min_amount') }}">
                     <span>&ndash;</span>
-                    <input type="text" placeholder="Max Amount">
+                    <input type="number" step="0.01" min="0" name="max_amount" placeholder="Max Amount" value="{{ request('max_amount') }}">
                 </div>
             </div>
 
             <div class="rc-field"></div>
 
+            <div class="rc-field"></div>
+
             <div class="rc-field rc-filters-actions">
-                <button class="btn-rc-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
-                <button class="btn-rc-outline"><i class="fa-solid fa-arrows-rotate"></i> Reset</button>
-                <button class="btn-rc-outline"><i class="fa-solid fa-file-export"></i> Export</button>
+                <button type="submit" class="btn-rc-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+                <a href="{{ route('billing.receipts') }}" class="btn-rc-outline"><i class="fa-solid fa-arrows-rotate"></i> Reset</a>
+                <button type="button" class="btn-rc-outline" data-export-url="{{ route('billing.receipts.export') }}"><i class="fa-solid fa-file-export"></i> Export</button>
             </div>
 
         </div>
 
-    </div>
+    </form>
 
     <div class="rc-main-grid">
 
@@ -218,68 +207,8 @@
                 <h4>Receipt List</h4>
             </div>
 
-            <div class="table-responsive">
-                <table class="rc-table">
-                    <thead>
-                        <tr>
-                            <th>Receipt No.</th>
-                            <th>Invoice No.</th>
-                            <th>Patient Name</th>
-                            <th>Payment Date</th>
-                            <th>Payment Method</th>
-                            <th>Payer</th>
-                            <th>Amount Paid</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-
-                        @forelse ($receipts as $receipt)
-                            <tr data-receipt="{{ $receipt->receipt_no }}">
-                                <td>
-                                    <div class="rc-receipt-cell">
-                                        <span class="rc-receipt-icon"><i class="fa-regular fa-file-lines"></i></span>
-                                        <a href="#" class="rc-receipt-link">{{ $receipt->receipt_no }}</a>
-                                    </div>
-                                </td>
-                                <td>{{ $receipt->invoice->invoice_no ?? '-' }}</td>
-                                <td>{{ $receipt->patient->full_name }}</td>
-                                <td>{{ $receipt->payment_date->format('M d, Y') }}<br><small style="color:var(--text-light);">{{ $receipt->payment_date->format('h:i A') }}</small></td>
-                                <td><span class="rc-method-chip {{ $methodBadge($receipt->payment_method)[0] }}"><span class="dot"><i class="fa-solid {{ $methodBadge($receipt->payment_method)[1] }}"></i></span> {{ $receipt->payment_method }}</span></td>
-                                <td>{{ $receipt->payer }}</td>
-                                <td>&#8369;{{ number_format($receipt->amount_paid, 2) }}</td>
-                                <td><span class="rc-status-pill {{ $statusClass($receipt->status) }}">{{ $receipt->status }}</span></td>
-                                <td>
-                                    <div class="rc-row-actions">
-                                        <button title="View"><i class="fa-regular fa-eye"></i></button>
-                                        <button title="Print"><i class="fa-solid fa-print"></i></button>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="9" class="text-center">No receipts found.</td>
-                            </tr>
-                        @endforelse
-
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="rc-table-footer">
-                <span class="showing">Showing 1 to {{ $receipts->count() }} of {{ number_format($stats['month_receipts']) }} results</span>
-                <div class="rc-pagination">
-                    <button><i class="fa-solid fa-chevron-left"></i></button>
-                    <button class="active">1</button>
-                    <button>2</button>
-                    <button>3</button>
-                    <button>4</button>
-                    <button>5</button>
-                    <span class="ellipsis">&hellip;</span>
-                    <button>16</button>
-                    <button><i class="fa-solid fa-chevron-right"></i></button>
-                </div>
+            <div id="receiptsTableWrap">
+                @include('pages.billing.partials.receipt-table')
             </div>
 
         </div>
@@ -425,19 +354,15 @@
             </div>
 
             @php
-                $deptTotals = $receipts->loadMissing('invoice')->groupBy(fn ($p) => $p->invoice->department ?? 'Unassigned')
-                    ->map(fn ($g) => ['name' => $g->first()->invoice->department ?? 'Unassigned', 'amount' => $g->sum('amount_paid')])
-                    ->sortByDesc('amount')
-                    ->take(5);
-                $deptMax = $deptTotals->max('amount') ?: 1;
+                $deptMax = $deptBreakdown->max('amount') ?: 1;
             @endphp
 
             <ul class="rc-dept-list">
 
-                @forelse ($deptTotals as $dept)
+                @forelse ($deptBreakdown as $dept)
                     <li class="rc-dept-row">
-                        <div class="top"><span>{{ $dept['name'] }}</span><span>&#8369;{{ number_format($dept['amount'], 2) }}</span></div>
-                        <div class="rc-dept-bar"><span style="width:{{ $deptMax > 0 ? ($dept['amount'] / $deptMax) * 100 : 0 }}%;"></span></div>
+                        <div class="top"><span>{{ $dept->department }}</span><span>&#8369;{{ number_format($dept->amount, 2) }}</span></div>
+                        <div class="rc-dept-bar"><span style="width:{{ $deptMax > 0 ? ($dept->amount / $deptMax) * 100 : 0 }}%;"></span></div>
                     </li>
                 @empty
                     <li class="rc-dept-row">
@@ -459,7 +384,7 @@
 
         <div class="rc-activity-strip">
 
-            @forelse ($receipts->take(6) as $activity)
+            @forelse ($recentReceipts as $activity)
                 <div class="rc-activity-item">
                     <div class="rc-activity-icon green"><i class="fa-solid fa-print"></i></div>
                     <div class="rc-activity-text">

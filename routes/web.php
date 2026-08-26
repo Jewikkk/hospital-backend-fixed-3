@@ -56,6 +56,7 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
         Route::get('/payments/export', [BillingController::class, 'exportPayments'])->name('payments.export');
         Route::get('/discharge-clearance', [BillingController::class, 'dischargeClearance'])->name('discharge-clearance');
         Route::get('/receipts', [BillingController::class, 'receipts'])->name('receipts');
+        Route::get('/receipts/export', [BillingController::class, 'exportReceipts'])->name('receipts.export');
         Route::get('/billing-reports', [BillingController::class, 'billingReports'])->name('billing-reports');
     });
 
