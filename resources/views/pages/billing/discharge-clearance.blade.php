@@ -412,7 +412,7 @@
             </div>
 
             @php
-                $statusTotals = $clearances->groupBy('status')->map(fn ($g) => $g->count());
+                $statusTotal = collect($statusMix)->sum('value');
             @endphp
 
             <div class="dc-donut-wrap">
@@ -420,10 +420,10 @@
             </div>
 
             <ul class="dc-donut-legend">
-                @forelse ($statusTotals as $statusName => $count)
+                @forelse ($statusMix as $status)
                     <li>
-                        <span class="lbl"><span class="swatch" style="background:var(--primary);"></span> {{ $statusName }}</span>
-                        <span><span class="count">{{ $count }} ({{ $clearances->count() > 0 ? round(($count / $clearances->count()) * 100, 1) : 0 }}%)</span></span>
+                        <span class="lbl"><span class="swatch" style="background:{{ $status['color'] }};"></span> {{ $status['name'] }}</span>
+                        <span><span class="count">{{ $status['value'] }} ({{ $statusTotal > 0 ? round(($status['value'] / $statusTotal) * 100, 1) : 0 }}%)</span></span>
                     </li>
                 @empty
                     <li>
@@ -450,8 +450,7 @@
                 </div>
                 <div class="dc-line-stat">
                     <p>Last Month</p>
-                    <strong>2.7 hrs</strong>
-                    <span class="delta"><i class="fa-solid fa-arrow-down"></i> 14.8%</span>
+                    <strong>{{ $stats['prev_month_avg_time'] }} hrs</strong>
                 </div>
             </div>
         </div>
@@ -486,6 +485,7 @@
 @endsection
 
 @push('scripts')
+    <script>window.dischargeChartData = @json(array_merge($dischargeCharts, ['statusDonut' => $statusMix]));</script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/discharge-clearance.js') }}"></script>
 @endpush

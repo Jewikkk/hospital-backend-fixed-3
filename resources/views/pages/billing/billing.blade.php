@@ -324,9 +324,12 @@
                 </div>
 
                 <ul class="bill-donut-legend">
-                    @foreach ($revenueByDept as $dept)
+                    @php
+                        $deptPalette = ['#0AA66A', '#2563EB', '#F59E0B', '#7C5CFC', '#E0538A', '#94A3B8'];
+                    @endphp
+                    @foreach ($revenueByDept as $index => $dept)
                         <li>
-                            <span class="dot" style="background:var(--primary);"></span>
+                            <span class="dot" style="background:{{ $deptPalette[$index] ?? 'var(--text-light)' }};"></span>
                             <span class="name">{{ $dept->department }}</span>
                             <span class="pct">{{ $revenueByDept->sum('billed') > 0 ? round(($dept->billed / $revenueByDept->sum('billed')) * 100) : 0 }}%</span>
                             <span class="amount">&#8369;{{ number_format($dept->billed, 2) }}</span>
@@ -375,6 +378,7 @@
 @endsection
 
 @push('scripts')
+    <script>window.billingChartData = @json($billingCharts);</script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/billing.js') }}"></script>
 @endpush

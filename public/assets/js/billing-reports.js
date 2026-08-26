@@ -2,6 +2,32 @@
 // HIMS — Billing & Discharge / Billing Reports
 // ==========================================
 
+// Real chart data injected from BillingController (falls back to zeros).
+const reportsChart = window.billingReportsChartData || {};
+
+const fallbackSeries = [0, 0, 0, 0, 0, 0, 0];
+const seriesOf = function (value) {
+    return Array.isArray(value) && value.length > 0 ? value : fallbackSeries;
+};
+
+const moneyTick = function (value) {
+    if (Math.abs(value) >= 1e6) return "\u20B1" + (value / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+    if (Math.abs(value) >= 1e3) return "\u20B1" + Math.round(value / 1e3) + "K";
+    return "\u20B1" + value;
+};
+
+const slicesOf = function (value, emptyLabel) {
+    const slices = Array.isArray(value) ? value : [];
+    if (slices.length === 0) {
+        return { labels: [emptyLabel], values: [0], colors: ["#94A3B8"] };
+    }
+    return {
+        labels: slices.map(function (s) { return s.name; }),
+        values: slices.map(function (s) { return s.value; }),
+        colors: slices.map(function (s) { return s.color; })
+    };
+};
+
 // ---- Small helper to build sparkline (mini line) charts ----
 
 function buildBrSparkline(canvasId, data, color) {
@@ -47,14 +73,18 @@ function buildBrSparkline(canvasId, data, color) {
 
 }
 
-buildBrSparkline("sparkBilled", [5.2, 5.5, 5.4, 5.8, 5.9, 6.1, 6.25], "#0AA66A");
-buildBrSparkline("sparkCollections", [4.6, 4.9, 4.8, 5.2, 5.4, 5.6, 5.8], "#2563EB");
-buildBrSparkline("sparkOutstanding", [4.6, 4.5, 4.55, 4.4, 4.35, 4.3, 4.26], "#F59E0B");
-buildBrSparkline("sparkRefunds", [150, 145, 138, 142, 135, 128, 124.65], "#7C5CFC");
-buildBrSparkline("sparkRate", [72, 73, 73.5, 74.5, 75, 75.7, 76.2], "#0FA98A");
-buildBrSparkline("sparkAvgBill", [16.8, 17.1, 17.4, 17.8, 18.0, 18.2, 18.42], "#0AA6C9");
+buildBrSparkline("sparkBilled", seriesOf(reportsChart.billed), "#0AA66A");
+buildBrSparkline("sparkCollections", seriesOf(reportsChart.collected), "#2563EB");
+buildBrSparkline("sparkOutstanding", seriesOf(reportsChart.outstanding), "#F59E0B");
+buildBrSparkline("sparkRefunds", seriesOf(reportsChart.refunds), "#7C5CFC");
+buildBrSparkline("sparkRate", seriesOf(reportsChart.rate), "#0FA98A");
+buildBrSparkline("sparkAvgBill", seriesOf(reportsChart.avgBill), "#0AA6C9");
 
 // ---- Billing vs Collections Trend (line) ----
+
+const trendLabels = Array.isArray(reportsChart.labels) && reportsChart.labels.length > 0
+    ? reportsChart.labels
+    : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const billingTrendCtx = document.getElementById("billingTrendChart");
 
@@ -65,11 +95,11 @@ if (billingTrendCtx) {
         type: "line",
 
         data: {
-            labels: ["Jul 1", "Jul 3", "Jul 5", "Jul 7", "Jul 9", "Jul 11"],
+            labels: trendLabels,
             datasets: [
                 {
                     label: "Billed Amount",
-                    data: [0.85, 1.1, 1.3, 1.5, 1.75, 2.0],
+                    data: seriesOf(reportsChart.billed),
                     borderColor: "#0AA66A",
                     backgroundColor: "transparent",
                     borderWidth: 3,
@@ -79,7 +109,7 @@ if (billingTrendCtx) {
                 },
                 {
                     label: "Collection Amount",
-                    data: [0.6, 0.75, 0.9, 1.05, 1.2, 1.45],
+                    data: seriesOf(reportsChart.collected),
                     borderColor: "#2563EB",
                     backgroundColor: "transparent",
                     borderWidth: 2.5,
@@ -96,8 +126,9 @@ if (billingTrendCtx) {
             plugins: { legend: { display: false } },
             scales: {
                 y: {
+                    beginAtZero: true,
                     ticks: {
-                        callback: (v) => "\u20B1" + v + "M",
+                        callback: moneyTick,
                         font: { size: 10 },
                         color: "#64748B"
                     },
@@ -116,7 +147,7 @@ if (billingTrendCtx) {
 
 // ---- Small helper to build a compact donut chart ----
 
-function buildBrDonut(canvasId, data, colors, cutout) {
+function buildBrDonut(canvasId, data, colors, cutout, labels) {
 
     const ctx = document.getElementById(canvasId);
 
@@ -127,6 +158,7 @@ function buildBrDonut(canvasId, data, colors, cutout) {
         type: "doughnut",
 
         data: {
+            labels: Array.isArray(labels) ? labels : [],
             datasets: [{
                 data: data,
                 backgroundColor: colors,
@@ -149,14 +181,14 @@ function buildBrDonut(canvasId, data, colors, cutout) {
 
 }
 
-buildBrDonut("revenueByDeptDonut", [28, 22, 16, 10, 9, 8, 7],
-    ["#0AA66A", "#2563EB", "#F59E0B", "#7C5CFC", "#E0538A", "#0AA6C9", "#94A3B8"]);
+const deptDonut = slicesOf(reportsChart.deptDonut, "No departments");
+buildBrDonut("revenueByDeptDonut", deptDonut.values, deptDonut.colors, "70%", deptDonut.labels);
 
-buildBrDonut("topPayerDonut", [56, 25, 12, 7],
-    ["#0AA66A", "#2563EB", "#F59E0B", "#7C5CFC"]);
+const payerDonut = slicesOf(reportsChart.payerDonut, "No payments");
+buildBrDonut("topPayerDonut", payerDonut.values, payerDonut.colors, "70%", payerDonut.labels);
 
-buildBrDonut("paymentMethodDonut", [34, 24, 16, 12, 9, 5],
-    ["#0AA66A", "#2563EB", "#7C5CFC", "#F59E0B", "#0AA6C9", "#94A3B8"]);
+const methodDonut = slicesOf(reportsChart.methodDonut, "No payments");
+buildBrDonut("paymentMethodDonut", methodDonut.values, methodDonut.colors, "70%", methodDonut.labels);
 
-buildBrDonut("billingStatusDonut", [46.2, 31.9, 18.0, 3.9],
-    ["#0AA66A", "#2563EB", "#F59E0B", "#D62828"], "68%");
+const statusDonut = slicesOf(reportsChart.statusDonut, "No invoices");
+buildBrDonut("billingStatusDonut", statusDonut.values, statusDonut.colors, "68%", statusDonut.labels);

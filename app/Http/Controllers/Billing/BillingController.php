@@ -8,6 +8,8 @@ use App\Models\DischargeClearance;
 use App\Models\Invoice;
 use App\Models\Payment;
 
+use Illuminate\Support\Carbon;
+
 class BillingController extends Controller
 {
     public function billing()
@@ -100,36 +102,55 @@ class BillingController extends Controller
 
         $recentActivity = Invoice::orderByDesc('invoice_date')->orderByDesc('id')->take(5)->get(['invoice_no', 'invoice_date']);
 
+        $billingCharts = $this->billingChartSeries();
+
+        // Donut palette is shared with the blade legend below the chart.
+        $deptPalette = ['#0AA66A', '#2563EB', '#F59E0B', '#7C5CFC', '#E0538A', '#94A3B8'];
+        $topRevenueDepts = $revenueByDept->take(count($deptPalette))->values();
+        $billingCharts['deptDonut'] = [
+            'labels' => $topRevenueDepts->pluck('department')->all(),
+            'values' => $topRevenueDepts->pluck('billed')->map(fn ($v) => (float) $v)->all(),
+            'colors' => $topRevenueDepts->map(fn ($_, $i) => $deptPalette[$i])->all(),
+        ];
+
         return view('pages.billing.billing', compact(
             'invoices',
             'stats',
             'departments',
             'revenueByDept',
-            'recentActivity'
+            'recentActivity',
+            'billingCharts'
         ));
     }
 
     public function payments()
     {
-        $payments = Payment::with('patient')->orderByDesc('payment_date')->get();
+        $payments = Payment::with(['patient', 'invoice'])->orderByDesc('payment_date')->get();
 
-        // Real proxy: avg hours between a payment record being created
+        // Real proxy: avg minutes between a payment record being created
         // and marked Completed (created_at -> updated_at).
         $completed = Payment::where('status', 'Completed')->get(['created_at', 'updated_at']);
-        $avgProcessingHours = $completed->isNotEmpty()
-            ? round($completed->avg(fn ($p) => $p->created_at->diffInHours($p->updated_at)), 1)
+        $avgProcessingMinutes = $completed->isNotEmpty()
+            ? round($completed->avg(fn ($p) => max(0, $p->created_at->diffInMinutes($p->updated_at))), 1)
             : 0;
+
+        $totalBilled = (float) Invoice::sum('total_amount');
+        $totalCollected = (float) Invoice::sum('paid_amount');
 
         $stats = [
             'collections' => Payment::whereDate('payment_date', today())->sum('amount_paid'),
             'success' => Payment::whereDate('payment_date', today())->where('status', 'Completed')->count(),
             'pending' => Payment::where('status', 'Pending')->count(),
-            'refunds' => Payment::where('status', 'Refunded')->count(),
+            'refunds' => Payment::where('status', 'Refunded')->sum('amount_paid'),
             'average' => Payment::avg('amount_paid'),
-            'processing' => $avgProcessingHours,
+            'processing' => $avgProcessingMinutes,
+            'collection_rate' => $totalBilled > 0 ? round(($totalCollected / $totalBilled) * 100, 1) : 0,
         ];
 
-        return view('pages.billing.payments', compact('payments', 'stats'));
+        $paymentsCharts = $this->paymentsChartSeries();
+        $methodBreakdown = $this->paymentSlices('payment_method');
+
+        return view('pages.billing.payments', compact('payments', 'stats', 'paymentsCharts', 'methodBreakdown'));
     }
 
     public function dischargeClearance()
@@ -140,7 +161,16 @@ class BillingController extends Controller
         // for clearances that reached "Ready for Discharge".
         $ready = DischargeClearance::where('status', 'Ready for Discharge')->get(['created_at', 'last_updated']);
         $avgClearanceHours = $ready->isNotEmpty()
-            ? round($ready->avg(fn ($c) => $c->created_at->diffInHours($c->last_updated ?? $c->created_at)), 1)
+            ? round($ready->avg(fn ($c) => max(0, $c->created_at->diffInHours($c->last_updated ?? $c->created_at))), 1)
+            : 0;
+
+        // Same proxy restricted to the previous calendar month, for the
+        // month-over-month comparison under the clearance time chart.
+        $prevMonthReady = DischargeClearance::where('status', 'Ready for Discharge')
+            ->whereBetween('created_at', [now()->subMonthNoOverflow()->startOfMonth(), now()->subMonthNoOverflow()->endOfMonth()])
+            ->get(['created_at', 'last_updated']);
+        $prevMonthAvgHours = $prevMonthReady->isNotEmpty()
+            ? round($prevMonthReady->avg(fn ($c) => max(0, $c->created_at->diffInHours($c->last_updated ?? $c->created_at))), 1)
             : 0;
 
         $stats = [
@@ -150,9 +180,18 @@ class BillingController extends Controller
             'insurance' => DischargeClearance::where('status', 'Pending Insurance')->count(),
             'pharmacy' => DischargeClearance::where('status', 'Pending Pharmacy')->count(),
             'avg_time' => $avgClearanceHours,
+            'prev_month_avg_time' => $prevMonthAvgHours,
         ];
 
-        return view('pages.billing.discharge-clearance', compact('clearances', 'stats'));
+        $dischargeCharts = $this->dischargeChartSeries();
+        $statusMix = $this->dischargeStatusMix();
+
+        return view('pages.billing.discharge-clearance', compact(
+            'clearances',
+            'stats',
+            'dischargeCharts',
+            'statusMix'
+        ));
     }
 
     public function receipts()
@@ -167,13 +206,479 @@ class BillingController extends Controller
             'average' => Payment::avg('amount_paid'),
         ];
 
-        return view('pages.billing.receipts', compact('receipts', 'stats'));
+        $receiptsCharts = $this->receiptsChartSeries();
+        $methodBreakdown = $this->paymentSlices('payment_method');
+
+        return view('pages.billing.receipts', compact('receipts', 'stats', 'receiptsCharts', 'methodBreakdown'));
     }
 
     public function billingReports()
     {
         $invoices = Invoice::with('patient')->orderByDesc('invoice_date')->get();
 
-        return view('pages.billing.billing-reports', compact('invoices'));
+        $byDept = $invoices->groupBy('department')->map(fn ($g) => [
+            'name' => $g->first()->department ?? 'Unassigned',
+            'billed' => $g->sum('total_amount'),
+            'collected' => $g->sum('paid_amount'),
+            'outstanding' => $g->sum('total_amount') - $g->sum('paid_amount'),
+            'count' => $g->count(),
+        ])->sortByDesc('billed')->values();
+
+        $grandBilled = (float) $invoices->sum('total_amount');
+        $grandCollected = (float) $invoices->sum('paid_amount');
+
+        // Donut palettes are shared with billing-reports.js legends.
+        $deptPalette = ['#0AA66A', '#2563EB', '#F59E0B', '#7C5CFC', '#E0538A', '#0AA6C9', '#94A3B8'];
+        $topDepartments = $byDept->take(7)->values();
+
+        $reportsCharts = $this->billingReportsChartSeries();
+        $reportsCharts['deptDonut'] = [
+            'labels' => $topDepartments->pluck('name')->all(),
+            'values' => $topDepartments->pluck('billed')->map(fn ($v) => (float) $v)->all(),
+            'colors' => $topDepartments->map(fn ($_, $i) => $deptPalette[$i] ?? '#94A3B8')->all(),
+        ];
+        $reportsCharts['payerDonut'] = $this->paymentSlices('payer', 3);
+        $reportsCharts['methodDonut'] = $this->paymentSlices('payment_method', 5);
+        $reportsCharts['statusDonut'] = $this->invoiceStatusMix();
+
+        return view('pages.billing.billing-reports', [
+            'invoices' => $invoices,
+            'byDept' => $byDept,
+            'grandBilled' => $grandBilled,
+            'grandCollected' => $grandCollected,
+            'grandOutstanding' => $grandBilled - $grandCollected,
+            'grandCount' => $invoices->count(),
+            'payerMix' => $reportsCharts['payerDonut'],
+            'methodMix' => $reportsCharts['methodDonut'],
+            'statusMix' => $reportsCharts['statusDonut'],
+            'reportsCharts' => $reportsCharts,
+        ]);
+    }
+
+    /**
+     * Seven day buckets ("Y-m-d" => "M d") ending on the most recent record
+     * date of the given column (falling back to today on an empty table) so
+     * seeded/demo data still renders meaningful trends.
+     */
+    private function weekDates(string $table, string $column): array
+    {
+        $max = \DB::table($table)->max($column);
+        $anchor = $max ? Carbon::parse($max)->startOfDay() : now()->startOfDay();
+
+        $dates = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $day = $anchor->copy()->subDays($i);
+            $dates[$day->toDateString()] = $day->format('M d');
+        }
+
+        return $dates;
+    }
+
+    private function emptySeries(array $dates, int|float $fill = 0): array
+    {
+        return array_fill_keys(array_keys($dates), $fill);
+    }
+
+    /**
+     * Group payments by the given column, returning the biggest slices plus
+     * an "Others" remainder, each with a chart color.
+     */
+    private function paymentSlices(string $column, int $take = 5): array
+    {
+        $palette = ['#0AA66A', '#2563EB', '#F59E0B', '#7C5CFC', '#0AA6C9'];
+
+        $groups = Payment::query()
+            ->selectRaw("COALESCE(`{$column}`, 'Unknown') AS slice_name, SUM(amount_paid) AS slice_total")
+            ->groupBy('slice_name')
+            ->orderByDesc('slice_total')
+            ->get();
+
+        $top = $groups->take($take);
+        $othersTotal = (float) $groups->skip($take)->sum('slice_total');
+
+        $slices = $top->map(fn ($group, $i) => [
+            'name' => $group->slice_name,
+            'value' => (float) $group->slice_total,
+            'color' => $palette[$i] ?? '#94A3B8',
+        ])->values()->all();
+
+        if ($othersTotal > 0) {
+            $slices[] = ['name' => 'Others', 'value' => $othersTotal, 'color' => '#94A3B8'];
+        }
+
+        return $slices;
+    }
+
+    private function invoiceStatusMix(): array
+    {
+        $counts = Invoice::query()
+            ->selectRaw('status, COUNT(*) AS status_count')
+            ->groupBy('status')
+            ->pluck('status_count', 'status');
+
+        $colors = [
+            'Paid' => '#0AA66A',
+            'Partially Paid' => '#2563EB',
+            'Unpaid' => '#F59E0B',
+            'Overdue' => '#D62828',
+        ];
+
+        $mix = [];
+        foreach ($colors as $status => $color) {
+            $count = (int) ($counts[$status] ?? 0);
+            if ($count > 0) {
+                $mix[] = ['name' => $status, 'value' => $count, 'color' => $color];
+            }
+        }
+
+        // Any status outside the standard workflow still gets a slice.
+        foreach ($counts as $status => $count) {
+            if (!array_key_exists($status, $colors) && (int) $count > 0) {
+                $mix[] = ['name' => $status, 'value' => (int) $count, 'color' => '#94A3B8'];
+            }
+        }
+
+        return $mix;
+    }
+
+    private function dischargeStatusMix(): array
+    {
+        $counts = DischargeClearance::query()
+            ->selectRaw('status, COUNT(*) AS status_count')
+            ->groupBy('status')
+            ->pluck('status_count', 'status');
+
+        $colors = [
+            'Ready for Discharge' => '#0AA66A',
+            'Waiting Billing' => '#F59E0B',
+            'Pending Insurance' => '#7C5CFC',
+            'Pending Pharmacy' => '#D62828',
+            'Pending Laboratory' => '#2563EB',
+        ];
+
+        $mix = [];
+        foreach ($colors as $status => $color) {
+            $count = (int) ($counts[$status] ?? 0);
+            if ($count > 0) {
+                $mix[] = ['name' => $status, 'value' => $count, 'color' => $color];
+            }
+        }
+
+        foreach ($counts as $status => $count) {
+            if (!array_key_exists($status, $colors) && (int) $count > 0) {
+                $mix[] = ['name' => $status, 'value' => (int) $count, 'color' => '#94A3B8'];
+            }
+        }
+
+        return $mix;
+    }
+
+    private function billingChartSeries(): array
+    {
+        $dates = $this->weekDates('invoices', 'invoice_date');
+        $windowStart = Carbon::parse(array_key_first($dates))->startOfDay();
+
+        $collections = $this->emptySeries($dates);
+        Payment::get(['payment_date', 'amount_paid'])->each(function ($payment) use (&$collections) {
+            $key = $payment->payment_date?->toDateString();
+            if ($key !== null && isset($collections[$key])) {
+                $collections[$key] += (float) $payment->amount_paid;
+            }
+        });
+
+        $generated = $this->emptySeries($dates);
+        $paid = $this->emptySeries($dates);
+        $overdue = $this->emptySeries($dates);
+        $collectionDaysSum = $this->emptySeries($dates);
+        $collectionDaysCount = $this->emptySeries($dates);
+        $billedDelta = $this->emptySeries($dates);
+
+        Invoice::where('invoice_date', '>=', $windowStart->toDateString())
+            ->get(['invoice_date', 'status', 'total_amount', 'updated_at'])
+            ->each(function ($invoice) use (&$generated, &$paid, &$overdue, &$collectionDaysSum, &$collectionDaysCount, &$billedDelta) {
+                $key = $invoice->invoice_date?->toDateString();
+
+                if ($key === null || !isset($generated[$key])) {
+                    return;
+                }
+
+                $generated[$key]++;
+                $billedDelta[$key] += (float) $invoice->total_amount;
+
+                if ($invoice->status === 'Paid') {
+                    $paid[$key]++;
+                    $collectionDaysSum[$key] += max(0, $invoice->invoice_date->diffInDays($invoice->updated_at));
+                    $collectionDaysCount[$key]++;
+                }
+
+                if ($invoice->status === 'Overdue') {
+                    $overdue[$key]++;
+                }
+            });
+
+        // Running outstanding balance across the window (billed - collected).
+        $billedRunning = (float) Invoice::where('invoice_date', '<', $windowStart->toDateString())->sum('total_amount');
+        $collectedRunning = (float) Payment::where('payment_date', '<', $windowStart->toDateString())->sum('amount_paid');
+
+        $outstanding = [];
+        foreach (array_keys($dates) as $key) {
+            $billedRunning += $billedDelta[$key];
+            $collectedRunning += $collections[$key];
+            $outstanding[$key] = round($billedRunning - $collectedRunning, 2);
+        }
+
+        return [
+            'labels' => array_values($dates),
+            'revenue' => array_map(fn ($v) => round($v, 2), array_values($collections)),
+            'outstanding' => array_values($outstanding),
+            'invoicesGenerated' => array_values($generated),
+            'paidInvoices' => array_values($paid),
+            'overdueInvoices' => array_values($overdue),
+            'avgCollectionDays' => array_map(
+                fn ($sum, $count) => $count > 0 ? round($sum / $count, 1) : 0,
+                array_values($collectionDaysSum),
+                array_values($collectionDaysCount)
+            ),
+        ];
+    }
+
+    private function paymentsChartSeries(): array
+    {
+        $dates = $this->weekDates('payments', 'payment_date');
+
+        $collections = $this->emptySeries($dates);
+        $success = $this->emptySeries($dates);
+        $pending = $this->emptySeries($dates);
+        $refunds = $this->emptySeries($dates);
+        $amountSum = $this->emptySeries($dates);
+        $amountCount = $this->emptySeries($dates);
+        $processingSum = $this->emptySeries($dates);
+        $processingCount = $this->emptySeries($dates);
+
+        Payment::get(['payment_date', 'status', 'amount_paid', 'created_at', 'updated_at'])
+            ->each(function ($payment) use (&$collections, &$success, &$pending, &$refunds, &$amountSum, &$amountCount, &$processingSum, &$processingCount) {
+                $key = $payment->payment_date?->toDateString();
+
+                if ($key === null || !isset($collections[$key])) {
+                    return;
+                }
+
+                $collections[$key] += (float) $payment->amount_paid;
+                $amountSum[$key] += (float) $payment->amount_paid;
+                $amountCount[$key]++;
+
+                if ($payment->status === 'Completed') {
+                    $success[$key]++;
+                    $processingSum[$key] += max(0, $payment->created_at->diffInMinutes($payment->updated_at));
+                    $processingCount[$key]++;
+                } elseif ($payment->status === 'Pending') {
+                    $pending[$key]++;
+                } elseif ($payment->status === 'Refunded') {
+                    $refunds[$key] += (float) $payment->amount_paid;
+                }
+            });
+
+        return [
+            'labels' => array_values($dates),
+            'collections' => array_map(fn ($v) => round($v, 2), array_values($collections)),
+            'success' => array_values($success),
+            'pending' => array_values($pending),
+            'refunds' => array_map(fn ($v) => round($v, 2), array_values($refunds)),
+            'average' => array_map(
+                fn ($sum, $count) => $count > 0 ? round($sum / $count, 2) : 0,
+                array_values($amountSum),
+                array_values($amountCount)
+            ),
+            'processing' => array_map(
+                fn ($sum, $count) => $count > 0 ? round($sum / $count, 1) : 0,
+                array_values($processingSum),
+                array_values($processingCount)
+            ),
+        ];
+    }
+
+    private function receiptsChartSeries(): array
+    {
+        $dates = $this->weekDates('payments', 'payment_date');
+
+        $issued = $this->emptySeries($dates);
+        $amount = $this->emptySeries($dates);
+        $refunds = $this->emptySeries($dates);
+        $amountSum = $this->emptySeries($dates);
+        $amountCount = $this->emptySeries($dates);
+
+        Payment::get(['payment_date', 'status', 'amount_paid'])
+            ->each(function ($payment) use (&$issued, &$amount, &$refunds, &$amountSum, &$amountCount) {
+                $key = $payment->payment_date?->toDateString();
+
+                if ($key === null || !isset($issued[$key])) {
+                    return;
+                }
+
+                $issued[$key]++;
+                $amount[$key] += (float) $payment->amount_paid;
+                $amountSum[$key] += (float) $payment->amount_paid;
+                $amountCount[$key]++;
+
+                if ($payment->status === 'Refunded') {
+                    $refunds[$key] += (float) $payment->amount_paid;
+                }
+            });
+
+        // Month-style cards trend better as cumulative figures.
+        $issuedCumulative = [];
+        $amountCumulative = [];
+        $refundsCumulative = [];
+        $runningIssued = 0;
+        $runningAmount = 0.0;
+        $runningRefunds = 0.0;
+
+        foreach (array_keys($dates) as $key) {
+            $runningIssued += $issued[$key];
+            $runningAmount += $amount[$key];
+            $runningRefunds += $refunds[$key];
+
+            $issuedCumulative[$key] = $runningIssued;
+            $amountCumulative[$key] = round($runningAmount, 2);
+            $refundsCumulative[$key] = round($runningRefunds, 2);
+        }
+
+        return [
+            'labels' => array_values($dates),
+            'issued' => array_values($issued),
+            'issuedTrend' => array_values($issuedCumulative),
+            'amountTrend' => array_values($amountCumulative),
+            'refundsTrend' => array_values($refundsCumulative),
+            'amount' => array_map(fn ($v) => round($v, 2), array_values($amount)),
+            'average' => array_map(
+                fn ($sum, $count) => $count > 0 ? round($sum / $count, 2) : 0,
+                array_values($amountSum),
+                array_values($amountCount)
+            ),
+        ];
+    }
+
+    private function dischargeChartSeries(): array
+    {
+        $dates = $this->weekDates('discharge_clearances', 'created_at');
+
+        $waiting = $this->emptySeries($dates);
+        $ready = $this->emptySeries($dates);
+        $insurance = $this->emptySeries($dates);
+        $pharmacy = $this->emptySeries($dates);
+        $hoursSum = $this->emptySeries($dates);
+        $hoursCount = $this->emptySeries($dates);
+
+        DischargeClearance::get(['status', 'created_at', 'last_updated'])
+            ->each(function ($clearance) use (&$waiting, &$ready, &$insurance, &$pharmacy, &$hoursSum, &$hoursCount) {
+                $key = $clearance->created_at?->toDateString();
+
+                if ($key === null || !isset($waiting[$key])) {
+                    return;
+                }
+
+                switch ($clearance->status) {
+                    case 'Waiting Billing':
+                        $waiting[$key]++;
+                        break;
+                    case 'Ready for Discharge':
+                        $ready[$key]++;
+                        break;
+                    case 'Pending Insurance':
+                        $insurance[$key]++;
+                        break;
+                    case 'Pending Pharmacy':
+                        $pharmacy[$key]++;
+                        break;
+                }
+
+                if ($clearance->status === 'Ready for Discharge') {
+                    $hoursSum[$key] += max(0, $clearance->created_at->diffInHours($clearance->last_updated ?? $clearance->created_at));
+                    $hoursCount[$key]++;
+                }
+            });
+
+        return [
+            'labels' => array_values($dates),
+            'waiting' => array_values($waiting),
+            'ready' => array_values($ready),
+            'insurance' => array_values($insurance),
+            'pharmacy' => array_values($pharmacy),
+            'avgTimeHours' => array_map(
+                fn ($sum, $count) => $count > 0 ? round($sum / $count, 1) : 0,
+                array_values($hoursSum),
+                array_values($hoursCount)
+            ),
+        ];
+    }
+
+    private function billingReportsChartSeries(): array
+    {
+        $dates = $this->weekDates('invoices', 'invoice_date');
+        $windowStart = Carbon::parse(array_key_first($dates))->startOfDay();
+
+        $billedDelta = $this->emptySeries($dates);
+        $billSum = $this->emptySeries($dates);
+        $billCount = $this->emptySeries($dates);
+
+        Invoice::where('invoice_date', '>=', $windowStart->toDateString())
+            ->get(['invoice_date', 'total_amount'])
+            ->each(function ($invoice) use (&$billedDelta, &$billSum, &$billCount) {
+                $key = $invoice->invoice_date?->toDateString();
+
+                if ($key === null || !isset($billedDelta[$key])) {
+                    return;
+                }
+
+                $billedDelta[$key] += (float) $invoice->total_amount;
+                $billSum[$key] += (float) $invoice->total_amount;
+                $billCount[$key]++;
+            });
+
+        $collected = $this->emptySeries($dates);
+        $refunds = $this->emptySeries($dates);
+
+        Payment::get(['payment_date', 'status', 'amount_paid'])
+            ->each(function ($payment) use (&$collected, &$refunds) {
+                $key = $payment->payment_date?->toDateString();
+
+                if ($key === null || !isset($collected[$key])) {
+                    return;
+                }
+
+                $collected[$key] += (float) $payment->amount_paid;
+
+                if ($payment->status === 'Refunded') {
+                    $refunds[$key] += (float) $payment->amount_paid;
+                }
+            });
+
+        $billedRunning = (float) Invoice::where('invoice_date', '<', $windowStart->toDateString())->sum('total_amount');
+        $collectedRunning = (float) Payment::where('payment_date', '<', $windowStart->toDateString())->sum('amount_paid');
+
+        $outstanding = [];
+        $rate = [];
+
+        foreach (array_keys($dates) as $key) {
+            $billedRunning += $billedDelta[$key];
+            $collectedRunning += $collected[$key];
+
+            $outstanding[$key] = round($billedRunning - $collectedRunning, 2);
+            $rate[$key] = $billedRunning > 0 ? round(($collectedRunning / $billedRunning) * 100, 1) : 0;
+        }
+
+        return [
+            'labels' => array_values($dates),
+            'billed' => array_map(fn ($v) => round($v, 2), array_values($billedDelta)),
+            'collected' => array_map(fn ($v) => round($v, 2), array_values($collected)),
+            'outstanding' => array_values($outstanding),
+            'refunds' => array_map(fn ($v) => round($v, 2), array_values($refunds)),
+            'rate' => array_values($rate),
+            'avgBill' => array_map(
+                fn ($sum, $count) => $count > 0 ? round($sum / $count, 2) : 0,
+                array_values($billSum),
+                array_values($billCount)
+            ),
+        ];
     }
 }

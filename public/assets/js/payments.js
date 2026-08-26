@@ -2,6 +2,20 @@
 // HIMS — Billing & Discharge / Payments
 // ==========================================
 
+// Real chart data injected from BillingController (falls back to zeros).
+const paymentsChart = window.paymentsChartData || {};
+
+const fallbackSeries = [0, 0, 0, 0, 0, 0, 0];
+const seriesOf = function (value) {
+    return Array.isArray(value) && value.length > 0 ? value : fallbackSeries;
+};
+
+const moneyTick = function (value) {
+    if (Math.abs(value) >= 1e6) return "\u20B1" + (value / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+    if (Math.abs(value) >= 1e3) return "\u20B1" + Math.round(value / 1e3) + "K";
+    return "\u20B1" + value;
+};
+
 // ---- Small helper to build sparkline (mini line) charts ----
 
 function buildPaySparkline(canvasId, data, color) {
@@ -47,14 +61,18 @@ function buildPaySparkline(canvasId, data, color) {
 
 }
 
-buildPaySparkline("sparkCollections", [320, 350, 340, 380, 400, 420, 458], "#0AA66A");
-buildPaySparkline("sparkSuccess", [60, 68, 72, 78, 82, 88, 92], "#2563EB");
-buildPaySparkline("sparkPending", [18, 22, 20, 24, 26, 25, 28], "#F59E0B");
-buildPaySparkline("sparkRefunds", [15, 18, 22, 20, 25, 28, 32], "#D62828");
-buildPaySparkline("sparkAverage", [11, 12, 12.5, 13, 13.8, 14, 14.5], "#7C5CFC");
-buildPaySparkline("sparkProcessing", [5.2, 4.8, 4.5, 4.2, 4.0, 3.8, 3.6], "#0AA6C9");
+buildPaySparkline("sparkCollections", seriesOf(paymentsChart.collections), "#0AA66A");
+buildPaySparkline("sparkSuccess", seriesOf(paymentsChart.success), "#2563EB");
+buildPaySparkline("sparkPending", seriesOf(paymentsChart.pending), "#F59E0B");
+buildPaySparkline("sparkRefunds", seriesOf(paymentsChart.refunds), "#D62828");
+buildPaySparkline("sparkAverage", seriesOf(paymentsChart.average), "#7C5CFC");
+buildPaySparkline("sparkProcessing", seriesOf(paymentsChart.processing), "#0AA6C9");
 
 // ---- Collections Overview (line: Collections vs Refunds) ----
+
+const collectionsLabels = Array.isArray(paymentsChart.labels) && paymentsChart.labels.length > 0
+    ? paymentsChart.labels
+    : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const collectionsCtx = document.getElementById("collectionsOverviewChart");
 
@@ -65,10 +83,10 @@ if (collectionsCtx) {
         type: "line",
 
         data: {
-            labels: ["Jul 1", "Jul 3", "Jul 5", "Jul 7", "Jul 9", "Jul 11"],
+            labels: collectionsLabels,
             datasets: [{
                 label: "Collections",
-                data: [0.9, 1.3, 1.1, 1.6, 1.4, 2.0],
+                data: seriesOf(paymentsChart.collections),
                 borderColor: "#0AA66A",
                 backgroundColor: "rgba(10,166,106,0.06)",
                 borderWidth: 3,
@@ -84,8 +102,9 @@ if (collectionsCtx) {
             plugins: { legend: { display: false } },
             scales: {
                 y: {
+                    beginAtZero: true,
                     ticks: {
-                        callback: (v) => "\u20B1" + v + "M",
+                        callback: moneyTick,
                         font: { size: 10 },
                         color: "#64748B"
                     },
@@ -104,6 +123,15 @@ if (collectionsCtx) {
 
 // ---- Payment Method Distribution — Donut Chart ----
 
+const methodSlices = Array.isArray(window.paymentsChartData && window.paymentsChartData.methodDonut)
+    ? window.paymentsChartData.methodDonut
+    : [];
+const methodDonutLabels = methodSlices.length > 0 ? methodSlices.map(function (s) { return s.name; }) : ["No payments"];
+const methodDonutValues = methodSlices.length > 0 ? methodSlices.map(function (s) { return s.value; }) : [0];
+const methodDonutColors = methodSlices.length > 0
+    ? methodSlices.map(function (s) { return s.color; })
+    : ["#94A3B8"];
+
 const methodDonutCtx = document.getElementById("paymentMethodDonut");
 
 if (methodDonutCtx) {
@@ -113,10 +141,10 @@ if (methodDonutCtx) {
         type: "doughnut",
 
         data: {
-            labels: ["Cash", "GCash / eWallet", "Bank Transfer", "Credit Card", "HMO / Insurance", "Others"],
+            labels: methodDonutLabels,
             datasets: [{
-                data: [32, 24, 18, 12, 9, 5],
-                backgroundColor: ["#0AA66A", "#2563EB", "#F59E0B", "#7C5CFC", "#0AA6C9", "#94A3B8"],
+                data: methodDonutValues,
+                backgroundColor: methodDonutColors,
                 borderWidth: 0,
                 hoverOffset: 4
             }]

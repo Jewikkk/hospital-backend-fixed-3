@@ -224,9 +224,9 @@
                         </div>
                     </div>
                     <ul class="br-mini-legend">
-                        @forelse ($byDept->take(7) as $dept)
+                        @forelse ($byDept->take(7) as $index => $dept)
                             <li>
-                                <span class="lbl"><span class="dot" style="background:var(--primary);"></span><span class="name">{{ $dept['name'] }}</span></span>
+                                <span class="lbl"><span class="dot" style="background:{{ $reportsCharts['deptDonut']['colors'][$index] ?? 'var(--text-light)' }};"></span><span class="name">{{ $dept['name'] }}</span></span>
                                 <span class="amt"><span class="pct">{{ $grandBilled > 0 ? round(($dept['billed'] / $grandBilled) * 100) : 0 }}%</span><strong>&#8369;{{ number_format($dept['billed']) }}</strong></span>
                             </li>
                         @empty
@@ -250,14 +250,14 @@
                         </div>
                     </div>
                     <ul class="br-mini-legend">
-                        @forelse ($invoices->groupBy('status') as $status => $group)
+                        @forelse ($payerMix as $payer)
                             <li>
-                                <span class="lbl"><span class="dot" style="background:var(--primary);"></span><span class="name">{{ $status }}</span></span>
-                                <span class="amt"><span class="pct">{{ $grandBilled > 0 ? round(($group->sum('total_amount') / $grandBilled) * 100) : 0 }}%</span><strong>&#8369;{{ number_format($group->sum('total_amount')) }}</strong></span>
+                                <span class="lbl"><span class="dot" style="background:{{ $payer['color'] }};"></span><span class="name">{{ $payer['name'] }}</span></span>
+                                <span class="amt"><span class="pct">{{ collect($payerMix)->sum('value') > 0 ? round(($payer['value'] / collect($payerMix)->sum('value')) * 100) : 0 }}%</span><strong>&#8369;{{ number_format($payer['value']) }}</strong></span>
                             </li>
                         @empty
                             <li>
-                                <span class="lbl"><span class="dot" style="background:var(--primary);"></span><span class="name">No invoices</span></span>
+                                <span class="lbl"><span class="dot" style="background:var(--primary);"></span><span class="name">No payments</span></span>
                                 <span class="amt"><span class="pct">0%</span><strong>&#8369;0</strong></span>
                             </li>
                         @endforelse
@@ -272,14 +272,14 @@
                         <canvas id="paymentMethodDonut"></canvas>
                     </div>
                     <ul class="br-mini-legend">
-                        @forelse ($invoices->groupBy('status') as $status => $group)
+                        @forelse ($methodMix as $method)
                             <li>
-                                <span class="lbl"><span class="dot" style="background:var(--primary);"></span><span class="name">{{ $status }}</span></span>
-                                <span class="amt"><span class="pct">{{ $grandCount > 0 ? round(($group->count() / $grandCount) * 100) : 0 }}%</span></span>
+                                <span class="lbl"><span class="dot" style="background:{{ $method['color'] }};"></span><span class="name">{{ $method['name'] }}</span></span>
+                                <span class="amt"><span class="pct">{{ collect($methodMix)->sum('value') > 0 ? round(($method['value'] / collect($methodMix)->sum('value')) * 100) : 0 }}%</span></span>
                             </li>
                         @empty
                             <li>
-                                <span class="lbl"><span class="dot" style="background:var(--primary);"></span><span class="name">No invoices</span></span>
+                                <span class="lbl"><span class="dot" style="background:var(--primary);"></span><span class="name">No payments</span></span>
                                 <span class="amt"><span class="pct">0%</span></span>
                             </li>
                         @endforelse
@@ -388,10 +388,10 @@
                     </div>
 
                     <ul class="br-status-legend">
-                        @forelse ($invoices->groupBy('status') as $status => $group)
+                        @forelse ($statusMix as $status)
                             <li>
-                                <span class="lbl"><span class="swatch" style="background:var(--primary);"></span> {{ $status }}</span>
-                                <span><span class="count">{{ $group->count() }}</span><strong>({{ $grandCount > 0 ? number_format(($group->count() / $grandCount) * 100, 1) : 0 }}%)</strong></span>
+                                <span class="lbl"><span class="swatch" style="background:{{ $status['color'] }};"></span> {{ $status['name'] }}</span>
+                                <span><span class="count">{{ $status['value'] }}</span><strong>({{ $grandCount > 0 ? number_format(($status['value'] / $grandCount) * 100, 1) : 0 }}%)</strong></span>
                             </li>
                         @empty
                             <li>
@@ -543,6 +543,7 @@
 @endsection
 
 @push('scripts')
+    <script>window.billingReportsChartData = @json($reportsCharts);</script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/billing-reports.js') }}"></script>
 @endpush

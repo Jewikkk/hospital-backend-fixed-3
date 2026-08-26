@@ -356,9 +356,9 @@
             <div class="pay-collection-rate">
                 <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);">
                     <span>Collection Rate</span>
-                    <strong style="color:var(--text-dark);">76.2%</strong>
+                    <strong style="color:var(--text-dark);">{{ $stats['collection_rate'] }}%</strong>
                 </div>
-                <div class="pay-collection-rate-bar"><span style="width:76.2%;"></span></div>
+                <div class="pay-collection-rate-bar"><span style="width:{{ $stats['collection_rate'] }}%;"></span></div>
             </div>
         </div>
 
@@ -368,11 +368,7 @@
             </div>
 
             @php
-                $byMethod = $payments->groupBy('payment_method')
-                    ->map(fn ($g) => ['name' => $g->first()->payment_method, 'amount' => $g->sum('amount_paid')])
-                    ->sortByDesc('amount')
-                    ->values();
-                $methodTotal = $byMethod->sum('amount');
+                $methodTotal = collect($methodBreakdown)->sum('value');
             @endphp
 
             <div class="pay-donut-wrap">
@@ -380,10 +376,10 @@
             </div>
 
             <ul class="pay-donut-legend">
-                @forelse ($byMethod as $pm)
+                @forelse ($methodBreakdown as $pm)
                     <li>
-                        <span class="lbl"><span class="swatch" style="background:var(--primary);"></span> {{ $pm['name'] }}</span>
-                        <span><span class="pct">{{ $methodTotal > 0 ? round(($pm['amount'] / $methodTotal) * 100) : 0 }}%</span><strong>&#8369;{{ number_format($pm['amount'], 2) }}</strong></span>
+                        <span class="lbl"><span class="swatch" style="background:{{ $pm['color'] }};"></span> {{ $pm['name'] }}</span>
+                        <span><span class="pct">{{ $methodTotal > 0 ? round(($pm['value'] / $methodTotal) * 100) : 0 }}%</span><strong>&#8369;{{ number_format($pm['value'], 2) }}</strong></span>
                     </li>
                 @empty
                     <li>
@@ -467,6 +463,7 @@
 @endsection
 
 @push('scripts')
+    <script>window.paymentsChartData = @json(array_merge($paymentsCharts, ['methodDonut' => $methodBreakdown]));</script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/payments.js') }}"></script>
 @endpush

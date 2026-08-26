@@ -2,6 +2,14 @@
 // HIMS — Billing & Discharge / Discharge Clearance
 // ==========================================
 
+// Real chart data injected from BillingController (falls back to zeros).
+const dischargeChart = window.dischargeChartData || {};
+
+const fallbackSeries = [0, 0, 0, 0, 0, 0, 0];
+const seriesOf = function (value) {
+    return Array.isArray(value) && value.length > 0 ? value : fallbackSeries;
+};
+
 // ---- Small helper to build sparkline (mini line) charts ----
 
 function buildDcSparkline(canvasId, data, color) {
@@ -47,14 +55,23 @@ function buildDcSparkline(canvasId, data, color) {
 
 }
 
-buildDcSparkline("sparkWaiting", [30, 33, 32, 36, 38, 40, 42], "#7C5CFC");
-buildDcSparkline("sparkReady", [10, 12, 11, 14, 15, 16, 18], "#0AA66A");
-buildDcSparkline("sparkBilling", [16, 15, 14, 13, 12, 12, 11], "#F59E0B");
-buildDcSparkline("sparkInsurance", [10, 9, 9, 8, 8, 7, 7], "#2563EB");
-buildDcSparkline("sparkPharmacy", [7, 6, 6, 5, 5, 4, 4], "#D62828");
-buildDcSparkline("sparkAvgTime", [3.0, 2.8, 2.7, 2.6, 2.5, 2.4, 2.3], "#0AA6C9");
+buildDcSparkline("sparkWaiting", seriesOf(dischargeChart.waiting), "#7C5CFC");
+buildDcSparkline("sparkReady", seriesOf(dischargeChart.ready), "#0AA66A");
+buildDcSparkline("sparkBilling", seriesOf(dischargeChart.waiting), "#F59E0B");
+buildDcSparkline("sparkInsurance", seriesOf(dischargeChart.insurance), "#2563EB");
+buildDcSparkline("sparkPharmacy", seriesOf(dischargeChart.pharmacy), "#D62828");
+buildDcSparkline("sparkAvgTime", seriesOf(dischargeChart.avgTimeHours), "#0AA6C9");
 
 // ---- Clearance Status Overview — Donut Chart ----
+
+const statusSlices = Array.isArray(window.dischargeChartData && window.dischargeChartData.statusDonut)
+    ? window.dischargeChartData.statusDonut
+    : [];
+const statusDonutLabels = statusSlices.length > 0 ? statusSlices.map(function (s) { return s.name; }) : ["No clearances"];
+const statusDonutValues = statusSlices.length > 0 ? statusSlices.map(function (s) { return s.value; }) : [0];
+const statusDonutColors = statusSlices.length > 0
+    ? statusSlices.map(function (s) { return s.color; })
+    : ["#94A3B8"];
 
 const clearanceStatusCtx = document.getElementById("clearanceStatusDonut");
 
@@ -65,10 +82,10 @@ if (clearanceStatusCtx) {
         type: "doughnut",
 
         data: {
-            labels: ["Ready for Discharge", "In Progress", "Waiting Billing", "Waiting Insurance", "Waiting Pharmacy"],
+            labels: statusDonutLabels,
             datasets: [{
-                data: [18, 16, 11, 7, 4],
-                backgroundColor: ["#0AA66A", "#2563EB", "#F59E0B", "#7C5CFC", "#D62828"],
+                data: statusDonutValues,
+                backgroundColor: statusDonutColors,
                 borderWidth: 0,
                 hoverOffset: 4
             }]
@@ -90,6 +107,10 @@ if (clearanceStatusCtx) {
 
 // ---- Average Clearance Time (line chart) ----
 
+const clearanceTimeLabels = Array.isArray(dischargeChart.labels) && dischargeChart.labels.length > 0
+    ? dischargeChart.labels
+    : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
 const avgClearanceCtx = document.getElementById("avgClearanceTimeChart");
 
 if (avgClearanceCtx) {
@@ -99,9 +120,9 @@ if (avgClearanceCtx) {
         type: "line",
 
         data: {
-            labels: ["Jul 1", "Jul 4", "Jul 7", "Jul 10"],
+            labels: clearanceTimeLabels,
             datasets: [{
-                data: [2.8, 2.4, 3.1, 2.6, 3.3, 2.5, 2.3],
+                data: seriesOf(dischargeChart.avgTimeHours),
                 borderColor: "#0AA66A",
                 backgroundColor: "rgba(10,166,106,0.06)",
                 borderWidth: 3,

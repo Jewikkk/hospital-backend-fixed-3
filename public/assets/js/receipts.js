@@ -2,6 +2,20 @@
 // HIMS — Billing & Discharge / Receipts
 // ==========================================
 
+// Real chart data injected from BillingController (falls back to zeros).
+const receiptsChart = window.receiptsChartData || {};
+
+const fallbackSeries = [0, 0, 0, 0, 0, 0, 0];
+const seriesOf = function (value) {
+    return Array.isArray(value) && value.length > 0 ? value : fallbackSeries;
+};
+
+const moneyTick = function (value) {
+    if (Math.abs(value) >= 1e6) return "\u20B1" + (value / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+    if (Math.abs(value) >= 1e3) return "\u20B1" + Math.round(value / 1e3) + "K";
+    return "\u20B1" + value;
+};
+
 // ---- Small helper to build sparkline (mini line) charts ----
 
 function buildRcSparkline(canvasId, data, color) {
@@ -47,14 +61,18 @@ function buildRcSparkline(canvasId, data, color) {
 
 }
 
-buildRcSparkline("sparkIssued", [88, 95, 92, 100, 104, 112, 124], "#0AA66A");
-buildRcSparkline("sparkTotalAmount", [320, 350, 340, 380, 400, 420, 458], "#2563EB");
-buildRcSparkline("sparkMonthReceipts", [1100, 1150, 1180, 1250, 1300, 1360, 1428], "#F59E0B");
-buildRcSparkline("sparkMonthAmount", [4.2, 4.5, 4.7, 5.0, 5.3, 5.6, 5.93], "#7C5CFC");
-buildRcSparkline("sparkRefunds", [150, 145, 138, 142, 135, 128, 124.65], "#0AA6C9");
-buildRcSparkline("sparkAverage", [11, 12, 12.5, 13, 13.8, 14, 14.5], "#D69E2E");
+buildRcSparkline("sparkIssued", seriesOf(receiptsChart.issuedTrend), "#0AA66A");
+buildRcSparkline("sparkTotalAmount", seriesOf(receiptsChart.amountTrend), "#2563EB");
+buildRcSparkline("sparkMonthReceipts", seriesOf(receiptsChart.issued), "#F59E0B");
+buildRcSparkline("sparkMonthAmount", seriesOf(receiptsChart.amount), "#7C5CFC");
+buildRcSparkline("sparkRefunds", seriesOf(receiptsChart.refundsTrend), "#0AA6C9");
+buildRcSparkline("sparkAverage", seriesOf(receiptsChart.average), "#D69E2E");
 
 // ---- Receipts Trend (line: Receipts vs Refunds) ----
+
+const receiptsLabels = Array.isArray(receiptsChart.labels) && receiptsChart.labels.length > 0
+    ? receiptsChart.labels
+    : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const receiptsTrendCtx = document.getElementById("receiptsTrendChart");
 
@@ -65,10 +83,10 @@ if (receiptsTrendCtx) {
         type: "line",
 
         data: {
-            labels: ["Jul 1", "Jul 3", "Jul 5", "Jul 7", "Jul 9", "Jul 11"],
+            labels: receiptsLabels,
             datasets: [{
                 label: "Receipts",
-                data: [0.32, 0.45, 0.38, 0.52, 0.47, 0.6],
+                data: seriesOf(receiptsChart.amount),
                 borderColor: "#0AA66A",
                 backgroundColor: "rgba(10,166,106,0.06)",
                 borderWidth: 3,
@@ -84,8 +102,9 @@ if (receiptsTrendCtx) {
             plugins: { legend: { display: false } },
             scales: {
                 y: {
+                    beginAtZero: true,
                     ticks: {
-                        callback: (v) => "\u20B1" + v + "00K",
+                        callback: moneyTick,
                         font: { size: 10 },
                         color: "#64748B"
                     },
@@ -104,6 +123,15 @@ if (receiptsTrendCtx) {
 
 // ---- Receipt by Payment Method — Donut Chart ----
 
+const methodSlices = Array.isArray(window.receiptsChartData && window.receiptsChartData.methodDonut)
+    ? window.receiptsChartData.methodDonut
+    : [];
+const methodDonutLabels = methodSlices.length > 0 ? methodSlices.map(function (s) { return s.name; }) : ["No receipts"];
+const methodDonutValues = methodSlices.length > 0 ? methodSlices.map(function (s) { return s.value; }) : [0];
+const methodDonutColors = methodSlices.length > 0
+    ? methodSlices.map(function (s) { return s.color; })
+    : ["#94A3B8"];
+
 const methodDonutCtx = document.getElementById("paymentMethodDonut");
 
 if (methodDonutCtx) {
@@ -113,10 +141,10 @@ if (methodDonutCtx) {
         type: "doughnut",
 
         data: {
-            labels: ["Cash", "GCash", "Bank Transfer", "Credit Card", "PhilHealth / Insurance", "Others"],
+            labels: methodDonutLabels,
             datasets: [{
-                data: [34, 23, 16, 12, 9, 6],
-                backgroundColor: ["#0AA66A", "#2563EB", "#F59E0B", "#7C5CFC", "#0AA6C9", "#94A3B8"],
+                data: methodDonutValues,
+                backgroundColor: methodDonutColors,
                 borderWidth: 0,
                 hoverOffset: 4
             }]

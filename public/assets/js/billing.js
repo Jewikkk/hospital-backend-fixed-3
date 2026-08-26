@@ -2,6 +2,20 @@
 // HIMS — Billing & Discharge / Billing
 // ==========================================
 
+// Real chart data injected from BillingController (falls back to zeros).
+const billingChart = window.billingChartData || {};
+
+const fallbackSeries = [0, 0, 0, 0, 0, 0, 0];
+const seriesOf = function (value) {
+    return Array.isArray(value) && value.length > 0 ? value : fallbackSeries;
+};
+
+const moneyTick = function (value) {
+    if (Math.abs(value) >= 1e6) return "\u20B1" + (value / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+    if (Math.abs(value) >= 1e3) return "\u20B1" + Math.round(value / 1e3) + "K";
+    return "\u20B1" + value;
+};
+
 function buildSparkline(canvasId, data, color) {
 
     const ctx = document.getElementById(canvasId);
@@ -45,14 +59,19 @@ function buildSparkline(canvasId, data, color) {
 
 }
 
-buildSparkline("totalRevenueTodaySpark", [1.9, 2.05, 2.0, 2.2, 2.15, 2.3, 2.46], "#0AA66A");
-buildSparkline("outstandingBalanceSpark", [5.6, 5.9, 6.1, 6.3, 6.5, 6.6, 6.72], "#D97706");
-buildSparkline("invoicesGeneratedSpark", [110, 122, 118, 132, 128, 145, 156], "#2563EB");
-buildSparkline("paidInvoicesTodaySpark", [70, 75, 78, 82, 86, 90, 94], "#7C5CFC");
-buildSparkline("overdueInvoicesTodaySpark", [18, 20, 22, 24, 25, 26, 28], "#D62828");
-buildSparkline("avgCollectionTimeSpark", [3.1, 3.0, 2.9, 2.8, 2.6, 2.5, 2.4], "#0FA98A");
+buildSparkline("totalRevenueTodaySpark", seriesOf(billingChart.revenue), "#0AA66A");
+buildSparkline("outstandingBalanceSpark", seriesOf(billingChart.outstanding), "#D97706");
+buildSparkline("invoicesGeneratedSpark", seriesOf(billingChart.invoicesGenerated), "#2563EB");
+buildSparkline("paidInvoicesTodaySpark", seriesOf(billingChart.paidInvoices), "#7C5CFC");
+buildSparkline("overdueInvoicesTodaySpark", seriesOf(billingChart.overdueInvoices), "#D62828");
+buildSparkline("avgCollectionTimeSpark", seriesOf(billingChart.avgCollectionDays), "#0FA98A");
 
 // ---- Revenue Overview (line chart) ----
+
+const revenueLabels = Array.isArray(billingChart.labels) && billingChart.labels.length > 0
+    ? billingChart.labels
+    : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const revenueValues = seriesOf(billingChart.revenue);
 
 const revenueOverviewCtx = document.getElementById("revenueOverviewChart");
 
@@ -67,9 +86,9 @@ if (revenueOverviewCtx) {
         type: "line",
 
         data: {
-            labels: ["Jul 1", "Jul 3", "Jul 5", "Jul 7", "Jul 9", "Jul 11"],
+            labels: revenueLabels,
             datasets: [{
-                data: [1.2, 1.4, 1.3, 1.6, 1.5, 1.7],
+                data: revenueValues,
                 borderColor: "#0AA66A",
                 backgroundColor: gradient,
                 borderWidth: 3,
@@ -89,10 +108,8 @@ if (revenueOverviewCtx) {
             scales: {
                 y: {
                     beginAtZero: true,
-                    max: 2,
                     ticks: {
-                        stepSize: 0.4,
-                        callback: (v) => "\u20B1" + v + "M",
+                        callback: moneyTick,
                         font: { size: 11 },
                         color: "#64748B"
                     },
@@ -111,6 +128,11 @@ if (revenueOverviewCtx) {
 
 // ---- Top Revenue by Department (donut) ----
 
+const deptDonut = billingChart.deptDonut || {};
+const deptDonutLabels = Array.isArray(deptDonut.labels) && deptDonut.labels.length > 0 ? deptDonut.labels : ["No invoices"];
+const deptDonutValues = seriesOf(deptDonut.values);
+const deptDonutColors = Array.isArray(deptDonut.colors) && deptDonut.colors.length > 0 ? deptDonut.colors : ["#94A3B8"];
+
 const revenueByDeptDonutCtx = document.getElementById("revenueByDeptDonutChart");
 
 if (revenueByDeptDonutCtx) {
@@ -120,10 +142,10 @@ if (revenueByDeptDonutCtx) {
         type: "doughnut",
 
         data: {
-            labels: ["Surgery", "Internal Medicine", "Cardiology", "Ob-Gyn", "Pediatrics", "Others"],
+            labels: deptDonutLabels,
             datasets: [{
-                data: [35, 28, 16, 9, 7, 5],
-                backgroundColor: ["#0AA66A", "#2563EB", "#D97706", "#7C5CFC", "#E0538A", "#94A3B8"],
+                data: deptDonutValues,
+                backgroundColor: deptDonutColors,
                 borderWidth: 0,
                 hoverOffset: 4
             }]
