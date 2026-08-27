@@ -396,6 +396,21 @@
 @endsection
 
 @push('scripts')
+    <script>
+        window.urChartData = {
+            labels: @json($chartLabels ?? []),
+            totalUsers: @json($chartTotalUsers ?? []),
+            activeUsers: @json($chartActiveUsers ?? []),
+            admins: @json($chartAdmins ?? []),
+            clinical: @json($chartClinical ?? []),
+            locked: @json($chartLocked ?? []),
+            pending: @json($chartPending ?? [])
+        };
+        window.urRoleData = {
+            labels: @json($roleLabels ?? []),
+            percentages: @json($rolePercentages ?? [])
+        };
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/users-roles.js') }}"></script>
     @if ($errors->any())

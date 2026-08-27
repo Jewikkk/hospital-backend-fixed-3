@@ -330,6 +330,12 @@
 @endsection
 
 @push('scripts')
+    <script>
+        window.bkrStorageData = {
+            labels: @json($storageLabels ?? []),
+            percentages: @json($storagePercentages ?? [])
+        };
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/backup-restore.js') }}"></script>
 @endpush

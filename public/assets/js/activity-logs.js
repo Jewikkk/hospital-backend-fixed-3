@@ -20,20 +20,22 @@ function buildAlSparkline(canvasId, data, color) {
     });
 }
 
-buildAlSparkline("sparkTotalActivities", [10200, 10600, 11000, 11400, 11800, 12100, 12458], "#0AA66A");
-buildAlSparkline("sparkSuccessful", [9200, 9500, 9800, 10200, 10600, 10900, 11237], "#2563EB");
-buildAlSparkline("sparkWarning", [960, 940, 920, 910, 895, 885, 876], "#D97706");
-buildAlSparkline("sparkCritical", [400, 390, 380, 370, 360, 352, 345], "#E0538A");
-buildAlSparkline("sparkUniqueUsers", [155, 162, 168, 172, 178, 182, 186], "#8B5CF6");
-buildAlSparkline("sparkFailedAttempts", [280, 270, 260, 252, 245, 238, 234], "#0FA98A");
+const alData = window.alChartData || {};
+buildAlSparkline("sparkTotalActivities", alData.total || [10200, 10600, 11000, 11400, 11800, 12100, 12458], "#0AA66A");
+buildAlSparkline("sparkSuccessful", alData.successful || [9200, 9500, 9800, 10200, 10600, 10900, 11237], "#2563EB");
+buildAlSparkline("sparkWarning", alData.warning || [960, 940, 920, 910, 895, 885, 876], "#D97706");
+buildAlSparkline("sparkCritical", alData.critical || [400, 390, 380, 370, 360, 352, 345], "#E0538A");
+buildAlSparkline("sparkUniqueUsers", alData.uniqueUsers || [155, 162, 168, 172, 178, 182, 186], "#8B5CF6");
+buildAlSparkline("sparkFailedAttempts", alData.failed || [280, 270, 260, 252, 245, 238, 234], "#0FA98A");
 
+const alSeverityData = window.alSeverityData || [];
 const activityDonutCtx = document.getElementById("activityOverviewDonut");
 if (activityDonutCtx) {
     new Chart(activityDonutCtx, {
         type: "doughnut",
         data: {
             datasets: [{
-                data: [90.2, 7.0, 2.8],
+                data: alSeverityData.length ? alSeverityData : [90.2, 7.0, 2.8],
                 backgroundColor: ["#2563EB", "#D97706", "#DC2626"],
                 borderWidth: 0,
                 hoverOffset: 4

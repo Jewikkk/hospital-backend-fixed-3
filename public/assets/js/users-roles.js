@@ -20,20 +20,22 @@ function buildUrSparkline(canvasId, data, color) {
     });
 }
 
-buildUrSparkline("sparkTotalUsers", [265, 272, 278, 284, 289, 293, 298], "#7C5CFC");
-buildUrSparkline("sparkActiveUsers", [242, 246, 250, 254, 258, 261, 264], "#0AA66A");
-buildUrSparkline("sparkAdmins", [13, 13, 14, 14, 14, 15, 15], "#2563EB");
-buildUrSparkline("sparkClinicalStaff", [147, 150, 153, 156, 158, 160, 162], "#8B5CF6");
-buildUrSparkline("sparkLocked", [10, 9, 9, 8, 9, 8, 8], "#E0538A");
-buildUrSparkline("sparkPendingInv", [18, 19, 20, 21, 22, 23, 24], "#D97706");
+const urData = window.urChartData || {};
+buildUrSparkline("sparkTotalUsers", urData.totalUsers || [265, 272, 278, 284, 289, 293, 298], "#7C5CFC");
+buildUrSparkline("sparkActiveUsers", urData.activeUsers || [242, 246, 250, 254, 258, 261, 264], "#0AA66A");
+buildUrSparkline("sparkAdmins", urData.admins || [13, 13, 14, 14, 14, 15, 15], "#2563EB");
+buildUrSparkline("sparkClinicalStaff", urData.clinical || [147, 150, 153, 156, 158, 160, 162], "#8B5CF6");
+buildUrSparkline("sparkLocked", urData.locked || [10, 9, 9, 8, 9, 8, 8], "#E0538A");
+buildUrSparkline("sparkPendingInv", urData.pending || [18, 19, 20, 21, 22, 23, 24], "#D97706");
 
+const urRoleData = window.urRoleData || {};
 const roleDonutCtx = document.getElementById("roleDistributionDonut");
 if (roleDonutCtx) {
     new Chart(roleDonutCtx, {
         type: "doughnut",
         data: {
             datasets: [{
-                data: [5.0, 7.4, 9.4, 11.7, 10.1, 8.7, 6.7, 22.8, 12.8, 5.4],
+                data: urRoleData.percentages || [5.0, 7.4, 9.4, 11.7, 10.1, 8.7, 6.7, 22.8, 12.8, 5.4],
                 backgroundColor: ["#7C5CFC", "#2563EB", "#0AA66A", "#D97706", "#0FA98A", "#E0538A", "#0AA6C9", "#94A3B8", "#B45309", "#475569"],
                 borderWidth: 0,
                 hoverOffset: 4

@@ -276,6 +276,21 @@
 @endsection
 
 @push('scripts')
+    <script>
+        window.alChartData = {
+            labels: @json($chartLabels ?? []),
+            total: @json($chartTotal ?? []),
+            successful: @json($chartSuccessful ?? []),
+            warning: @json($chartWarning ?? []),
+            critical: @json($chartCritical ?? []),
+            uniqueUsers: @json($chartUniqueUsers ?? []),
+            failed: @json($chartFailed ?? [])
+        };
+        window.alSeverityData = @json($severityPercentages ?? []);
+        window.alTopUsers = @json($topUsers ?? []);
+        window.alLogCategories = @json($logCategories ?? []);
+        window.alCriticalActivities = @json($criticalActivities ?? []);
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/activity-logs.js') }}"></script>
 @endpush

@@ -11,6 +11,7 @@ use App\Models\Report;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
@@ -43,7 +44,39 @@ class AdminController extends Controller
         ];
         $roles = $this->assignableRoles();
 
-        return view('pages.admin.users-roles', compact('users', 'stats', 'roles'));
+        // Chart data — monthly trends for last 6 months
+        $chartLabels = [];
+        $chartTotalUsers = [];
+        $chartActiveUsers = [];
+        $chartAdmins = [];
+        $chartClinical = [];
+        $chartLocked = [];
+        $chartPending = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $month = now()->subMonths($i);
+            $monthStart = $month->copy()->startOfMonth();
+            $monthEnd = $month->copy()->endOfMonth();
+            $chartLabels[] = $month->format('M');
+            $chartTotalUsers[] = User::where('created_at', '<=', $monthEnd)->count();
+            $chartActiveUsers[] = User::where('status', 'Active')->where('created_at', '<=', $monthEnd)->count();
+            $chartAdmins[] = User::where(function ($q) { $q->where('role', 'System Administrator')->orWhere('role', 'Hospital Administrator'); })->where('created_at', '<=', $monthEnd)->count();
+            $chartClinical[] = User::whereIn('role', ['Physician', 'Nurse'])->where('created_at', '<=', $monthEnd)->count();
+            $chartLocked[] = User::where('status', 'Locked')->where('created_at', '<=', $monthEnd)->count();
+            $chartPending[] = User::where('status', 'Pending')->where('created_at', '<=', $monthEnd)->count();
+        }
+
+        // Role distribution donut
+        $roleCounts = User::select('role', DB::raw('COUNT(*) as cnt'))->groupBy('role')->pluck('cnt', 'role');
+        $totalUsers = $stats['total_users'];
+        $roleLabels = $roleCounts->keys()->toArray();
+        $rolePercentages = $roleCounts->map(fn ($c) => $totalUsers > 0 ? round(($c / $totalUsers) * 100, 1) : 0)->values()->toArray();
+
+        return view('pages.admin.users-roles', compact(
+            'users', 'stats', 'roles',
+            'chartLabels', 'chartTotalUsers', 'chartActiveUsers', 'chartAdmins',
+            'chartClinical', 'chartLocked', 'chartPending',
+            'roleLabels', 'rolePercentages'
+        ));
     }
 
     /**
@@ -235,7 +268,60 @@ class AdminController extends Controller
             'statuses' => ActivityLog::distinct()->orderBy('status')->pluck('status')->toArray(),
         ];
 
-        return view('pages.admin.activity-logs', compact('logs', 'stats', 'filterOptions'));
+        // Chart data — monthly trends for last 6 months
+        $chartLabels = [];
+        $chartTotal = [];
+        $chartSuccessful = [];
+        $chartWarning = [];
+        $chartCritical = [];
+        $chartUniqueUsers = [];
+        $chartFailed = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $month = now()->subMonths($i);
+            $monthStart = $month->copy()->startOfMonth();
+            $monthEnd = $month->copy()->endOfMonth();
+            $chartLabels[] = $month->format('M');
+            $chartTotal[] = ActivityLog::whereBetween('logged_at', [$monthStart, $monthEnd])->count();
+            $chartSuccessful[] = ActivityLog::whereBetween('logged_at', [$monthStart, $monthEnd])->where('status', 'Success')->count();
+            $chartWarning[] = ActivityLog::whereBetween('logged_at', [$monthStart, $monthEnd])->where('severity', 'Warning')->count();
+            $chartCritical[] = ActivityLog::whereBetween('logged_at', [$monthStart, $monthEnd])->where('severity', 'Critical')->count();
+            $chartUniqueUsers[] = ActivityLog::whereBetween('logged_at', [$monthStart, $monthEnd])->distinct('user')->count('user');
+            $chartFailed[] = ActivityLog::whereBetween('logged_at', [$monthStart, $monthEnd])->where('status', 'Failed')->count();
+        }
+
+        // Severity donut
+        $totalLogs = $stats['total_activities'];
+        $severityPercentages = [
+            $totalLogs > 0 ? round(($stats['successful'] / $totalLogs) * 100, 1) : 0,
+            $totalLogs > 0 ? round(($stats['warning'] / $totalLogs) * 100, 1) : 0,
+            $totalLogs > 0 ? round(($stats['critical'] / $totalLogs) * 100, 1) : 0,
+        ];
+
+        // Top users by activity count
+        $topUsers = ActivityLog::select('user', DB::raw('COUNT(*) as cnt'))
+            ->groupBy('user')
+            ->orderByDesc('cnt')
+            ->take(5)
+            ->pluck('cnt', 'user');
+
+        // Log categories (modules)
+        $logCategories = ActivityLog::select('module', DB::raw('COUNT(*) as cnt'))
+            ->groupBy('module')
+            ->orderByDesc('cnt')
+            ->get();
+
+        // Recent critical activities
+        $criticalActivities = ActivityLog::where('severity', 'Critical')
+            ->orderByDesc('logged_at')
+            ->take(5)
+            ->get();
+
+        return view('pages.admin.activity-logs', compact(
+            'logs', 'stats', 'filterOptions',
+            'chartLabels', 'chartTotal', 'chartSuccessful', 'chartWarning',
+            'chartCritical', 'chartUniqueUsers', 'chartFailed',
+            'severityPercentages', 'topUsers', 'logCategories', 'criticalActivities'
+        ));
     }
 
     /**
@@ -455,7 +541,36 @@ class AdminController extends Controller
         $history = BackupHistory::orderByDesc('run_at')->get();
         $used = round(collect(\File::allFiles(storage_path('app')))->sum(fn ($f) => $f->getSize()) / 1048576, 2);
 
-        return view('pages.admin.backup-restore', compact('schedules', 'history', 'used'));
+        // Storage breakdown donut
+        $backupDir = storage_path('backups');
+        $backupSize = \File::isDirectory($backupDir)
+            ? round(collect(\File::allFiles($backupDir))->sum(fn ($f) => $f->getSize()) / 1048576, 2)
+            : 0;
+        $publicDir = storage_path('app/public');
+        $filesSize = \File::isDirectory($publicDir)
+            ? round(collect(\File::allFiles($publicDir))->sum(fn ($f) => $f->getSize()) / 1048576, 2)
+            : 0;
+        $dbSize = $backupSize;
+        $tempDir = storage_path('app/tmp_restore_*');
+        $logsDir = storage_path('logs');
+        $logsSize = \File::isDirectory($logsDir)
+            ? round(collect(\File::allFiles($logsDir))->sum(fn ($f) => $f->getSize()) / 1048576, 2)
+            : 0;
+        $otherSize = max(0, round($used - $backupSize - $filesSize - $logsSize, 2));
+
+        $totalStorage = max(1, $backupSize + $filesSize + $logsSize + $otherSize);
+        $storageLabels = ['Backups', 'Files & Documents', 'Logs', 'Other'];
+        $storagePercentages = [
+            round(($backupSize / $totalStorage) * 100, 1),
+            round(($filesSize / $totalStorage) * 100, 1),
+            round(($logsSize / $totalStorage) * 100, 1),
+            round(($otherSize / $totalStorage) * 100, 1),
+        ];
+
+        return view('pages.admin.backup-restore', compact(
+            'schedules', 'history', 'used',
+            'storageLabels', 'storagePercentages'
+        ));
     }
 
     /**
