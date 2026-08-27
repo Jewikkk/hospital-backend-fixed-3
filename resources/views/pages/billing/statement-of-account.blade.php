@@ -5,6 +5,9 @@
 @push('styles')
     <link rel="stylesheet" href="{{ asset('assets/css/pages/claim-detail.css') }}">
     <style>
+        .type-badge { display: inline-block; padding: 3px 10px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+        .type-badge.invoice { background: #ede9fe; color: #7c3aed; }
+        .type-badge.payment { background: #d1fae5; color: #059669; }
         .soa-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
         .soa-info-block label { font-size: 12px; color: var(--text-secondary, #6b7280); display: block; margin-bottom: 2px; }
         .soa-info-block .val { font-size: 14px; font-weight: 600; }
@@ -82,16 +85,16 @@
                     <span style="font-size:12px;color:var(--text-secondary)">{{ $transactions->count() }} transaction(s)</span>
                 </div>
                 <div class="cd-card-body" style="padding:0;">
-                    <table class="ledger-table">
+                    <table class="cd-table">
                         <thead>
                             <tr>
                                 <th>Date</th>
                                 <th>Type</th>
                                 <th>Reference</th>
                                 <th>Description</th>
-                                <th style="text-align:right">Debit</th>
-                                <th style="text-align:right">Credit</th>
-                                <th style="text-align:right">Balance</th>
+                                <th class="text-end">Debit</th>
+                                <th class="text-end">Credit</th>
+                                <th class="text-end">Balance</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -101,9 +104,9 @@
                                     <td><span class="type-badge {{ Str::lower($tx['type']) }}">{{ $tx['type'] }}</span></td>
                                     <td>{{ $tx['reference'] }}</td>
                                     <td>{{ $tx['description'] }}</td>
-                                    <td style="text-align:right">{{ $tx['debit'] > 0 ? '&#8369;' . number_format($tx['debit'], 2) : '-' }}</td>
-                                    <td style="text-align:right;color:var(--text-success, #16a34a)">{{ $tx['credit'] > 0 ? '&#8369;' . number_format($tx['credit'], 2) : '-' }}</td>
-                                    <td style="text-align:right;font-weight:600">&#8369;{{ number_format($tx['balance'], 2) }}</td>
+                                    <td class="text-end">{{ $tx['debit'] > 0 ? '&#8369;' . number_format($tx['debit'], 2) : '-' }}</td>
+                                    <td class="text-end text-success">{{ $tx['credit'] > 0 ? '&#8369;' . number_format($tx['credit'], 2) : '-' }}</td>
+                                    <td class="text-end" style="font-weight:600">&#8369;{{ number_format($tx['balance'], 2) }}</td>
                                 </tr>
                             @empty
                                 <tr>
