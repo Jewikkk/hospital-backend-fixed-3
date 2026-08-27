@@ -2,7 +2,7 @@
 // HIMS — Administration, Finance & Healthcare Intelligence
 // ==========================================
 
-const weekLabels = ["Jun 15", "Jun 20", "Jun 25", "Jun 30", "Jul 5", "Jul 10"];
+var d = window.dashboardChartData || {};
 
 // ---- Revenue Trend (line: Revenue / Expenses / Net Income) ----
 
@@ -10,16 +10,18 @@ const revenueTrendCtx = document.getElementById("revenueTrendChart");
 
 if (revenueTrendCtx) {
 
+    var rev = d.revenue_trend || { labels: [], revenue: [], expenses: [], net_income: [] };
+
     new Chart(revenueTrendCtx, {
 
         type: "line",
 
         data: {
-            labels: weekLabels,
+            labels: rev.labels,
             datasets: [
                 {
                     label: "Revenue",
-                    data: [52, 56, 58, 62, 66, 70],
+                    data: rev.revenue,
                     borderColor: "#0AA66A",
                     backgroundColor: "rgba(10,166,106,0.06)",
                     borderWidth: 3,
@@ -29,7 +31,7 @@ if (revenueTrendCtx) {
                 },
                 {
                     label: "Expenses",
-                    data: [30, 32, 33, 35, 36, 38],
+                    data: rev.expenses,
                     borderColor: "#D62828",
                     backgroundColor: "transparent",
                     borderWidth: 2.5,
@@ -39,7 +41,7 @@ if (revenueTrendCtx) {
                 },
                 {
                     label: "Net Income",
-                    data: [10, 12, 14, 16, 18, 22],
+                    data: rev.net_income,
                     borderColor: "#2563EB",
                     backgroundColor: "transparent",
                     borderWidth: 2.5,
@@ -80,23 +82,25 @@ const admissionsTrendCtx = document.getElementById("admissionsTrendChart");
 
 if (admissionsTrendCtx) {
 
+    var adm = d.admissions_trend || { labels: [], outpatient: [], inpatient: [] };
+
     new Chart(admissionsTrendCtx, {
 
         type: "bar",
 
         data: {
-            labels: weekLabels,
+            labels: adm.labels,
             datasets: [
                 {
                     label: "Outpatient",
-                    data: [95, 105, 100, 115, 108, 120],
+                    data: adm.outpatient,
                     backgroundColor: "#8FD9BE",
                     borderRadius: 4,
                     stack: "admissions"
                 },
                 {
                     label: "Inpatient",
-                    data: [40, 45, 42, 48, 50, 55],
+                    data: adm.inpatient,
                     backgroundColor: "#2563EB",
                     borderRadius: 4,
                     stack: "admissions"
@@ -132,6 +136,8 @@ const readmissionDonutCtx = document.getElementById("readmissionDonutChart");
 
 if (readmissionDonutCtx) {
 
+    var risk = d.readmission_donut || { high: 0, medium: 0, low: 0 };
+
     new Chart(readmissionDonutCtx, {
 
         type: "doughnut",
@@ -139,7 +145,7 @@ if (readmissionDonutCtx) {
         data: {
             labels: ["High Risk", "Medium Risk", "Low Risk"],
             datasets: [{
-                data: [186, 342, 518],
+                data: [risk.high, risk.medium, risk.low],
                 backgroundColor: ["#D62828", "#F59E0B", "#0AA66A"],
                 borderWidth: 0,
                 hoverOffset: 4
@@ -166,28 +172,30 @@ const operationalCtx = document.getElementById("operationalAnalyticsChart");
 
 if (operationalCtx) {
 
+    var ops = d.operational || { labels: [], admissions: [], discharges: [], readmissions: [] };
+
     new Chart(operationalCtx, {
 
         type: "bar",
 
         data: {
-            labels: ["Emergency", "Internal Medicine", "Cardiology", "Surgery", "Pediatrics", "Orthopedics"],
+            labels: ops.labels,
             datasets: [
                 {
                     label: "Admissions",
-                    data: [320, 360, 190, 170, 140, 130],
+                    data: ops.admissions,
                     backgroundColor: "#0AA66A",
                     borderRadius: 4
                 },
                 {
                     label: "Discharges",
-                    data: [280, 340, 175, 160, 130, 120],
+                    data: ops.discharges,
                     backgroundColor: "#2563EB",
                     borderRadius: 4
                 },
                 {
                     label: "Readmissions",
-                    data: [60, 90, 45, 40, 30, 25],
+                    data: ops.readmissions,
                     backgroundColor: "#D62828",
                     borderRadius: 4
                 }
@@ -221,16 +229,18 @@ const financialOverviewCtx = document.getElementById("financialOverviewChart");
 
 if (financialOverviewCtx) {
 
+    var fin = d.revenue_trend || { labels: [], revenue: [], expenses: [], net_income: [] };
+
     new Chart(financialOverviewCtx, {
 
         type: "line",
 
         data: {
-            labels: weekLabels,
+            labels: fin.labels,
             datasets: [
                 {
                     label: "Revenue",
-                    data: [52, 56, 58, 62, 66, 70],
+                    data: fin.revenue,
                     borderColor: "#0AA66A",
                     backgroundColor: "rgba(10,166,106,0.06)",
                     borderWidth: 3,
@@ -240,7 +250,7 @@ if (financialOverviewCtx) {
                 },
                 {
                     label: "Expenses",
-                    data: [30, 32, 33, 35, 36, 38],
+                    data: fin.expenses,
                     borderColor: "#D62828",
                     backgroundColor: "transparent",
                     borderWidth: 2.5,
@@ -250,7 +260,7 @@ if (financialOverviewCtx) {
                 },
                 {
                     label: "Net Income",
-                    data: [10, 12, 14, 16, 18, 22],
+                    data: fin.net_income,
                     borderColor: "#2563EB",
                     backgroundColor: "transparent",
                     borderWidth: 2.5,
@@ -330,13 +340,15 @@ function buildSparkline(canvasId, data, color) {
 
 }
 
-buildSparkline("pendingClaimsSparkline", [80, 92, 88, 100, 96, 108, 118], "#F59E0B");
-buildSparkline("readmissionRiskSparkline", [150, 160, 158, 170, 178, 172, 186], "#D62828");
-buildSparkline("modelPerformanceSparkline", [86, 87.5, 87, 89, 88.5, 90, 91.3], "#0AA66A");
-buildSparkline("totalPatientsSparkline", [11800, 11950, 12050, 12150, 12280, 12360, 12486], "#0AA66A");
-buildSparkline("todayAdmissionsSparkline", [150, 160, 158, 172, 168, 178, 186], "#0AA66A");
-buildSparkline("todayDischargesSparkline", [120, 128, 125, 135, 130, 138, 142], "#0AA66A");
-buildSparkline("dailyRevenueSparkline", [1.9, 2.05, 2.0, 2.2, 2.15, 2.3, 2.46], "#0AA66A");
+var sparks = d.sparks || {};
+
+buildSparkline("pendingClaimsSparkline", sparks.pending_claims || [0], "#F59E0B");
+buildSparkline("readmissionRiskSparkline", sparks.readmission_risk || [0], "#D62828");
+buildSparkline("modelPerformanceSparkline", sparks.model_performance || [0], "#0AA66A");
+buildSparkline("totalPatientsSparkline", sparks.patients || [0], "#0AA66A");
+buildSparkline("todayAdmissionsSparkline", sparks.admissions || [0], "#0AA66A");
+buildSparkline("todayDischargesSparkline", sparks.discharges || [0], "#0AA66A");
+buildSparkline("dailyRevenueSparkline", sparks.revenue || [0], "#0AA66A");
 
 // ---- Live date / time in header ----
 

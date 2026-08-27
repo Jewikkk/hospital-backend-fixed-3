@@ -326,5 +326,6 @@
 
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>window.dashboardChartData = {!! json_encode($chartData) !!};</script>
     <script src="{{ asset('assets/js/dashboard.js') }}"></script>
 @endpush
