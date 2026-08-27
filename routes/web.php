@@ -92,6 +92,7 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
         Route::patch('/users/{user}/toggle-lock', [AdminController::class, 'toggleLock'])->name('users.toggle-lock');
         Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
         Route::get('/activity-logs', [AdminController::class, 'activityLogs'])->name('activity-logs');
+        Route::get('/activity-logs/data', [AdminController::class, 'activityLogsData'])->name('activity-logs.data');
         Route::get('/system-settings', [AdminController::class, 'systemSettings'])->name('system-settings');
         Route::post('/system-settings', [AdminController::class, 'storeSystemSettings'])->name('system-settings.store');
         Route::get('/backup-restore', [AdminController::class, 'backupRestore'])->name('backup-restore');

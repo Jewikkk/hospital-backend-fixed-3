@@ -43,14 +43,76 @@ if (activityDonutCtx) {
     });
 }
 
-// ---- Row selection updates Log Details card (visual only for now) ----
+// ---- AJAX filtering & pagination ----
 
 document.addEventListener("DOMContentLoaded", function () {
-    const rows = document.querySelectorAll(".al-table tbody tr");
-    rows.forEach(function (row) {
-        row.addEventListener("click", function () {
-            rows.forEach(function (r) { r.classList.remove("selected"); });
-            row.classList.add("selected");
+
+    var tableBody = document.getElementById("al-table-body");
+    var paginationFooter = document.getElementById("al-pagination-footer");
+    var filterForm = document.getElementById("al-filter-form");
+    var perPageSelect = document.getElementById("al-per-page");
+    var refreshBtn = document.getElementById("al-refresh");
+    var ajaxUrl = filterForm ? filterForm.dataset.ajaxUrl : null;
+
+    function fetchLogs(page) {
+        if (!ajaxUrl) return;
+        var params = new URLSearchParams(filterForm.serialize());
+        if (page) params.set("page", page);
+        if (perPageSelect) params.set("per_page", perPageSelect.value);
+
+        fetch(ajaxUrl + "?" + params.toString(), {
+            headers: { "X-Requested-With": "XMLHttpRequest", "Accept": "application/json" }
+        })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+            if (tableBody) tableBody.innerHTML = data.html;
+            if (paginationFooter) paginationFooter.innerHTML = data.pagination;
+            bindPagination();
+            bindRowSelection();
         });
-    });
+    }
+
+    function bindPagination() {
+        if (!paginationFooter) return;
+        paginationFooter.querySelectorAll(".al-pagination button[data-page]:not([disabled])").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                fetchLogs(btn.dataset.page);
+            });
+        });
+    }
+
+    function bindRowSelection() {
+        if (!tableBody) return;
+        tableBody.querySelectorAll("tr").forEach(function (row) {
+            row.addEventListener("click", function () {
+                tableBody.querySelectorAll("tr").forEach(function (r) { r.classList.remove("selected"); });
+                row.classList.add("selected");
+            });
+        });
+    }
+
+    // Filter form submit via AJAX
+    if (filterForm) {
+        filterForm.addEventListener("submit", function (e) {
+            e.preventDefault();
+            fetchLogs(1);
+        });
+    }
+
+    // Per-page change
+    if (perPageSelect) {
+        perPageSelect.addEventListener("change", function () {
+            fetchLogs(1);
+        });
+    }
+
+    // Refresh button
+    if (refreshBtn) {
+        refreshBtn.addEventListener("click", function () {
+            fetchLogs(1);
+        });
+    }
+
+    bindPagination();
+    bindRowSelection();
 });

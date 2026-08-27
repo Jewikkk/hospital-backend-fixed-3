@@ -8,22 +8,6 @@
 
 @section('content')
 
-    @php
-        $moduleClasses = [
-            'Electronic Medical Records' => 'emr',
-            'Billing & Discharge' => 'billing',
-            'Insurance Claims' => 'insurance',
-            'Healthcare Analytics' => 'analytics',
-            'Authentication' => 'auth',
-            'Administration' => 'admin',
-        ];
-        $severityClasses = [
-            'Info' => 'info',
-            'Warning' => 'warning',
-            'Critical' => 'critical',
-        ];
-    @endphp
-
     <div class="al-header-row">
         <div>
             <div class="al-title-row">
@@ -40,7 +24,7 @@
         </div>
 
         <div class="al-header-actions">
-            <span class="al-date-range"><i class="fa-regular fa-calendar"></i> May 01, 2026 &ndash; May 31, 2026</span>
+            <span class="al-date-range"><i class="fa-regular fa-calendar"></i> {{ now()->startOfMonth()->format('M d, Y') }} &ndash; {{ now()->endOfMonth()->format('M d, Y') }}</span>
             <span class="al-live-badge"><span class="dot"></span> Real-time</span>
             <button class="btn-al-outline"><i class="fa-solid fa-download"></i> Export Logs</button>
         </div>
@@ -48,19 +32,71 @@
 
     <p class="al-subtitle">Monitor and review all system activities, changes, and security events across the HIMS.</p>
 
-    <div class="al-filters">
+    <form id="al-filter-form" class="al-filters" method="GET" action="{{ route('admin.activity-logs') }}" data-ajax-url="{{ route('admin.activity-logs.data') }}">
         <div class="al-filters-grid">
             <div class="al-field">
                 <label>Keyword</label>
-                <div class="al-input-icon"><i class="fa-solid fa-magnifying-glass"></i><input type="text" placeholder="Search user, action, module..."></div>
+                <div class="al-input-icon"><i class="fa-solid fa-magnifying-glass"></i><input type="text" name="search" placeholder="Search user, action, module..." value="{{ request('search') }}"></div>
             </div>
-            <div class="al-field"><label>User</label><select class="al-select"><option>All Users</option></select></div>
-            <div class="al-field"><label>Module</label><select class="al-select"><option>All Modules</option></select></div>
-            <div class="al-field"><label>Action</label><select class="al-select"><option>All Actions</option></select></div>
-            <div class="al-field"><label>Severity</label><select class="al-select"><option>All Severity</option></select></div>
-            <div class="al-field"><label>Status</label><select class="al-select"><option>All Status</option></select></div>
+            <div class="al-field">
+                <label>User</label>
+                <select class="al-select" name="user">
+                    <option value="">All Users</option>
+                    @foreach ($filterOptions['users'] as $u)
+                        <option {{ request('user') === $u ? 'selected' : '' }}>{{ $u }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="al-field">
+                <label>Module</label>
+                <select class="al-select" name="module">
+                    <option value="">All Modules</option>
+                    @foreach ($filterOptions['modules'] as $m)
+                        <option {{ request('module') === $m ? 'selected' : '' }}>{{ $m }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="al-field">
+                <label>Action</label>
+                <select class="al-select" name="action">
+                    <option value="">All Actions</option>
+                    @foreach ($filterOptions['actions'] as $a)
+                        <option {{ request('action') === $a ? 'selected' : '' }}>{{ $a }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="al-field">
+                <label>Severity</label>
+                <select class="al-select" name="severity">
+                    <option value="">All Severity</option>
+                    @foreach ($filterOptions['severities'] as $s)
+                        <option {{ request('severity') === $s ? 'selected' : '' }}>{{ $s }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="al-field">
+                <label>Status</label>
+                <select class="al-select" name="status">
+                    <option value="">All Status</option>
+                    @foreach ($filterOptions['statuses'] as $st)
+                        <option {{ request('status') === $st ? 'selected' : '' }}>{{ $st }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="al-field">
+                <label>From</label>
+                <input type="date" class="al-select" name="date_from" value="{{ request('date_from') }}">
+            </div>
+            <div class="al-field">
+                <label>To</label>
+                <input type="date" class="al-select" name="date_to" value="{{ request('date_to') }}">
+            </div>
         </div>
-    </div>
+        <div class="al-filters-actions" style="margin-top:12px; display:flex; gap:8px;">
+            <button type="submit" class="btn-al-outline"><i class="fa-solid fa-filter"></i> Apply Filters</button>
+            <a href="{{ route('admin.activity-logs') }}" class="btn-al-outline"><i class="fa-solid fa-xmark"></i> Clear</a>
+        </div>
+    </form>
 
     <div class="al-kpi-strip">
 
@@ -119,44 +155,30 @@
         <div class="al-table-card">
             <div class="al-table-header">
                 <h4>Activity Log Records</h4>
-                <div class="al-show-entries"><span>Show</span><select class="al-select small"><option>10</option></select><span>entries</span><button class="al-refresh-btn"><i class="fa-solid fa-rotate"></i></button></div>
+                <div class="al-show-entries">
+                    <span>Show</span>
+                    <select class="al-select small" id="al-per-page">
+                        <option value="10" {{ request('per_page', 15) == 10 ? 'selected' : '' }}>10</option>
+                        <option value="15" {{ request('per_page', 15) == 15 ? 'selected' : '' }}>15</option>
+                        <option value="25" {{ request('per_page', 15) == 25 ? 'selected' : '' }}>25</option>
+                        <option value="50" {{ request('per_page', 15) == 50 ? 'selected' : '' }}>50</option>
+                    </select>
+                    <span>entries</span>
+                    <button class="al-refresh-btn" id="al-refresh"><i class="fa-solid fa-rotate"></i></button>
+                </div>
             </div>
 
             <div class="table-responsive">
                 <table class="al-table">
                     <thead><tr><th>Time &amp; Date <i class="fa-solid fa-sort"></i></th><th>User</th><th>Action</th><th>Module</th><th>Details</th><th>IP Address</th><th>Device / Browser</th><th>Severity</th><th>Status</th></tr></thead>
-                    <tbody>
-
-                        @forelse ($logs as $log)
-                            <tr>
-                                <td><span class="al-log-icon {{ $severityClasses[$log->severity] ?? 'info' }}"><i class="fa-regular fa-pen-to-square"></i></span>{{ $log->logged_at->format('M d, Y h:i A') }}<br><small>{{ $log->device }}</small></td>
-                                <td><div class="al-user-cell"><img src="https://ui-avatars.com/api/?name={{ urlencode($log->user) }}&background=2563EB&color=fff" alt=""><div><strong>{{ $log->user }}</strong><span>User</span></div></div></td>
-                                <td>{{ $log->action }}</td>
-                                <td><span class="al-module-tag {{ $moduleClasses[$log->module] ?? 'emr' }}">{{ $log->module }}</span></td>
-                                <td>{{ $log->details }}</td>
-                                <td>{{ $log->ip_address }}</td>
-                                <td>{{ $log->device }}</td>
-                                <td><span class="al-severity-pill {{ $severityClasses[$log->severity] ?? 'info' }}">{{ $log->severity }}</span></td>
-                                <td><span class="al-status-pill {{ Str::lower($log->status) }}">{{ $log->status }}</span></td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="9" class="text-center">No activity logs found.</td>
-                            </tr>
-                        @endforelse
-
+                    <tbody id="al-table-body">
+                        @include('pages.admin.activity-logs-table', ['logs' => $logs])
                     </tbody>
                 </table>
             </div>
 
-            <div class="al-table-footer">
-                <span class="showing">Showing 1 to {{ $logs->count() }} of {{ number_format($stats['total_activities']) }} entries</span>
-                <div class="al-pagination">
-                    <button><i class="fa-solid fa-chevron-left"></i></button>
-                    <button class="active">1</button><button>2</button><button>3</button><button>4</button><button>5</button>
-                    <span class="ellipsis">&hellip;</span><button>1,246</button>
-                    <button><i class="fa-solid fa-chevron-right"></i></button>
-                </div>
+            <div class="al-table-footer" id="al-pagination-footer">
+                @include('pages.admin.activity-logs-pagination', ['logs' => $logs])
             </div>
         </div>
 
@@ -246,7 +268,7 @@
     </div>
 
     <div class="al-footer-bar">
-        <span>Last Updated: May 31, 2026 02:17 PM</span>
+        <span>Last Updated: {{ now()->format('M d, Y h:i A') }}</span>
         <span>All times are in Asia/Manila (GMT+8)</span>
         <span class="right">Logs are retained for 365 days as per hospital policy.</span>
     </div>

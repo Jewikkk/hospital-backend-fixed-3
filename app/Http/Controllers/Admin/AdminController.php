@@ -175,19 +175,131 @@ class AdminController extends Controller
         return back()->with('status', "Account for {$name} deleted.");
     }
 
-    public function activityLogs()
+    public function activityLogs(Request $request)
     {
-        $logs = ActivityLog::orderByDesc('logged_at')->get();
+        $perPage = (int) $request->input('per_page', 15);
+        $query = ActivityLog::query();
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('user', 'like', "%{$search}%")
+                  ->orWhere('action', 'like', "%{$search}%")
+                  ->orWhere('module', 'like', "%{$search}%")
+                  ->orWhere('details', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('user')) {
+            $query->where('user', $request->input('user'));
+        }
+        if ($request->filled('module')) {
+            $query->where('module', $request->input('module'));
+        }
+        if ($request->filled('action')) {
+            $query->where('action', $request->input('action'));
+        }
+        if ($request->filled('severity')) {
+            $query->where('severity', $request->input('severity'));
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+        if ($request->filled('date_from')) {
+            $query->where('logged_at', '>=', $request->input('date_from'));
+        }
+        if ($request->filled('date_to')) {
+            $query->where('logged_at', '<=', $request->input('date_to') . ' 23:59:59');
+        }
+
+        $query->orderByDesc('logged_at');
+
+        // Stats are always computed over the FULL unfiltered dataset
+        $allLogs = ActivityLog::query();
         $stats = [
-            'total_activities' => $logs->count(),
-            'successful' => $logs->where('status', 'Success')->count(),
-            'warning' => $logs->where('severity', 'Warning')->count(),
-            'critical' => $logs->where('severity', 'Critical')->count(),
-            'unique_users' => $logs->unique('user')->count(),
-            'failed_attempts' => $logs->where('status', 'Failed')->count(),
+            'total_activities' => $allLogs->count(),
+            'successful' => (clone $allLogs)->where('status', 'Success')->count(),
+            'warning' => (clone $allLogs)->where('severity', 'Warning')->count(),
+            'critical' => (clone $allLogs)->where('severity', 'Critical')->count(),
+            'unique_users' => (clone $allLogs)->distinct('user')->count('user'),
+            'failed_attempts' => (clone $allLogs)->where('status', 'Failed')->count(),
         ];
 
-        return view('pages.admin.activity-logs', compact('logs', 'stats'));
+        $logs = $query->paginate($perPage)->withQueryString();
+
+        $filterOptions = [
+            'users' => ActivityLog::distinct()->orderBy('user')->pluck('user')->toArray(),
+            'modules' => ActivityLog::distinct()->orderBy('module')->pluck('module')->toArray(),
+            'actions' => ActivityLog::distinct()->orderBy('action')->pluck('action')->toArray(),
+            'severities' => ActivityLog::distinct()->orderBy('severity')->pluck('severity')->toArray(),
+            'statuses' => ActivityLog::distinct()->orderBy('status')->pluck('status')->toArray(),
+        ];
+
+        return view('pages.admin.activity-logs', compact('logs', 'stats', 'filterOptions'));
+    }
+
+    /**
+     * AJAX endpoint — returns only the table rows + pagination for a
+     * filtered/sorted activity-log query so the page can refresh
+     * without a full reload.
+     */
+    public function activityLogsData(Request $request)
+    {
+        $perPage = (int) $request->input('per_page', 15);
+        $query = ActivityLog::query();
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('user', 'like', "%{$search}%")
+                  ->orWhere('action', 'like', "%{$search}%")
+                  ->orWhere('module', 'like', "%{$search}%")
+                  ->orWhere('details', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('user')) {
+            $query->where('user', $request->input('user'));
+        }
+        if ($request->filled('module')) {
+            $query->where('module', $request->input('module'));
+        }
+        if ($request->filled('action')) {
+            $query->where('action', $request->input('action'));
+        }
+        if ($request->filled('severity')) {
+            $query->where('severity', $request->input('severity'));
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+        if ($request->filled('date_from')) {
+            $query->where('logged_at', '>=', $request->input('date_from'));
+        }
+        if ($request->filled('date_to')) {
+            $query->where('logged_at', '<=', $request->input('date_to') . ' 23:59:59');
+        }
+
+        $logs = $query->orderByDesc('logged_at')->paginate($perPage)->withQueryString();
+
+        $moduleClasses = [
+            'Electronic Medical Records' => 'emr',
+            'Billing & Discharge' => 'billing',
+            'Insurance Claims' => 'insurance',
+            'Healthcare Analytics' => 'analytics',
+            'Authentication' => 'auth',
+            'Administration' => 'admin',
+        ];
+        $severityClasses = [
+            'Info' => 'info',
+            'Warning' => 'warning',
+            'Critical' => 'critical',
+        ];
+
+        $html = view('pages.admin.activity-logs-table', compact('logs', 'moduleClasses', 'severityClasses'))->render();
+        $pagination = view('pages.admin.activity-logs-pagination', compact('logs'))->render();
+
+        return response()->json(['html' => $html, 'pagination' => $pagination]);
     }
 
     public function systemSettings()
