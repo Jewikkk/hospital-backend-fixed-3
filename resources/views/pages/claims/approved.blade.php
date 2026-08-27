@@ -339,5 +339,6 @@
 
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>window.approvedClaimsChartData = {!! json_encode($chartData) !!};</script>
     <script src="{{ asset('assets/js/approved-claims.js') }}"></script>
 @endpush

@@ -383,6 +383,7 @@
 
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>window.rejectedClaimsChartData = {!! json_encode($chartData) !!};</script>
     <script src="{{ asset('assets/js/rejected-claims.js') }}"></script>
     <script>
         document.querySelectorAll("form[data-confirm]").forEach(function (form) {

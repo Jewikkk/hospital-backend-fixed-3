@@ -38,12 +38,17 @@ function buildRjcSparkline(canvasId, data, color) {
 
 }
 
-buildRjcSparkline("sparkTotalRejected", [42, 40, 38, 35, 33, 31, 30], "#DC2626");
-buildRjcSparkline("sparkRejectedAmount", [0.82, 0.78, 0.74, 0.70, 0.67, 0.64, 0.62], "#D97706");
-buildRjcSparkline("sparkAppealEligible", [12, 13, 14, 15, 16, 17, 18], "#0FA98A");
-buildRjcSparkline("sparkReturned", [9, 10, 10, 11, 11, 12, 12], "#7C5CFC");
-buildRjcSparkline("sparkProcessingTime", [5.0, 5.2, 5.5, 5.8, 6.0, 6.2, 6.4], "#2563EB");
-buildRjcSparkline("sparkRejectionRate", [9.8, 10.0, 10.4, 10.7, 10.9, 11.0, 11.2], "#D97706");
+var rjc = window.rejectedClaimsChartData || {};
+var rjcTrend = rjc.trend || { labels: [], amount: [] };
+var rjcProviders = rjc.providers || { labels: [], data: [] };
+var rjcDepts = rjc.departments || { labels: [], data: [] };
+
+buildRjcSparkline("sparkTotalRejected", rjcTrend.amount.length ? rjcTrend.amount : [0], "#DC2626");
+buildRjcSparkline("sparkRejectedAmount", rjcTrend.amount.length ? rjcTrend.amount : [0], "#D97706");
+buildRjcSparkline("sparkAppealEligible", rjcProviders.data.length ? rjcProviders.data : [0], "#0FA98A");
+buildRjcSparkline("sparkReturned", rjcProviders.data.length ? rjcProviders.data : [0], "#7C5CFC");
+buildRjcSparkline("sparkProcessingTime", rjcTrend.amount.length ? rjcTrend.amount.map(function(v){ return Math.round(v/10000)/10; }) : [0], "#2563EB");
+buildRjcSparkline("sparkRejectionRate", rjcProviders.data.length ? rjcProviders.data : [0], "#D97706");
 
 // ---- Rejection Trend (line) ----
 
@@ -54,10 +59,10 @@ if (trendCtx) {
     new Chart(trendCtx, {
         type: "line",
         data: {
-            labels: ["Jul 1", "Jul 3", "Jul 5", "Jul 7", "Jul 9", "Jul 11"],
+            labels: rjcTrend.labels,
             datasets: [{
                 label: "Rejected Amount",
-                data: [65000, 105000, 70000, 110000, 68000, 120450],
+                data: rjcTrend.amount,
                 borderColor: "#DC2626",
                 backgroundColor: "rgba(220,38,38,0.08)",
                 borderWidth: 2.5,
@@ -95,9 +100,9 @@ if (providersDonutCtx) {
     new Chart(providersDonutCtx, {
         type: "doughnut",
         data: {
-            labels: ["Maxicare", "PhilHealth", "Intellicare", "MediCard", "Others"],
+            labels: rjcProviders.labels,
             datasets: [{
-                data: [33.3, 26.7, 20.0, 10.0, 10.0],
+                data: rjcProviders.data,
                 backgroundColor: ["#DC2626", "#D97706", "#7C5CFC", "#2563EB", "#94A3B8"],
                 borderWidth: 0,
                 hoverOffset: 4
@@ -122,9 +127,9 @@ if (deptBarCtx) {
     new Chart(deptBarCtx, {
         type: "bar",
         data: {
-            labels: ["Internal Medicine", "Surgery", "OB-GYN", "Pediatrics", "Others"],
+            labels: rjcDepts.labels,
             datasets: [{
-                data: [15.6, 11.8, 10.1, 8.7, 6.2],
+                data: rjcDepts.data,
                 backgroundColor: ["#DC2626", "#D97706", "#0FA98A", "#2563EB", "#7C5CFC"],
                 borderRadius: 6,
                 maxBarThickness: 34

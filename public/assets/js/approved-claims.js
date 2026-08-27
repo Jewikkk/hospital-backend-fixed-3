@@ -38,12 +38,17 @@ function buildApcSparkline(canvasId, data, color) {
 
 }
 
-buildApcSparkline("sparkTotalApproved", [110, 118, 122, 130, 138, 142, 148], "#0AA66A");
-buildApcSparkline("sparkAmountApproved", [5.6, 5.9, 6.1, 6.4, 6.6, 6.8, 6.95], "#2563EB");
-buildApcSparkline("sparkAvgClaim", [43, 44, 44.5, 45, 45.8, 46.4, 46.9], "#D97706");
-buildApcSparkline("sparkApprovalRate", [70, 72, 73, 75, 76, 77, 77.6], "#7C5CFC");
-buildApcSparkline("sparkPaidAmount", [4.9, 5.2, 5.5, 5.8, 6.0, 6.15, 6.25], "#0FA98A");
-buildApcSparkline("sparkOutstanding", [0.82, 0.78, 0.75, 0.73, 0.71, 0.70, 0.70], "#D97706");
+var apc = window.approvedClaimsChartData || {};
+var apcTrend = apc.trend || { labels: [], amount: [], count: [] };
+var apcProviders = apc.top_providers || { labels: [], data: [] };
+var apcPayment = apc.payment_status || { labels: [], data: [] };
+
+buildApcSparkline("sparkTotalApproved", apcTrend.count.length ? apcTrend.count : [0], "#0AA66A");
+buildApcSparkline("sparkAmountApproved", apcTrend.amount.length ? apcTrend.amount : [0], "#2563EB");
+buildApcSparkline("sparkAvgClaim", apcTrend.count.length ? apcTrend.count.map(function(v,i){ return v>0?Math.round(apcTrend.amount[i]/v*100)/100:0; }) : [0], "#D97706");
+buildApcSparkline("sparkApprovalRate", apcTrend.count.length ? apcTrend.count : [0], "#7C5CFC");
+buildApcSparkline("sparkPaidAmount", apcPayment.data.length ? apcPayment.data : [0], "#0FA98A");
+buildApcSparkline("sparkOutstanding", apcPayment.data.length ? apcPayment.data : [0], "#D97706");
 
 // ---- Approved Claims Trend (combo: area + line, dual axis) ----
 
@@ -54,11 +59,11 @@ if (trendCtx) {
     new Chart(trendCtx, {
         type: "line",
         data: {
-            labels: ["Jul 1", "Jul 3", "Jul 5", "Jul 7", "Jul 9", "Jul 11"],
+            labels: apcTrend.labels,
             datasets: [
                 {
                     label: "Approved Amount",
-                    data: [0.55, 0.85, 0.75, 1.05, 1.1, 1.25],
+                    data: apcTrend.amount,
                     borderColor: "#0AA66A",
                     backgroundColor: "rgba(10,166,106,0.10)",
                     borderWidth: 2.5,
@@ -69,7 +74,7 @@ if (trendCtx) {
                 },
                 {
                     label: "Approved Claims",
-                    data: [12, 15, 14, 19, 18, 22],
+                    data: apcTrend.count,
                     borderColor: "#2563EB",
                     backgroundColor: "transparent",
                     borderWidth: 2.5,
@@ -133,8 +138,8 @@ function buildApcDonut(canvasId, data, colors, cutout) {
 
 }
 
-buildApcDonut("topProvidersDonut", [45.2, 20.6, 15.3, 9.1, 9.8], ["#2563EB", "#0AA66A", "#D97706", "#7C5CFC", "#94A3B8"]);
-buildApcDonut("paymentStatusDonut", [86.5, 5.4, 8.1], ["#0AA66A", "#D97706", "#2563EB"]);
+buildApcDonut("topProvidersDonut", apcProviders.data.length ? apcProviders.data : [0], ["#2563EB", "#0AA66A", "#D97706", "#7C5CFC", "#94A3B8"]);
+buildApcDonut("paymentStatusDonut", apcPayment.data.length ? apcPayment.data : [0], ["#0AA66A", "#D97706", "#2563EB"]);
 
 // ---- Live search, filters, and pagination (AJAX) ----
 // ---- Claim row selection -> updates the Claim Details panel ----

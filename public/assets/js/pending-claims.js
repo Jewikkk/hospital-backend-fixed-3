@@ -47,12 +47,15 @@ function buildPcSparkline(canvasId, data, color) {
 
 }
 
-buildPcSparkline("sparkTotalPending", [48, 51, 50, 55, 57, 59, 62], "#7C5CFC");
-buildPcSparkline("sparkForReview", [18, 19, 20, 21, 22, 23, 24], "#2563EB");
-buildPcSparkline("sparkAwaiting", [14, 15, 14, 16, 17, 17, 18], "#D97706");
-buildPcSparkline("sparkAuthorization", [15, 14, 14, 13, 13, 12, 12], "#7C5CFC");
-buildPcSparkline("sparkVerification", [6, 6, 7, 7, 8, 8, 8], "#0FA98A");
-buildPcSparkline("sparkAmountPending", [0.95, 1.0, 0.98, 1.05, 1.08, 1.1, 1.13], "#0FA98A");
+var pc = window.pendingClaimsChartData || {};
+var pcStatus = pc.status_donut || { labels: [], data: [] };
+
+buildPcSparkline("sparkTotalPending", pcStatus.data.length ? pcStatus.data : [0], "#7C5CFC");
+buildPcSparkline("sparkForReview", pcStatus.data.length ? [pcStatus.data[0]] : [0], "#2563EB");
+buildPcSparkline("sparkAwaiting", pcStatus.data.length ? [pcStatus.data[1]] : [0], "#D97706");
+buildPcSparkline("sparkAuthorization", pcStatus.data.length ? [pcStatus.data[2]] : [0], "#7C5CFC");
+buildPcSparkline("sparkVerification", pcStatus.data.length ? [pcStatus.data[3]] : [0], "#0FA98A");
+buildPcSparkline("sparkAmountPending", pcStatus.data.length ? pcStatus.data : [0], "#0FA98A");
 
 // ---- Pending Claims by Status — Donut Chart ----
 
@@ -65,9 +68,9 @@ if (claimsByStatusCtx) {
         type: "doughnut",
 
         data: {
-            labels: ["For Review", "Awaiting Requirements", "Pending Authorization", "Document Verification"],
+            labels: pcStatus.labels,
             datasets: [{
-                data: [24, 18, 12, 8],
+                data: pcStatus.data,
                 backgroundColor: ["#2563EB", "#D97706", "#7C5CFC", "#0FA98A"],
                 borderWidth: 0,
                 hoverOffset: 4

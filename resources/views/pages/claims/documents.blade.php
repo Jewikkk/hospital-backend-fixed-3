@@ -417,6 +417,7 @@
 
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>window.claimDocsChartData = {!! json_encode($chartData) !!};</script>
     <script src="{{ asset('assets/js/claim-documents.js') }}"></script>
     <script>
         document.querySelectorAll('#uploadDocumentModal input[type="file"]').forEach(function(input) {

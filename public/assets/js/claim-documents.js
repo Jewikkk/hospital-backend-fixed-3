@@ -38,11 +38,18 @@ function buildCdocSparkline(canvasId, data, color) {
 
 }
 
-buildCdocSparkline("sparkTotalDocs", [1080, 1105, 1130, 1160, 1190, 1220, 1248], "#0AA66A");
-buildCdocSparkline("sparkUploaded", [130, 140, 148, 155, 165, 174, 182], "#2563EB");
-buildCdocSparkline("sparkFileSize", [39, 40, 41, 42.5, 43.8, 44.9, 45.8], "#7C5CFC");
-buildCdocSparkline("sparkPendingVerify", [26, 28, 30, 31, 33, 34, 36], "#D97706");
-buildCdocSparkline("sparkExpiringSoon", [9, 10, 11, 12, 12, 13, 14], "#E0538A");
+var cdoc = window.claimDocsChartData || {};
+var cdocType = cdoc.type_donut || { labels: [], data: [] };
+var cdocVerification = cdoc.verification_donut || { labels: [], data: [] };
+var cdocProviders = cdoc.providers_donut || { labels: [], data: [] };
+var cdocTrend = cdoc.trend || { labels: [], uploaded: [], verified: [] };
+var cdocStorage = cdoc.storage || { used: 0, free: 100 };
+
+buildCdocSparkline("sparkTotalDocs", cdocTrend.uploaded.length ? cdocTrend.uploaded : [0], "#0AA66A");
+buildCdocSparkline("sparkUploaded", cdocTrend.uploaded.length ? cdocTrend.uploaded : [0], "#2563EB");
+buildCdocSparkline("sparkFileSize", cdocTrend.uploaded.length ? cdocTrend.uploaded : [0], "#7C5CFC");
+buildCdocSparkline("sparkPendingVerify", cdocVerification.data.length ? cdocVerification.data : [0], "#D97706");
+buildCdocSparkline("sparkExpiringSoon", [0], "#E0538A");
 
 // ---- Small helper for compact donuts ----
 
@@ -72,10 +79,10 @@ function buildCdocDonut(canvasId, data, colors, cutout) {
 
 }
 
-buildCdocDonut("storageDonut", [43.9, 27.1, 16.6, 12.4], ["#0AA66A", "#2563EB", "#E0538A", "#94A3B8"]);
-buildCdocDonut("documentsByTypeDonut", [28.7, 19.6, 22.1, 13.1, 7.9, 8.6], ["#2563EB", "#0AA66A", "#7C5CFC", "#D97706", "#0FA98A", "#94A3B8"]);
-buildCdocDonut("verificationStatusDonut", [89.1, 2.9, 8.0], ["#0AA66A", "#D97706", "#DC2626"]);
-buildCdocDonut("topProvidersByDocsDonut", [51.4, 17.1, 12.7, 9.9, 8.9], ["#2563EB", "#0AA66A", "#D97706", "#7C5CFC", "#94A3B8"]);
+buildCdocDonut("storageDonut", [cdocStorage.used, cdocStorage.free], ["#0AA66A", "#94A3B8"]);
+buildCdocDonut("documentsByTypeDonut", cdocType.data.length ? cdocType.data : [0], ["#2563EB", "#0AA66A", "#7C5CFC", "#D97706", "#0FA98A", "#94A3B8"]);
+buildCdocDonut("verificationStatusDonut", cdocVerification.data.length ? cdocVerification.data : [0], ["#0AA66A", "#D97706", "#DC2626"]);
+buildCdocDonut("topProvidersByDocsDonut", cdocProviders.data.length ? cdocProviders.data : [0], ["#2563EB", "#0AA66A", "#D97706", "#7C5CFC", "#94A3B8"]);
 
 // ---- Documents Trend (line: Uploaded vs Verified) ----
 
@@ -86,10 +93,10 @@ if (trendCtx) {
     new Chart(trendCtx, {
         type: "line",
         data: {
-            labels: ["Jul 01", "Jul 03", "Jul 05", "Jul 07", "Jul 09", "Jul 11"],
+            labels: cdocTrend.labels,
             datasets: [
-                { label: "Uploaded Documents", data: [60, 95, 130, 110, 165, 190], borderColor: "#0AA66A", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false },
-                { label: "Verified Documents", data: [40, 65, 90, 80, 120, 150], borderColor: "#2563EB", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false }
+                { label: "Uploaded Documents", data: cdocTrend.uploaded, borderColor: "#0AA66A", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false },
+                { label: "Verified Documents", data: cdocTrend.verified, borderColor: "#2563EB", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false }
             ]
         },
         options: {

@@ -42,12 +42,14 @@ function buildCdSparkline(canvasId, data, color) {
 
 }
 
-buildCdSparkline("sparkTotalClaims", [210, 224, 232, 240, 248, 258, 268], "#0AA66A");
-buildCdSparkline("sparkPendingClaims", [48, 51, 50, 55, 57, 59, 62], "#2563EB");
-buildCdSparkline("sparkApprovedClaims", [110, 118, 122, 130, 138, 142, 148], "#0FA98A");
-buildCdSparkline("sparkRejectedClaims", [33, 32, 31, 32, 31, 30, 30], "#E0538A");
-buildCdSparkline("sparkApprovalRate", [70, 72, 73, 75, 76, 77, 77.6], "#7C5CFC");
-buildCdSparkline("sparkTotalValue", [7.2, 7.5, 7.8, 8.1, 8.4, 8.7, 8.95], "#D97706");
+var cd = window.claimsChartData || {};
+
+buildCdSparkline("sparkTotalClaims", cd.trend ? cd.trend.total : [0], "#0AA66A");
+buildCdSparkline("sparkPendingClaims", cd.trend ? cd.trend.pending : [0], "#2563EB");
+buildCdSparkline("sparkApprovedClaims", cd.trend ? cd.trend.approved : [0], "#0FA98A");
+buildCdSparkline("sparkRejectedClaims", cd.trend ? cd.trend.rejected : [0], "#E0538A");
+buildCdSparkline("sparkApprovalRate", cd.trend ? cd.trend.total.map(function(v,i){ var a = cd.trend.approved[i]||0; return v>0?Math.round(a/v*1000)/10:0; }) : [0], "#7C5CFC");
+buildCdSparkline("sparkTotalValue", cd.trend ? cd.trend.total : [0], "#D97706");
 
 // ---- Claims Status Trend (multi-line) ----
 
@@ -55,17 +57,19 @@ const trendCtx = document.getElementById("claimsStatusTrendChart");
 
 if (trendCtx) {
 
+    var trendData = cd.trend || { labels: [], total: [], approved: [], rejected: [], pending: [] };
+
     new Chart(trendCtx, {
 
         type: "line",
 
         data: {
-            labels: ["Jul 01", "Jul 02", "Jul 03", "Jul 04", "Jul 05", "Jul 06", "Jul 07", "Jul 08", "Jul 09", "Jul 10", "Jul 11"],
+            labels: trendData.labels,
             datasets: [
-                { label: "Total Claims", data: [40, 45, 55, 62, 58, 70, 65, 60, 68, 64, 70], borderColor: "#2563EB", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false },
-                { label: "Approved", data: [22, 25, 30, 35, 33, 40, 38, 34, 39, 37, 41], borderColor: "#0AA66A", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false },
-                { label: "Rejected", data: [6, 7, 8, 9, 8, 10, 9, 8, 9, 8, 9], borderColor: "#DC2626", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false },
-                { label: "Pending", data: [12, 13, 17, 18, 17, 20, 18, 18, 20, 19, 20], borderColor: "#D97706", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false }
+                { label: "Total Claims", data: trendData.total, borderColor: "#2563EB", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false },
+                { label: "Approved", data: trendData.approved, borderColor: "#0AA66A", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false },
+                { label: "Rejected", data: trendData.rejected, borderColor: "#DC2626", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false },
+                { label: "Pending", data: trendData.pending, borderColor: "#D97706", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false }
             ]
         },
 
@@ -89,12 +93,14 @@ const hmoCtx = document.getElementById("hmoProviderDonut");
 
 if (hmoCtx) {
 
+    var hmoData = cd.hmo || { labels: [], data: [] };
+
     new Chart(hmoCtx, {
         type: "doughnut",
         data: {
-            labels: ["PhilHealth", "Maxicare", "Intellicare", "Medicare", "Cardiology Care", "Others"],
+            labels: hmoData.labels,
             datasets: [{
-                data: [45.8, 20.6, 15.3, 8.2, 5.6, 4.5],
+                data: hmoData.data,
                 backgroundColor: ["#2563EB", "#0AA66A", "#D97706", "#7C5CFC", "#0FA98A", "#94A3B8"],
                 borderWidth: 0,
                 hoverOffset: 4
@@ -116,11 +122,14 @@ const gaugeCtx = document.getElementById("approvalRateGauge");
 
 if (gaugeCtx) {
 
+    var rate = cd.approval_rate || 0;
+    var remainder = Math.max(0, 100 - rate);
+
     new Chart(gaugeCtx, {
         type: "doughnut",
         data: {
             datasets: [{
-                data: [77.6, 22.4],
+                data: [rate, remainder],
                 backgroundColor: ["#0AA66A", "#EEF2F1"],
                 borderWidth: 0,
                 circumference: 180,

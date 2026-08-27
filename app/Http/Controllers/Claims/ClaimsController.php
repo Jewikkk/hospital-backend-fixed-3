@@ -7,8 +7,11 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Claim;
 use App\Models\ClaimDocument;
+use App\Models\Admission;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class ClaimsController extends Controller
 {
@@ -26,7 +29,52 @@ class ClaimsController extends Controller
             'total_value' => Claim::sum('amount_claimed'),
         ];
 
-        return view('pages.claims.dashboard', compact('claims', 'stats'));
+        // --- Chart data ---
+
+        // Claims Status Trend: daily counts for the last 11 days
+        $trendLabels = [];
+        $trendTotal = [];
+        $trendApproved = [];
+        $trendRejected = [];
+        $trendPending = [];
+        for ($i = 10; $i >= 0; $i--) {
+            $day = Carbon::now()->subDays($i);
+            $trendLabels[] = $day->format('M d');
+            $dayStart = $day->copy()->startOfDay();
+            $dayEnd = $day->copy()->endOfDay();
+            $trendTotal[] = Claim::whereBetween('date_filed', [$dayStart, $dayEnd])->count();
+            $trendApproved[] = Claim::where('status', 'Approved')->whereBetween('date_approved', [$dayStart, $dayEnd])->count();
+            $trendRejected[] = Claim::where('status', 'Rejected')->whereBetween('date_filed', [$dayStart, $dayEnd])->count();
+            $trendPending[] = Claim::whereIn('status', ['Pending', 'For Review', 'Awaiting Requirements', 'Document Verification', 'Pending Authorization'])->whereBetween('date_filed', ['<', $dayEnd])->where(function ($q) use ($dayEnd) {
+                $q->whereNull('date_approved')->orWhere('date_approved', '>', $dayEnd);
+            })->count();
+        }
+
+        // HMO Provider Distribution
+        $providerTotals = Claim::select('insurance_provider', DB::raw('count(*) as cnt'))
+            ->groupBy('insurance_provider')
+            ->orderByDesc('cnt')
+            ->get();
+        $totalClaims = $providerTotals->sum('cnt') ?: 1;
+        $hmoLabels = $providerTotals->pluck('insurance_provider')->toArray();
+        $hmoData = $providerTotals->map(fn ($p) => round(($p->cnt / $totalClaims) * 100, 1))->toArray();
+
+        // Approval rate gauge
+        $approvalRate = $stats['approval_rate'];
+
+        $chartData = [
+            'trend' => [
+                'labels' => $trendLabels,
+                'total' => $trendTotal,
+                'approved' => $trendApproved,
+                'rejected' => $trendRejected,
+                'pending' => $trendPending,
+            ],
+            'hmo' => ['labels' => $hmoLabels, 'data' => $hmoData],
+            'approval_rate' => $approvalRate,
+        ];
+
+        return view('pages.claims.dashboard', compact('claims', 'stats', 'chartData'));
     }
 
     public function pending()
@@ -76,8 +124,25 @@ class ClaimsController extends Controller
             'stats' => $stats,
             'providers' => $this->distinctClaimValues('insurance_provider'),
             'claimTypes' => $this->distinctClaimValues('claim_type'),
-            'departments' => \App\Models\Admission::query()->select('department')->distinct()->orderBy('department')->pluck('department'),
+            'departments' => Admission::query()->select('department')->distinct()->orderBy('department')->pluck('department'),
+            'chartData' => $this->pendingChartData(),
         ]);
+    }
+
+    private function pendingChartData(): array
+    {
+        $base = Claim::whereIn('status', ['Pending', 'For Review', 'Awaiting Requirements', 'Document Verification', 'Pending Authorization']);
+        $forReview = (clone $base)->where('status', 'For Review')->count();
+        $awaiting = (clone $base)->where('status', 'Awaiting Requirements')->count();
+        $authorization = (clone $base)->where('status', 'Pending Authorization')->count();
+        $verification = (clone $base)->where('status', 'Document Verification')->count();
+
+        return [
+            'status_donut' => [
+                'labels' => ['For Review', 'Awaiting Requirements', 'Pending Authorization', 'Document Verification'],
+                'data' => [$forReview, $awaiting, $authorization, $verification],
+            ],
+        ];
     }
 
     public function approved()
@@ -120,8 +185,57 @@ class ClaimsController extends Controller
             'providers' => $this->distinctClaimValues('insurance_provider'),
             'claimTypes' => $this->distinctClaimValues('claim_type'),
             'paymentStatuses' => $this->distinctClaimValues('payment_status'),
-            'departments' => \App\Models\Admission::query()->select('department')->distinct()->orderBy('department')->pluck('department'),
+            'departments' => Admission::query()->select('department')->distinct()->orderBy('department')->pluck('department'),
+            'chartData' => $this->approvedChartData(),
         ]);
+    }
+
+    private function approvedChartData(): array
+    {
+        $approvedBase = Claim::where('status', 'Approved');
+
+        // Approved Claims Trend: daily for last 6 data points
+        $trendLabels = [];
+        $trendAmount = [];
+        $trendCount = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $day = Carbon::now()->subDays($i * 2);
+            $trendLabels[] = $day->format('M d');
+            $dayStart = $day->copy()->startOfDay();
+            $dayEnd = $day->copy()->endOfDay();
+            $trendAmount[] = round((float) (clone $approvedBase)->whereBetween('date_approved', [$dayStart, $dayEnd])->sum('amount_approved') / 1000000, 2);
+            $trendCount[] = (clone $approvedBase)->whereBetween('date_approved', [$dayStart, $dayEnd])->count();
+        }
+
+        // Top providers donut
+        $providerTotals = (clone $approvedBase)->select('insurance_provider', DB::raw('count(*) as cnt'))
+            ->groupBy('insurance_provider')
+            ->orderByDesc('cnt')
+            ->get();
+        $totalApproved = $providerTotals->sum('cnt') ?: 1;
+
+        // Payment status donut
+        $paymentTotals = (clone $approvedBase)->select('payment_status', DB::raw('count(*) as cnt'))
+            ->groupBy('payment_status')
+            ->orderByDesc('cnt')
+            ->get();
+        $totalPaidBase = $paymentTotals->sum('cnt') ?: 1;
+
+        return [
+            'trend' => [
+                'labels' => $trendLabels,
+                'amount' => $trendAmount,
+                'count' => $trendCount,
+            ],
+            'top_providers' => [
+                'labels' => $providerTotals->pluck('insurance_provider')->toArray(),
+                'data' => $providerTotals->map(fn ($p) => round(($p->cnt / $totalApproved) * 100, 1))->toArray(),
+            ],
+            'payment_status' => [
+                'labels' => $paymentTotals->pluck('payment_status')->toArray(),
+                'data' => $paymentTotals->map(fn ($p) => round(($p->cnt / $totalPaidBase) * 100, 1))->toArray(),
+            ],
+        ];
     }
 
     public function rejected()
@@ -185,8 +299,68 @@ class ClaimsController extends Controller
             'rejectionReasons' => $this->distinctClaimValues('rejection_reason'),
             'appealStatuses' => $this->distinctClaimValues('appeal_status'),
             'reviewers' => $this->distinctClaimValues('reviewer'),
-            'departments' => \App\Models\Admission::query()->select('department')->distinct()->orderBy('department')->pluck('department'),
+            'departments' => Admission::query()->select('department')->distinct()->orderBy('department')->pluck('department'),
+            'chartData' => $this->rejectedChartData(),
         ]);
+    }
+
+    private function rejectedChartData(): array
+    {
+        $rejectedBase = Claim::where('status', 'Rejected');
+
+        // Rejection Trend: daily rejected amount for last 6 data points
+        $trendLabels = [];
+        $trendAmount = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $day = Carbon::now()->subDays($i * 2);
+            $trendLabels[] = $day->format('M d');
+            $dayStart = $day->copy()->startOfDay();
+            $dayEnd = $day->copy()->endOfDay();
+            $trendAmount[] = round((float) (clone $rejectedBase)->whereBetween('date_filed', [$dayStart, $dayEnd])->sum('amount_rejected'));
+        }
+
+        // Providers with most rejections donut
+        $providerTotals = (clone $rejectedBase)->select('insurance_provider', DB::raw('count(*) as cnt'))
+            ->groupBy('insurance_provider')
+            ->orderByDesc('cnt')
+            ->get();
+        $totalRejected = $providerTotals->sum('cnt') ?: 1;
+
+        // Department rejection rate bar chart
+        $deptRejections = (clone $rejectedBase)
+            ->join('admissions', 'claims.admission_id', '=', 'admissions.id')
+            ->select('admissions.department', DB::raw('count(*) as cnt'))
+            ->groupBy('admissions.department')
+            ->orderByDesc('cnt')
+            ->get();
+        $totalDeptClaims = Claim::join('admissions', 'claims.admission_id', '=', 'admissions.id')
+            ->select('admissions.department', DB::raw('count(*) as cnt'))
+            ->groupBy('admissions.department')
+            ->get();
+        $deptMap = $totalDeptClaims->pluck('cnt', 'department')->toArray();
+
+        $deptLabels = [];
+        $deptRates = [];
+        foreach ($deptRejections as $dept) {
+            $deptLabels[] = $dept->department ?: 'Unknown';
+            $totalForDept = $deptMap[$dept->department] ?? 1;
+            $deptRates[] = round(($dept->cnt / $totalForDept) * 100, 1);
+        }
+
+        return [
+            'trend' => [
+                'labels' => $trendLabels,
+                'amount' => $trendAmount,
+            ],
+            'providers' => [
+                'labels' => $providerTotals->pluck('insurance_provider')->toArray(),
+                'data' => $providerTotals->map(fn ($p) => round(($p->cnt / $totalRejected) * 100, 1))->toArray(),
+            ],
+            'departments' => [
+                'labels' => $deptLabels,
+                'data' => $deptRates,
+            ],
+        ];
     }
 
     public function documents()
@@ -214,7 +388,79 @@ class ClaimsController extends Controller
             'Authorization Document',
         ];
 
-return view('pages.claims.documents', compact('documents', 'stats', 'claims', 'documentTypes'));
+        $chartData = $this->documentsChartData();
+
+        return view('pages.claims.documents', compact('documents', 'stats', 'claims', 'documentTypes', 'chartData'));
+    }
+
+    private function documentsChartData(): array
+    {
+        $documents = ClaimDocument::query();
+
+        // Documents by type donut
+        $typeTotals = (clone $documents)->select('document_type', DB::raw('count(*) as cnt'))
+            ->groupBy('document_type')
+            ->orderByDesc('cnt')
+            ->get();
+        $totalDocs = $typeTotals->sum('cnt') ?: 1;
+
+        // Verification status donut
+        $statusTotals = (clone $documents)->select('status', DB::raw('count(*) as cnt'))
+            ->groupBy('status')
+            ->orderByDesc('cnt')
+            ->get();
+        $totalForStatus = $statusTotals->sum('cnt') ?: 1;
+
+        // Top providers by documents donut
+        $providerTotals = (clone $documents)
+            ->join('claims', 'claim_documents.claim_id', '=', 'claims.id')
+            ->select('claims.insurance_provider', DB::raw('count(*) as cnt'))
+            ->groupBy('claims.insurance_provider')
+            ->orderByDesc('cnt')
+            ->get();
+        $totalForProviders = $providerTotals->sum('cnt') ?: 1;
+
+        // Documents trend: uploaded vs verified for last 6 data points
+        $trendLabels = [];
+        $trendUploaded = [];
+        $trendVerified = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $day = Carbon::now()->subDays($i * 2);
+            $trendLabels[] = $day->format('M d');
+            $dayStart = $day->copy()->startOfDay();
+            $dayEnd = $day->copy()->endOfDay();
+            $trendUploaded[] = (clone $documents)->whereBetween('date_uploaded', [$dayStart, $dayEnd])->count();
+            $trendVerified[] = (clone $documents)->where('status', 'Verified')->whereBetween('date_uploaded', [$dayStart, $dayEnd])->count();
+        }
+
+        // Storage donut (rough estimate based on file sizes)
+        $totalSize = (float) ClaimDocument::sum(DB::raw("CASE WHEN size LIKE '%MB%' THEN CAST(REPLACE(size, ' MB', '') AS DECIMAL) WHEN size LIKE '%KB%' THEN CAST(REPLACE(size, ' KB', '') AS DECIMAL) / 1024 ELSE 0 END"));
+        $totalStorage = config('filesystems.disks.local.root', storage_path()) ? 500 : 500; // assume 500MB total
+        $usedPercent = min(round(($totalSize / $totalStorage) * 100, 1), 100);
+
+        return [
+            'type_donut' => [
+                'labels' => $typeTotals->pluck('document_type')->toArray(),
+                'data' => $typeTotals->map(fn ($t) => round(($t->cnt / $totalDocs) * 100, 1))->toArray(),
+            ],
+            'verification_donut' => [
+                'labels' => $statusTotals->pluck('status')->toArray(),
+                'data' => $statusTotals->map(fn ($s) => round(($s->cnt / $totalForStatus) * 100, 1))->toArray(),
+            ],
+            'providers_donut' => [
+                'labels' => $providerTotals->pluck('insurance_provider')->toArray(),
+                'data' => $providerTotals->map(fn ($p) => round(($p->cnt / $totalForProviders) * 100, 1))->toArray(),
+            ],
+            'trend' => [
+                'labels' => $trendLabels,
+                'uploaded' => $trendUploaded,
+                'verified' => $trendVerified,
+            ],
+            'storage' => [
+                'used' => $usedPercent,
+                'free' => round(100 - $usedPercent, 1),
+            ],
+        ];
     }
 
     /**

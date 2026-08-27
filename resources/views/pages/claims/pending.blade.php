@@ -397,6 +397,7 @@
 
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>window.pendingClaimsChartData = {!! json_encode($chartData) !!};</script>
     <script src="{{ asset('assets/js/pending-claims.js') }}"></script>
     @include('pages.claims.partials.reject-claim-modal')
     <script>
