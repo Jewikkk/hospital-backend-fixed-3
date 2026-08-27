@@ -107,43 +107,41 @@
 
     <div class="cdoc-filters">
 
+        <form id="cdocFilterForm" data-ajax-url="{{ route('claims.documents.data') }}">
         <div class="cdoc-filters-grid">
 
             <div class="cdoc-field">
                 <label>Search Document</label>
                 <div class="cdoc-input-icon">
                     <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" placeholder="Search by document name, claim no., patient name...">
+                    <input type="text" name="search" placeholder="Search by document name, claim no., patient name...">
                 </div>
             </div>
 
             <div class="cdoc-field">
                 <label>Document Type</label>
-                <select class="cdoc-select">
-                    <option>All Types</option>
-                    <option>Claim Form</option>
-                    <option>Medical Document</option>
-                    <option>Required Document</option>
-                    <option>Supporting Document</option>
-                    <option>Billing Document</option>
-                    <option>Insurance Document</option>
+                <select name="document_type" class="cdoc-select">
+                    <option value="">All Types</option>
+                    @foreach ($documentTypes as $type)
+                        <option value="{{ $type }}">{{ $type }}</option>
+                    @endforeach
                 </select>
             </div>
 
             <div class="cdoc-field">
                 <label>Claim Status</label>
-                <select class="cdoc-select">
-                    <option>All Status</option>
-                    <option>For Review</option>
-                    <option>Approved</option>
-                    <option>Rejected</option>
+                <select name="status" class="cdoc-select">
+                    <option value="">All Status</option>
+                    <option value="Verified">Verified</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Unverified">Unverified</option>
                 </select>
             </div>
 
             <div class="cdoc-field">
                 <label>Insurance Provider</label>
-                <select class="cdoc-select">
-                    <option>All Providers</option>
+                <select name="insurance_provider" class="cdoc-select">
+                    <option value="">All Providers</option>
                     <option>PhilHealth</option>
                     <option>Maxicare</option>
                     <option>Intellicare</option>
@@ -151,56 +149,13 @@
                 </select>
             </div>
 
-            <div class="cdoc-field">
-                <label>Date Range</label>
-                <button class="cdoc-date-btn" data-no-global-action>
-                    <span>07/01/2026 &ndash; 07/11/2026</span>
-                    <i class="fa-regular fa-calendar"></i>
-                </button>
-            </div>
-
-        </div>
-
-        <div class="cdoc-filters-grid row-2">
-
-            <div class="cdoc-field">
-                <label>Linked To</label>
-                <select class="cdoc-select">
-                    <option>All (Claim / Patient / Admission)</option>
-                    <option>Claim</option>
-                    <option>Patient</option>
-                    <option>Admission</option>
-                </select>
-            </div>
-
-            <div class="cdoc-field">
-                <label>Uploaded By</label>
-                <select class="cdoc-select">
-                    <option>All Users</option>
-                    <option>Maria Santos</option>
-                    <option>Nurse Olivia</option>
-                    <option>Billing Office</option>
-                </select>
-            </div>
-
-            <div class="cdoc-field">
-                <label>Verification Status</label>
-                <select class="cdoc-select">
-                    <option>All Status</option>
-                    <option>Verified</option>
-                    <option>Pending</option>
-                    <option>Unverified</option>
-                </select>
-            </div>
-
-            <div class="cdoc-field"></div>
-
             <div class="cdoc-field cdoc-filters-actions">
-                <button class="btn-cdoc-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
-                <button class="btn-cdoc-outline"><i class="fa-solid fa-arrows-rotate"></i> Reset</button>
+                <button type="submit" class="btn-cdoc-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+                <button type="button" class="btn-cdoc-outline cdoc-reset-btn"><i class="fa-solid fa-arrows-rotate"></i> Reset</button>
             </div>
 
         </div>
+        </form>
 
     </div>
 
@@ -212,73 +167,21 @@
                 <h4>Claim Documents List</h4>
             </div>
 
-            <div class="table-responsive">
-                <table class="cdoc-table">
-                    <thead>
-                        <tr>
-                            <th>Preview</th>
-                            <th>Document Name</th>
-                            <th>Document Type</th>
-                            <th>Linked To</th>
-                            <th>Claim No.</th>
-                            <th>Patient Name</th>
-                            <th>Insurance Provider</th>
-                            <th>Uploaded By</th>
-                            <th>Date Uploaded</th>
-                            <th>Status</th>
-                            <th>Size</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-
-                        @forelse ($documents as $document)
-                            <tr>
-                                <td><span class="cdoc-doc-thumb"><i class="fa-regular fa-file-pdf"></i></span></td>
-                                <td><span class="cdoc-doc-name">{{ $document->document_name }}</span></td>
-                                <td><span class="cdoc-type-tag">{{ $document->document_type }}</span></td>
-                                <td>{{ $document->linked_to }}</td>
-                                <td><a href="#" class="cdoc-claim-link">{{ $document->claim->claim_no ?? '-' }}</a></td>
-                                <td>{{ $document->claim?->patient?->full_name ?? '-' }}</td>
-                                <td>{{ $document->claim?->insurance_provider ?? '-' }}</td>
-                                <td>{{ $document->uploaded_by }}</td>
-                                <td>{{ $document->date_uploaded->format('M d, Y') }}</td>
-                                <td><span class="cdoc-verify-status {{ $statusClass($document->status) }}">{{ $document->status }}</span></td>
-                                <td>{{ $document->size }}</td>
-                                <td>
-                                    <div class="cdoc-row-actions">
-                                        <button title="View"><i class="fa-regular fa-eye"></i></button>
-                                        @if ($document->file_path)
-                                            <a href="{{ route('claims.documents.download', $document) }}" title="Download"><i class="fa-solid fa-download"></i></a>
-                                        @else
-                                            <button title="No file attached" disabled><i class="fa-solid fa-download"></i></button>
-                                        @endif
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="12" class="text-center">No documents found.</td>
-                            </tr>
-                        @endforelse
-
-                    </tbody>
-                </table>
+            <div id="cdocTableWrap">
+                @php
+                    $statusClass = static function ($status) {
+                        return match ($status) {
+                            'Verified' => 'verified',
+                            'Pending' => 'pending',
+                            default => 'unverified',
+                        };
+                    };
+                @endphp
+                @include('pages.claims.partials.document-table')
             </div>
 
-            <div class="cdoc-table-footer">
-                <span class="showing">Showing 1 to {{ $documents->count() }} of {{ number_format($stats['total_docs']) }} results</span>
-                <div class="cdoc-pagination">
-                    <button><i class="fa-solid fa-chevron-left"></i></button>
-                    <button class="active">1</button>
-                    <button>2</button>
-                    <button>3</button>
-                    <button>4</button>
-                    <button>5</button>
-                    <span class="ellipsis">&hellip;</span>
-                    <button>125</button>
-                    <button><i class="fa-solid fa-chevron-right"></i></button>
-                </div>
+            <div class="cdoc-table-footer" id="cdocPaginationFooter">
+                @include('pages.claims.partials.document-pagination')
             </div>
 
         </div>

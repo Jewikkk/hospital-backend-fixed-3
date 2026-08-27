@@ -123,14 +123,17 @@
 
                 <div class="analytics-header">
                     <h4>Appointment Schedule</h4>
-                    <select class="analytics-filter" id="aptStatusFilter">
-                        <option value="">All Status</option>
-                        <option value="scheduled">Scheduled</option>
-                        <option value="confirmed">Confirmed</option>
-                        <option value="completed">Completed</option>
-                        <option value="cancelled">Cancelled</option>
-                        <option value="no-show">No Show</option>
-                    </select>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        <input type="text" id="aptSearchInput" class="analytics-filter" placeholder="Search patient, physician..." style="min-width:180px;">
+                        <select class="analytics-filter" id="aptStatusFilter">
+                            <option value="">All Status</option>
+                            <option value="scheduled">Scheduled</option>
+                            <option value="confirmed">Confirmed</option>
+                            <option value="completed">Completed</option>
+                            <option value="cancelled">Cancelled</option>
+                            <option value="no-show">No Show</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="apt-week-strip" id="aptWeekStrip">
@@ -143,48 +146,14 @@
                     @endforeach
                 </div>
 
-                <div class="table-responsive">
-                    <table class="table align-middle appointment-table" id="appointmentTable">
-                        <thead>
-                            <tr>
-                                <th>Patient</th>
-                                <th>Physician</th>
-                                <th>Schedule</th>
-                                <th>Reason</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                <form id="aptFilterForm" data-ajax-url="{{ route('emr.appointments.data') }}" style="display:none;"></form>
 
-                            @forelse ($appointments as $appointment)
-                                <tr data-date="{{ $appointment->scheduled_at ? $appointment->scheduled_at->format('Y-m-d') : '' }}" data-status="{{ $aptStatus($appointment->status) }}">
-                                    <td>
-                                        <div class="apt-patient">
-                                            <span class="apt-avatar">{{ $appointment->patient ? $appointment->patient->full_name[0] : '?' }}</span>
-                                            <span>
-                                                <span class="apt-patient-name">{{ $appointment->patient ? $appointment->patient->full_name : 'Unknown' }}</span>
-                                                <span class="apt-patient-id">{{ $appointment->patient ? $appointment->patient->patient_no : '-' }}</span>
-                                            </span>
-                                        </div>
-                                    </td>
-                                    <td>{{ $appointment->physician }}</td>
-                                    <td>
-                                        <span class="apt-schedule">
-                                            <span>{{ $appointment->scheduled_at ? $appointment->scheduled_at->format('M d, Y') : '-' }}</span>
-                                            <span class="apt-schedule-time">{{ $appointment->scheduled_at ? $appointment->scheduled_at->format('h:i A') : '' }}</span>
-                                        </span>
-                                    </td>
-                                    <td>{{ $appointment->reason }}</td>
-                                    <td><span class="apt-status {{ $aptStatus($appointment->status) }}">{{ $appointment->status }}</span></td>
-                                </tr>
-                            @empty
-                                <tr class="apt-empty-row">
-                                    <td colspan="5" class="text-center">No appointments scheduled yet.</td>
-                                </tr>
-                            @endforelse
+                <div id="aptTableWrap">
+                    @include('pages.emr.partials.appointment-table')
+                </div>
 
-                        </tbody>
-                    </table>
+                <div class="apt-table-footer" id="aptPaginationFooter" style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;">
+                    @include('pages.emr.partials.appointment-pagination')
                 </div>
 
             </div>

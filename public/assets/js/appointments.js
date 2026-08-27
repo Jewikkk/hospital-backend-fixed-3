@@ -4,85 +4,81 @@
 
 document.addEventListener("DOMContentLoaded", function () {
 
-    const table = document.getElementById("appointmentTable");
-    const weekStrip = document.getElementById("aptWeekStrip");
-    const statusFilter = document.getElementById("aptStatusFilter");
+    var tableWrap = document.getElementById("aptTableWrap");
+    var paginationFooter = document.getElementById("aptPaginationFooter");
+    var filterForm = document.getElementById("aptFilterForm");
+    var weekStrip = document.getElementById("aptWeekStrip");
+    var statusFilter = document.getElementById("aptStatusFilter");
+    var searchInput = document.getElementById("aptSearchInput");
+    var ajaxUrl = filterForm ? filterForm.dataset.ajaxUrl : null;
 
-    if (!table) return;
+    var searchTimer = null;
+    var loadCounter = 0;
 
-    function applyFilters() {
+    function loadAppointments(page) {
+        if (!ajaxUrl) return;
+        var params = new URLSearchParams();
+        if (searchInput && searchInput.value) params.set("search", searchInput.value);
+        if (statusFilter && statusFilter.value) params.set("status", statusFilter.value);
+        var activeDay = weekStrip ? weekStrip.querySelector(".apt-day-chip.active") : null;
+        var selectedDate = activeDay ? activeDay.getAttribute("data-date") : "";
+        if (selectedDate) params.set("date", selectedDate);
+        if (page && page > 1) params.set("page", page);
 
-        const activeDay = weekStrip ? weekStrip.querySelector(".apt-day-chip.active") : null;
-        const selectedDate = activeDay ? activeDay.getAttribute("data-date") : "";
-        const selectedStatus = statusFilter ? statusFilter.value : "";
+        var url = ajaxUrl + (params.toString() ? "?" + params.toString() : "");
+        var requestId = ++loadCounter;
 
-        let visible = 0;
-
-        table.querySelectorAll("tbody tr").forEach(function (row) {
-
-            if (row.classList.contains("apt-empty-row")) return;
-
-            const rowDate = row.getAttribute("data-date") || "";
-            const rowStatus = row.getAttribute("data-status") || "";
-
-            const dayMatch = !selectedDate || rowDate === selectedDate;
-            const statusMatch = !selectedStatus || rowStatus === selectedStatus;
-
-            const show = dayMatch && statusMatch;
-
-            row.classList.toggle("apt-hidden", !show);
-
-            if (show) visible++;
-
+        fetch(url, {
+            headers: { "X-Requested-With": "XMLHttpRequest" }
+        })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+            if (requestId !== loadCounter) return;
+            if (tableWrap) tableWrap.innerHTML = data.html;
+            if (paginationFooter) paginationFooter.innerHTML = data.pagination;
         });
-
-        // Keep a useful empty state when filters hide everything.
-        let emptyRow = table.querySelector("tbody tr.apt-empty-row");
-
-        if (visible === 0 && !emptyRow) {
-            emptyRow = document.createElement("tr");
-            emptyRow.className = "apt-empty-row";
-            emptyRow.innerHTML = '<td colspan="5" class="text-center">No appointments match the current filters.</td>';
-            table.querySelector("tbody").appendChild(emptyRow);
-        }
-
-        if (emptyRow) {
-            emptyRow.style.display = visible === 0 ? "" : "none";
-        }
-
     }
 
-    // ---- Week strip day chips ----
+    // Search input: live results as you type
+    if (searchInput) {
+        searchInput.addEventListener("input", function () {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(function () { loadAppointments(1); }, 300);
+        });
+    }
 
+    // Status filter: apply instantly on change
+    if (statusFilter) {
+        statusFilter.addEventListener("change", function () { loadAppointments(1); });
+    }
+
+    // Week strip day chips
     if (weekStrip) {
         weekStrip.querySelectorAll(".apt-day-chip").forEach(function (chip) {
             chip.addEventListener("click", function () {
-                weekStrip.querySelectorAll(".apt-day-chip").forEach(function (c) {
-                    c.classList.remove("active");
-                });
+                weekStrip.querySelectorAll(".apt-day-chip").forEach(function (c) { c.classList.remove("active"); });
                 chip.classList.add("active");
-                applyFilters();
+                loadAppointments(1);
             });
         });
     }
 
-    // ---- Status filter ----
+    // Pagination (delegated)
+    document.addEventListener("click", function (e) {
+        var btn = e.target.closest(".page-btn");
+        if (!btn || btn.disabled) return;
+        var page = parseInt(btn.getAttribute("data-page"), 10);
+        if (!page || page < 1) return;
+        e.preventDefault();
+        loadAppointments(page);
+    });
 
-    if (statusFilter) {
-        statusFilter.addEventListener("change", applyFilters);
-    }
-
-    // ---- "Book Appointment" header button scrolls to the form ----
-
-    const gotoFormBtn = document.querySelector("[data-apt-goto-form]");
-
+    // "Book Appointment" header button scrolls to the form
+    var gotoFormBtn = document.querySelector("[data-apt-goto-form]");
     if (gotoFormBtn) {
         gotoFormBtn.addEventListener("click", function () {
-            const bookingCard = document.getElementById("aptBookingCard");
-            if (bookingCard) {
-                bookingCard.scrollIntoView({ behavior: "smooth", block: "start" });
-            }
+            var bookingCard = document.getElementById("aptBookingCard");
+            if (bookingCard) bookingCard.scrollIntoView({ behavior: "smooth", block: "start" });
         });
     }
-
 });

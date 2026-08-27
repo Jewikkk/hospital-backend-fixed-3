@@ -46,6 +46,7 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
         Route::get('prescriptions', [EmrController::class, 'prescriptions'])->name('prescriptions');
         Route::post('prescriptions', [EmrController::class, 'storePrescription'])->name('prescriptions.store');
         Route::get('appointments', [EmrController::class, 'appointments'])->name('appointments');
+        Route::get('appointments/data', [EmrController::class, 'appointmentsData'])->name('appointments.data');
         Route::post('appointments', [EmrController::class, 'storeAppointment'])->name('appointments.store');
     });
 
@@ -70,6 +71,7 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
         Route::post('/{claim}/reject', [ClaimsController::class, 'reject'])->name('reject');
         Route::post('/{claim}/return', [ClaimsController::class, 'returnForRequirements'])->name('return');
         Route::get('/documents', [ClaimsController::class, 'documents'])->name('documents');
+        Route::get('/documents/data', [ClaimsController::class, 'documentsData'])->name('documents.data');
         Route::post('/documents', [ClaimsController::class, 'storeClaimDocument'])->name('documents.store');
         Route::get('/documents/{document}/download', [ClaimsController::class, 'downloadClaimDocument'])->name('documents.download');
     });
@@ -87,6 +89,7 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
     // Security & Administration — System/Hospital Administrators only
     Route::prefix('admin')->name('admin.')->middleware('module:admin')->group(function () {
         Route::get('/users-roles', [AdminController::class, 'usersRoles'])->name('users-roles');
+        Route::get('/users-roles/data', [AdminController::class, 'usersRolesData'])->name('users-roles.data');
         Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
         Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('users.update');
         Route::patch('/users/{user}/toggle-lock', [AdminController::class, 'toggleLock'])->name('users.toggle-lock');

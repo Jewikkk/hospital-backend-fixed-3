@@ -31,9 +31,34 @@ class AdminController extends Controller
         return array_diff(array_keys(User::PERMISSIONS), ['Unassigned']);
     }
 
-    public function usersRoles()
+    public function usersRoles(Request $request)
     {
-        $users = User::orderBy('emp_id')->get();
+        $perPage = (int) $request->input('per_page', 10);
+        $query = User::query();
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('emp_id', 'like', "%{$search}%")
+                  ->orWhere('department', 'like', "%{$search}%")
+                  ->orWhere('role', 'like', "%{$search}%");
+            });
+        }
+        if ($request->filled('role')) {
+            $query->where('role', $request->input('role'));
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+        if ($request->filled('department')) {
+            $query->where('department', $request->input('department'));
+        }
+
+        $query->orderBy('emp_id');
+        $users = $query->paginate($perPage)->withQueryString();
+
         $stats = [
             'total_users' => User::count(),
             'active_users' => User::where('status', 'Active')->count(),
@@ -71,12 +96,67 @@ class AdminController extends Controller
         $roleLabels = $roleCounts->keys()->toArray();
         $rolePercentages = $roleCounts->map(fn ($c) => $totalUsers > 0 ? round(($c / $totalUsers) * 100, 1) : 0)->values()->toArray();
 
+        // Departments for filter dropdown
+        $departments = User::distinct()->orderBy('department')->pluck('department')->toArray();
+
         return view('pages.admin.users-roles', compact(
-            'users', 'stats', 'roles',
+            'users', 'stats', 'roles', 'departments',
             'chartLabels', 'chartTotalUsers', 'chartActiveUsers', 'chartAdmins',
             'chartClinical', 'chartLocked', 'chartPending',
             'roleLabels', 'rolePercentages'
         ));
+    }
+
+    /**
+     * AJAX endpoint — returns only the table rows + pagination for
+     * a filtered/sorted users query.
+     */
+    public function usersRolesData(Request $request)
+    {
+        $perPage = (int) $request->input('per_page', 10);
+        $query = User::query();
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('emp_id', 'like', "%{$search}%")
+                  ->orWhere('department', 'like', "%{$search}%")
+                  ->orWhere('role', 'like', "%{$search}%");
+            });
+        }
+        if ($request->filled('role')) {
+            $query->where('role', $request->input('role'));
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+        if ($request->filled('department')) {
+            $query->where('department', $request->input('department'));
+        }
+
+        $users = $query->orderBy('emp_id')->paginate($perPage)->withQueryString();
+
+        $roles = $this->assignableRoles();
+
+        $roleClasses = [
+            'System Administrator' => 'sysadmin',
+            'Hospital Administrator' => 'hospadmin',
+            'Medical Records Officer' => 'recordsofficer',
+            'Billing Officer' => 'billing',
+            'Cashier / Finance Officer' => 'cashier',
+            'Claims Officer' => 'claims',
+            'Physician' => 'physician',
+            'Nurse' => 'nurse',
+            'Data Analyst' => 'analyst',
+            'Department Head' => 'depthead',
+        ];
+
+        $html = view('pages.admin.partials.users-table', compact('users', 'roles', 'roleClasses'))->render();
+        $pagination = view('pages.admin.partials.users-pagination', compact('users'))->render();
+
+        return response()->json(['html' => $html, 'pagination' => $pagination]);
     }
 
     /**

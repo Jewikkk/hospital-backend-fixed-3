@@ -363,17 +363,46 @@ class ClaimsController extends Controller
         ];
     }
 
-    public function documents()
+    public function documents(Request $request)
     {
-        $documents = ClaimDocument::with('claim.patient')->orderByDesc('date_uploaded')->get();
+        $perPage = (int) $request->input('per_page', 10);
+        $query = ClaimDocument::with('claim.patient');
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('document_name', 'like', "%{$search}%")
+                  ->orWhere('document_type', 'like', "%{$search}%")
+                  ->orWhere('linked_to', 'like', "%{$search}%")
+                  ->orWhere('uploaded_by', 'like', "%{$search}%")
+                  ->orWhere('status', 'like', "%{$search}%")
+                  ->orWhereHas('claim', function ($cq) use ($search) {
+                      $cq->where('claim_no', 'like', "%{$search}%")
+                         ->orWhereHas('patient', function ($pq) use ($search) {
+                             $pq->where('first_name', 'like', "%{$search}%")
+                                ->orWhere('last_name', 'like', "%{$search}%");
+                         });
+                  });
+            });
+        }
+        if ($request->filled('document_type')) {
+            $query->where('document_type', $request->input('document_type'));
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+        if ($request->filled('insurance_provider')) {
+            $query->whereHas('claim', fn ($cq) => $cq->where('insurance_provider', $request->input('insurance_provider')));
+        }
+
+        $documents = $query->orderByDesc('date_uploaded')->paginate($perPage)->withQueryString();
+
+        $allDocs = ClaimDocument::with('claim.patient')->get();
         $stats = [
-            'total_docs' => $documents->count(),
-            'uploaded' => $documents->where('status', 'Verified')->count(),
-            'file_size' => number_format($documents->count() * 0.245, 1),
-            'pending_verify' => $documents->where('status', 'Pending')->count(),
-            // No expiry_date column exists on claim_documents yet, so
-            // this can't be computed from real data — left at 0 rather
-            // than a fabricated number until that field is added.
+            'total_docs' => $allDocs->count(),
+            'uploaded' => $allDocs->where('status', 'Verified')->count(),
+            'file_size' => number_format($allDocs->count() * 0.245, 1),
+            'pending_verify' => $allDocs->where('status', 'Pending')->count(),
             'expiring_soon' => 0,
         ];
 
@@ -391,6 +420,58 @@ class ClaimsController extends Controller
         $chartData = $this->documentsChartData();
 
         return view('pages.claims.documents', compact('documents', 'stats', 'claims', 'documentTypes', 'chartData'));
+    }
+
+    /**
+     * AJAX endpoint — returns only the table rows + pagination for
+     * a filtered/sorted claim documents query.
+     */
+    public function documentsData(Request $request)
+    {
+        $perPage = (int) $request->input('per_page', 10);
+        $query = ClaimDocument::with('claim.patient');
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('document_name', 'like', "%{$search}%")
+                  ->orWhere('document_type', 'like', "%{$search}%")
+                  ->orWhere('linked_to', 'like', "%{$search}%")
+                  ->orWhere('uploaded_by', 'like', "%{$search}%")
+                  ->orWhere('status', 'like', "%{$search}%")
+                  ->orWhereHas('claim', function ($cq) use ($search) {
+                      $cq->where('claim_no', 'like', "%{$search}%")
+                         ->orWhereHas('patient', function ($pq) use ($search) {
+                             $pq->where('first_name', 'like', "%{$search}%")
+                                ->orWhere('last_name', 'like', "%{$search}%");
+                         });
+                  });
+            });
+        }
+        if ($request->filled('document_type')) {
+            $query->where('document_type', $request->input('document_type'));
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+        if ($request->filled('insurance_provider')) {
+            $query->whereHas('claim', fn ($cq) => $cq->where('insurance_provider', $request->input('insurance_provider')));
+        }
+
+        $documents = $query->orderByDesc('date_uploaded')->paginate($perPage)->withQueryString();
+
+        $statusClass = static function ($status) {
+            return match ($status) {
+                'Verified' => 'verified',
+                'Pending' => 'pending',
+                default => 'unverified',
+            };
+        };
+
+        $html = view('pages.claims.partials.document-table', compact('documents', 'statusClass'))->render();
+        $pagination = view('pages.claims.partials.document-pagination', compact('documents'))->render();
+
+        return response()->json(['html' => $html, 'pagination' => $pagination]);
     }
 
     private function documentsChartData(): array

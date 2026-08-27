@@ -45,15 +45,62 @@ if (roleDonutCtx) {
     });
 }
 
-// ---- Row selection ----
+// ---- AJAX filtering & pagination ----
 
 document.addEventListener("DOMContentLoaded", function () {
-    const rows = document.querySelectorAll(".ur-table tbody tr");
-    rows.forEach(function (row) {
-        row.addEventListener("click", function (e) {
-            if (e.target.closest("button") || e.target.closest("input")) return;
-            rows.forEach(function (r) { r.classList.remove("selected"); });
-            row.classList.add("selected");
+
+    var tableWrap = document.getElementById("urTableWrap");
+    var paginationFooter = document.getElementById("urPaginationFooter");
+    var filterForm = document.getElementById("urFilterForm");
+    var perPageSelect = document.getElementById("ur-per-page");
+    var ajaxUrl = filterForm ? filterForm.dataset.ajaxUrl : null;
+
+    var searchTimer = null;
+    var loadCounter = 0;
+
+    function loadUsers(page) {
+        if (!ajaxUrl) return;
+        var params = new URLSearchParams();
+        var searchInput = document.querySelector('#urTableWrap').closest('.ur-table-card').querySelector('input[name="search"]');
+        if (searchInput && searchInput.value) params.set("search", searchInput.value);
+        if (page && page > 1) params.set("page", page);
+        if (perPageSelect) params.set("per_page", perPageSelect.value);
+
+        var url = ajaxUrl + (params.toString() ? "?" + params.toString() : "");
+        var requestId = ++loadCounter;
+
+        fetch(url, {
+            headers: { "X-Requested-With": "XMLHttpRequest" }
+        })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+            if (requestId !== loadCounter) return;
+            if (tableWrap) tableWrap.innerHTML = data.html;
+            if (paginationFooter) paginationFooter.innerHTML = data.pagination;
         });
+    }
+
+    // Per-page change
+    if (perPageSelect) {
+        perPageSelect.addEventListener("change", function () { loadUsers(1); });
+    }
+
+    // Pagination (delegated)
+    document.addEventListener("click", function (e) {
+        var btn = e.target.closest(".page-btn");
+        if (!btn || btn.disabled) return;
+        var page = parseInt(btn.getAttribute("data-page"), 10);
+        if (!page || page < 1) return;
+        e.preventDefault();
+        loadUsers(page);
+    });
+
+    // Row selection
+    document.addEventListener("click", function (e) {
+        if (e.target.closest("button") || e.target.closest("input") || e.target.closest("form")) return;
+        var row = e.target.closest(".ur-table tbody tr");
+        if (!row) return;
+        document.querySelectorAll(".ur-table tbody tr.selected").forEach(function (r) { r.classList.remove("selected"); });
+        row.classList.add("selected");
     });
 });

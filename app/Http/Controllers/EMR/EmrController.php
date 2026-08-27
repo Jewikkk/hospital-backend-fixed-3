@@ -858,9 +858,35 @@ class EmrController extends Controller
             ->with('success', 'Prescription created successfully.');
     }
 
-    public function appointments()
+    public function appointments(Request $request)
     {
-        $appointments = Appointment::with('patient')->orderByDesc('scheduled_at')->get();
+        $perPage = (int) $request->input('per_page', 10);
+        $query = Appointment::with('patient');
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('physician', 'like', "%{$search}%")
+                  ->orWhere('reason', 'like', "%{$search}%")
+                  ->orWhere('status', 'like', "%{$search}%")
+                  ->orWhereHas('patient', function ($pq) use ($search) {
+                      $pq->where('first_name', 'like', "%{$search}%")
+                         ->orWhere('last_name', 'like', "%{$search}%")
+                         ->orWhere('patient_no', 'like', "%{$search}%");
+                  });
+            });
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+        if ($request->filled('physician')) {
+            $query->where('physician', $request->input('physician'));
+        }
+        if ($request->filled('date')) {
+            $query->whereDate('scheduled_at', $request->input('date'));
+        }
+
+        $appointments = $query->orderByDesc('scheduled_at')->paginate($perPage)->withQueryString();
 
         $stats = [
             'total' => Appointment::count(),
@@ -874,6 +900,46 @@ class EmrController extends Controller
         $physicians = User::where('role', 'Physician')->where('status', 'Active')->orderBy('name')->get(['id', 'name']);
 
         return view('pages.emr.appointments', compact('appointments', 'stats', 'patients', 'physicians'));
+    }
+
+    /**
+     * AJAX endpoint — returns only the table rows + pagination for
+     * a filtered/sorted appointments query.
+     */
+    public function appointmentsData(Request $request)
+    {
+        $perPage = (int) $request->input('per_page', 10);
+        $query = Appointment::with('patient');
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('physician', 'like', "%{$search}%")
+                  ->orWhere('reason', 'like', "%{$search}%")
+                  ->orWhere('status', 'like', "%{$search}%")
+                  ->orWhereHas('patient', function ($pq) use ($search) {
+                      $pq->where('first_name', 'like', "%{$search}%")
+                         ->orWhere('last_name', 'like', "%{$search}%")
+                         ->orWhere('patient_no', 'like', "%{$search}%");
+                  });
+            });
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+        if ($request->filled('physician')) {
+            $query->where('physician', $request->input('physician'));
+        }
+        if ($request->filled('date')) {
+            $query->whereDate('scheduled_at', $request->input('date'));
+        }
+
+        $appointments = $query->orderByDesc('scheduled_at')->paginate($perPage)->withQueryString();
+
+        $html = view('pages.emr.partials.appointment-table', compact('appointments'))->render();
+        $pagination = view('pages.emr.partials.appointment-pagination', compact('appointments'))->render();
+
+        return response()->json(['html' => $html, 'pagination' => $pagination]);
     }
 
     public function storeAppointment(Request $request)

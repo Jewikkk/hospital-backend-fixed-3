@@ -1,0 +1,100 @@
+@php
+    $currentPage = $users->currentPage();
+    $lastPage = $users->lastPage();
+    $pageNumbers = [];
+    if ($lastPage <= 7) {
+        $pageNumbers = range(1, $lastPage);
+    } else {
+        $pageNumbers = [1];
+        $start = max(2, $currentPage - 2);
+        $end = min($lastPage - 1, $currentPage + 2);
+        if ($start > 2) {
+            $pageNumbers[] = '...';
+        }
+        for ($i = $start; $i <= $end; $i++) {
+            $pageNumbers[] = $i;
+        }
+        if ($end < $lastPage - 1) {
+            $pageNumbers[] = '...';
+        }
+        $pageNumbers[] = $lastPage;
+    }
+@endphp
+
+<div class="table-responsive">
+    <table class="ur-table">
+        <thead>
+            <tr><th><input type="checkbox"></th><th>Employee ID</th><th>Full Name</th><th>Role</th><th>Department</th><th>Email</th><th>Last Login</th><th>MFA</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+
+            @forelse ($users as $user)
+                <tr>
+                    <td><input type="checkbox"></td>
+                    <td>{{ $user->emp_id }}</td>
+                    <td><div class="ur-user-cell"><img src="https://ui-avatars.com/api/?name={{ urlencode($user->name) }}&background=2563EB&color=fff" alt=""><span>{{ $user->name }}</span></div></td>
+                    <td><span class="ur-role-tag {{ $roleClasses[$user->role] ?? 'physician' }}">{{ $user->role }}</span></td>
+                    <td>{{ $user->department }}</td>
+                    <td>{{ $user->email }}</td>
+                    <td>@if ($user->last_login_at){{ $user->last_login_at->format('M d, Y') }}<br><small>{{ $user->last_login_at->format('h:i A') }}</small>@else-@endif</td>
+                    <td>@if ($user->mfa)<span class="ur-mfa-pill enabled"><i class="fa-solid fa-circle-check"></i> Enabled</span>@else<span class="ur-mfa-pill disabled"><i class="fa-regular fa-circle"></i> Disabled</span>@endif</td>
+                    <td><span class="ur-status-pill {{ Str::lower($user->status) }}">{{ $user->status }}</span></td>
+                    <td>
+                        <div class="ur-row-actions">
+                            <button type="button" title="Edit" data-bs-toggle="modal" data-bs-target="#editUserModal-{{ $user->id }}"><i class="fa-regular fa-pen-to-square"></i></button>
+                            <form action="{{ route('admin.users.toggle-lock', $user) }}" method="POST" style="display:inline;" onsubmit="return confirm('{{ $user->status === 'Locked' ? 'Unlock' : 'Lock' }} {{ $user->name }}\'s account?');">
+                                @csrf
+                                @method('PATCH')
+                                <button type="submit" title="{{ $user->status === 'Locked' ? 'Unlock' : 'Lock' }}" data-no-global-action><i class="fa-solid {{ $user->status === 'Locked' ? 'fa-lock-open' : 'fa-lock' }}"></i></button>
+                            </form>
+                            <form action="{{ route('admin.users.destroy', $user) }}" method="POST" style="display:inline;" onsubmit="return confirm('Permanently delete {{ $user->name }}\'s account? This cannot be undone.');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" title="Delete" data-no-global-action><i class="fa-regular fa-trash-can"></i></button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+
+                <!-- Edit User Modal (one per row, pre-filled) -->
+                <div class="modal fade" id="editUserModal-{{ $user->id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <form action="{{ route('admin.users.update', $user) }}" method="POST">
+                                @csrf
+                                @method('PUT')
+                                <div class="modal-header">
+                                    <h5 class="modal-title">Edit User — {{ $user->name }}</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="mb-3"><label class="form-label">Full Name</label><input type="text" name="name" class="form-control" value="{{ $user->name }}" required></div>
+                                    <div class="mb-3"><label class="form-label">Email</label><input type="email" name="email" class="form-control" value="{{ $user->email }}" required></div>
+                                    <div class="mb-3"><label class="form-label">Employee ID</label><input type="text" name="emp_id" class="form-control" value="{{ $user->emp_id }}" required></div>
+                                    <div class="mb-3"><label class="form-label">Department</label><input type="text" name="department" class="form-control" value="{{ $user->department }}" required></div>
+                                    <div class="mb-3">
+                                        <label class="form-label">Role</label>
+                                        <select name="role" class="form-select" required>
+                                            @foreach ($roles as $roleOption)
+                                                <option value="{{ $roleOption }}" @selected($user->role === $roleOption)>{{ $roleOption }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            @empty
+                <tr>
+                    <td colspan="10" class="text-center">No users found.</td>
+                </tr>
+            @endforelse
+
+        </tbody>
+    </table>
+</div>
