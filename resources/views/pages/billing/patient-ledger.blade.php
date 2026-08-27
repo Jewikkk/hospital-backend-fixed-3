@@ -44,13 +44,12 @@
         </div>
         <div class="cd-header-actions">
             <button onclick="window.print()" class="btn-cdoc-outline"><i class="fa-solid fa-print"></i> Print</button>
-            <a href="{{ route('billing.billing') }}" class="btn-cdoc-outline"><i class="fa-solid fa-arrow-left"></i> Back to Billing</a>
+            <a href="{{ route('billing.statement-of-account', $patient) }}" class="btn-cdoc-outline"><i class="fa-regular fa-file-lines"></i> Statement of Account</a>
+            <a href="{{ route('billing.billing') }}" class="btn-cdoc-outline"><i class="fa-solid fa-arrow-left"></i> Back</a>
         </div>
     </div>
 
-    <div class="cd-detail-grid">
-
-        <div class="cd-main-col">
+    <div class="cd-main-col">
 
             <div class="cd-card">
                 <div class="cd-card-header"><h4>Patient Information</h4></div>
@@ -119,15 +118,5 @@
             </div>
 
         </div>
-
-        <div class="cd-sidebar">
-            <div class="cd-side-card">
-                <h4>Quick Actions</h4>
-                <a href="{{ route('billing.statement-of-account', $patient) }}" class="btn-cdoc-outline full-width"><i class="fa-regular fa-file-lines"></i> Statement of Account</a>
-                <a href="{{ route('billing.billing') }}" class="btn-cdoc-outline full-width"><i class="fa-solid fa-arrow-left"></i> Back to Billing</a>
-            </div>
-        </div>
-
-    </div>
 
 @endsection

@@ -47,9 +47,7 @@
         </div>
     </div>
 
-    <div class="cd-detail-grid">
-
-        <div class="cd-main-col">
+    <div class="cd-main-col">
 
             <div class="cd-card">
                 <div class="cd-card-header"><h4>Patient Information</h4></div>
@@ -123,15 +121,5 @@
             </div>
 
         </div>
-
-        <div class="cd-sidebar">
-            <div class="cd-side-card">
-                <h4>Quick Actions</h4>
-                <a href="{{ route('billing.patient-ledger', $patient) }}" class="btn-cdoc-outline full-width"><i class="fa-solid fa-book"></i> Patient Ledger</a>
-                <a href="{{ route('billing.billing') }}" class="btn-cdoc-outline full-width"><i class="fa-solid fa-arrow-left"></i> Back to Billing</a>
-            </div>
-        </div>
-
-    </div>
 
 @endsection
