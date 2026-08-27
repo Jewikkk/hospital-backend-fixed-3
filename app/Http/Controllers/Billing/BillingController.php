@@ -8,11 +8,107 @@ use App\Models\Admission;
 use App\Models\DischargeClearance;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\Patient;
 
 use Illuminate\Support\Carbon;
 
 class BillingController extends Controller
 {
+    public function patientLedger(Patient $patient)
+    {
+        $invoices = Invoice::where('patient_id', $patient->id)
+            ->orderBy('invoice_date')
+            ->get()
+            ->map(fn ($inv) => [
+                'date' => $inv->invoice_date,
+                'type' => 'Invoice',
+                'reference' => $inv->invoice_no,
+                'description' => $inv->department . ' — ' . $inv->invoice_no,
+                'debit' => (float) $inv->total_amount,
+                'credit' => 0.0,
+                'status' => $inv->status,
+                'model' => $inv,
+            ]);
+
+        $payments = Payment::where('patient_id', $patient->id)
+            ->orderBy('payment_date')
+            ->get()
+            ->map(fn ($pay) => [
+                'date' => $pay->payment_date,
+                'type' => 'Payment',
+                'reference' => $pay->receipt_no,
+                'description' => 'Payment via ' . $pay->payment_method . ($pay->payer ? " ({$pay->payer})" : ''),
+                'debit' => 0.0,
+                'credit' => (float) $pay->amount_paid,
+                'status' => $pay->status,
+                'model' => $pay,
+            ]);
+
+        $transactions = $invoices->concat($payments)->sortBy('date')->values();
+
+        // Compute running balance
+        $runningBalance = 0.0;
+        foreach ($transactions as &$tx) {
+            $runningBalance += $tx['debit'] - $tx['credit'];
+            $tx['balance'] = round($runningBalance, 2);
+        }
+        unset($tx);
+
+        $totalCharges = (float) $invoices->sum('debit');
+        $totalPayments = (float) $payments->sum('credit');
+        $outstandingBalance = round($totalCharges - $totalPayments, 2);
+
+        return view('pages.billing.patient-ledger', compact(
+            'patient', 'transactions', 'totalCharges', 'totalPayments', 'outstandingBalance'
+        ));
+    }
+
+    public function statementOfAccount(Patient $patient)
+    {
+        $invoices = Invoice::where('patient_id', $patient->id)
+            ->orderBy('invoice_date')
+            ->get()
+            ->map(fn ($inv) => [
+                'date' => $inv->invoice_date,
+                'type' => 'Invoice',
+                'reference' => $inv->invoice_no,
+                'description' => $inv->department . ' — ' . $inv->invoice_no,
+                'debit' => (float) $inv->total_amount,
+                'credit' => 0.0,
+                'status' => $inv->status,
+            ]);
+
+        $payments = Payment::where('patient_id', $patient->id)
+            ->orderBy('payment_date')
+            ->get()
+            ->map(fn ($pay) => [
+                'date' => $pay->payment_date,
+                'type' => 'Payment',
+                'reference' => $pay->receipt_no,
+                'description' => 'Payment via ' . $pay->payment_method,
+                'debit' => 0.0,
+                'credit' => (float) $pay->amount_paid,
+                'status' => $pay->status,
+            ]);
+
+        $transactions = $invoices->concat($payments)->sortBy('date')->values();
+
+        $runningBalance = 0.0;
+        foreach ($transactions as &$tx) {
+            $runningBalance += $tx['debit'] - $tx['credit'];
+            $tx['balance'] = round($runningBalance, 2);
+        }
+        unset($tx);
+
+        $totalCharges = (float) $invoices->sum('debit');
+        $totalPayments = (float) $payments->sum('credit');
+        $outstandingBalance = round($totalCharges - $totalPayments, 2);
+
+        return view('pages.billing.statement-of-account', compact(
+            'patient', 'transactions', 'totalCharges', 'totalPayments', 'outstandingBalance'
+        ));
+    }
+
     public function showInvoice(Invoice $invoice)
     {
         $invoice->load(['patient', 'admission', 'items']);

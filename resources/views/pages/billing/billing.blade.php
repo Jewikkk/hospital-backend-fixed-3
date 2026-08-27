@@ -261,8 +261,8 @@
             <p class="bill-section-label bill-quick-links-label">Quick Links</p>
 
             <ul class="bill-quick-links">
-                <li><a href="#"><i class="fa-solid fa-book"></i> Patient Ledger</a></li>
-                <li><a href="#"><i class="fa-regular fa-file-lines"></i> Statement of Account</a></li>
+                <li><a href="#" id="patient-ledger-link"><i class="fa-solid fa-book"></i> Patient Ledger</a></li>
+                <li><a href="#" id="soa-link"><i class="fa-regular fa-file-lines"></i> Statement of Account</a></li>
                 <li><a href="{{ route('billing.discharge-clearance') }}"><i class="fa-solid fa-right-from-bracket"></i> Discharge Clearance</a></li>
             </ul>
 
@@ -381,4 +381,17 @@
     <script>window.billingChartData = @json($billingCharts);</script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/billing.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            var patientId = @json($summaryInvoice->patient->id ?? null);
+            var ledgerLink = document.getElementById('patient-ledger-link');
+            var soaLink = document.getElementById('soa-link');
+            if (patientId && ledgerLink) {
+                ledgerLink.href = '{{ url("billing/patient-ledger") }}/' + patientId;
+            }
+            if (patientId && soaLink) {
+                soaLink.href = '{{ url("billing/statement-of-account") }}/' + patientId;
+            }
+        });
+    </script>
 @endpush

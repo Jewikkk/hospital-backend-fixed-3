@@ -63,6 +63,8 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
         Route::get('/receipts', [BillingController::class, 'receipts'])->name('receipts');
         Route::get('/receipts/export', [BillingController::class, 'exportReceipts'])->name('receipts.export');
         Route::get('/billing-reports', [BillingController::class, 'billingReports'])->name('billing-reports');
+        Route::get('/patient-ledger/{patient}', [BillingController::class, 'patientLedger'])->name('patient-ledger');
+        Route::get('/statement-of-account/{patient}', [BillingController::class, 'statementOfAccount'])->name('statement-of-account');
     });
 
     // Insurance Claims — Claims Officers, Admins
