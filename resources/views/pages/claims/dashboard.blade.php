@@ -222,7 +222,7 @@
                                     <td>{{ $claim->next_action }}</td>
                                     <td>
                                         <div class="cd-row-actions">
-                                            <button title="View"><i class="fa-regular fa-eye"></i></button>
+                                            <button title="View" data-url="{{ route('claims.show', $claim) }}"><i class="fa-regular fa-eye"></i></button>
                                             @include('pages.claims.partials.claim-actions', ['claim' => $claim])
                                         </div>
                                     </td>

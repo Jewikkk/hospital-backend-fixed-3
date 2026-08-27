@@ -237,7 +237,7 @@
             <div class="apc-detail-section">
                 <h6>Actions</h6>
 
-                <button class="btn-apc-primary full-width" style="justify-content:center;margin-bottom:10px;"><i class="fa-regular fa-eye"></i> View Claim Details</button>
+                <button class="btn-apc-primary full-width" style="justify-content:center;margin-bottom:10px;" data-url="{{ route('claims.show', $claim) }}"><i class="fa-regular fa-eye"></i> View Claim Details</button>
                 <button class="btn-apc-outline full-width"><i class="fa-solid fa-download"></i> Download Approval Letter</button>
             </div>
 

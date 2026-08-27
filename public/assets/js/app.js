@@ -348,76 +348,113 @@
         function has(text) { return label.indexOf(text) !== -1; }
         function hasIcon(text) { return iconClass.indexOf(text) !== -1; }
 
+        // --- Print ---
         if (hasIcon("fa-print") || has("print")) {
             window.print();
             return;
         }
 
+        // --- Export / Download ---
         if (hasIcon("fa-download") || hasIcon("fa-file-export") || hasIcon("fa-arrow-down-to-line") ||
             hasIcon("fa-cloud-arrow-down") || has("export") || has("download")) {
-            toast("Preparing your file for download\u2026", { type: "success" });
+            var exportUrl = btn.getAttribute("data-export-url");
+            if (exportUrl && exportUrl !== "#") {
+                window.location.href = exportUrl;
+            } else {
+                toast("No export URL configured for this button.", { type: "warning" });
+            }
             return;
         }
 
+        // --- Reset filters ---
         if ((hasIcon("fa-arrows-rotate") || hasIcon("fa-rotate-left")) && (has("reset") || has("clear") || label === "")) {
-            const container = btn.closest(".pay-filters, .bill-filters, .dc-filters, .rc-filters, .br-filters, .lab-filter-card, .filter-grid, form") || document;
+            var container = btn.closest(".pay-filters, .bill-filters, .dc-filters, .rc-filters, .br-filters, .lab-filter-card, .filter-grid, form") || document;
             container.querySelectorAll("input[type=text], input[type=number], input:not([type])").forEach(function (i) { i.value = ""; });
             container.querySelectorAll("select").forEach(function (s) { s.selectedIndex = 0; });
+            // Trigger reload on AJAX pages
+            var form = btn.closest("form");
+            if (form) {
+                form.dispatchEvent(new Event("submit", { cancelable: true }));
+            }
             toast("Filters have been reset.", { type: "success" });
             return;
         }
 
+        // --- Refresh ---
         if (has("refresh") || (hasIcon("fa-rotate") && !hasIcon("fa-arrows-rotate") && !hasIcon("fa-rotate-left") && label === "")) {
             window.location.reload();
             return;
         }
 
+        // --- Search / Apply filters ---
         if (hasIcon("fa-magnifying-glass") && (has("search") || has("apply"))) {
+            var searchForm = btn.closest("form");
+            if (searchForm) {
+                searchForm.dispatchEvent(new Event("submit", { cancelable: true }));
+            }
             toast("Filters applied.", { type: "success" });
             return;
         }
 
+        // --- Finalize discharge ---
         if (has("finalize")) {
-            toast("Discharge finalized successfully.", { type: "success" });
+            toast("Discharge finalization is not yet implemented.", { type: "warning" });
             return;
         }
 
+        // --- Refund / Void ---
         if (has("refund") || has("void")) {
             toast("This action requires confirmation before it can proceed.", { type: "warning" });
             return;
         }
 
+        // --- Notify patient ---
         if (has("notify")) {
-            toast("Patient has been notified.", { type: "success" });
+            toast("Patient notification is not yet implemented.", { type: "warning" });
             return;
         }
 
+        // --- Save / Record / Create / Add / Schedule ---
         if (has("save") || has("record payment") || has("create invoice") || has("add ") || has("schedule report")) {
-            toast("Saved successfully.", { type: "success" });
+            toast("This action requires a form submission.", { type: "warning" });
             return;
         }
 
+        // --- Cancel ---
         if (has("cancel")) {
             return; // let bootstrap / closest modal handle dismissal if any
         }
 
+        // --- View detail (eye icon) ---
         if (hasIcon("fa-eye")) {
-            toast("Opening details\u2026", { type: "success" });
+            var viewUrl = btn.getAttribute("data-url") || btn.closest("[data-url]")?.getAttribute("data-url");
+            if (viewUrl && viewUrl !== "#") {
+                window.location.href = viewUrl;
+            } else {
+                toast("No destination configured for this button.", { type: "warning" });
+            }
             return;
         }
 
+        // --- More actions ---
         if (hasIcon("fa-ellipsis")) {
             toast("More actions coming soon.", { type: "warning" });
             return;
         }
 
+        // --- Settings / Manage ---
         if (hasIcon("fa-gear") || has("manage")) {
-            toast("Opening settings\u2026", { type: "success" });
+            var settingsUrl = btn.getAttribute("data-url");
+            if (settingsUrl && settingsUrl !== "#") {
+                window.location.href = settingsUrl;
+            } else {
+                window.location.href = "/admin/system-settings";
+            }
             return;
         }
 
         // Fallback: still give the user feedback instead of silence.
-        toast("This feature is coming soon.", { type: "warning" });
+        toast("This feature is not yet implemented.", { type: "warning" });
 
     }
 

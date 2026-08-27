@@ -167,9 +167,9 @@ document.addEventListener("DOMContentLoaded", function () {
             const action = btn.getAttribute("data-quick-action");
 
             if (action === "view-records") {
-                HIMS.toast("Select a patient row to view their records.", { type: "success" });
+                HIMS.toast("Select a patient row to view their records.", { type: "warning" });
             } else if (action === "print-id") {
-                HIMS.toast("Select a patient to print their ID card.", { type: "success" });
+                HIMS.toast("Select a patient to print their ID card.", { type: "warning" });
             } else if (action === "schedule") {
                 const url = btn.getAttribute("data-schedule-url");
                 if (url) {

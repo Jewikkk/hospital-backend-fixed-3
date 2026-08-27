@@ -259,7 +259,7 @@
                     Please submit the required documents to proceed with claim processing.
                 </div>
 
-                <button class="btn-pc-outline full-width"><i class="fa-regular fa-eye"></i> View Claim</button>
+                <button class="btn-pc-outline full-width" data-url="{{ route('claims.show', $claim) }}"><i class="fa-regular fa-eye"></i> View Claim</button>
             </div>
 
         </div>
