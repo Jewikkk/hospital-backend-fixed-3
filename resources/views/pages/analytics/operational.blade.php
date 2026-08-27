@@ -217,7 +217,7 @@
                     </tbody>
                 </table>
             </div>
-            <a href="#" class="oa-view-report-link">View All Procedures <i class="fa-solid fa-arrow-right"></i></a>
+            <a href="{{ route('analytics.reports') }}" class="oa-view-report-link">View All Procedures <i class="fa-solid fa-arrow-right"></i></a>
         </div>
 
         <div class="oa-bottom-card">
@@ -233,7 +233,7 @@
                 <div><p>Patients Admitted</p><strong>584</strong><span class="delta up">&#8593; 9.7% vs Apr 01-30</span></div>
                 <div><p>Left Without Being Seen</p><strong>126</strong><span class="delta up">&#8595; 5.6% vs Apr 01-30</span></div>
             </div>
-            <a href="#" class="oa-view-report-link">View ER Analytics <i class="fa-solid fa-arrow-right"></i></a>
+            <a href="{{ route('analytics.operational') }}" class="oa-view-report-link">View ER Analytics <i class="fa-solid fa-arrow-right"></i></a>
         </div>
 
         <div class="oa-bottom-card">
@@ -274,7 +274,7 @@
                     </tbody>
                 </table>
             </div>
-            <a href="#" class="oa-view-report-link">View All Departments <i class="fa-solid fa-arrow-right"></i></a>
+            <a href="{{ route('analytics.reports') }}" class="oa-view-report-link">View All Departments <i class="fa-solid fa-arrow-right"></i></a>
         </div>
 
         <div class="oa-bottom-card">
@@ -286,7 +286,7 @@
                 <li class="oa-alert-item info"><i class="fa-solid fa-circle-info"></i><div><p>4 discharges are pending more than 24 hours.</p><span>Follow up for discharge clearance.</span></div><small>1 hour ago</small></li>
                 <li class="oa-alert-item success"><i class="fa-solid fa-circle-check"></i><div><p>All operating rooms are scheduled at &gt;70% utilization.</p><span>Great job maintaining efficiency.</span></div><small>2 hours ago</small></li>
             </ul>
-            <a href="#" class="oa-view-report-link">View All Alerts <i class="fa-solid fa-arrow-right"></i></a>
+            <a href="{{ route('admin.activity-logs') }}" class="oa-view-report-link">View All Alerts <i class="fa-solid fa-arrow-right"></i></a>
         </div>
 
         <div class="oa-bottom-card">
@@ -324,7 +324,7 @@
                 <li class="oa-bar-row"><span class="oa-bar-label">Cardiology</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:64%;"></span></div><span class="oa-bar-amount">15.7%</span></li>
                 <li class="oa-bar-row"><span class="oa-bar-label">ER / Emergency</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:50%;"></span></div><span class="oa-bar-amount">12.4%</span></li>
             </ul>
-            <a href="#" class="oa-view-report-link">View Turnover Analytics <i class="fa-solid fa-arrow-right"></i></a>
+            <a href="{{ route('analytics.reports') }}" class="oa-view-report-link">View Turnover Analytics <i class="fa-solid fa-arrow-right"></i></a>
         </div>
 
     </div>

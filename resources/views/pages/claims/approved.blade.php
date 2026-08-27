@@ -231,7 +231,7 @@
                     <li><span>Medical Abstract</span><span class="apc-doc-tag submitted">Submitted</span></li>
                 </ul>
 
-                <a href="#" class="apc-view-requirements">View All Documents &rarr;</a>
+                <a href="{{ route('claims.documents') }}" class="apc-view-requirements">View All Documents &rarr;</a>
             </div>
 
             <div class="apc-detail-section">

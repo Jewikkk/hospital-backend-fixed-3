@@ -24,7 +24,7 @@
                     <td><span class="cdoc-doc-name">{{ $document->document_name }}</span></td>
                     <td><span class="cdoc-type-tag">{{ $document->document_type }}</span></td>
                     <td>{{ $document->linked_to }}</td>
-                    <td><a href="#" class="cdoc-claim-link">{{ $document->claim->claim_no ?? '-' }}</a></td>
+                    <td><a href="{{ route('claims.show', $document->claim) }}" class="cdoc-claim-link">{{ $document->claim->claim_no ?? '-' }}</a></td>
                     <td>{{ $document->claim?->patient?->full_name ?? '-' }}</td>
                     <td>{{ $document->claim?->insurance_provider ?? '-' }}</td>
                     <td>{{ $document->uploaded_by }}</td>

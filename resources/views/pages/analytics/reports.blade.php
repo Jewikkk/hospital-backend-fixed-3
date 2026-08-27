@@ -77,7 +77,7 @@
 
     <div class="rp-section-header">
         <h4>Quick Reports <span class="rp-section-sub"><i class="fa-solid fa-thumbtack"></i> Most used reports</span></h4>
-        <a href="#" class="rp-link-more">View All Report Templates <i class="fa-solid fa-arrow-right"></i></a>
+        <a href="{{ route('analytics.reports') }}" class="rp-link-more">View All Report Templates <i class="fa-solid fa-arrow-right"></i></a>
     </div>
 
     <div class="rp-quick-reports-grid">
@@ -210,7 +210,7 @@
                             </tbody>
                         </table>
                     </div>
-                    <a href="#" class="rp-link-more">View All Scheduled Reports <i class="fa-solid fa-arrow-right"></i></a>
+                    <a href="{{ route('analytics.reports') }}" class="rp-link-more">View All Scheduled Reports <i class="fa-solid fa-arrow-right"></i></a>
                 </div>
 
                 <div class="rp-side-card">
@@ -222,7 +222,7 @@
                         <li><span class="dot"></span><div><p>Administrator generated Executive Dashboard Summary</p><span>May 31, 2026 02:15 PM</span></div></li>
                         <li><span class="dot"></span><div><p>Dr. Jose Tan generated High Risk Patients List</p><span>May 31, 2026 10:50 AM</span></div></li>
                     </ul>
-                    <a href="#" class="rp-link-more">View All Activity Logs <i class="fa-solid fa-arrow-right"></i></a>
+                    <a href="{{ route('admin.activity-logs') }}" class="rp-link-more">View All Activity Logs <i class="fa-solid fa-arrow-right"></i></a>
                 </div>
 
             </div>

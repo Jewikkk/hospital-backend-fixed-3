@@ -250,7 +250,7 @@
                     <li><span>Medical Abstract</span><span class="pc-doc-tag submitted">Submitted</span></li>
                 </ul>
 
-                <a href="#" class="pc-view-requirements">View All Requirements &rarr;</a>
+                <a href="{{ route('claims.documents') }}" class="pc-view-requirements">View All Requirements &rarr;</a>
             </div>
 
             <div class="pc-detail-section">

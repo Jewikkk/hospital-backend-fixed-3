@@ -369,7 +369,7 @@
     <div class="pay-activity-card">
         <div class="pay-analytics-header">
             <h4>Recent Payment Activities</h4>
-            <a href="#" class="pay-view-all-link">View All Activities</a>
+            <a href="{{ route('admin.activity-logs') }}" class="pay-view-all-link">View All Activities</a>
         </div>
 
         <div class="pay-activity-strip">

@@ -345,7 +345,7 @@
     <div class="bill-activity-card">
         <div class="bill-analytics-header">
             <h4>Recent Billing Activities</h4>
-            <a href="#" class="bill-link-more">View All Activities</a>
+            <a href="{{ route('admin.activity-logs') }}" class="bill-link-more">View All Activities</a>
         </div>
 
         <div class="bill-activity-flow">

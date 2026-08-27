@@ -260,7 +260,7 @@
     <div class="analytics-card mb-4">
         <div class="analytics-header">
             <h4>Recent Prescription Activities</h4>
-            <a href="#" class="card-link-more small-link">View All Activities</a>
+            <a href="{{ route('admin.activity-logs') }}" class="card-link-more small-link">View All Activities</a>
         </div>
 
         <div class="lab-activity-strip">

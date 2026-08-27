@@ -176,7 +176,7 @@
                     </tbody>
                 </table>
             </div>
-            <a href="#" class="pa-view-report-link">View All Diagnoses <i class="fa-solid fa-arrow-right"></i></a>
+            <a href="{{ route('analytics.reports') }}" class="pa-view-report-link">View All Diagnoses <i class="fa-solid fa-arrow-right"></i></a>
         </div>
 
         <div class="pa-bottom-card">
@@ -196,7 +196,7 @@
                     </tbody>
                 </table>
             </div>
-            <a href="#" class="pa-view-report-link">View All Departments <i class="fa-solid fa-arrow-right"></i></a>
+            <a href="{{ route('analytics.reports') }}" class="pa-view-report-link">View All Departments <i class="fa-solid fa-arrow-right"></i></a>
         </div>
 
         <div class="pa-bottom-card">
@@ -214,7 +214,7 @@
                     </tbody>
                 </table>
             </div>
-            <a href="#" class="pa-view-report-link">View All Locations <i class="fa-solid fa-arrow-right"></i></a>
+            <a href="{{ route('analytics.reports') }}" class="pa-view-report-link">View All Locations <i class="fa-solid fa-arrow-right"></i></a>
         </div>
 
         <div class="pa-bottom-card">
@@ -226,7 +226,7 @@
                 <li class="pa-bar-row"><span class="pa-bar-label">Out-of-Pocket</span><div class="pa-bar-track"><span class="pa-bar-fill" style="width:12%;"></span></div><span class="pa-bar-amount">786 <span class="pct">(6.3%)</span></span></li>
                 <li class="pa-bar-row"><span class="pa-bar-label">Others</span><div class="pa-bar-track"><span class="pa-bar-fill" style="width:1%;"></span></div><span class="pa-bar-amount">14 <span class="pct">(0.1%)</span></span></li>
             </ul>
-            <a href="#" class="pa-view-report-link">View Insurance Analytics <i class="fa-solid fa-arrow-right"></i></a>
+            <a href="{{ route('analytics.reports') }}" class="pa-view-report-link">View Insurance Analytics <i class="fa-solid fa-arrow-right"></i></a>
         </div>
 
     </div>

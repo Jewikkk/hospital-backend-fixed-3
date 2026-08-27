@@ -212,7 +212,7 @@
 
                             @forelse ($claims as $claim)
                                 <tr>
-                                    <td><a href="#" class="cd-claim-link">{{ $claim->claim_no }}</a></td>
+                                    <td><a href="{{ route('claims.show', $claim) }}" class="cd-claim-link">{{ $claim->claim_no }}</a></td>
                                     <td>{{ $claim->patient->full_name }}</td>
                                     <td>{{ $claim->insurance_provider }}</td>
                                     <td>{{ $claim->admission->admission_no ?? '-' }}</td>
@@ -270,7 +270,7 @@
                         <li class="cd-bar-row"><span class="cd-bar-label">Cardiology</span><div class="cd-bar-track"><span class="cd-bar-fill" style="width:28%;"></span></div><span class="cd-bar-amount">24 <span class="pct">(9.0%)</span></span></li>
                         <li class="cd-bar-row"><span class="cd-bar-label">Others</span><div class="cd-bar-track"><span class="cd-bar-fill" style="width:27%;"></span></div><span class="cd-bar-amount">23 <span class="pct">(8.6%)</span></span></li>
                     </ul>
-                    <a href="#" class="cd-view-report-link">View Department Report <i class="fa-solid fa-arrow-right"></i></a>
+                    <a href="{{ route('claims.pending') }}" class="cd-view-report-link">View Department Report <i class="fa-solid fa-arrow-right"></i></a>
                 </div>
 
                 <div class="cd-bottom-card">
@@ -364,7 +364,7 @@
             <div class="cd-side-card">
                 <div class="cd-side-card-header-row">
                     <h4 style="margin-bottom:0;">Recent Activities</h4>
-                    <a href="#" class="cd-link-more small">View All</a>
+                    <a href="{{ route('admin.activity-logs') }}" class="cd-link-more small">View All</a>
                 </div>
 
                 <ul class="cd-activity-list">
@@ -425,7 +425,7 @@
                     <li><span class="dot purple"></span> &#8369;2,120,450.00 in claims are likely for approval this week.</li>
                 </ul>
 
-                <a href="#" class="cd-view-insights-link">View Full Insights <i class="fa-solid fa-arrow-right"></i></a>
+                <a href="{{ route('analytics.reports') }}" class="cd-view-insights-link">View Full Insights <i class="fa-solid fa-arrow-right"></i></a>
             </div>
 
         </div>

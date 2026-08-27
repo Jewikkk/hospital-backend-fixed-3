@@ -379,7 +379,7 @@
     <div class="rc-activity-card">
         <div class="rc-analytics-header">
             <h4>Recent Receipt Activities</h4>
-            <a href="#" class="rc-link-more">View All Activities</a>
+            <a href="{{ route('admin.activity-logs') }}" class="rc-link-more">View All Activities</a>
         </div>
 
         <div class="rc-activity-strip">

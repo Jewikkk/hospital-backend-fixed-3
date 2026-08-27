@@ -136,7 +136,7 @@
 
             <div class="bkr-card-footer-row">
                 <button class="btn-bkr-add"><i class="fa-solid fa-plus"></i> Add Schedule</button>
-                <a href="#" class="bkr-view-all">View All Schedules <i class="fa-solid fa-arrow-right"></i></a>
+                <a href="{{ route('admin.backup-restore') }}" class="bkr-view-all">View All Schedules <i class="fa-solid fa-arrow-right"></i></a>
             </div>
         </div>
 
@@ -215,7 +215,7 @@
                     <button><i class="fa-solid fa-chevron-right"></i></button>
                 </div>
             </div>
-            <a href="#" class="bkr-view-all">View All Backups <i class="fa-solid fa-arrow-right"></i></a>
+            <a href="{{ route('admin.backup-restore') }}" class="bkr-view-all">View All Backups <i class="fa-solid fa-arrow-right"></i></a>
         </div>
 
         <div class="bkr-card">
@@ -316,7 +316,7 @@
                     <li>Do not delete backups that are still within retention period.</li>
                 </ul>
             </div>
-            <a href="#" class="bkr-view-all">Learn more about backup &amp; restore policies <i class="fa-solid fa-arrow-right"></i></a>
+            <a href="{{ route('admin.backup-restore') }}" class="bkr-view-all">Learn more about backup &amp; restore policies <i class="fa-solid fa-arrow-right"></i></a>
         </div>
 
     </div>

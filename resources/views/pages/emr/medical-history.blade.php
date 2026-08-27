@@ -243,7 +243,7 @@
                             <p class="mh-summary-label">Total Admissions</p>
                             <h3 class="mh-summary-value">{{ $patient->admissions()->count() }}</h3>
                         </div>
-                        <a href="#" class="mh-summary-link">View Details</a>
+                        <a href="#" class="mh-summary-link" onclick="showTab('tab-admissions'); return false;">View Details</a>
                     </div>
                 </div>
 

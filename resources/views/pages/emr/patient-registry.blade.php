@@ -272,7 +272,7 @@
             <div class="analytics-card h-100">
                 <div class="analytics-header">
                     <h4>Recent Registrations</h4>
-                    <a href="#" class="card-link-more small-link">View All</a>
+                    <a href="{{ route('emr.patient-registry') }}" class="card-link-more small-link">View All</a>
                 </div>
 
                 <div class="recent-registrations-list">

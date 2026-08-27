@@ -430,7 +430,7 @@
                         </table>
                     </div>
 
-                    <a href="#" class="br-view-full-link">View Full Report</a>
+                    <a href="{{ route('billing.billing-reports') }}" class="br-view-full-link">View Full Report</a>
                 </div>
 
             </div>
@@ -495,7 +495,7 @@
                 </ul>
 
                 <div class="view-all-row">
-                    <a href="#">View All Reports <i class="fa-solid fa-arrow-right"></i></a>
+                    <a href="{{ route('billing.billing-reports') }}">View All Reports <i class="fa-solid fa-arrow-right"></i></a>
                 </div>
             </div>
 

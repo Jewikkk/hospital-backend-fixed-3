@@ -183,7 +183,7 @@
                         <li><span>Diabetes Mellitus</span><strong>9.7% (18)</strong></li>
                         <li><span>Stroke</span><strong>7.5% (14)</strong></li>
                     </ul>
-                    <a href="#" class="ri-view-all">View all</a>
+                    <a href="{{ route('analytics.readmission') }}" class="ri-view-all">View all</a>
                 </div>
 
                 <div class="ri-insight-block">
@@ -200,7 +200,7 @@
                 <div class="ri-insight-block">
                     <p class="ri-insight-block-title">Average Readmission Interval</p>
                     <p class="ri-avg-interval"><strong>22.4 Days</strong></p>
-                    <p class="ri-avg-interval-sub">Median: 16 Days <a href="#" class="ri-view-all">View details</a></p>
+                    <p class="ri-avg-interval-sub">Median: 16 Days <a href="{{ route('analytics.readmission') }}" class="ri-view-all">View details</a></p>
                 </div>
 
                 <div class="ri-insight-block">
@@ -223,7 +223,7 @@
     <div class="ri-table-card">
         <div class="ri-table-header">
             <h4>High-Risk Patient Monitoring <span class="ri-count-badge">{{ number_format($stats['high_risk']) }} High-Risk Patients</span></h4>
-            <a href="#" class="ri-link-more">View All High-Risk Patients <i class="fa-solid fa-arrow-right"></i></a>
+            <a href="{{ route('analytics.readmission') }}" class="ri-link-more">View All High-Risk Patients <i class="fa-solid fa-arrow-right"></i></a>
         </div>
 
         <div class="table-responsive">

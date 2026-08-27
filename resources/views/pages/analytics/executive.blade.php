@@ -418,7 +418,7 @@
                     </li>
                 </ul>
 
-                <a href="#" class="ed-view-insights-link">View All Insights <i class="fa-solid fa-arrow-right"></i></a>
+                <a href="{{ route('analytics.reports') }}" class="ed-view-insights-link">View All Insights <i class="fa-solid fa-arrow-right"></i></a>
             </div>
 
         </div>

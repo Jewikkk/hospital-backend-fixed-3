@@ -198,7 +198,7 @@
             </div>
 
             <div class="al-side-card">
-                <div class="al-side-card-header-row"><h4 style="margin-bottom:0;">Recent Critical Activities</h4><a href="#" class="al-link-more">View All</a></div>
+                <div class="al-side-card-header-row"><h4 style="margin-bottom:0;">Recent Critical Activities</h4><a href="{{ route('admin.activity-logs') }}" class="al-link-more">View All</a></div>
                 <ul class="al-critical-list">
                     <li><span class="icon"><i class="fa-solid fa-user-shield"></i></span><div><strong>Role Permission Changed</strong><p>User: Ana Lopez</p></div><span class="time">01:35 PM</span></li>
                     <li><span class="icon"><i class="fa-solid fa-lock"></i></span><div><strong>User Account Locked</strong><p>User: test.user1</p></div><span class="time">01:28 PM</span></li>
@@ -208,7 +208,7 @@
             </div>
 
             <div class="al-side-card">
-                <div class="al-side-card-header-row"><h4 style="margin-bottom:0;">Top User Activity <span class="sub">(This Month)</span></h4><a href="#" class="al-link-more">View All</a></div>
+                <div class="al-side-card-header-row"><h4 style="margin-bottom:0;">Top User Activity <span class="sub">(This Month)</span></h4><a href="{{ route('admin.activity-logs') }}" class="al-link-more">View All</a></div>
                 <ul class="al-bar-list">
                     <li class="al-bar-row"><span class="al-bar-label">Maria Santos</span><div class="al-bar-track"><span class="al-bar-fill" style="width:100%;"></span></div><span class="al-bar-amount">1,245</span></li>
                     <li class="al-bar-row"><span class="al-bar-label">Pedro Reyes</span><div class="al-bar-track"><span class="al-bar-fill" style="width:88%;"></span></div><span class="al-bar-amount">1,102</span></li>

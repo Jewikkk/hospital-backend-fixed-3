@@ -252,7 +252,7 @@
 
                 </ul>
 
-                <a href="#" class="cdoc-view-all-uploads">View All Uploads <i class="fa-solid fa-arrow-right"></i></a>
+                <a href="{{ route('claims.documents') }}" class="cdoc-view-all-uploads">View All Uploads <i class="fa-solid fa-arrow-right"></i></a>
             </div>
 
         </div>
