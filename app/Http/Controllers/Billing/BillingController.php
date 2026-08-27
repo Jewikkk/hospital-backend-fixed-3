@@ -46,13 +46,12 @@ class BillingController extends Controller
 
         $transactions = $invoices->concat($payments)->sortBy('date')->values();
 
-        // Compute running balance
         $runningBalance = 0.0;
-        foreach ($transactions as &$tx) {
+        $transactions = $transactions->map(function ($tx) use (&$runningBalance) {
             $runningBalance += $tx['debit'] - $tx['credit'];
             $tx['balance'] = round($runningBalance, 2);
-        }
-        unset($tx);
+            return $tx;
+        });
 
         $totalCharges = (float) $invoices->sum('debit');
         $totalPayments = (float) $payments->sum('credit');
@@ -94,11 +93,11 @@ class BillingController extends Controller
         $transactions = $invoices->concat($payments)->sortBy('date')->values();
 
         $runningBalance = 0.0;
-        foreach ($transactions as &$tx) {
+        $transactions = $transactions->map(function ($tx) use (&$runningBalance) {
             $runningBalance += $tx['debit'] - $tx['credit'];
             $tx['balance'] = round($runningBalance, 2);
-        }
-        unset($tx);
+            return $tx;
+        });
 
         $totalCharges = (float) $invoices->sum('debit');
         $totalPayments = (float) $payments->sum('credit');
