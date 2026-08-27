@@ -4,6 +4,25 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('assets/css/pages/reports.css') }}">
+    <style>
+        .rp-generating { opacity: 0.6; pointer-events: none; }
+        .rp-schedule-actions { display: flex; gap: 6px; }
+        .rp-schedule-actions button, .rp-schedule-actions a { background: none; border: 1px solid var(--border-color, #e5e7eb); border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 12px; color: var(--text-secondary); transition: all 0.15s; }
+        .rp-schedule-actions button:hover, .rp-schedule-actions a:hover { background: var(--bg-secondary, #f8fafc); border-color: var(--text-secondary); }
+        .rp-schedule-actions .danger:hover { color: #dc2626; border-color: #dc2626; }
+        .rp-schedule-actions .toggle-active { color: #16a34a; border-color: #16a34a; }
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-overlay.active { display: flex; }
+        .modal-box { background: #fff; border-radius: 12px; padding: 24px; width: 100%; max-width: 480px; box-shadow: 0 20px 60px rgba(0,0,0,0.15); }
+        .modal-box h3 { margin: 0 0 16px; font-size: 16px; font-weight: 600; }
+        .modal-box label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .modal-box input, .modal-box select { width: 100%; padding: 8px 12px; border: 1px solid var(--border-color, #e5e7eb); border-radius: 8px; font-size: 13px; margin-bottom: 12px; }
+        .modal-box .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+        .modal-box .btn-modal { padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid var(--border-color, #e5e7eb); background: #fff; }
+        .modal-box .btn-modal.primary { background: var(--primary-color, #2563eb); color: #fff; border-color: var(--primary-color, #2563eb); }
+        .rp-quick-report-card { cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; }
+        .rp-quick-report-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    </style>
 @endpush
 
 @section('content')
@@ -39,142 +58,105 @@
     <p class="rp-subtitle">Generate, view and export detailed reports and analytics across the hospital.</p>
 
     <div class="rp-filters">
-
         <div class="rp-filters-grid">
-
             <div class="rp-field">
                 <label>Report Category</label>
-                <select class="rp-select"><option>All Categories</option></select>
+                <select class="rp-select" id="rpFilterCategory">
+                    <option value="">All Categories</option>
+                    <option value="Patient">Patient Reports</option>
+                    <option value="Clinical">Clinical Reports</option>
+                    <option value="Financial">Financial Reports</option>
+                    <option value="Operational">Operational Reports</option>
+                    <option value="Insurance">Insurance Reports</option>
+                    <option value="Analytics">Analytics Reports</option>
+                </select>
             </div>
-
             <div class="rp-field">
                 <label>Report Type</label>
-                <select class="rp-select"><option>All Types</option></select>
+                <select class="rp-select" id="rpFilterType">
+                    <option value="">All Types</option>
+                    <option value="PDF">PDF</option>
+                    <option value="Excel">Excel</option>
+                    <option value="CSV">CSV</option>
+                </select>
             </div>
-
-            <div class="rp-field">
-                <label>Department</label>
-                <select class="rp-select"><option>All Departments</option></select>
-            </div>
-
-            <div class="rp-field">
-                <label>Date Range</label>
-                <button class="rp-date-btn" data-no-global-action><span>May 01, 2026 - May 31, 2026</span><i class="fa-regular fa-calendar"></i></button>
-            </div>
-
-            <div class="rp-field">
-                <label>Compare With (Optional)</label>
-                <button class="rp-date-btn" data-no-global-action><span>Apr 01, 2026 - Apr 30, 2026</span><i class="fa-solid fa-arrows-left-right"></i></button>
-            </div>
-
             <div class="rp-field rp-filters-actions">
-                <button class="btn-rp-outline"><i class="fa-solid fa-xmark"></i> Clear Filters</button>
+                <button class="btn-rp-outline" id="rpClearFilters"><i class="fa-solid fa-xmark"></i> Clear Filters</button>
             </div>
-
         </div>
-
     </div>
 
     <div class="rp-section-header">
         <h4>Quick Reports <span class="rp-section-sub"><i class="fa-solid fa-thumbtack"></i> Most used reports</span></h4>
-        <a href="{{ route('analytics.reports') }}" class="rp-link-more">View All Report Templates <i class="fa-solid fa-arrow-right"></i></a>
     </div>
 
     <div class="rp-quick-reports-grid">
-
-        <div class="rp-quick-report-card pinned">
+        <div class="rp-quick-report-card pinned" data-report-name="Readmission Intelligence Report" data-category="Analytics">
             <span class="rp-pinned-tag"><i class="fa-solid fa-thumbtack"></i> PINNED</span>
-            <span class="rp-pin-toggle"><i class="fa-solid fa-star"></i></span>
             <div class="rp-quick-report-icon"><i class="fa-solid fa-brain"></i></div>
             <h5>Readmission Intelligence Report</h5>
             <p>AI-powered predictive readmission analysis, risk distribution, and intervention insights.</p>
         </div>
-
-        <div class="rp-quick-report-card">
-            <span class="rp-pin-toggle"><i class="fa-regular fa-circle-question"></i></span>
+        <div class="rp-quick-report-card" data-report-name="Admission & Discharge Report" data-category="Clinical">
             <div class="rp-quick-report-icon"><i class="fa-solid fa-bed"></i></div>
             <h5>Admission &amp; Discharge Report</h5>
             <p>Detailed report of admissions, discharges and length of stay.</p>
         </div>
-
-        <div class="rp-quick-report-card">
-            <span class="rp-pin-toggle"><i class="fa-regular fa-circle-question"></i></span>
+        <div class="rp-quick-report-card" data-report-name="Patient Summary Report" data-category="Patient">
             <div class="rp-quick-report-icon"><i class="fa-solid fa-user-group"></i></div>
             <h5>Patient Summary Report</h5>
             <p>Overview of patient registration, demographics, and status.</p>
         </div>
-
-        <div class="rp-quick-report-card">
-            <span class="rp-pin-toggle"><i class="fa-regular fa-circle-question"></i></span>
+        <div class="rp-quick-report-card" data-report-name="Financial Summary Report" data-category="Financial">
             <div class="rp-quick-report-icon"><i class="fa-solid fa-sack-dollar"></i></div>
             <h5>Financial Summary Report</h5>
             <p>Revenue, expenses, collections and financial performance.</p>
         </div>
-
-        <div class="rp-quick-report-card">
-            <span class="rp-pin-toggle"><i class="fa-regular fa-circle-question"></i></span>
+        <div class="rp-quick-report-card" data-report-name="Insurance Claims Report" data-category="Insurance">
             <div class="rp-quick-report-icon"><i class="fa-solid fa-shield-halved"></i></div>
             <h5>Insurance Claims Report</h5>
             <p>Claims status, approvals, rejections and aging analysis.</p>
         </div>
-
-        <div class="rp-quick-report-card">
-            <span class="rp-pin-toggle"><i class="fa-regular fa-circle-question"></i></span>
+        <div class="rp-quick-report-card" data-report-name="Department Performance Report" data-category="Operational">
             <div class="rp-quick-report-icon"><i class="fa-solid fa-chart-column"></i></div>
             <h5>Department Performance Report</h5>
             <p>Operational KPIs and performance metrics by department.</p>
         </div>
-
     </div>
 
     <div class="rp-main-grid">
-
         <div class="rp-left-col">
-
             <div class="rp-side-card">
                 <h4>Report Categories</h4>
                 <ul class="rp-category-list">
-                    <li class="active"><span><i class="fa-regular fa-folder-open"></i> All Reports</span><strong>{{ $reports->count() }}</strong></li>
-                    <li><span><i class="fa-solid fa-user-group"></i> Patient Reports</span><strong>12</strong></li>
-                    <li><span><i class="fa-solid fa-notes-medical"></i> Clinical Reports</span><strong>10</strong></li>
-                    <li><span><i class="fa-solid fa-sack-dollar"></i> Financial Reports</span><strong>10</strong></li>
-                    <li><span><i class="fa-solid fa-gears"></i> Operational Reports</span><strong>9</strong></li>
-                    <li><span><i class="fa-solid fa-shield-halved"></i> Insurance Reports</span><strong>6</strong></li>
-                    <li><span><i class="fa-solid fa-chart-line"></i> Analytics Reports</span><strong>5</strong></li>
+                    <li class="active" data-filter=""><span><i class="fa-regular fa-folder-open"></i> All Reports</span><strong>{{ $reports->count() }}</strong></li>
+                    <li data-filter="Patient"><span><i class="fa-solid fa-user-group"></i> Patient Reports</span><strong>{{ $reports->where('category', 'Patient')->count() }}</strong></li>
+                    <li data-filter="Clinical"><span><i class="fa-solid fa-notes-medical"></i> Clinical Reports</span><strong>{{ $reports->where('category', 'Clinical')->count() }}</strong></li>
+                    <li data-filter="Financial"><span><i class="fa-solid fa-sack-dollar"></i> Financial Reports</span><strong>{{ $reports->where('category', 'Financial')->count() }}</strong></li>
+                    <li data-filter="Operational"><span><i class="fa-solid fa-gears"></i> Operational Reports</span><strong>{{ $reports->where('category', 'Operational')->count() }}</strong></li>
+                    <li data-filter="Insurance"><span><i class="fa-solid fa-shield-halved"></i> Insurance Reports</span><strong>{{ $reports->where('category', 'Insurance')->count() }}</strong></li>
+                    <li data-filter="Analytics"><span><i class="fa-solid fa-chart-line"></i> Analytics Reports</span><strong>{{ $reports->where('category', 'Analytics')->count() }}</strong></li>
                 </ul>
             </div>
-
-            <div class="rp-side-card">
-                <h4>Report Settings</h4>
-                <ul class="rp-toggle-list">
-                    <li><span>Include Charts &amp; Graphs</span><label class="rp-switch"><input type="checkbox" checked><span class="rp-slider"></span></label></li>
-                    <li><span>Include Comparison Data</span><label class="rp-switch"><input type="checkbox" checked><span class="rp-slider"></span></label></li>
-                    <li><span>Include Confidential Fields</span><label class="rp-switch"><input type="checkbox"><span class="rp-slider"></span></label></li>
-                </ul>
-            </div>
-
         </div>
 
         <div class="rp-right-col">
-
             <div class="rp-table-card">
                 <div class="rp-table-header">
                     <h4>Generated Reports</h4>
                     <div class="rp-table-header-actions">
-                        <div class="rp-search-box"><i class="fa-solid fa-magnifying-glass"></i><input type="text" placeholder="Search reports..."></div>
-                        <button class="btn-rp-outline small" data-no-global-action><i class="fa-solid fa-filter"></i> Filter</button>
+                        <div class="rp-search-box"><i class="fa-solid fa-magnifying-glass"></i><input type="text" placeholder="Search reports..." id="rpSearchBox"></div>
                     </div>
                 </div>
-
                 <div class="table-responsive">
                     <table class="rp-table">
                         <thead>
                             <tr><th></th><th>Report Name</th><th>Category</th><th>Generated By</th><th>Date Generated</th><th>Date Range</th><th>Format</th><th>Size</th><th>Actions</th></tr>
                         </thead>
-                        <tbody>
+                        <tbody id="rpReportsBody">
                             @forelse ($reports as $report)
                                 @php($icon = $reportIcon($report->category))
-                                <tr>
+                                <tr data-category="{{ $report->category }}" data-name="{{ Str::lower($report->report_name) }}">
                                     <td><span class="rp-row-icon"><i class="fa-solid {{ $icon[0] }}"></i></span></td>
                                     <td><span class="rp-report-name">{{ $report->report_name }}</span></td>
                                     <td><span class="rp-cat-tag {{ $icon[1] }}">{{ $report->category }}</span></td>
@@ -183,7 +165,7 @@
                                     <td>{{ $report->date_range }}</td>
                                     <td><span class="rp-format-tag {{ Str::lower($report->format) }}">{{ $report->format }}</span></td>
                                     <td>{{ $report->size }}</td>
-                                    <td><div class="rp-row-actions"><button title="Download"><i class="fa-solid fa-download"></i></button></div></td>
+                                    <td><div class="rp-row-actions"><a href="{{ route('analytics.reports.download', $report) }}" title="Download" class="rp-download-btn"><i class="fa-solid fa-download"></i></a></div></td>
                                 </tr>
                             @empty
                                 <tr>
@@ -196,44 +178,96 @@
             </div>
 
             <div class="rp-bottom-row">
-
-                <div class="rp-side-card">
-                    <h4>Scheduled Reports</h4>
+                <div class="rp-side-card" style="flex:1;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                        <h4 style="margin:0;">Scheduled Reports</h4>
+                        <button class="btn-rp-outline small" id="rpAddScheduleBtn"><i class="fa-solid fa-plus"></i> Schedule</button>
+                    </div>
                     <div class="table-responsive">
                         <table class="rp-schedule-table">
                             <thead><tr><th></th><th>Report Name</th><th>Frequency</th><th>Next Run</th><th>Status</th><th>Actions</th></tr></thead>
-                            <tbody>
-                                <tr><td><i class="fa-regular fa-circle"></i></td><td>Daily Readmission Risk Report</td><td>Daily at 08:00 AM</td><td>Jun 01, 2026 08:00 AM</td><td><span class="rp-status-pill active">Active</span></td><td></td></tr>
-                                <tr><td><i class="fa-regular fa-circle"></i></td><td>Weekly Financial Summary</td><td>Weekly on Mon at 09:00 AM</td><td>Jun 02, 2026 09:00 AM</td><td><span class="rp-status-pill active">Active</span></td><td></td></tr>
-                                <tr><td><i class="fa-regular fa-circle"></i></td><td>Monthly Executive Report</td><td>Monthly on 1st at 10:00 AM</td><td>Jun 01, 2026 10:00 AM</td><td><span class="rp-status-pill active">Active</span></td><td></td></tr>
-                                <tr><td><i class="fa-regular fa-circle"></i></td><td>Quarterly Department Review</td><td>Quarterly</td><td>Jul 01, 2026 10:00 AM</td><td><span class="rp-status-pill active">Active</span></td><td></td></tr>
+                            <tbody id="rpScheduleBody">
+                                @forelse ($scheduledReports as $schedule)
+                                    <tr data-schedule-id="{{ $schedule->id }}">
+                                        <td><i class="fa-regular fa-circle"></i></td>
+                                        <td>{{ $schedule->report_name }}</td>
+                                        <td>{{ $schedule->frequency }}</td>
+                                        <td>{{ $schedule->next_run ? $schedule->next_run->format('M d, Y') : '--' }}</td>
+                                        <td><span class="rp-status-pill {{ Str::lower($schedule->status) }}">{{ $schedule->status }}</span></td>
+                                        <td>
+                                            <div class="rp-schedule-actions">
+                                                <button class="rp-schedule-toggle" data-id="{{ $schedule->id }}" title="{{ $schedule->status === 'Active' ? 'Pause' : 'Resume' }}">
+                                                    <i class="fa-solid {{ $schedule->status === 'Active' ? 'fa-pause' : 'fa-play' }}"></i>
+                                                </button>
+                                                <button class="rp-schedule-delete danger" data-id="{{ $schedule->id }}" title="Delete">
+                                                    <i class="fa-solid fa-trash"></i>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="6" class="text-center">No scheduled reports.</td></tr>
+                                @endforelse
                             </tbody>
                         </table>
                     </div>
-                    <a href="{{ route('analytics.reports') }}" class="rp-link-more">View All Scheduled Reports <i class="fa-solid fa-arrow-right"></i></a>
                 </div>
 
-                <div class="rp-side-card">
+                <div class="rp-side-card" style="flex:1;">
                     <h4>Recent Report Activity</h4>
-                    <ul class="rp-activity-list">
-                        <li><span class="dot"></span><div><p>Administrator generated Financial Performance Report</p><span>May 31, 2026 01:35 PM</span></div></li>
-                        <li><span class="dot"></span><div><p>Dr. Maria Santos generated Readmission Intelligence Report</p><span>May 31, 2026 02:20 PM</span></div></li>
-                        <li><span class="dot"></span><div><p>Finance Officer generated Insurance Claims Summary</p><span>May 31, 2026 11:45 AM</span></div></li>
-                        <li><span class="dot"></span><div><p>Administrator generated Executive Dashboard Summary</p><span>May 31, 2026 02:15 PM</span></div></li>
-                        <li><span class="dot"></span><div><p>Dr. Jose Tan generated High Risk Patients List</p><span>May 31, 2026 10:50 AM</span></div></li>
+                    <ul class="rp-activity-list" id="rpActivityList">
+                        @forelse ($reports->take(5) as $report)
+                            <li>
+                                <span class="dot"></span>
+                                <div>
+                                    <p>{{ $report->generated_by }} generated {{ $report->report_name }}</p>
+                                    <span>{{ $report->generated_at ? $report->generated_at->format('M d, Y h:i A') : '--' }}</span>
+                                </div>
+                            </li>
+                        @empty
+                            <li><span class="dot"></span><div><p>No recent activity.</p></div></li>
+                        @endforelse
                     </ul>
                     <a href="{{ route('admin.activity-logs') }}" class="rp-link-more">View All Activity Logs <i class="fa-solid fa-arrow-right"></i></a>
                 </div>
-
             </div>
-
         </div>
+    </div>
 
+    <!-- Schedule Report Modal -->
+    <div class="modal-overlay" id="rpScheduleModal">
+        <div class="modal-box">
+            <h3>Schedule Report</h3>
+            <form id="rpScheduleForm">
+                <label>Report Name</label>
+                <input type="text" name="report_name" required placeholder="e.g. Weekly Financial Summary">
+                <label>Frequency</label>
+                <select name="frequency" required>
+                    <option value="Daily">Daily</option>
+                    <option value="Weekly">Weekly</option>
+                    <option value="Monthly" selected>Monthly</option>
+                    <option value="Quarterly">Quarterly</option>
+                </select>
+                <div class="modal-actions">
+                    <button type="button" class="btn-modal" id="rpScheduleCancel">Cancel</button>
+                    <button type="submit" class="btn-modal primary">Schedule</button>
+                </div>
+            </form>
+        </div>
     </div>
 
 @endsection
 
 @push('scripts')
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        window.reportsRoutes = {
+            generate: '{{ route("analytics.reports.generate") }}',
+            scheduleStore: '{{ route("analytics.reports.schedule.store") }}',
+            csrfToken: '{{ csrf_token() }}'
+        };
+        window.reportsUrls = {
+            scheduleBase: '{{ url("analytics/reports/schedule") }}'
+        };
+    </script>
     <script src="{{ asset('assets/js/reports.js') }}"></script>
 @endpush

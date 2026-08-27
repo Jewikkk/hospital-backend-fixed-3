@@ -91,6 +91,12 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
         Route::get('/operational', [AnalyticsController::class, 'operational'])->name('operational');
         Route::get('/readmission', [AnalyticsController::class, 'readmission'])->name('readmission');
         Route::get('/reports', [AnalyticsController::class, 'reports'])->name('reports');
+        Route::post('/reports/generate', [AnalyticsController::class, 'generateReport'])->name('reports.generate');
+        Route::get('/reports/{report}/download', [AnalyticsController::class, 'downloadReport'])->name('reports.download');
+        Route::post('/reports/schedule', [AnalyticsController::class, 'storeSchedule'])->name('reports.schedule.store');
+        Route::put('/reports/schedule/{schedule}', [AnalyticsController::class, 'updateSchedule'])->name('reports.schedule.update');
+        Route::delete('/reports/schedule/{schedule}', [AnalyticsController::class, 'destroySchedule'])->name('reports.schedule.destroy');
+        Route::patch('/reports/schedule/{schedule}/toggle', [AnalyticsController::class, 'toggleScheduleStatus'])->name('reports.schedule.toggle');
     });
 
     // Security & Administration — System/Hospital Administrators only
