@@ -48,7 +48,7 @@
         <tbody>
             @forelse ($prescriptions as $prescription)
                 <tr class="rx-row {{ $loop->first ? 'active' : '' }}">
-                    <td><a href="#" class="lab-req-link">{{ $prescription->rx_no }}</a></td>
+                    <td><a href="{{ route('emr.prescriptions.show', $prescription) }}" class="lab-req-link">{{ $prescription->rx_no }}</a></td>
                     <td>{{ $prescription->patient->full_name }}</td>
                     <td>{{ $prescription->patient->age }} / {{ $prescription->patient->gender }}</td>
                     <td>{{ $prescription->prescribed_by }}</td>
@@ -56,7 +56,7 @@
                     <td><span class="badge-status {{ $rxStatusClass($prescription->status) }}">{{ $prescription->status }}</span></td>
                     <td><span class="badge-priority {{ Str::lower($prescription->priority) }}">{{ $prescription->priority }}</span></td>
                     <td>
-                        <button class="lab-action-btn"><i class="fa-regular fa-eye"></i></button>
+                        <a href="{{ route('emr.prescriptions.show', $prescription) }}" class="lab-action-btn"><i class="fa-regular fa-eye"></i></a>
                     </td>
                 </tr>
             @empty

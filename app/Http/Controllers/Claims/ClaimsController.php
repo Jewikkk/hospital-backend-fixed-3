@@ -15,6 +15,12 @@ use Illuminate\Support\Facades\DB;
 
 class ClaimsController extends Controller
 {
+    public function show(Claim $claim)
+    {
+        $claim->load(['patient', 'admission', 'documents']);
+        return view('pages.claims.claim-detail', compact('claim'));
+    }
+
     public function dashboard()
     {
         $claims = Claim::with('patient')->orderByDesc('date_filed')->get();

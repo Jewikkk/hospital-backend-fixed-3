@@ -8,6 +8,7 @@ use App\Models\ActivityLog;
 use App\Models\Admission;
 use App\Models\Appointment;
 use App\Models\LaboratoryRequest;
+use App\Models\LaboratoryResult;
 use App\Models\Patient;
 use App\Models\PatientAllergy;
 use App\Models\PatientCondition;
@@ -26,6 +27,18 @@ use Illuminate\Validation\Rule;
 
 class EmrController extends Controller
 {
+    public function showPrescription(Prescription $prescription)
+    {
+        $prescription->load(['patient', 'items']);
+        return view('pages.emr.prescription-detail', compact('prescription'));
+    }
+
+    public function showLabRequest(LaboratoryRequest $labRequest)
+    {
+        $labRequest->load(['patient', 'results']);
+        return view('pages.emr.lab-request-detail', compact('labRequest'));
+    }
+
     public function patientRegistry()
     {
         $search = trim((string) request('search'));

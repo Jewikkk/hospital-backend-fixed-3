@@ -57,7 +57,7 @@
 
             @forelse ($claims as $claim)
                 <tr data-claim="{{ $claim->claim_no }}">
-                    <td><a href="#" class="pc-claim-link">{{ $claim->claim_no }}</a></td>
+                    <td><a href="{{ route('claims.show', $claim) }}" class="pc-claim-link">{{ $claim->claim_no }}</a></td>
                     <td>{{ $claim->patient->full_name }}</td>
                     <td>{{ $claim->insurance_provider }}</td>
                     <td>{{ $claim->admission->admission_no ?? '-' }}</td>
@@ -69,7 +69,7 @@
                     <td>{{ $claim->next_action }}</td>
                     <td>
                         <div class="pc-row-actions">
-                            <button title="View"><i class="fa-regular fa-eye"></i></button>
+                            <a href="{{ route('claims.show', $claim) }}" title="View"><i class="fa-regular fa-eye"></i></a>
                             @include('pages.claims.partials.claim-actions', ['claim' => $claim])
                         </div>
                     </td>

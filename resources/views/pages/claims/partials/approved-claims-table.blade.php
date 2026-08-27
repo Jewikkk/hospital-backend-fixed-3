@@ -50,7 +50,7 @@
 
             @forelse ($claims as $claim)
                 <tr data-claim="{{ $claim->claim_no }}">
-                    <td><a href="#" class="apc-claim-link">{{ $claim->claim_no }}</a></td>
+                    <td><a href="{{ route('claims.show', $claim) }}" class="apc-claim-link">{{ $claim->claim_no }}</a></td>
                     <td>{{ $claim->patient->full_name }}</td>
                     <td>{{ $claim->insurance_provider }}</td>
                     <td>{{ $claim->admission->admission_no ?? '-' }}</td>
@@ -61,7 +61,7 @@
                     <td>{{ $claim->date_paid ? $claim->date_paid->format('M d, Y') : '-' }}</td>
                     <td>
                         <div class="apc-row-actions">
-                            <button title="View"><i class="fa-regular fa-eye"></i></button>
+                            <a href="{{ route('claims.show', $claim) }}" title="View"><i class="fa-regular fa-eye"></i></a>
                         </div>
                     </td>
                 </tr>

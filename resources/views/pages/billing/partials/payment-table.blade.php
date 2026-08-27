@@ -56,7 +56,7 @@
 
             @forelse ($payments as $payment)
                 <tr data-receipt="{{ $payment->receipt_no }}">
-                    <td><a href="#" class="pay-receipt-link">{{ $payment->receipt_no }}</a></td>
+                    <td><a href="{{ route('billing.receipts.show', $payment) }}" class="pay-receipt-link">{{ $payment->receipt_no }}</a></td>
                     <td>{{ $payment->invoice->invoice_no ?? '-' }}</td>
                     <td>{{ $payment->patient->full_name }}</td>
                     <td>{{ $payment->payment_date->format('M d, Y') }}<br><small style="color:var(--text-light);">{{ $payment->payment_date->format('h:i A') }}</small></td>
@@ -66,7 +66,7 @@
                     <td><span class="pay-status-pill {{ $statusClass($payment->status) }}">{{ $payment->status }}</span></td>
                     <td>
                         <div class="pay-row-actions">
-                            <button title="View"><i class="fa-regular fa-eye"></i></button>
+                            <a href="{{ route('billing.receipts.show', $payment) }}" title="View"><i class="fa-regular fa-eye"></i></a>
                             <button title="Print"><i class="fa-solid fa-print"></i></button>
                         </div>
                     </td>

@@ -1,0 +1,58 @@
+/* ==========================================
+   HIMS — Detail View Pages (shared)
+   ========================================== */
+
+.cd-header-row{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px;flex-wrap:wrap;gap:12px}
+.cd-title-row{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.cd-title{font-size:1.5rem;font-weight:700;color:var(--text-primary);margin:0}
+.cd-header-actions{display:flex;gap:8px;align-items:center}
+
+.cd-detail-grid{display:grid;grid-template-columns:1fr 280px;gap:24px;align-items:start}
+@media(max-width:960px){.cd-detail-grid{grid-template-columns:1fr}}
+
+.cd-main-col{display:flex;flex-direction:column;gap:20px}
+
+.cd-card{background:var(--card-bg,#fff);border:1px solid var(--border-muted,#E5ECEB);border-radius:12px;overflow:hidden}
+.cd-card-header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border-muted,#E5ECEB)}
+.cd-card-header h4{margin:0;font-size:.95rem;font-weight:600;color:var(--text-primary)}
+.cd-card-body{padding:20px}
+
+.cd-info-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.cd-info-grid label{display:block;font-size:.75rem;color:var(--text-secondary,#64748B);margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px}
+.cd-info-grid strong{font-size:.9rem;color:var(--text-primary)}
+
+.cd-rejection-reason{margin-top:16px;padding:12px 16px;background:#FEF2F2;border:1px solid #FECACA;border-radius:8px}
+.cd-rejection-reason label{display:block;font-size:.75rem;color:#DC2626;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px}
+.cd-rejection-reason p{margin:0;font-size:.875rem;color:#991B1B}
+
+.cd-table{width:100%;border-collapse:collapse;font-size:.85rem}
+.cd-table th{text-align:left;padding:10px 12px;background:var(--bg-secondary,#F8FAFC);color:var(--text-secondary,#64748B);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border-muted,#E5ECEB)}
+.cd-table td{padding:10px 12px;border-bottom:1px solid var(--border-muted,#E5ECEB);color:var(--text-primary)}
+.cd-table tfoot td{border-top:2px solid var(--border-muted,#E5ECEB);background:var(--bg-secondary,#F8FAFC)}
+.text-end{text-align:right}
+
+.cd-status-pill{display:inline-block;padding:4px 12px;border-radius:20px;font-size:.75rem;font-weight:600;text-transform:capitalize}
+.cd-status-pill.pending{background:#FEF3C7;color:#92400E}
+.cd-status-pill.approved,.cd-status-pill.completed,.cd-status-pill.verified,.cd-status-pill.active,.cd-status-pill.paid{background:#D1FAE5;color:#065F46}
+.cd-status-pill.rejected,.cd-status-pill.cancelled,.cd-status-pill.failed,.cd-status-pill.unverified,.cd-status-pill.overdue{background:#FEE2E2;color:#991B1B}
+.cd-status-pill.processing,.cd-status-pill.review,.cd-status-pill.for-review{background:#DBEAFE;color:#1E40AF}
+.cd-status-pill.returned,.cd-status-pill.partial{background:#FEF3C7;color:#92400E}
+.cd-status-pill.discharged,.cd-status-pill.expired{background:#E5E7EB;color:#374151}
+
+.cd-verify-status{display:inline-block;padding:3px 10px;border-radius:12px;font-size:.75rem;font-weight:600}
+.cd-verify-status.verified,.cd-verify-status.confirmed{background:#D1FAE5;color:#065F46}
+.cd-verify-status.pending,.cd-verify-status.review{background:#FEF3C7;color:#92400E}
+.cd-verify-status.unverified,.cd-verify-status.rejected{background:#FEE2E2;color:#991B1B}
+
+.cd-sidebar{position:sticky;top:24px}
+.cd-side-card{background:var(--card-bg,#fff);border:1px solid var(--border-muted,#E5ECEB);border-radius:12px;padding:20px}
+.cd-side-card h4{margin:0 0 16px;font-size:.95rem;font-weight:600;color:var(--text-primary)}
+.cd-side-card .btn-cdoc-outline{display:block;text-align:center;margin-bottom:8px}
+
+.btn-cdoc-outline{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border:1px solid var(--border-muted,#E5ECEB);border-radius:8px;background:transparent;color:var(--text-primary);font-size:.85rem;font-weight:500;cursor:pointer;text-decoration:none;transition:all .15s}
+.btn-cdoc-outline:hover{background:var(--bg-secondary,#F8FAFC);border-color:var(--text-secondary)}
+
+.text-muted{color:var(--text-secondary,#64748B);font-size:.875rem}
+.text-success{color:#059669}
+.text-danger{color:#DC2626}
+.full-width{width:100%}

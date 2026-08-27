@@ -43,7 +43,7 @@
             @forelse ($invoices as $invoice)
                 <tr data-invoice="{{ $invoice->invoice_no }}">
                     <td><input type="checkbox"></td>
-                    <td><a href="#" class="bill-invoice-link">{{ $invoice->invoice_no }}</a></td>
+                    <td><a href="{{ route('billing.invoices.show', $invoice) }}" class="bill-invoice-link">{{ $invoice->invoice_no }}</a></td>
                     <td>{{ $invoice->patient->full_name }}</td>
                     <td>{{ $invoice->admission->admission_no ?? '-' }}</td>
                     <td>{{ $invoice->department }}</td>
@@ -54,7 +54,7 @@
                     <td><span class="bill-status-pill {{ Str::lower(str_replace(' ', '-', $invoice->status)) }}">{{ $invoice->status }}</span></td>
                     <td>
                         <div class="bill-row-actions">
-                            <button title="View"><i class="fa-regular fa-eye"></i></button>
+                            <a href="{{ route('billing.invoices.show', $invoice) }}" title="View"><i class="fa-regular fa-eye"></i></a>
                             <button title="Print"><i class="fa-solid fa-print"></i></button>
                         </div>
                     </td>

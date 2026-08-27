@@ -13,6 +13,18 @@ use Illuminate\Support\Carbon;
 
 class BillingController extends Controller
 {
+    public function showInvoice(Invoice $invoice)
+    {
+        $invoice->load(['patient', 'admission', 'items']);
+        return view('pages.billing.invoice-detail', compact('invoice'));
+    }
+
+    public function showReceipt(Payment $payment)
+    {
+        $payment->load(['patient', 'invoice']);
+        return view('pages.billing.receipt-detail', compact('payment'));
+    }
+
     public function billing()
     {
         $search = trim((string) request('search'));

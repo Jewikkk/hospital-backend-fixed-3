@@ -51,7 +51,7 @@
         <tbody>
             @forelse ($requests as $labRequest)
                 <tr>
-                    <td><a href="#" class="lab-req-link">{{ $labRequest->request_no }}</a></td>
+                    <td><a href="{{ route('emr.laboratory-results.show', $labRequest) }}" class="lab-req-link">{{ $labRequest->request_no }}</a></td>
                     <td>{{ $labRequest->patient->full_name }}</td>
                     <td>{{ $labRequest->test_type }}</td>
                     <td>{{ $labRequest->department }}</td>
@@ -59,7 +59,7 @@
                     <td><span class="badge-priority {{ Str::lower($labRequest->priority) }}">{{ $labRequest->priority }}</span></td>
                     <td><span class="badge-status {{ $labStatus($labRequest->status) }}">{{ $labRequest->status }}</span></td>
                     <td>{{ $labRequest->date_requested ? $labRequest->date_requested->format('M d, Y h:i A') : '-' }}</td>
-                    <td><button class="lab-action-btn"><i class="fa-regular fa-eye"></i></button></td>
+                    <td><a href="{{ route('emr.laboratory-results.show', $labRequest) }}" class="lab-action-btn"><i class="fa-regular fa-eye"></i></a></td>
                 </tr>
             @empty
                 <tr>

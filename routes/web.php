@@ -42,8 +42,10 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
         Route::post('medical-history/immunizations', [EmrController::class, 'storeImmunization'])->name('medical-history.immunizations.store');
         Route::post('medical-history/family-history', [EmrController::class, 'storeFamilyHistory'])->name('medical-history.family-history.store');
         Route::get('laboratory-results', [EmrController::class, 'laboratoryResults'])->name('laboratory-results');
+        Route::get('laboratory-results/{labRequest}', [EmrController::class, 'showLabRequest'])->name('laboratory-results.show');
         Route::post('laboratory-results', [EmrController::class, 'storeLabRequest'])->name('laboratory-results.store');
         Route::get('prescriptions', [EmrController::class, 'prescriptions'])->name('prescriptions');
+        Route::get('prescriptions/{prescription}', [EmrController::class, 'showPrescription'])->name('prescriptions.show');
         Route::post('prescriptions', [EmrController::class, 'storePrescription'])->name('prescriptions.store');
         Route::get('appointments', [EmrController::class, 'appointments'])->name('appointments');
         Route::get('appointments/data', [EmrController::class, 'appointmentsData'])->name('appointments.data');
@@ -53,6 +55,8 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
     // Billing & Discharge — Billing Staff, Admins
     Route::prefix('billing')->name('billing.')->middleware('module:billing')->group(function () {
         Route::get('/', [BillingController::class, 'billing'])->name('billing');
+        Route::get('/invoices/{invoice}', [BillingController::class, 'showInvoice'])->name('invoices.show');
+        Route::get('/receipts/{payment}', [BillingController::class, 'showReceipt'])->name('receipts.show');
         Route::get('/payments', [BillingController::class, 'payments'])->name('payments');
         Route::get('/payments/export', [BillingController::class, 'exportPayments'])->name('payments.export');
         Route::get('/discharge-clearance', [BillingController::class, 'dischargeClearance'])->name('discharge-clearance');
@@ -64,6 +68,7 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
     // Insurance Claims — Claims Officers, Admins
     Route::prefix('claims')->name('claims.')->middleware('module:claims')->group(function () {
         Route::get('/', [ClaimsController::class, 'dashboard'])->name('dashboard');
+        Route::get('/{claim}', [ClaimsController::class, 'show'])->name('show');
         Route::get('/pending', [ClaimsController::class, 'pending'])->name('pending');
         Route::get('/approved', [ClaimsController::class, 'approved'])->name('approved');
         Route::get('/rejected', [ClaimsController::class, 'rejected'])->name('rejected');

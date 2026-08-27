@@ -60,7 +60,7 @@
 
             @forelse ($claims as $claim)
                 <tr data-claim="{{ $claim->claim_no }}">
-                    <td><a href="#" class="rjc-claim-link">{{ $claim->claim_no }}</a></td>
+                    <td><a href="{{ route('claims.show', $claim) }}" class="rjc-claim-link">{{ $claim->claim_no }}</a></td>
                     <td>{{ $claim->patient->full_name }}</td>
                     <td>{{ $claim->insurance_provider }}</td>
                     <td>{{ $claim->admission->admission_no ?? '-' }}</td>
@@ -72,7 +72,7 @@
                     <td><span class="rjc-appeal-pill {{ $appealClass($claim->appeal_status) }}">{{ $claim->appeal_status }}</span></td>
                     <td>
                         <div class="rjc-row-actions">
-                            <button title="View"><i class="fa-regular fa-eye"></i></button>
+                            <a href="{{ route('claims.show', $claim) }}" title="View"><i class="fa-regular fa-eye"></i></a>
                             @include('pages.claims.partials.claim-actions', ['claim' => $claim])
                         </div>
                     </td>

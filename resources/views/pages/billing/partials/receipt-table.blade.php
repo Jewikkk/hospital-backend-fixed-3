@@ -59,7 +59,7 @@
                     <td>
                         <div class="rc-receipt-cell">
                             <span class="rc-receipt-icon"><i class="fa-regular fa-file-lines"></i></span>
-                            <a href="#" class="rc-receipt-link">{{ $receipt->receipt_no }}</a>
+                            <a href="{{ route('billing.receipts.show', $receipt) }}" class="rc-receipt-link">{{ $receipt->receipt_no }}</a>
                         </div>
                     </td>
                     <td>{{ $receipt->invoice->invoice_no ?? '-' }}</td>
@@ -71,7 +71,7 @@
                     <td><span class="rc-status-pill {{ $statusClass($receipt->status) }}">{{ $receipt->status }}</span></td>
                     <td>
                         <div class="rc-row-actions">
-                            <button title="View"><i class="fa-regular fa-eye"></i></button>
+                            <a href="{{ route('billing.receipts.show', $receipt) }}" title="View"><i class="fa-regular fa-eye"></i></a>
                             <button title="Print"><i class="fa-solid fa-print"></i></button>
                         </div>
                     </td>

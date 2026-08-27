@@ -1,0 +1,87 @@
+@extends('layouts.app')
+
+@section('title', 'Receipt ' . $payment->receipt_no)
+
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('assets/css/pages/claim-detail.css') }}">
+@endpush
+
+@section('content')
+
+    <div class="cd-header-row">
+        <div>
+            <div class="cd-title-row">
+                <h1 class="cd-title">Receipt Detail</h1>
+            </div>
+            <p class="breadcrumb">
+                <a href="{{ route('dashboard') }}">Dashboard</a>
+                <i class="fa-solid fa-chevron-right breadcrumb-sep"></i>
+                <span>Billing &amp; Discharge</span>
+                <i class="fa-solid fa-chevron-right breadcrumb-sep"></i>
+                <span class="current">{{ $payment->receipt_no }}</span>
+            </p>
+        </div>
+        <div class="cd-header-actions">
+            <a href="{{ url()->previous() }}" class="btn-cdoc-outline"><i class="fa-solid fa-arrow-left"></i> Back to List</a>
+        </div>
+    </div>
+
+    <div class="cd-detail-grid">
+
+        <div class="cd-main-col">
+
+            <div class="cd-card">
+                <div class="cd-card-header">
+                    <h4>Receipt Information</h4>
+                    <span class="cd-status-pill {{ Str::lower($payment->status) }}">{{ $payment->status }}</span>
+                </div>
+                <div class="cd-card-body">
+                    <div class="cd-info-grid">
+                        <div><label>Receipt Number</label><strong>{{ $payment->receipt_no }}</strong></div>
+                        <div><label>Payment Date</label><strong>{{ $payment->payment_date ? $payment->payment_date->format('M d, Y') : '-' }}</strong></div>
+                        <div><label>Payment Method</label><strong>{{ $payment->payment_method }}</strong></div>
+                        <div><label>Status</label><strong>{{ $payment->status }}</strong></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cd-card">
+                <div class="cd-card-header"><h4>Patient Information</h4></div>
+                <div class="cd-card-body">
+                    <div class="cd-info-grid">
+                        <div><label>Patient Name</label><strong>{{ $payment->patient->full_name ?? '-' }}</strong></div>
+                        <div><label>Patient No.</label><strong>{{ $payment->patient->patient_no ?? '-' }}</strong></div>
+                        <div><label>Payer</label><strong>{{ $payment->payer ?? '-' }}</strong></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cd-card">
+                <div class="cd-card-header"><h4>Payment Details</h4></div>
+                <div class="cd-card-body">
+                    <div class="cd-info-grid">
+                        <div><label>Amount Paid</label><strong class="text-success">&#8369;{{ number_format($payment->amount_paid, 2) }}</strong></div>
+                        <div><label>Linked Invoice</label><strong>{{ $payment->invoice ? $payment->invoice->invoice_no : '-' }}</strong></div>
+                        @if ($payment->invoice)
+                            <div><label>Invoice Total</label><strong>&#8369;{{ number_format($payment->invoice->total_amount, 2) }}</strong></div>
+                            <div><label>Invoice Balance</label><strong>&#8369;{{ number_format($payment->invoice->balance, 2) }}</strong></div>
+                        @endif
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="cd-sidebar">
+            <div class="cd-side-card">
+                <h4>Quick Actions</h4>
+                <a href="{{ route('billing.receipts') }}" class="btn-cdoc-outline full-width"><i class="fa-solid fa-arrow-left"></i> Back to Receipts</a>
+                @if ($payment->invoice)
+                    <a href="{{ route('billing.invoices.show', $payment->invoice) }}" class="btn-cdoc-outline full-width"><i class="fa-solid fa-file-invoice"></i> View Invoice</a>
+                @endif
+            </div>
+        </div>
+
+    </div>
+
+@endsection
