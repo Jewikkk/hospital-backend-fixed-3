@@ -41,13 +41,28 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Color swatch selection (Appearance panel)
 
+    var accentInput = document.getElementById("ss-accent-color");
+
     document.querySelectorAll(".ss-color-swatches .swatch").forEach(function (swatch) {
         swatch.addEventListener("click", function () {
             document.querySelectorAll(".ss-color-swatches .swatch").forEach(function (s) {
                 s.classList.remove("active");
             });
             swatch.classList.add("active");
+            if (accentInput && swatch.dataset.color) {
+                accentInput.value = swatch.dataset.color;
+            }
         });
     });
+
+    // Reset to Default — reload the page to discard unsaved changes
+    var resetBtn = document.getElementById("ss-reset-btn");
+    if (resetBtn) {
+        resetBtn.addEventListener("click", function () {
+            if (confirm("Discard all unsaved changes and reload?")) {
+                window.location.reload();
+            }
+        });
+    }
 
 });

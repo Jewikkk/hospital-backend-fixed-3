@@ -93,6 +93,7 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
         Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
         Route::get('/activity-logs', [AdminController::class, 'activityLogs'])->name('activity-logs');
         Route::get('/system-settings', [AdminController::class, 'systemSettings'])->name('system-settings');
+        Route::post('/system-settings', [AdminController::class, 'storeSystemSettings'])->name('system-settings.store');
         Route::get('/backup-restore', [AdminController::class, 'backupRestore'])->name('backup-restore');
         Route::post('/backup-restore/run', [AdminController::class, 'runBackup'])->name('backup-restore.run');
         Route::post('/backup-restore/{backup}/restore', [AdminController::class, 'restoreBackup'])->name('backup-restore.restore');

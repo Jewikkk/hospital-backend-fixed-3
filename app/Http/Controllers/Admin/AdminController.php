@@ -8,6 +8,7 @@ use App\Models\ActivityLog;
 use App\Models\BackupHistory;
 use App\Models\BackupSchedule;
 use App\Models\Report;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -191,7 +192,149 @@ class AdminController extends Controller
 
     public function systemSettings()
     {
-        return view('pages.admin.system-settings');
+        $settings = Setting::pluck('setting_value', 'setting_key')->toArray();
+
+        return view('pages.admin.system-settings', compact('settings'));
+    }
+
+    public function storeSystemSettings(Request $request)
+    {
+        $validated = $request->validate([
+            'system_name' => ['required', 'string', 'max:255'],
+            'system_short_name' => ['required', 'string', 'max:50'],
+            'hospital_name' => ['required', 'string', 'max:255'],
+            'hospital_address' => ['nullable', 'string', 'max:500'],
+            'hospital_phone' => ['nullable', 'string', 'max:50'],
+            'hospital_email' => ['nullable', 'email', 'max:255'],
+        ]);
+
+        $toggleKeys = [
+            'feature_emr', 'feature_billing', 'feature_insurance_claims', 'feature_analytics',
+            'feature_readmission', 'feature_notifications', 'feature_api_access', 'feature_maintenance_mode',
+            'mfa_required_admins', 'mfa_required_clinical', 'sso_enabled', 'remember_device',
+            'email_notifications', 'sms_notifications', 'in_app_notifications', 'daily_digest',
+            'notify_security_events', 'notify_readmission_alerts', 'notify_backup_failures', 'notify_low_storage',
+            'auto_generate_receipt', 'send_invoice_email',
+            'auto_submit_claims', 'require_document_verification', 'notify_claim_status',
+            'auto_flag_expiring_documents',
+            'maintenance_mode',
+        ];
+
+        $allKeys = array_merge(
+            array_keys($validated),
+            $toggleKeys,
+            [
+                'default_dashboard', 'items_per_page', 'date_format', 'time_format',
+                'timezone', 'currency', 'session_timeout', 'max_login_attempts',
+                'hospital_type', 'hospital_bed_capacity', 'hospital_tin',
+                'hospital_philhealth_no', 'hospital_doh_license_no', 'hospital_license_expiry',
+                'idle_session_timeout', 'max_concurrent_sessions', 'account_lockout_duration',
+                'ip_restriction', 'password_min_length', 'password_require_uppercase',
+                'password_require_lowercase', 'password_require_numbers', 'password_require_special',
+                'password_expiration_days', 'password_prevent_reuse', 'audit_log_retention_days',
+                'invoice_prefix', 'receipt_prefix', 'default_tax_rate', 'rounding_method',
+                'default_payment_terms', 'late_payment_grace_period',
+                'claim_number_format', 'default_insurance_provider', 'claim_submission_deadline', 'appeal_window',
+                'max_file_size', 'allowed_file_types', 'document_retention_period', 'default_watermark',
+                'auto_flag_expiring_documents',
+                'log_retention_period', 'auto_purge_temp_files', 'cache_lifetime',
+                'maintenance_scheduled_window', 'maintenance_message',
+                'accent_color', 'interface_theme', 'sidebar_style', 'font_size', 'table_density',
+                'system_language', 'first_day_of_week', 'number_format', 'measurement_units',
+            ]
+        );
+
+        // Localization panel uses _loc suffixed names to avoid duplicate HTML name attributes;
+        // map them back to the real setting keys before persisting.
+        $locMap = [
+            'timezone_loc' => 'timezone',
+            'date_format_loc' => 'date_format',
+            'time_format_loc' => 'time_format',
+            'currency_loc' => 'currency',
+        ];
+        foreach ($locMap as $formKey => $settingKey) {
+            $val = $request->input($formKey);
+            if ($val !== null) {
+                Setting::updateOrCreate(
+                    ['setting_key' => $settingKey],
+                    ['setting_value' => $val, 'group' => $this->settingGroup($settingKey)]
+                );
+            }
+        }
+
+        foreach ($allKeys as $key) {
+            $value = $request->input($key);
+            // Toggles that are unchecked won't be in the request — treat as '0'
+            if (in_array($key, $toggleKeys)) {
+                $value = $request->boolean($key) ? '1' : '0';
+            }
+            if ($value !== null) {
+                Setting::updateOrCreate(
+                    ['setting_key' => $key],
+                    ['setting_value' => $value, 'group' => $this->settingGroup($key)]
+                );
+            }
+        }
+
+        ActivityLog::create([
+            'user' => $request->user()->name,
+            'action' => 'Updated system settings',
+            'module' => 'Administration',
+            'status' => 'Success',
+            'severity' => 'Info',
+            'logged_at' => now(),
+        ]);
+
+        return back()->with('status', 'System settings saved successfully.');
+    }
+
+    protected function settingGroup(string $key): string
+    {
+        $map = [
+            'system_name' => 'general', 'system_short_name' => 'general',
+            'default_dashboard' => 'general', 'items_per_page' => 'general',
+            'date_format' => 'general', 'time_format' => 'general',
+            'timezone' => 'general', 'currency' => 'general',
+            'session_timeout' => 'general', 'max_login_attempts' => 'general',
+            'hospital_name' => 'hospital', 'hospital_type' => 'hospital',
+            'hospital_bed_capacity' => 'hospital', 'hospital_address' => 'hospital',
+            'hospital_phone' => 'hospital', 'hospital_email' => 'hospital',
+            'hospital_tin' => 'hospital', 'hospital_philhealth_no' => 'hospital',
+            'hospital_doh_license_no' => 'hospital', 'hospital_license_expiry' => 'hospital',
+            'mfa_required_admins' => 'security', 'mfa_required_clinical' => 'security',
+            'sso_enabled' => 'security', 'remember_device' => 'security',
+            'idle_session_timeout' => 'security', 'max_concurrent_sessions' => 'security',
+            'account_lockout_duration' => 'security', 'ip_restriction' => 'security',
+            'password_min_length' => 'security', 'password_require_uppercase' => 'security',
+            'password_require_lowercase' => 'security', 'password_require_numbers' => 'security',
+            'password_require_special' => 'security', 'password_expiration_days' => 'security',
+            'password_prevent_reuse' => 'security', 'audit_log_retention_days' => 'security',
+            'email_notifications' => 'notifications', 'sms_notifications' => 'notifications',
+            'in_app_notifications' => 'notifications', 'daily_digest' => 'notifications',
+            'notify_security_events' => 'notifications', 'notify_readmission_alerts' => 'notifications',
+            'notify_backup_failures' => 'notifications', 'notify_low_storage' => 'notifications',
+            'invoice_prefix' => 'billing', 'receipt_prefix' => 'billing',
+            'default_tax_rate' => 'billing', 'rounding_method' => 'billing',
+            'default_payment_terms' => 'billing', 'late_payment_grace_period' => 'billing',
+            'auto_generate_receipt' => 'billing', 'send_invoice_email' => 'billing',
+            'claim_number_format' => 'insurance', 'default_insurance_provider' => 'insurance',
+            'claim_submission_deadline' => 'insurance', 'appeal_window' => 'insurance',
+            'auto_submit_claims' => 'insurance', 'require_document_verification' => 'insurance',
+            'notify_claim_status' => 'insurance',
+            'max_file_size' => 'documents', 'allowed_file_types' => 'documents',
+            'document_retention_period' => 'documents', 'default_watermark' => 'documents',
+            'auto_flag_expiring_documents' => 'documents',
+            'log_retention_period' => 'maintenance', 'auto_purge_temp_files' => 'maintenance',
+            'cache_lifetime' => 'maintenance', 'maintenance_scheduled_window' => 'maintenance',
+            'maintenance_message' => 'maintenance', 'maintenance_mode' => 'maintenance',
+            'accent_color' => 'appearance', 'interface_theme' => 'appearance',
+            'sidebar_style' => 'appearance', 'font_size' => 'appearance',
+            'table_density' => 'appearance',
+            'system_language' => 'localization', 'first_day_of_week' => 'localization',
+            'number_format' => 'localization', 'measurement_units' => 'localization',
+        ];
+
+        return $map[$key] ?? 'general';
     }
 
     public function backupRestore()
