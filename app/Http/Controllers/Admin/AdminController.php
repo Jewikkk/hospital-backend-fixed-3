@@ -33,7 +33,7 @@ class AdminController extends Controller
 
     public function usersRoles(Request $request)
     {
-        $perPage = (int) $request->input('per_page', 10);
+        $perPage = min((int) $request->input('per_page', 10), 100);
         $query = User::query();
 
         if ($request->filled('search')) {
@@ -113,7 +113,7 @@ class AdminController extends Controller
      */
     public function usersRolesData(Request $request)
     {
-        $perPage = (int) $request->input('per_page', 10);
+        $perPage = min((int) $request->input('per_page', 10), 100);
         $query = User::query();
 
         if ($request->filled('search')) {
@@ -290,7 +290,7 @@ class AdminController extends Controller
 
     public function activityLogs(Request $request)
     {
-        $perPage = (int) $request->input('per_page', 15);
+        $perPage = min((int) $request->input('per_page', 15), 100);
         $query = ActivityLog::query();
 
         if ($request->filled('search')) {
@@ -411,7 +411,7 @@ class AdminController extends Controller
      */
     public function activityLogsData(Request $request)
     {
-        $perPage = (int) $request->input('per_page', 15);
+        $perPage = min((int) $request->input('per_page', 15), 100);
         $query = ActivityLog::query();
 
         if ($request->filled('search')) {
@@ -681,12 +681,20 @@ class AdminController extends Controller
             $username = $dbConfig['username'];
             $password = $dbConfig['password'];
 
-            $passwordArg = $password !== '' ? "--password={$password}" : '';
-            $cmd = "mysqldump --host={$host} --port={$port} --user={$username} {$passwordArg} --single-transaction --routines --triggers {$database} > \"{$sqlFile}\" 2>&1";
+            // SECURITY: Use --defaults-extra-file instead of --password to
+            // prevent the DB password from appearing in the process list.
+            $defaultsFile = tempnam(sys_get_temp_dir(), 'hims_db_');
+            $defaultsContent = "[mysqldump]\nuser={$username}\npassword={$password}\n";
+            \File::put($defaultsFile, $defaultsContent);
+
+            $cmd = "mysqldump --defaults-extra-file=\"{$defaultsFile}\" --host={$host} --port={$port} --single-transaction --routines --triggers {$database} > \"{$sqlFile}\" 2>&1";
             $result = Process::run($cmd);
 
+            // Clean up the credentials file immediately.
+            \File::delete($defaultsFile);
+
             if (!$result->successful()) {
-                throw new \RuntimeException("mysqldump failed: " . $result->errorOutput());
+                throw new \RuntimeException("mysqldump failed.");
             }
 
             // 2. Zip the database dump + storage/app/public
@@ -774,7 +782,7 @@ class AdminController extends Controller
 
         $zipPath = storage_path("backups/{$backup->backup_name}.zip");
         if (!\File::exists($zipPath)) {
-            return back()->with('error', "Backup file not found on disk: {$backup->backup_name}.zip");
+            return back()->with('error', "Backup file not found on disk.");
         }
 
         try {
@@ -787,6 +795,18 @@ class AdminController extends Controller
             \File::ensureDirectoryExists($tmpDir);
             $zip->extractTo($tmpDir);
             $zip->close();
+
+            // SECURITY: Validate extracted filenames for path traversal
+            // sequences (e.g. "..") that could write files outside the
+            // intended restore directory.
+            $allFiles = \File::allFiles($tmpDir);
+            foreach ($allFiles as $file) {
+                $relative = ltrim(str_replace($tmpDir, '', $file->getPathname()), '\\/');
+                if (str_contains($relative, '..')) {
+                    \File::deleteDirectory($tmpDir);
+                    throw new \RuntimeException("Backup archive contains unsafe file paths — restore aborted.");
+                }
+            }
 
             // Find and import the SQL dump
             $sqlFiles = \File::glob($tmpDir . '/*/*.sql');
@@ -802,12 +822,19 @@ class AdminController extends Controller
             $username = $dbConfig['username'];
             $password = $dbConfig['password'];
 
-            $passwordArg = $password !== '' ? "--password={$password}" : '';
-            $cmd = "mysql --host={$host} --port={$port} --user={$username} {$passwordArg} {$database} < \"{$sqlFile}\" 2>&1";
+            // SECURITY: Use --defaults-extra-file instead of --password.
+            $defaultsFile = tempnam(sys_get_temp_dir(), 'hims_db_');
+            $defaultsContent = "[mysql]\nuser={$username}\npassword={$password}\n";
+            \File::put($defaultsFile, $defaultsContent);
+
+            $cmd = "mysql --defaults-extra-file=\"{$defaultsFile}\" --host={$host} --port={$port} {$database} < \"{$sqlFile}\" 2>&1";
             $result = Process::run($cmd);
 
+            // Clean up the credentials file immediately.
+            \File::delete($defaultsFile);
+
             if (!$result->successful()) {
-                throw new \RuntimeException("MySQL restore failed: " . $result->errorOutput());
+                throw new \RuntimeException("MySQL restore failed.");
             }
 
             // Restore storage files (skip the backups directory itself)

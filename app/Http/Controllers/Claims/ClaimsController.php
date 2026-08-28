@@ -378,7 +378,7 @@ class ClaimsController extends Controller
 
     public function documents(Request $request)
     {
-        $perPage = (int) $request->input('per_page', 10);
+        $perPage = min((int) $request->input('per_page', 10), 100);
         $query = ClaimDocument::with('claim.patient');
 
         if ($request->filled('search')) {
@@ -441,7 +441,7 @@ class ClaimsController extends Controller
      */
     public function documentsData(Request $request)
     {
-        $perPage = (int) $request->input('per_page', 10);
+        $perPage = min((int) $request->input('per_page', 10), 100);
         $query = ClaimDocument::with('claim.patient');
 
         if ($request->filled('search')) {
@@ -581,7 +581,7 @@ class ClaimsController extends Controller
         $path = $file->storeAs(
             'claim-documents',
             now()->format('Ymd_His') . '_' . preg_replace('/[^\w.\-]/', '_', $file->getClientOriginalName()),
-            'public'
+            'local'
         );
 
         $document = ClaimDocument::create([
@@ -623,7 +623,7 @@ class ClaimsController extends Controller
      */
     public function downloadClaimDocument(Request $request, ClaimDocument $document)
     {
-        if ($document->file_path === null || !\Storage::disk('public')->exists($document->file_path)) {
+        if ($document->file_path === null || !\Storage::disk('local')->exists($document->file_path)) {
             return redirect()->route('claims.documents')
                 ->with('error', "No file is attached to '{$document->document_name}'.");
         }
@@ -643,7 +643,7 @@ class ClaimsController extends Controller
             'logged_at' => now(),
         ]);
 
-        return \Storage::disk('public')->download($document->file_path, $document->document_name);
+        return \Storage::disk('local')->download($document->file_path, $document->document_name);
     }
 
     private function formatFileSize(int $bytes): string

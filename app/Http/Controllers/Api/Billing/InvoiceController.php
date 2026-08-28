@@ -15,7 +15,7 @@ class InvoiceController extends Controller
             ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
             ->when($request->query('patient_id'), fn ($q, $id) => $q->where('patient_id', $id))
             ->orderByDesc('invoice_date')
-            ->paginate($request->integer('per_page', 25));
+            ->paginate(min($request->integer('per_page', 25), 100));
 
         return InvoiceResource::collection($invoices);
     }

@@ -336,8 +336,15 @@ class BillingController extends Controller
      * CSV export of the filtered payment list (same filters as the page,
      * applied by applyPaymentFilters).
      */
-    public function exportPayments()
+    public function exportPayments(Request $request)
     {
+        // Export requires Full access to the billing module.
+        abort_unless(
+            $request->user()->canEditModule('billing'),
+            403,
+            'You do not have permission to export payment data.'
+        );
+
         $query = Payment::with(['patient', 'invoice']);
 
         $this->applyPaymentFilters($query);
@@ -607,8 +614,15 @@ class BillingController extends Controller
      * CSV export of the filtered receipts list (same filters as the page,
      * applied by applyPaymentFilters).
      */
-    public function exportReceipts()
+    public function exportReceipts(Request $request)
     {
+        // Export requires Full access to the billing module.
+        abort_unless(
+            $request->user()->canEditModule('billing'),
+            403,
+            'You do not have permission to export receipt data.'
+        );
+
         $query = Payment::with(['patient', 'invoice']);
 
         $this->applyPaymentFilters($query);

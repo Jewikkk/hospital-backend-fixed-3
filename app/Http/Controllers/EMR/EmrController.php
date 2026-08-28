@@ -513,9 +513,16 @@ class EmrController extends Controller
         return view('pages.emr.admission-history', compact('admissions', 'stats', 'detailsAdmission', 'admissionTypes'));
     }
 
-    public function exportAdmissionHistory()
+    public function exportAdmissionHistory(Request $request)
     {
-        $search = trim((string) request('search'));
+        // Export requires Full access to the EMR module.
+        abort_unless(
+            $request->user()->canEditModule('emr'),
+            403,
+            'You do not have permission to export admission data.'
+        );
+
+        $search = trim((string) $request->input('search'));
         $status = request('status');
         $type = request('admission_type');
         $card = request('card');
@@ -904,7 +911,7 @@ class EmrController extends Controller
 
     public function appointments(Request $request)
     {
-        $perPage = (int) $request->input('per_page', 10);
+        $perPage = min((int) $request->input('per_page', 10), 100);
         $query = Appointment::with('patient');
 
         if ($request->filled('search')) {
@@ -952,7 +959,7 @@ class EmrController extends Controller
      */
     public function appointmentsData(Request $request)
     {
-        $perPage = (int) $request->input('per_page', 10);
+        $perPage = min((int) $request->input('per_page', 10), 100);
         $query = Appointment::with('patient');
 
         if ($request->filled('search')) {

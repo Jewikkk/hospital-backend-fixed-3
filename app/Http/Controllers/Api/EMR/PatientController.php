@@ -14,7 +14,7 @@ class PatientController extends Controller
         $patients = Patient::withCount('admissions')
             ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
             ->orderByDesc('created_at')
-            ->paginate($request->integer('per_page', 25));
+            ->paginate(min($request->integer('per_page', 25), 100));
 
         return PatientResource::collection($patients);
     }
