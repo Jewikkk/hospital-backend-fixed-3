@@ -15,8 +15,15 @@ use Illuminate\Support\Facades\DB;
 
 class ClaimsController extends Controller
 {
-    public function show(Claim $claim)
+    public function show(Request $request, Claim $claim)
     {
+        // IDOR defense: verify claims module access.
+        abort_unless(
+            $request->user()->canAccessModule('claims'),
+            403,
+            'You do not have access to this claim.'
+        );
+
         $claim->load(['patient', 'admission', 'documents']);
         return view('pages.claims.claim-detail', compact('claim'));
     }

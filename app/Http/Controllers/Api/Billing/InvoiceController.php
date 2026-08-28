@@ -20,8 +20,18 @@ class InvoiceController extends Controller
         return InvoiceResource::collection($invoices);
     }
 
-    public function show(Invoice $invoice)
+    public function show(Request $request, Invoice $invoice)
     {
+        // IDOR defense: verify the user has billing module access before
+        // returning a specific invoice.  The route middleware already
+        // enforces module access, but this explicit check prevents
+        // accidental data exposure if middleware order changes.
+        abort_unless(
+            $request->user()->canAccessModule('billing'),
+            403,
+            'You do not have access to this invoice.'
+        );
+
         return new InvoiceResource($invoice->load('patient', 'items'));
     }
 }

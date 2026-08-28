@@ -10,12 +10,20 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Patient;
 
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
 class BillingController extends Controller
 {
-    public function patientLedger(Patient $patient)
+    public function patientLedger(Request $request, Patient $patient)
     {
+        // IDOR defense: verify billing module access.
+        abort_unless(
+            $request->user()->canAccessModule('billing'),
+            403,
+            'You do not have access to this patient ledger.'
+        );
+
         $invoices = Invoice::where('patient_id', $patient->id)
             ->orderBy('invoice_date')
             ->get()
@@ -62,8 +70,15 @@ class BillingController extends Controller
         ));
     }
 
-    public function statementOfAccount(Patient $patient)
+    public function statementOfAccount(Request $request, Patient $patient)
     {
+        // IDOR defense: verify billing module access.
+        abort_unless(
+            $request->user()->canAccessModule('billing'),
+            403,
+            'You do not have access to this statement of account.'
+        );
+
         $invoices = Invoice::where('patient_id', $patient->id)
             ->orderBy('invoice_date')
             ->get()
@@ -108,14 +123,28 @@ class BillingController extends Controller
         ));
     }
 
-    public function showInvoice(Invoice $invoice)
+    public function showInvoice(Request $request, Invoice $invoice)
     {
+        // IDOR defense: verify billing module access.
+        abort_unless(
+            $request->user()->canAccessModule('billing'),
+            403,
+            'You do not have access to this invoice.'
+        );
+
         $invoice->load(['patient', 'admission', 'items']);
         return view('pages.billing.invoice-detail', compact('invoice'));
     }
 
-    public function showReceipt(Payment $payment)
+    public function showReceipt(Request $request, Payment $payment)
     {
+        // IDOR defense: verify billing module access.
+        abort_unless(
+            $request->user()->canAccessModule('billing'),
+            403,
+            'You do not have access to this receipt.'
+        );
+
         $payment->load(['patient', 'invoice']);
         return view('pages.billing.receipt-detail', compact('payment'));
     }

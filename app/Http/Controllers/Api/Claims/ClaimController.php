@@ -20,8 +20,16 @@ class ClaimController extends Controller
         return ClaimResource::collection($claims);
     }
 
-    public function show(Claim $claim)
+    public function show(Request $request, Claim $claim)
     {
+        // IDOR defense: verify the user has claims module access before
+        // returning a specific claim.
+        abort_unless(
+            $request->user()->canAccessModule('claims'),
+            403,
+            'You do not have access to this claim.'
+        );
+
         return new ClaimResource($claim->load('patient', 'documents'));
     }
 }

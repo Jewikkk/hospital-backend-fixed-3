@@ -19,8 +19,16 @@ class PatientController extends Controller
         return PatientResource::collection($patients);
     }
 
-    public function show(Patient $patient)
+    public function show(Request $request, Patient $patient)
     {
+        // IDOR defense: verify the user has EMR module access before
+        // returning a specific patient record.
+        abort_unless(
+            $request->user()->canAccessModule('emr'),
+            403,
+            'You do not have access to this patient record.'
+        );
+
         return new PatientResource($patient);
     }
 }

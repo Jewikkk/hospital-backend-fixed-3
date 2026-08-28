@@ -341,18 +341,35 @@ class EmrController extends Controller
         return array_values(array_filter($rows, fn ($row) => !empty(array_filter($row))));
     }
 
-    public function patientRecords()
+    public function patientRecords(Request $request)
     {
         // SECURITY: a patient must be explicitly selected. Previously this
         // defaulted to patient ID 1 when no `patient` query param was supplied,
         // so simply visiting the page exposed a specific patient's chart. Now a
         // missing/invalid patient renders an empty state instead of disclosing
         // a record.
-        $patient = Patient::find(request('patient'));
+        $patient = Patient::find($request->input('patient'));
 
         if (! $patient) {
             return view('pages.emr.patient-records-no-patient');
         }
+
+        // Defense-in-depth: verify the user has at least read access to the
+        // EMR module (the route middleware already enforces this, but an
+        // explicit check here prevents accidental bypass if middleware order
+        // changes).
+        abort_unless(
+            $request->user()->canAccessModule('emr'),
+            403,
+            'You do not have access to patient records.'
+        );
+
+        $this->logPatientActivity(
+            $request,
+            "Viewed patient records for {$patient->full_name} ({$patient->patient_no})",
+            'Info',
+            json_encode(['patient_id' => $patient->id, 'patient_no' => $patient->patient_no])
+        );
 
         $conditions = PatientCondition::where('patient_id', $patient->id)->get();
         $allergies = PatientAllergy::where('patient_id', $patient->id)->get();
@@ -580,15 +597,29 @@ class EmrController extends Controller
             ->pluck('patient_id');
     }
 
-    public function medicalHistory()
+    public function medicalHistory(Request $request)
     {
         // A patient must be explicitly selected — missing/invalid one shows
         // an empty state instead of disclosing a specific patient's history.
-        $patient = Patient::find(request('patient'));
+        $patient = Patient::find($request->input('patient'));
 
         if (! $patient) {
             return view('pages.emr.medical-history-no-patient');
         }
+
+        // Defense-in-depth: verify EMR module access.
+        abort_unless(
+            $request->user()->canAccessModule('emr'),
+            403,
+            'You do not have access to medical history records.'
+        );
+
+        $this->logPatientActivity(
+            $request,
+            "Viewed medical history for {$patient->full_name} ({$patient->patient_no})",
+            'Info',
+            json_encode(['patient_id' => $patient->id, 'patient_no' => $patient->patient_no])
+        );
 
         $conditions = PatientCondition::where('patient_id', $patient->id)->get();
         $surgeries = PatientSurgery::where('patient_id', $patient->id)->get();
