@@ -45,11 +45,11 @@ function buildSparkline(canvasId, data, color) {
 
 }
 
-buildSparkline("totalAdmissionsSpark", [1080, 1105, 1130, 1160, 1190, 1220, 1248], "#0AA66A");
-buildSparkline("thisMonthSpark", [110, 122, 118, 132, 128, 145, 156], "#2563EB");
-buildSparkline("avgStaySpark", [4.6, 4.5, 4.4, 4.5, 4.3, 4.2, 4.2], "#7C5CFC");
-buildSparkline("readmissions30Spark", [70, 75, 78, 82, 86, 88, 92], "#D97706");
-buildSparkline("readmissionRateSpark", [7.2, 7.5, 7.6, 7.9, 8.1, 8.3, 8.6], "#E0538A");
+buildSparkline("totalAdmissionsSpark", ((window.ahData||{}).sparks||{}).totalAdmissions||[0,0,0,0,0,0,0], "#0AA66A");
+buildSparkline("thisMonthSpark", ((window.ahData||{}).sparks||{}).thisMonth||[0,0,0,0,0,0,0], "#2563EB");
+buildSparkline("avgStaySpark", ((window.ahData||{}).sparks||{}).avgStay||[0,0,0,0,0,0,0], "#7C5CFC");
+buildSparkline("readmissions30Spark", ((window.ahData||{}).sparks||{}).readmissions30||[0,0,0,0,0,0,0], "#D97706");
+buildSparkline("readmissionRateSpark", ((window.ahData||{}).sparks||{}).readmissionRate||[0,0,0,0,0,0,0], "#E0538A");
 
 // ---- Admission Trend (mini line chart) ----
 
@@ -66,9 +66,9 @@ if (admissionTrendCtx) {
         type: "line",
 
         data: {
-            labels: ["Jun 15", "Jun 22", "Jun 29", "Jul 06", "Jul 13"],
+            labels: (window.ahData||{}).labels||[],
             datasets: [{
-                data: [22, 18, 26, 20, 30],
+                data: (window.ahData||{}).trend||[],
                 borderColor: "#0AA66A",
                 backgroundColor: gradient,
                 borderWidth: 3,

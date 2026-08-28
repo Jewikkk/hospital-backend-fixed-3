@@ -52,10 +52,10 @@ if (admDisCtx) {
     new Chart(admDisCtx, {
         type: "line",
         data: {
-            labels: oaData.labels || ["May 01", "May 06", "May 11", "May 16", "May 21", "May 26", "May 31"],
+            labels: oaData.labels || [],
             datasets: [
-                { label: "Admissions", data: oaData.admissions || [150, 165, 180, 200, 175, 210, 195], borderColor: "#0AA66A", backgroundColor: "rgba(10,166,106,0.08)", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: true },
-                { label: "Discharges", data: oaData.discharges || [95, 100, 110, 120, 115, 130, 125], borderColor: "#0B3D2E", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false }
+                { label: "Admissions", data: oaData.admissions || [], borderColor: "#0AA66A", backgroundColor: "rgba(10,166,106,0.08)", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: true },
+                { label: "Discharges", data: oaData.discharges || [], borderColor: "#0B3D2E", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: false }
             ]
         },
         options: {

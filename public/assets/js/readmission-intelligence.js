@@ -23,9 +23,9 @@ const readmit30Ctx = document.getElementById("readmission30DayChart");
 if (readmit30Ctx) {
     new Chart(readmit30Ctx, {
         data: {
-            labels: riData.labels || ["May 02", "May 06", "May 10", "May 14", "May 18", "May 22", "May 26", "May 30"],
+            labels: riData.labels || [],
             datasets: [
-                { type: "line", label: "Actual Readmissions", data: riData.readmissions || [24, 28, 26, 32, 30, 35, 33, 38], borderColor: "#2563EB", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, yAxisID: "y" },
+                { type: "line", label: "Actual Readmissions", data: riData.readmissions || [], borderColor: "#2563EB", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, yAxisID: "y" },
                 { type: "line", label: "Predicted Readmissions", data: (riData.readmissions || []).map(v => Math.round(v * 0.93)), borderColor: "#7C5CFC", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, yAxisID: "y" },
                 { type: "line", label: "Readmission Rate (%)", data: (riData.readmissions || []).map(v => +(v / 2.8).toFixed(1)), borderColor: "#DC2626", backgroundColor: "transparent", borderWidth: 2, borderDash: [4, 3], tension: 0.4, pointRadius: 2, yAxisID: "y1" }
             ]

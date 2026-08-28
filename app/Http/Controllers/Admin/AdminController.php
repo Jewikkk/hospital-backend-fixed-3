@@ -545,7 +545,31 @@ class AdminController extends Controller
     {
         $settings = Setting::pluck('setting_value', 'setting_key')->toArray();
 
-        return view('pages.admin.system-settings', compact('settings'));
+        $isMaintenance = app()->isDownForMaintenance();
+        try {
+            $dbVersion = \DB::selectOne('SELECT VERSION() as v')->v ?? 'Unknown';
+            $dbStatus = 'Connected';
+        } catch (\Throwable $e) {
+            $dbVersion = 'Unavailable';
+            $dbStatus = 'Disconnected';
+        }
+        $lastBackup = BackupHistory::where('status', 'Success')->orderByDesc('run_at')->first();
+        $appVersion = config('app.version', 'v2.3.1');
+
+        $statusInfo = [
+            'system_status' => $isMaintenance ? 'Maintenance' : 'Operational',
+            'system_status_sub' => $isMaintenance ? 'System is in maintenance mode' : 'All systems are running normally',
+            'app_version' => $appVersion,
+            'app_updated' => $settings['app_updated_at'] ?? 'May 01, 2026',
+            'db_status' => $dbStatus,
+            'db_version' => $dbVersion,
+            'backup_status' => $lastBackup ? 'Up to date' : 'No backups yet',
+            'backup_sub' => $lastBackup ? 'Last backup: ' . $lastBackup->run_at->format('M d, Y h:i A') : 'No successful backup found',
+            'license' => $settings['license_type'] ?? 'Premium',
+            'license_expiry' => $settings['license_expiry'] ?? 'May 01, 2027',
+        ];
+
+        return view('pages.admin.system-settings', compact('settings', 'statusInfo'));
     }
 
     public function storeSystemSettings(Request $request)
@@ -719,10 +743,16 @@ class AdminController extends Controller
             round(($logsSize / $totalStorage) * 100, 1),
             round(($otherSize / $totalStorage) * 100, 1),
         ];
+        $storageBreakdown = [
+            ['label' => 'Database Backups', 'color' => 'var(--primary)', 'size' => $backupSize, 'pct' => $storagePercentages[0]],
+            ['label' => 'Files & Documents', 'color' => '#2563EB', 'size' => $filesSize, 'pct' => $storagePercentages[1]],
+            ['label' => 'Transaction Logs', 'color' => '#7C5CFC', 'size' => $logsSize, 'pct' => $storagePercentages[2]],
+            ['label' => 'Other', 'color' => '#94A3B8', 'size' => $otherSize, 'pct' => $storagePercentages[3]],
+        ];
 
         return view('pages.admin.backup-restore', compact(
             'schedules', 'history', 'used',
-            'storageLabels', 'storagePercentages'
+            'storageLabels', 'storagePercentages', 'storageBreakdown'
         ));
     }
 

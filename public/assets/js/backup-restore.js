@@ -9,7 +9,7 @@ if (storageDonutCtx) {
         type: "doughnut",
         data: {
             datasets: [{
-                data: bkrData.percentages || [55.6, 22.9, 12.6, 4.9, 4.0],
+                data: bkrData.percentages || [0,0,0,0],
                 backgroundColor: ["#0AA66A", "#2563EB", "#7C5CFC", "#D97706", "#94A3B8"],
                 borderWidth: 0,
                 hoverOffset: 4

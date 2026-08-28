@@ -151,11 +151,9 @@
             </div>
 
             <ul class="bkr-mini-legend">
-                <li><span class="lbl"><span class="dot" style="background:var(--primary);"></span>Database Backups</span><strong>142.38 GB (55.6%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#2563EB;"></span>Files &amp; Documents</span><strong>58.72 GB (22.9%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#7C5CFC;"></span>Transaction Logs</span><strong>32.18 GB (12.6%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#D97706;"></span>System Configurations</span><strong>12.45 GB (4.9%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#94A3B8;"></span>Others</span><strong>10.75 GB (4.0%)</strong></li>
+                @foreach ($storageBreakdown as $item)
+                    <li><span class="lbl"><span class="dot" style="background:{{ $item['color'] }};"></span>{{ $item['label'] }}</span><strong>{{ number_format($item['size'] / 1024, 2) }} GB ({{ $item['pct'] }}%)</strong></li>
+                @endforeach
             </ul>
 
             <div class="bkr-storage-footer">

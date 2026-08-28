@@ -23,12 +23,12 @@ function buildEdSparkline(canvasId, data, color) {
     });
 }
 
-buildEdSparkline("sparkReadmissionRate", [7.8, 8.0, 7.9, 8.2, 8.3, 8.5, 8.6], "#0AA66A");
-buildEdSparkline("sparkALOS", [5.1, 5.0, 4.8, 4.6, 4.5, 4.3, 4.2], "#2563EB");
-buildEdSparkline("sparkBedOccupancy", [80, 81, 82, 83, 84, 85, 86], "#7C5CFC");
-buildEdSparkline("sparkRevenueGrowth", [8.5, 9.2, 10.1, 10.8, 11.5, 12.0, 12.4], "#D97706");
-buildEdSparkline("sparkApprovalRate", [87, 88, 89, 90, 91, 92, 92.3], "#0FA98A");
-buildEdSparkline("sparkSatisfaction", [91, 91.5, 92, 92.6, 93.2, 93.7, 94.1], "#E0538A");
+buildEdSparkline("sparkReadmissionRate", ((window.edChartData||{}).sparks||{}).readmissionRate||[0,0,0,0,0,0,0], "#0AA66A");
+buildEdSparkline("sparkALOS", ((window.edChartData||{}).sparks||{}).alos||[0,0,0,0,0,0,0], "#2563EB");
+buildEdSparkline("sparkBedOccupancy", ((window.edChartData||{}).sparks||{}).bedOccupancy||[0,0,0,0,0,0,0], "#7C5CFC");
+buildEdSparkline("sparkRevenueGrowth", ((window.edChartData||{}).sparks||{}).revenueGrowth||[0,0,0,0,0,0,0], "#D97706");
+buildEdSparkline("sparkApprovalRate", ((window.edChartData||{}).sparks||{}).approvalRate||[0,0,0,0,0,0,0], "#0FA98A");
+buildEdSparkline("sparkSatisfaction", ((window.edChartData||{}).sparks||{}).satisfaction||[0,0,0,0,0,0,0], "#E0538A");
 
 function buildEdDonut(canvasId, data, colors, cutout) {
     const ctx = document.getElementById(canvasId);
@@ -43,13 +43,13 @@ function buildEdDonut(canvasId, data, colors, cutout) {
     });
 }
 
-buildEdDonut("riskDistributionDonut", [12.8, 24.2, 63.0], ["#DC2626", "#D97706", "#0AA66A"]);
-buildEdDonut("bedOccupancyMiniDonut", [86, 14], ["#7C5CFC", "#EEF2F1"], "76%");
-buildEdDonut("icuOccupancyMiniDonut", [72, 28], ["#DC2626", "#EEF2F1"], "76%");
-buildEdDonut("erUtilizationMiniDonut", [68, 32], ["#0AA66A", "#EEF2F1"], "76%");
-buildEdDonut("orUtilizationMiniDonut", [64, 36], ["#2563EB", "#EEF2F1"], "76%");
-buildEdDonut("ageDistributionDonut", [12.7, 19.3, 25.7, 24.2, 13.1, 4.9], ["#94A3B8", "#7C5CFC", "#2563EB", "#0AA66A", "#D97706", "#E0538A"], "60%");
-buildEdDonut("genderDistributionDonut", [58.4, 41.6], ["#2563EB", "#E0538A"], "60%");
+buildEdDonut("riskDistributionDonut", ((window.edChartData||{}).donuts||{}).riskDistribution||[0,0,100], ["#DC2626", "#D97706", "#0AA66A"]);
+buildEdDonut("bedOccupancyMiniDonut", ((window.edChartData||{}).donuts||{}).bedOccupancy||[0,100], ["#7C5CFC", "#EEF2F1"], "76%");
+buildEdDonut("icuOccupancyMiniDonut", ((window.edChartData||{}).donuts||{}).icuOccupancy||[0,100], ["#DC2626", "#EEF2F1"], "76%");
+buildEdDonut("erUtilizationMiniDonut", ((window.edChartData||{}).donuts||{}).erUtilization||[0,100], ["#0AA66A", "#EEF2F1"], "76%");
+buildEdDonut("orUtilizationMiniDonut", ((window.edChartData||{}).donuts||{}).orUtilization||[0,100], ["#2563EB", "#EEF2F1"], "76%");
+buildEdDonut("ageDistributionDonut", ((window.edChartData||{}).donuts||{}).ageDistribution||[0,0,0,0,0,0], ["#94A3B8", "#7C5CFC", "#2563EB", "#0AA66A", "#D97706", "#E0538A"], "60%");
+buildEdDonut("genderDistributionDonut", ((window.edChartData||{}).donuts||{}).genderDistribution||[0,100], ["#2563EB", "#E0538A"], "60%");
 
 // ---- Revenue vs Expenses trend ----
 
@@ -63,12 +63,12 @@ if (revExpCtx) {
             datasets: [
                 {
                     label: "Revenue",
-                    data: edData.revenue || [18, 19, 20, 19.5, 21, 22],
+                    data: edData.revenue || [],
                     borderColor: "#0AA66A", backgroundColor: "rgba(10,166,106,0.08)", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: true
                 },
                 {
                     label: "Expenses",
-                    data: edData.expenses || [14, 14.5, 15, 14.8, 15.5, 16],
+                    data: edData.expenses || [],
                     borderColor: "#2563EB", backgroundColor: "rgba(37,99,235,0.08)", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: true
                 }
             ]
@@ -89,11 +89,11 @@ const readmitTrendCtx = document.getElementById("readmissionTrend12Chart");
 if (readmitTrendCtx) {
     new Chart(readmitTrendCtx, {
         data: {
-            labels: ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May"],
+            labels: edData.readmissionLabels||[],
             datasets: [
-                { type: "bar", label: "Predicted Readmissions", data: [620, 640, 660, 700, 720, 740, 700, 730, 760, 780, 800, 820], backgroundColor: "#7C5CFC", borderRadius: 3, yAxisID: "y" },
-                { type: "bar", label: "Actual Readmissions", data: [580, 600, 630, 660, 690, 700, 670, 700, 720, 740, 770, 790], backgroundColor: "#0AA66A", borderRadius: 3, yAxisID: "y" },
-                { type: "line", label: "Readmission Rate (%)", data: [7.2, 7.4, 7.6, 7.9, 8.1, 8.3, 8.0, 8.2, 8.4, 8.5, 8.5, 8.6], borderColor: "#DC2626", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, yAxisID: "y1" }
+                { type: "bar", label: "Predicted Readmissions", data: edData.readmissionPredicted||[], backgroundColor: "#7C5CFC", borderRadius: 3, yAxisID: "y" },
+                { type: "bar", label: "Actual Readmissions", data: edData.readmissionActual||[], backgroundColor: "#0AA66A", borderRadius: 3, yAxisID: "y" },
+                { type: "line", label: "Readmission Rate (%)", data: edData.readmissionRate||[], borderColor: "#DC2626", backgroundColor: "transparent", borderWidth: 2.5, tension: 0.4, pointRadius: 2, yAxisID: "y1" }
             ]
         },
         options: {

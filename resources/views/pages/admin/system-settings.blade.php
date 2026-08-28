@@ -116,28 +116,28 @@
             <div class="ss-status-strip">
                 <div class="ss-status-card">
                     <span class="icon blue"><i class="fa-solid fa-desktop"></i></span>
-                    <p>System Status</p><strong>Operational</strong>
-                    <span class="ss-status-sub"><span class="dot"></span> All systems are running normally</span>
+                    <p>System Status</p><strong>{{ $statusInfo['system_status'] }}</strong>
+                    <span class="ss-status-sub"><span class="dot"></span> {{ $statusInfo['system_status_sub'] }}</span>
                 </div>
                 <div class="ss-status-card">
                     <span class="icon violet"><i class="fa-solid fa-layer-group"></i></span>
-                    <p>Current Version</p><strong>v2.3.1</strong>
-                    <span class="ss-status-sub">Last updated on May 01, 2026</span>
+                    <p>Current Version</p><strong>{{ $statusInfo['app_version'] }}</strong>
+                    <span class="ss-status-sub">Last updated on {{ $statusInfo['app_updated'] }}</span>
                 </div>
                 <div class="ss-status-card">
                     <span class="icon green"><i class="fa-solid fa-database"></i></span>
-                    <p>Database Status</p><strong>Connected</strong>
-                    <span class="ss-status-sub">MySQL 8.0.32</span>
+                    <p>Database Status</p><strong>{{ $statusInfo['db_status'] }}</strong>
+                    <span class="ss-status-sub">{{ $statusInfo['db_version'] }}</span>
                 </div>
                 <div class="ss-status-card">
                     <span class="icon cyan"><i class="fa-solid fa-cloud-arrow-up"></i></span>
-                    <p>Backup Status</p><strong>Up to date</strong>
-                    <span class="ss-status-sub">Last backup: Today 02:30 AM</span>
+                    <p>Backup Status</p><strong>{{ $statusInfo['backup_status'] }}</strong>
+                    <span class="ss-status-sub">{{ $statusInfo['backup_sub'] }}</span>
                 </div>
                 <div class="ss-status-card">
                     <span class="icon navy"><i class="fa-solid fa-shield-halved"></i></span>
-                    <p>License</p><strong>Premium</strong>
-                    <span class="ss-status-sub">Valid until May 01, 2027</span>
+                    <p>License</p><strong>{{ $statusInfo['license'] }}</strong>
+                    <span class="ss-status-sub">Valid until {{ $statusInfo['license_expiry'] }}</span>
                 </div>
             </div>
 
