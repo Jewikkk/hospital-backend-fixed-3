@@ -142,12 +142,12 @@
                 </div>
 
                 <ul class="dash-risk-legend">
-                    @php
+                    <?php
                         $rdHigh = $chartData['readmission_donut']['high'] ?? 0;
                         $rdMed  = $chartData['readmission_donut']['medium'] ?? 0;
                         $rdLow  = $chartData['readmission_donut']['low'] ?? 0;
                         $rdTotal = $rdHigh + $rdMed + $rdLow ?: 1;
-                    @endphp
+                    ?>
                     <li>
                         <span class="dot high"></span>
                         <span class="risk-name">High Risk</span>
@@ -314,13 +314,13 @@
                     <div>
                         <p class="dash-insights-lead">Key insights and trends based on hospital data.</p>
                         <ul class="dash-insights-list">
-                            @php
+                            <?php
                                 $insightReadmission = $overviewDeltas['readmission_rate'] ?? 0;
                                 $insightInsurance   = $overview['insurance_approval_rate'] ?? 0;
                                 $insightAlos        = $overview['avg_length_of_stay'] ?? 0;
                                 $insightRevenue     = $overview['billing_collection_rate'] ?? 0;
                                 $insightHighRisk    = $deltas['readmission_risk'] ?? 0;
-                            @endphp
+                            ?>
                             <li><i class="fa-solid fa-circle-check"></i> Readmission rate changed by {{ abs($insightReadmission) }}% {{ $insightReadmission >= 0 ? 'this' : 'last' }} month.</li>
                             <li><i class="fa-solid fa-circle-check"></i> Insurance approval rate is {{ $insightInsurance }}%.</li>
                             <li><i class="fa-solid fa-circle-check"></i> Average length of stay is {{ $insightAlos }} days.</li>
