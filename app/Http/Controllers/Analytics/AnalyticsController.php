@@ -158,8 +158,22 @@ class AnalyticsController extends Controller
                 ->sum('amount');
         }
 
+        $highRiskPrior = Admission::whereBetween('admission_date', [now()->subMonths(12), now()->subMonths(6)])
+            ->select('patient_id')->groupBy('patient_id')->havingRaw('COUNT(*) >= 2')->get()->count();
+        $readmissionRate = $totalPatients > 0 ? round(($highRiskCount / $totalPatients) * 100, 1) : 0;
+        $readmissionRatePrior = $totalPatients > 0 ? round(($highRiskPrior / $totalPatients) * 100, 1) : 0;
+
+        $deltas = [
+            'readmission_rate' => round($readmissionRate - $readmissionRatePrior, 1),
+            'avg_length_of_stay' => 0,
+            'bed_occupancy' => 0,
+            'revenue_growth' => $stats['revenue_growth'],
+            'insurance_approval' => 0,
+            'satisfaction' => 0,
+        ];
+
         return view('pages.analytics.executive', compact(
-            'stats', 'departments', 'highRiskPatients', 'period', 'chartLabels', 'chartRevenue', 'chartExpenses'
+            'stats', 'departments', 'highRiskPatients', 'period', 'chartLabels', 'chartRevenue', 'chartExpenses', 'deltas'
         ));
     }
 
@@ -192,6 +206,14 @@ class AnalyticsController extends Controller
             'growth' => $prevPatients > 0 ? round((($newPatients - $prevPatients) / $prevPatients) * 100, 1) : 0,
         ];
 
+        $totalPatients = Patient::count() ?: 1;
+        $deltas = [
+            'total_patients' => $stats['growth'],
+            'new_patients' => $this->pctDelta($newPatients, $prevPatients),
+            'active_patients' => 0,
+            'returning_patients' => 0,
+        ];
+
         // Chart data — new patients per month for last 6 months
         $chartLabels = [];
         $chartNew = [];
@@ -209,7 +231,7 @@ class AnalyticsController extends Controller
         }
 
         return view('pages.analytics.patient', compact(
-            'stats', 'period', 'chartLabels', 'chartNew', 'chartReturning'
+            'stats', 'period', 'chartLabels', 'chartNew', 'chartReturning', 'deltas'
         ));
     }
 
@@ -231,17 +253,46 @@ class AnalyticsController extends Controller
         $totalInvoiced = (float) $invoiceQuery->sum('total_amount');
         $totalCollected = (float) $invoiceQuery->sum('paid_amount');
 
+        // Previous period for deltas
+        $prevStart = $start ? $start->copy()->subMonth()->startOfMonth() : null;
+        $prevEnd = $end ? $end->copy()->subMonth()->endOfMonth() : null;
+        $prevRevenueQ = Financial::where('item_type', 'Revenue');
+        $prevExpenseQ = Financial::where('item_type', 'Expense');
+        $this->applyDateRange($prevRevenueQ, 'recorded_at', $prevStart, $prevEnd);
+        $this->applyDateRange($prevExpenseQ, 'recorded_at', $prevStart, $prevEnd);
+        $prevRevenue = (float) $prevRevenueQ->sum('amount');
+        $prevExpenses = (float) $prevExpenseQ->sum('amount');
+
+        $prevInvoiceQ = Invoice::query();
+        $this->applyDateRange($prevInvoiceQ, 'created_at', $prevStart, $prevEnd);
+        $prevInvoiced = (float) $prevInvoiceQ->sum('total_amount');
+        $prevCollected = (float) $prevInvoiceQ->sum('paid_amount');
+
+        $prevNetIncome = $prevRevenue - $prevExpenses;
+        $prevCollectionRate = $prevInvoiced > 0 ? round(($prevCollected / $prevInvoiced) * 100, 1) : 0;
+
         $monthsTracked = max(1, $start && $end ? max(1, $start->diffInMonths($end) ?: 1) : max(1, Financial::where('item_type', 'Revenue')->count() > 0
             ? Financial::where('item_type', 'Revenue')->min('recorded_at')?->diffInMonths(now()) ?: 1
             : 1));
 
+        $netIncome = $revenue - $expenses;
+        $collectionRate = $totalInvoiced > 0 ? round(($totalCollected / $totalInvoiced) * 100, 1) : 0;
+
         $stats = [
             'revenue' => $revenue,
             'expenses' => $expenses,
-            'net_income' => $revenue - $expenses,
-            'collection_rate' => $totalInvoiced > 0 ? round(($totalCollected / $totalInvoiced) * 100, 1) : 0,
+            'net_income' => $netIncome,
+            'collection_rate' => $collectionRate,
             'ar_outstanding' => $totalInvoiced - $totalCollected,
             'avg_revenue' => round($revenue / $monthsTracked, 2),
+        ];
+
+        $deltas = [
+            'revenue' => $this->pctDelta($revenue, $prevRevenue),
+            'expenses' => $this->pctDelta($expenses, $prevExpenses),
+            'net_income' => $prevNetIncome > 0 ? round((($netIncome - $prevNetIncome) / abs($prevNetIncome)) * 100, 1) : 0,
+            'collection_rate' => round($collectionRate - $prevCollectionRate, 1),
+            'ar_outstanding' => $this->pctDelta($totalInvoiced - $totalCollected, $prevInvoiced - $prevCollected),
         ];
 
         // Chart data — monthly revenue/expenses for last 6 months
@@ -262,7 +313,7 @@ class AnalyticsController extends Controller
         }
 
         return view('pages.analytics.financial', compact(
-            'stats', 'period', 'chartLabels', 'chartRevenue', 'chartExpenses'
+            'stats', 'period', 'chartLabels', 'chartRevenue', 'chartExpenses', 'deltas'
         ));
     }
 
@@ -280,16 +331,34 @@ class AnalyticsController extends Controller
         $allAdmissions = Admission::all(['admission_date', 'discharge_date', 'admission_type']);
         $totalAdmissions = $allAdmissions->count();
 
+        // Previous period for deltas
+        $prevStart = $start ? $start->copy()->subMonth()->startOfMonth() : null;
+        $prevEnd = $end ? $end->copy()->subMonth()->endOfMonth() : null;
+        $prevAdmissionsQ = Admission::query();
+        $this->applyDateRange($prevAdmissionsQ, 'admission_date', $prevStart, $prevEnd);
+        $prevAdmissionsCount = $prevAdmissionsQ->count();
+        $prevDischargesQ = Admission::whereNotNull('discharge_date');
+        $this->applyDateRange($prevDischargesQ, 'discharge_date', $prevStart, $prevEnd);
+        $prevDischargesCount = $prevDischargesQ->count();
+
+        $admissionsCount = $admissionsQuery->count();
+        $dischargesCount = $dischargesQuery->count();
+
         $stats = [
-            'admissions' => $admissionsQuery->count(),
-            'discharges' => $dischargesQuery->count(),
+            'admissions' => $admissionsCount,
+            'discharges' => $dischargesCount,
             'avg_length_of_stay' => $this->averageLengthOfStay($allAdmissions),
             'bed_occupancy' => Admission::whereNull('discharge_date')->count(),
             'er_utilization' => $totalAdmissions > 0
                 ? round(($allAdmissions->where('admission_type', 'Emergency')->count() / $totalAdmissions) * 100, 1)
                 : 0,
             'surgery_utilization' => 0,
-            'turnover' => $dischargesQuery->count(),
+            'turnover' => $dischargesCount,
+        ];
+
+        $deltas = [
+            'admissions' => $this->pctDelta($admissionsCount, $prevAdmissionsCount),
+            'discharges' => $this->pctDelta($dischargesCount, $prevDischargesCount),
         ];
 
         // Chart data — monthly admissions/discharges for last 6 months
@@ -309,7 +378,7 @@ class AnalyticsController extends Controller
         }
 
         return view('pages.analytics.operational', compact(
-            'stats', 'period', 'chartLabels', 'chartAdmissions', 'chartDischarges'
+            'stats', 'period', 'chartLabels', 'chartAdmissions', 'chartDischarges', 'deltas'
         ));
     }
 
@@ -326,13 +395,37 @@ class AnalyticsController extends Controller
             ->groupBy('patient_id')
             ->get();
 
+        // Previous period for deltas
+        $prevStart = $start ? $start->copy()->subMonth()->startOfMonth() : null;
+        $prevEnd = $end ? $end->copy()->subMonth()->endOfMonth() : null;
+        $prevCounts = Admission::query();
+        $this->applyDateRange($prevCounts, 'admission_date', $prevStart, $prevEnd)
+            ->select('patient_id', DB::raw('COUNT(*) as admission_count'))
+            ->groupBy('patient_id')
+            ->get();
+
+        $highRisk = $counts->where('admission_count', '>=', 3)->count();
+        $mediumRisk = $counts->where('admission_count', 2)->count();
+        $lowRisk = $counts->where('admission_count', 1)->count();
+        $prevHighRisk = $prevCounts->where('admission_count', '>=', 3)->count();
+        $prevMediumRisk = $prevCounts->where('admission_count', 2)->count();
+        $prevLowRisk = $prevCounts->where('admission_count', 1)->count();
+
+        $predictionAccuracy = Admission::count() > 0
+            ? round((Admission::whereNotNull('discharge_date')->count() / Admission::count()) * 100, 1)
+            : 0;
+
         $stats = [
-            'high_risk' => $counts->where('admission_count', '>=', 3)->count(),
-            'medium_risk' => $counts->where('admission_count', 2)->count(),
-            'low_risk' => $counts->where('admission_count', 1)->count(),
-            'prediction_accuracy' => Admission::count() > 0
-                ? round((Admission::whereNotNull('discharge_date')->count() / Admission::count()) * 100, 1)
-                : 0,
+            'high_risk' => $highRisk,
+            'medium_risk' => $mediumRisk,
+            'low_risk' => $lowRisk,
+            'prediction_accuracy' => $predictionAccuracy,
+        ];
+
+        $deltas = [
+            'high_risk' => $this->pctDelta($highRisk, $prevHighRisk),
+            'medium_risk' => $this->pctDelta($mediumRisk, $prevMediumRisk),
+            'low_risk' => $this->pctDelta($lowRisk, $prevLowRisk),
         ];
 
         $patients = Admission::with('patient')
@@ -354,7 +447,7 @@ class AnalyticsController extends Controller
         }
 
         return view('pages.analytics.readmission', compact(
-            'stats', 'patients', 'period', 'chartLabels', 'chartReadmissions'
+            'stats', 'patients', 'period', 'chartLabels', 'chartReadmissions', 'deltas'
         ));
     }
 
@@ -504,5 +597,14 @@ class AnalyticsController extends Controller
             'quarterly' => $now->copy()->addMonths(3)->startOfQuarter()->setTime(10, 0),
             default => $now->copy()->addWeek()->setTime(8, 0),
         };
+    }
+
+    protected function pctDelta(float $current, float $previous): float
+    {
+        if ($previous == 0) {
+            return 0;
+        }
+
+        return round((($current - $previous) / $previous) * 100, 1);
     }
 }

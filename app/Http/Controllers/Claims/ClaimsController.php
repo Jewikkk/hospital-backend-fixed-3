@@ -31,16 +31,70 @@ class ClaimsController extends Controller
     public function dashboard()
     {
         $claims = Claim::with('patient')->orderByDesc('date_filed')->get();
+        $now = Carbon::now();
+        $startOfMonth = $now->copy()->startOfMonth();
+        $startOfLastMonth = $now->copy()->subMonth()->startOfMonth();
+        $endOfLastMonth = $now->copy()->subMonth()->endOfMonth();
+
+        $totalThisMonth = Claim::where('date_filed', '>=', $startOfMonth)->count();
+        $totalLastMonth = Claim::whereBetween('date_filed', [$startOfLastMonth, $endOfLastMonth])->count();
+        $approvedThisMonth = Claim::where('status', 'Approved')->where('date_approved', '>=', $startOfMonth)->count();
+        $approvedLastMonth = Claim::where('status', 'Approved')->whereBetween('date_approved', [$startOfLastMonth, $endOfLastMonth])->count();
+        $rejectedThisMonth = Claim::where('status', 'Rejected')->where('date_filed', '>=', $startOfMonth)->count();
+        $rejectedLastMonth = Claim::where('status', 'Rejected')->whereBetween('date_filed', [$startOfLastMonth, $endOfLastMonth])->count();
+        $valueThisMonth = (float) Claim::where('date_filed', '>=', $startOfMonth)->sum('amount_claimed');
+        $valueLastMonth = (float) Claim::whereBetween('date_filed', [$startOfLastMonth, $endOfLastMonth])->sum('amount_claimed');
+        $approvedValueThisMonth = (float) Claim::where('status', 'Approved')->where('date_approved', '>=', $startOfMonth)->sum('amount_approved');
+        $approvedValueLastMonth = (float) Claim::where('status', 'Approved')->whereBetween('date_approved', [$startOfLastMonth, $endOfLastMonth])->sum('amount_approved');
+
+        $decidedThisMonth = $approvedThisMonth + $rejectedThisMonth;
+        $decidedLastMonth = $approvedLastMonth + $rejectedLastMonth;
+        $approvalRateThisMonth = $decidedThisMonth > 0 ? round(($approvedThisMonth / $decidedThisMonth) * 100, 1) : 0;
+        $approvalRateLastMonth = $decidedLastMonth > 0 ? round(($approvedLastMonth / $decidedLastMonth) * 100, 1) : 0;
+
         $stats = [
             'total' => Claim::count(),
             'pending' => Claim::whereIn('status', ['Pending', 'For Review', 'Awaiting Requirements', 'Document Verification', 'Pending Authorization'])->count(),
             'approved' => Claim::where('status', 'Approved')->count(),
             'rejected' => Claim::where('status', 'Rejected')->count(),
-            'approval_rate' => Claim::count() > 0
-                ? round((Claim::where('status', 'Approved')->count() / Claim::count()) * 100, 1)
-                : 0,
+            'approval_rate' => $approvalRateThisMonth,
             'total_value' => Claim::sum('amount_claimed'),
         ];
+
+        $deltas = [
+            'total' => $totalLastMonth > 0 ? round((($totalThisMonth - $totalLastMonth) / $totalLastMonth) * 100, 1) : 0,
+            'approved' => $approvedLastMonth > 0 ? round((($approvedThisMonth - $approvedLastMonth) / $approvedLastMonth) * 100, 1) : 0,
+            'rejected' => $rejectedLastMonth > 0 ? round((($rejectedThisMonth - $rejectedLastMonth) / $rejectedLastMonth) * 100, 1) : 0,
+            'total_value' => $valueLastMonth > 0 ? round((($valueThisMonth - $valueLastMonth) / $valueLastMonth) * 100, 1) : 0,
+            'approved_value' => $approvedValueLastMonth > 0 ? round((($approvedValueThisMonth - $approvedValueLastMonth) / $approvedValueLastMonth) * 100, 1) : 0,
+            'approval_rate' => $approvalRateLastMonth > 0 ? round($approvalRateThisMonth - $approvalRateLastMonth, 1) : 0,
+        ];
+
+        // Activity feed from ActivityLog
+        $recentActivity = ActivityLog::where('module', 'Claims')
+            ->orderByDesc('logged_at')
+            ->take(5)
+            ->get()
+            ->map(fn ($log) => [
+                'action' => $log->action,
+                'time' => $log->logged_at->diffForHumans(),
+            ]);
+
+        // Insights
+        $insights = [];
+        if ($deltas['approval_rate'] > 0) {
+            $insights[] = "Approval rate increased by {$deltas['approval_rate']}% from last month.";
+        }
+        $topRejectionProvider = Claim::where('status', 'Rejected')
+            ->select('insurance_provider', DB::raw('count(*) as cnt'))
+            ->groupBy('insurance_provider')
+            ->orderByDesc('cnt')
+            ->first();
+        if ($topRejectionProvider) {
+            $rejectionCount = Claim::where('status', 'Rejected')->count();
+            $rejectionPct = $rejectionCount > 0 ? round(($topRejectionProvider->cnt / $rejectionCount) * 100, 1) : 0;
+            $insights[] = "{$topRejectionProvider->insurance_provider} has the highest rejection rate at {$rejectionPct}%.";
+        }
 
         // --- Chart data ---
 
@@ -87,7 +141,7 @@ class ClaimsController extends Controller
             'approval_rate' => $approvalRate,
         ];
 
-        return view('pages.claims.dashboard', compact('claims', 'stats', 'chartData'));
+        return view('pages.claims.dashboard', compact('claims', 'stats', 'chartData', 'deltas', 'recentActivity', 'insights'));
     }
 
     public function pending()
@@ -139,6 +193,7 @@ class ClaimsController extends Controller
             'claimTypes' => $this->distinctClaimValues('claim_type'),
             'departments' => Admission::query()->select('department')->distinct()->orderBy('department')->pluck('department'),
             'chartData' => $this->pendingChartData(),
+            'deltas' => $this->computeClaimDeltas($stats, ['total_pending', 'for_review', 'awaiting', 'authorization', 'verification', 'amount_pending']),
         ]);
     }
 
@@ -200,6 +255,7 @@ class ClaimsController extends Controller
             'paymentStatuses' => $this->distinctClaimValues('payment_status'),
             'departments' => Admission::query()->select('department')->distinct()->orderBy('department')->pluck('department'),
             'chartData' => $this->approvedChartData(),
+            'deltas' => $this->computeClaimDeltas($stats, ['total_approved', 'amount_approved', 'avg_claim', 'approval_rate', 'paid_amount', 'outstanding']),
         ]);
     }
 
@@ -314,6 +370,7 @@ class ClaimsController extends Controller
             'reviewers' => $this->distinctClaimValues('reviewer'),
             'departments' => Admission::query()->select('department')->distinct()->orderBy('department')->pluck('department'),
             'chartData' => $this->rejectedChartData(),
+            'deltas' => $this->computeClaimDeltas($stats, ['total_rejected', 'rejected_amount', 'appeal_eligible', 'returned', 'processing_time', 'rejection_rate']),
         ]);
     }
 
@@ -419,6 +476,24 @@ class ClaimsController extends Controller
             'expiring_soon' => 0,
         ];
 
+        // Compute deltas for documents stats
+        $now = Carbon::now();
+        $startOfMonth = $now->copy()->startOfMonth();
+        $startOfLastMonth = $now->copy()->subMonth()->startOfMonth();
+        $endOfLastMonth = $now->copy()->subMonth()->endOfMonth();
+        $totalThisMonth = ClaimDocument::where('date_uploaded', '>=', $startOfMonth)->count();
+        $totalLastMonth = ClaimDocument::whereBetween('date_uploaded', [$startOfLastMonth, $endOfLastMonth])->count();
+        $verifiedThisMonth = ClaimDocument::where('status', 'Verified')->where('date_uploaded', '>=', $startOfMonth)->count();
+        $verifiedLastMonth = ClaimDocument::where('status', 'Verified')->whereBetween('date_uploaded', [$startOfLastMonth, $endOfLastMonth])->count();
+        $pendingThisMonth = ClaimDocument::where('status', 'Pending')->where('date_uploaded', '>=', $startOfMonth)->count();
+        $pendingLastMonth = ClaimDocument::where('status', 'Pending')->whereBetween('date_uploaded', [$startOfLastMonth, $endOfLastMonth])->count();
+
+        $deltas = [
+            'total_docs' => $totalLastMonth > 0 ? round((($totalThisMonth - $totalLastMonth) / $totalLastMonth) * 100, 1) : 0,
+            'uploaded' => $verifiedLastMonth > 0 ? round((($verifiedThisMonth - $verifiedLastMonth) / $verifiedLastMonth) * 100, 1) : 0,
+            'pending_verify' => $pendingLastMonth > 0 ? round((($pendingThisMonth - $pendingLastMonth) / $pendingLastMonth) * 100, 1) : 0,
+        ];
+
         $claims = Claim::orderByDesc('date_filed')->get(['id', 'claim_no']);
         $documentTypes = [
             'Claim Form',
@@ -432,7 +507,7 @@ class ClaimsController extends Controller
 
         $chartData = $this->documentsChartData();
 
-        return view('pages.claims.documents', compact('documents', 'stats', 'claims', 'documentTypes', 'chartData'));
+        return view('pages.claims.documents', compact('documents', 'stats', 'claims', 'documentTypes', 'chartData', 'deltas'));
     }
 
     /**
@@ -848,5 +923,44 @@ class ClaimsController extends Controller
             'severity' => 'Info',
             'logged_at' => now(),
         ]);
+    }
+
+    /**
+     * Compute month-over-month deltas for a set of stat keys.
+     * Returns an array of delta percentages keyed by stat name.
+     */
+    private function computeClaimDeltas(array $currentStats, array $keys): array
+    {
+        $now = Carbon::now();
+        $startOfMonth = $now->copy()->startOfMonth();
+        $startOfLastMonth = $now->copy()->subMonth()->startOfMonth();
+        $endOfLastMonth = $now->copy()->subMonth()->endOfMonth();
+
+        $base = Claim::query();
+        $lastMonthBase = Claim::whereBetween('date_filed', [$startOfLastMonth, $endOfLastMonth]);
+
+        $deltas = [];
+        foreach ($keys as $key) {
+            $current = $currentStats[$key] ?? 0;
+
+            // Compute the equivalent stat for last month
+            $lastMonth = match ($key) {
+                'total_pending' => (clone $lastMonthBase)->whereIn('status', ['Pending', 'For Review', 'Awaiting Requirements', 'Document Verification', 'Pending Authorization'])->count(),
+                'for_review' => (clone $lastMonthBase)->where('status', 'For Review')->count(),
+                'awaiting' => (clone $lastMonthBase)->where('status', 'Awaiting Requirements')->count(),
+                'authorization' => (clone $lastMonthBase)->where('status', 'Pending Authorization')->count(),
+                'verification' => (clone $lastMonthBase)->where('status', 'Document Verification')->count(),
+                'amount_pending' => (float) (clone $lastMonthBase)->whereIn('status', ['Pending', 'For Review', 'Awaiting Requirements', 'Document Verification', 'Pending Authorization'])->sum('amount_claimed'),
+                'total_approved' => (clone $lastMonthBase)->where('status', 'Approved')->count(),
+                'amount_approved' => (float) (clone $lastMonthBase)->where('status', 'Approved')->sum('amount_approved'),
+                'total_rejected' => (clone $lastMonthBase)->where('status', 'Rejected')->count(),
+                'rejected_amount' => (float) (clone $lastMonthBase)->where('status', 'Rejected')->sum('amount_rejected'),
+                default => 0,
+            };
+
+            $deltas[$key] = $lastMonth > 0 ? round((($current - $lastMonth) / $lastMonth) * 100, 1) : 0;
+        }
+
+        return $deltas;
     }
 }

@@ -319,6 +319,35 @@ class BillingController extends Controller
         $payers = Payment::query()->select('payer')->distinct()->orderBy('payer')->pluck('payer');
         $departments = Invoice::query()->select('department')->distinct()->orderBy('department')->pluck('department');
 
+        $today = Carbon::now()->startOfDay();
+        $yesterdayStart = Carbon::yesterday()->startOfDay();
+        $yesterdayEnd = Carbon::yesterday()->endOfDay();
+
+        $todayReceived = (float) Payment::where('payment_date', '>=', $today)->where('status', '!=', 'Refunded')->sum('amount_paid');
+        $yesterdayReceived = (float) Payment::whereBetween('payment_date', [$yesterdayStart, $yesterdayEnd])->where('status', '!=', 'Refunded')->sum('amount_paid');
+
+        $todaySuccessful = Payment::where('payment_date', '>=', $today)->where('status', 'Completed')->count();
+        $yesterdaySuccessful = Payment::whereBetween('payment_date', [$yesterdayStart, $yesterdayEnd])->where('status', 'Completed')->count();
+
+        $todayPending = Payment::where('payment_date', '>=', $today)->where('status', 'Pending')->count();
+        $yesterdayPending = Payment::whereBetween('payment_date', [$yesterdayStart, $yesterdayEnd])->where('status', 'Pending')->count();
+
+        $todayRefunds = (float) Payment::where('payment_date', '>=', $today)->where('status', 'Refunded')->sum('amount_paid');
+        $yesterdayRefunds = (float) Payment::whereBetween('payment_date', [$yesterdayStart, $yesterdayEnd])->where('status', 'Refunded')->sum('amount_paid');
+
+        $todayCount = Payment::where('payment_date', '>=', $today)->count();
+        $yesterdayCount = Payment::whereBetween('payment_date', [$yesterdayStart, $yesterdayEnd])->count();
+        $todayAvg = $todayCount > 0 ? $todayReceived / $todayCount : 0;
+        $yesterdayAvg = $yesterdayCount > 0 ? $yesterdayReceived / $yesterdayCount : 0;
+
+        $deltas = [
+            'total_received' => $yesterdayReceived > 0 ? round((($todayReceived - $yesterdayReceived) / $yesterdayReceived) * 100, 1) : 0,
+            'check_payments' => $yesterdaySuccessful > 0 ? round((($todaySuccessful - $yesterdaySuccessful) / $yesterdaySuccessful) * 100, 1) : 0,
+            'credit_card' => $yesterdayPending > 0 ? round((($todayPending - $yesterdayPending) / $yesterdayPending) * 100, 1) : 0,
+            'online_payments' => $yesterdayRefunds > 0 ? round((($todayRefunds - $yesterdayRefunds) / $yesterdayRefunds) * 100, 1) : 0,
+            'refunds' => $yesterdayAvg > 0 ? round((($todayAvg - $yesterdayAvg) / $yesterdayAvg) * 100, 1) : 0,
+        ];
+
         return view('pages.billing.payments', compact(
             'payments',
             'stats',
@@ -328,7 +357,8 @@ class BillingController extends Controller
             'recentPayments',
             'methods',
             'payers',
-            'departments'
+            'departments',
+            'deltas'
         ));
     }
 
@@ -544,13 +574,37 @@ class BillingController extends Controller
             ->orderBy('department')
             ->pluck('department');
 
+        $today = Carbon::now()->startOfDay();
+        $yesterdayStart = Carbon::yesterday()->startOfDay();
+        $yesterdayEnd = Carbon::yesterday()->endOfDay();
+
+        $todayWaiting = DischargeClearance::where('status', 'Waiting Billing')->where('created_at', '>=', $today)->count();
+        $yesterdayWaiting = DischargeClearance::where('status', 'Waiting Billing')->whereBetween('created_at', [$yesterdayStart, $yesterdayEnd])->count();
+
+        $todayReady = DischargeClearance::where('status', 'Ready for Discharge')->where('created_at', '>=', $today)->count();
+        $yesterdayReady = DischargeClearance::where('status', 'Ready for Discharge')->whereBetween('created_at', [$yesterdayStart, $yesterdayEnd])->count();
+
+        $todayBilling = DischargeClearance::where('status', 'Waiting Billing')->where('last_updated', '>=', $today)->count();
+        $yesterdayBilling = DischargeClearance::where('status', 'Waiting Billing')->whereBetween('last_updated', [$yesterdayStart, $yesterdayEnd])->count();
+
+        $todayInsurance = DischargeClearance::where('status', 'Pending Insurance')->where('last_updated', '>=', $today)->count();
+        $yesterdayInsurance = DischargeClearance::where('status', 'Pending Insurance')->whereBetween('last_updated', [$yesterdayStart, $yesterdayEnd])->count();
+
+        $deltas = [
+            'pending_clearances' => $yesterdayWaiting > 0 ? round((($todayWaiting - $yesterdayWaiting) / $yesterdayWaiting) * 100, 1) : 0,
+            'approved_today' => $yesterdayReady > 0 ? round((($todayReady - $yesterdayReady) / $yesterdayReady) * 100, 1) : 0,
+            'completed_today' => $yesterdayBilling > 0 ? round((($todayBilling - $yesterdayBilling) / $yesterdayBilling) * 100, 1) : 0,
+            'cancelled_today' => $yesterdayInsurance > 0 ? round((($todayInsurance - $yesterdayInsurance) / $yesterdayInsurance) * 100, 1) : 0,
+        ];
+
         return view('pages.billing.discharge-clearance', compact(
             'clearances',
             'stats',
             'dischargeCharts',
             'statusMix',
             'physicians',
-            'departments'
+            'departments',
+            'deltas'
         ));
     }
 
@@ -597,6 +651,40 @@ class BillingController extends Controller
 
         $recentReceipts = Payment::with('patient')->orderByDesc('payment_date')->orderByDesc('id')->take(6)->get();
 
+        // Compute deltas for receipts stats
+        $now = Carbon::now();
+        $startOfMonth = $now->copy()->startOfMonth();
+        $startOfLastMonth = $now->copy()->subMonth()->startOfMonth();
+        $endOfLastMonth = $now->copy()->subMonth()->endOfMonth();
+        $issuedThisMonth = Payment::where('payment_date', '>=', $startOfMonth)->count();
+        $issuedLastMonth = Payment::whereBetween('payment_date', [$startOfLastMonth, $endOfLastMonth])->count();
+        $amountThisMonth = (float) Payment::where('payment_date', '>=', $startOfMonth)->sum('amount_paid');
+        $amountLastMonth = (float) Payment::whereBetween('payment_date', [$startOfLastMonth, $endOfLastMonth])->sum('amount_paid');
+        $refundsThisMonth = (float) Payment::where('status', 'Refunded')->where('payment_date', '>=', $startOfMonth)->sum('amount_paid');
+        $refundsLastMonth = (float) Payment::where('status', 'Refunded')->whereBetween('payment_date', [$startOfLastMonth, $endOfLastMonth])->sum('amount_paid');
+        $avgThisMonth = $issuedThisMonth > 0 ? $amountThisMonth / $issuedThisMonth : 0;
+        $avgLastMonth = $issuedLastMonth > 0 ? $amountLastMonth / $issuedLastMonth : 0;
+
+        // Today vs yesterday deltas
+        $yesterday = Carbon::yesterday();
+        $yesterdayStart = $yesterday->copy()->startOfDay();
+        $yesterdayEnd = $yesterday->copy()->endOfDay();
+        $todayIssued = Payment::whereDate('payment_date', today())->count();
+        $yesterdayIssued = Payment::whereBetween('payment_date', [$yesterdayStart, $yesterdayEnd])->count();
+        $todayAmount = (float) Payment::whereDate('payment_date', today())->sum('amount_paid');
+        $yesterdayAmount = (float) Payment::whereBetween('payment_date', [$yesterdayStart, $yesterdayEnd])->sum('amount_paid');
+
+        $deltas = [
+            'issued_today' => $yesterdayIssued > 0 ? round((($todayIssued - $yesterdayIssued) / $yesterdayIssued) * 100, 1) : 0,
+            'total_amount_today' => $yesterdayAmount > 0 ? round((($todayAmount - $yesterdayAmount) / $yesterdayAmount) * 100, 1) : 0,
+            'issued' => $issuedLastMonth > 0 ? round((($issuedThisMonth - $issuedLastMonth) / $issuedLastMonth) * 100, 1) : 0,
+            'total_amount' => $amountLastMonth > 0 ? round((($amountThisMonth - $amountLastMonth) / $amountLastMonth) * 100, 1) : 0,
+            'month_receipts' => $issuedLastMonth > 0 ? round((($issuedThisMonth - $issuedLastMonth) / $issuedLastMonth) * 100, 1) : 0,
+            'month_amount' => $amountLastMonth > 0 ? round((($amountThisMonth - $amountLastMonth) / $amountLastMonth) * 100, 1) : 0,
+            'refunds' => $refundsLastMonth > 0 ? round((($refundsThisMonth - $refundsLastMonth) / $refundsLastMonth) * 100, 1) : 0,
+            'average' => $avgLastMonth > 0 ? round((($avgThisMonth - $avgLastMonth) / $avgLastMonth) * 100, 1) : 0,
+        ];
+
         return view('pages.billing.receipts', compact(
             'receipts',
             'stats',
@@ -606,7 +694,8 @@ class BillingController extends Controller
             'recentReceipts',
             'methods',
             'payers',
-            'departments'
+            'departments',
+            'deltas'
         ));
     }
 
@@ -691,6 +780,33 @@ class BillingController extends Controller
         $reportsCharts['methodDonut'] = $this->paymentSlices('payment_method', 5);
         $reportsCharts['statusDonut'] = $this->invoiceStatusMix();
 
+        // Compute deltas for billing reports
+        $now = Carbon::now();
+        $startOfMonth = $now->copy()->startOfMonth();
+        $startOfLastMonth = $now->copy()->subMonth()->startOfMonth();
+        $endOfLastMonth = $now->copy()->subMonth()->endOfMonth();
+        $billedThisMonth = (float) Invoice::where('invoice_date', '>=', $startOfMonth)->sum('total_amount');
+        $billedLastMonth = (float) Invoice::whereBetween('invoice_date', [$startOfLastMonth, $endOfLastMonth])->sum('total_amount');
+        $collectedThisMonth = (float) Payment::where('payment_date', '>=', $startOfMonth)->sum('amount_paid');
+        $collectedLastMonth = (float) Payment::whereBetween('payment_date', [$startOfLastMonth, $endOfLastMonth])->sum('amount_paid');
+        $invoicesThisMonth = Invoice::where('invoice_date', '>=', $startOfMonth)->count();
+        $invoicesLastMonth = Invoice::whereBetween('invoice_date', [$startOfLastMonth, $endOfLastMonth])->count();
+        $outstandingThisMonth = $billedThisMonth - $collectedThisMonth;
+        $outstandingLastMonth = $billedLastMonth - $collectedLastMonth;
+        $overdueThisMonth = Invoice::where('status', 'Overdue')->where('invoice_date', '>=', $startOfMonth)->count();
+        $overdueLastMonth = Invoice::where('status', 'Overdue')->whereBetween('invoice_date', [$startOfLastMonth, $endOfLastMonth])->count();
+        $paidThisMonth = Invoice::where('status', 'Paid')->where('invoice_date', '>=', $startOfMonth)->count();
+        $paidLastMonth = Invoice::where('status', 'Paid')->whereBetween('invoice_date', [$startOfLastMonth, $endOfLastMonth])->count();
+
+        $deltas = [
+            'total_billed' => $billedLastMonth > 0 ? round((($billedThisMonth - $billedLastMonth) / $billedLastMonth) * 100, 1) : 0,
+            'total_collected' => $collectedLastMonth > 0 ? round((($collectedThisMonth - $collectedLastMonth) / $collectedLastMonth) * 100, 1) : 0,
+            'total_outstanding' => $outstandingLastMonth > 0 ? round((($outstandingThisMonth - $outstandingLastMonth) / abs($outstandingLastMonth)) * 100, 1) : 0,
+            'invoices_generated' => $invoicesLastMonth > 0 ? round((($invoicesThisMonth - $invoicesLastMonth) / $invoicesLastMonth) * 100, 1) : 0,
+            'overdue_invoices' => $overdueLastMonth > 0 ? round((($overdueThisMonth - $overdueLastMonth) / $overdueLastMonth) * 100, 1) : 0,
+            'paid_invoices' => $paidLastMonth > 0 ? round((($paidThisMonth - $paidLastMonth) / $paidLastMonth) * 100, 1) : 0,
+        ];
+
         return view('pages.billing.billing-reports', [
             'invoices' => $invoices,
             'byDept' => $byDept,
@@ -702,6 +818,7 @@ class BillingController extends Controller
             'methodMix' => $reportsCharts['methodDonut'],
             'statusMix' => $reportsCharts['statusDonut'],
             'reportsCharts' => $reportsCharts,
+            'deltas' => $deltas,
         ]);
     }
 

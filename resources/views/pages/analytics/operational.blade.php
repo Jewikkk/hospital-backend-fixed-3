@@ -38,7 +38,8 @@
             <div class="oa-kpi-icon green"><i class="fa-solid fa-user-plus"></i></div>
             <p class="oa-kpi-label">Total Admissions</p>
             <h3 class="oa-kpi-value">{{ number_format($stats['admissions']) }}</h3>
-            <div class="oa-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 12.7% <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['admissions'] ?? 0; @endphp
+            <div class="oa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
             <div class="oa-kpi-spark"><canvas id="sparkAdmissions"></canvas></div>
         </div>
 
@@ -46,7 +47,8 @@
             <div class="oa-kpi-icon blue"><i class="fa-regular fa-file-lines"></i></div>
             <p class="oa-kpi-label">Total Discharges</p>
             <h3 class="oa-kpi-value">{{ number_format($stats['discharges']) }}</h3>
-            <div class="oa-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 11.3% <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['discharges'] ?? 0; @endphp
+            <div class="oa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
             <div class="oa-kpi-spark"><canvas id="sparkDischarges"></canvas></div>
         </div>
 

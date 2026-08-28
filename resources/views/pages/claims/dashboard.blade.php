@@ -73,7 +73,8 @@
                     <div class="cd-kpi-icon green"><i class="fa-regular fa-file-lines"></i></div>
                     <p class="cd-kpi-label">Total Claims</p>
                     <h3 class="cd-kpi-value">{{ number_format($stats['total']) }}</h3>
-                    <div class="cd-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 18.5% <span>from last month</span></div>
+                    @php $d = $deltas['total'] ?? 0; @endphp
+                    <div class="cd-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
                     <div class="cd-kpi-spark"><canvas id="sparkTotalClaims"></canvas></div>
                 </div>
 
@@ -81,7 +82,8 @@
                     <div class="cd-kpi-icon blue"><i class="fa-regular fa-clock"></i></div>
                     <p class="cd-kpi-label">Pending Claims</p>
                     <h3 class="cd-kpi-value">{{ number_format($stats['pending']) }}</h3>
-                    <div class="cd-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 12.6% <span>from last month</span></div>
+                    @php $d = $deltas['total'] ?? 0; @endphp
+                    <div class="cd-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
                     <div class="cd-kpi-spark"><canvas id="sparkPendingClaims"></canvas></div>
                 </div>
 
@@ -89,7 +91,8 @@
                     <div class="cd-kpi-icon teal"><i class="fa-regular fa-circle-check"></i></div>
                     <p class="cd-kpi-label">Approved Claims</p>
                     <h3 class="cd-kpi-value">{{ number_format($stats['approved']) }}</h3>
-                    <div class="cd-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 22.9% <span>from last month</span></div>
+                    @php $d = $deltas['approved'] ?? 0; @endphp
+                    <div class="cd-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
                     <div class="cd-kpi-spark"><canvas id="sparkApprovedClaims"></canvas></div>
                 </div>
 
@@ -97,7 +100,8 @@
                     <div class="cd-kpi-icon pink"><i class="fa-regular fa-circle-xmark"></i></div>
                     <p class="cd-kpi-label">Rejected Claims</p>
                     <h3 class="cd-kpi-value">{{ number_format($stats['rejected']) }}</h3>
-                    <div class="cd-kpi-trend danger"><i class="fa-solid fa-arrow-down"></i> 5.3% <span>from last month</span></div>
+                    @php $d = $deltas['rejected'] ?? 0; @endphp
+                    <div class="cd-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
                     <div class="cd-kpi-spark"><canvas id="sparkRejectedClaims"></canvas></div>
                 </div>
 
@@ -105,7 +109,8 @@
                     <div class="cd-kpi-icon violet"><i class="fa-solid fa-circle-check"></i></div>
                     <p class="cd-kpi-label">Approval Rate</p>
                     <h3 class="cd-kpi-value">{{ $stats['approval_rate'] }}%</h3>
-                    <div class="cd-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 8.7% <span>from last month</span></div>
+                    @php $d = $deltas['approval_rate'] ?? 0; @endphp
+                    <div class="cd-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
                     <div class="cd-kpi-spark"><canvas id="sparkApprovalRate"></canvas></div>
                 </div>
 
@@ -113,7 +118,8 @@
                     <div class="cd-kpi-icon orange"><i class="fa-solid fa-file-invoice-dollar"></i></div>
                     <p class="cd-kpi-label">Total Claim Value</p>
                     <h3 class="cd-kpi-value">&#8369;{{ number_format($stats['total_value'], 2) }}</h3>
-                    <div class="cd-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 16.7% <span>from last month</span></div>
+                    @php $d = $deltas['total_value'] ?? 0; @endphp
+                    <div class="cd-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
                     <div class="cd-kpi-spark"><canvas id="sparkTotalValue"></canvas></div>
                 </div>
 
@@ -152,12 +158,13 @@
                         </div>
                     </div>
                     <ul class="cd-mini-legend">
-                        <li><span class="lbl"><span class="dot" style="background:#2563EB;"></span>PhilHealth</span><span class="amt"><span class="pct">45.8%</span><strong>(123)</strong></span></li>
-                        <li><span class="lbl"><span class="dot" style="background:var(--primary);"></span>Maxicare</span><span class="amt"><span class="pct">20.6%</span><strong>(55)</strong></span></li>
-                        <li><span class="lbl"><span class="dot" style="background:var(--warning-dark);"></span>Intellicare</span><span class="amt"><span class="pct">15.3%</span><strong>(41)</strong></span></li>
-                        <li><span class="lbl"><span class="dot" style="background:var(--purple);"></span>Medicare</span><span class="amt"><span class="pct">8.2%</span><strong>(22)</strong></span></li>
-                        <li><span class="lbl"><span class="dot" style="background:var(--teal);"></span>Cardiology Care</span><span class="amt"><span class="pct">5.6%</span><strong>(15)</strong></span></li>
-                        <li><span class="lbl"><span class="dot" style="background:var(--border-muted);"></span>Others</span><span class="amt"><span class="pct">4.5%</span><strong>(12)</strong></span></li>
+                        @php
+                        $palette = ['#2563EB', 'var(--primary)', 'var(--warning-dark)', 'var(--purple)', 'var(--teal)', 'var(--border-muted)'];
+                        @endphp
+                        @foreach(($chartData['hmo']['labels'] ?? []) as $i => $label)
+                        <li><span class="lbl"><span class="dot" style="background:{{ $palette[$i] ?? '#94A3B8' }};"></span>{{ $label }}</span><span class="amt"><span class="pct">{{ $chartData['hmo']['data'][$i] ?? 0 }}%</span></span></li>
+                        @endforeach
+                    </ul>
                     </ul>
                 </div>
 
@@ -170,7 +177,8 @@
                         <div class="cd-gauge-center">
                             <strong>{{ $stats['approval_rate'] }}%</strong>
                             <p>Approval Rate</p>
-                            <span class="cd-gauge-trend"><i class="fa-solid fa-arrow-up"></i> 8.7% from last month</span>
+                            @php $d = $deltas['approval_rate'] ?? 0; @endphp
+                            <span class="cd-gauge-trend"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% from last month</span>
                         </div>
                     </div>
                     <div class="cd-gauge-stats">
@@ -368,47 +376,22 @@
                 </div>
 
                 <ul class="cd-activity-list">
-
+                    @forelse($recentActivity ?? [] as $activity)
                     <li class="cd-activity-item">
                         <span class="cd-activity-dot blue"></span>
                         <div>
-                            <p>New claim CLM-2026-0258 filed by Maria Santos</p>
-                            <span>Today, 10:20 AM</span>
+                            <p>{{ $activity['action'] }}</p>
+                            <span>{{ $activity['time'] }}</span>
                         </div>
                     </li>
-
+                    @empty
                     <li class="cd-activity-item">
-                        <span class="cd-activity-dot purple"></span>
+                        <span class="cd-activity-dot blue"></span>
                         <div>
-                            <p>Documents uploaded for CLM-2026-0257</p>
-                            <span>Today, 09:45 AM</span>
+                            <p>No recent activity</p>
                         </div>
                     </li>
-
-                    <li class="cd-activity-item">
-                        <span class="cd-activity-dot green"></span>
-                        <div>
-                            <p>Claim CLM-2026-0256 approved for reimbursement</p>
-                            <span>Yesterday, 03:20 PM</span>
-                        </div>
-                    </li>
-
-                    <li class="cd-activity-item">
-                        <span class="cd-activity-dot orange"></span>
-                        <div>
-                            <p>Claim CLM-2026-0255 moved to review</p>
-                            <span>Yesterday, 11:10 AM</span>
-                        </div>
-                    </li>
-
-                    <li class="cd-activity-item">
-                        <span class="cd-activity-dot red"></span>
-                        <div>
-                            <p>Claim CLM-2026-0254 rejected</p>
-                            <span>Jul 09, 04:00 PM</span>
-                        </div>
-                    </li>
-
+                    @endforelse
                 </ul>
             </div>
 
@@ -419,10 +402,11 @@
                 </div>
 
                 <ul class="cd-insights-list">
-                    <li><span class="dot green"></span> Approval rate increased by 8.7% compared to last month.</li>
-                    <li><span class="dot orange"></span> Intellicare has the highest rejection rate at 18.6%.</li>
-                    <li><span class="dot blue"></span> Average processing time improved by 1.8 days.</li>
-                    <li><span class="dot purple"></span> &#8369;2,120,450.00 in claims are likely for approval this week.</li>
+                    @forelse($insights ?? [] as $insight)
+                    <li><span class="dot green"></span> {{ $insight }}</li>
+                    @empty
+                    <li><span class="dot green"></span> No insights available yet.</li>
+                    @endforelse
                 </ul>
 
                 <a href="{{ route('analytics.reports') }}" class="cd-view-insights-link">View Full Insights <i class="fa-solid fa-arrow-right"></i></a>

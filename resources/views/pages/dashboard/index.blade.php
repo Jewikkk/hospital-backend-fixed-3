@@ -142,23 +142,29 @@
                 </div>
 
                 <ul class="dash-risk-legend">
+                    @php
+                        $rdHigh = $chartData['readmission_donut']['high'] ?? 0;
+                        $rdMed  = $chartData['readmission_donut']['medium'] ?? 0;
+                        $rdLow  = $chartData['readmission_donut']['low'] ?? 0;
+                        $rdTotal = $rdHigh + $rdMed + $rdLow ?: 1;
+                    @endphp
                     <li>
                         <span class="dot high"></span>
                         <span class="risk-name">High Risk</span>
-                        <span class="risk-count">186</span>
-                        <span class="risk-pct">(17.8%)</span>
+                        <span class="risk-count">{{ number_format($rdHigh) }}</span>
+                        <span class="risk-pct">({{ round($rdHigh / $rdTotal * 100, 1) }}%)</span>
                     </li>
                     <li>
                         <span class="dot medium"></span>
                         <span class="risk-name">Medium Risk</span>
-                        <span class="risk-count">342</span>
-                        <span class="risk-pct">(32.7%)</span>
+                        <span class="risk-count">{{ number_format($rdMed) }}</span>
+                        <span class="risk-pct">({{ round($rdMed / $rdTotal * 100, 1) }}%)</span>
                     </li>
                     <li>
                         <span class="dot low"></span>
                         <span class="risk-name">Low Risk</span>
-                        <span class="risk-count">518</span>
-                        <span class="risk-pct">(49.5%)</span>
+                        <span class="risk-count">{{ number_format($rdLow) }}</span>
+                        <span class="risk-pct">({{ round($rdLow / $rdTotal * 100, 1) }}%)</span>
                     </li>
                 </ul>
 
@@ -167,7 +173,7 @@
                     <div class="dash-model-performance-body">
                         <div>
                             <p class="dash-model-accuracy-label">Prediction Accuracy</p>
-                            <h3 class="dash-model-accuracy-value">91.3%</h3>
+                            <h3 class="dash-model-accuracy-value">{{ $chartData['sparks']['model_performance'][count($chartData['sparks']['model_performance']) - 1] ?? 0 }}%</h3>
                         </div>
                         <div class="dash-model-sparkline"><canvas id="modelPerformanceSparkline"></canvas></div>
                     </div>
@@ -308,11 +314,18 @@
                     <div>
                         <p class="dash-insights-lead">Key insights and trends based on hospital data.</p>
                         <ul class="dash-insights-list">
-                            <li><i class="fa-solid fa-circle-check"></i> Cardiology readmission rate increased by 8% compared to last month.</li>
-                            <li><i class="fa-solid fa-circle-check"></i> Insurance approval rate improved to 91.3% this month.</li>
-                            <li><i class="fa-solid fa-circle-check"></i> Average length of stay decreased to 4.2 days.</li>
-                            <li><i class="fa-solid fa-circle-check"></i> Daily revenue exceeded target by 14%.</li>
-                            <li><i class="fa-solid fa-circle-check"></i> High-risk patients increased by 9.1% from last month.</li>
+                            @php
+                                $insightReadmission = $overviewDeltas['readmission_rate'] ?? 0;
+                                $insightInsurance   = $overview['insurance_approval_rate'] ?? 0;
+                                $insightAlos        = $overview['avg_length_of_stay'] ?? 0;
+                                $insightRevenue     = $overview['billing_collection_rate'] ?? 0;
+                                $insightHighRisk    = $deltas['readmission_risk'] ?? 0;
+                            @endphp
+                            <li><i class="fa-solid fa-circle-check"></i> Readmission rate changed by {{ abs($insightReadmission) }}% {{ $insightReadmission >= 0 ? 'this' : 'last' }} month.</li>
+                            <li><i class="fa-solid fa-circle-check"></i> Insurance approval rate is {{ $insightInsurance }}%.</li>
+                            <li><i class="fa-solid fa-circle-check"></i> Average length of stay is {{ $insightAlos }} days.</li>
+                            <li><i class="fa-solid fa-circle-check"></i> Billing collection rate is {{ $insightRevenue }}%.</li>
+                            <li><i class="fa-solid fa-circle-check"></i> High-risk patients changed by {{ abs($insightHighRisk) }}% from last month.</li>
                         </ul>
                     </div>
                 </div>

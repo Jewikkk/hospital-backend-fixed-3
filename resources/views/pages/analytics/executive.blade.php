@@ -24,7 +24,6 @@
 
         <div class="ed-header-actions">
             <span class="ed-date-range"><i class="fa-regular fa-calendar"></i> May 01, 2026 &ndash; May 31, 2026</span>
-            <span class="ed-compare-range"><i class="fa-solid fa-arrows-left-right"></i> Compare to: Apr 01 - Apr 30, 2026</span>
             <button class="btn-ed-primary"><i class="fa-solid fa-download"></i> Export Report</button>
         </div>
     </div>
@@ -37,7 +36,8 @@
             <div class="ed-kpi-icon green"><i class="fa-solid fa-arrow-rotate-left"></i></div>
             <p class="ed-kpi-label">Readmission Rate (30-Day)</p>
             <h3 class="ed-kpi-value">{{ $stats['readmission_rate'] }}%</h3>
-            <div class="ed-kpi-trend danger"><i class="fa-solid fa-arrow-up"></i> 5.0% <span>vs Apr 01 - Apr 30</span></div>
+            @php $d = $deltas['readmission_rate'] ?? 0; @endphp
+            <div class="ed-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
             <div class="ed-kpi-spark"><canvas id="sparkReadmissionRate"></canvas></div>
         </div>
 
@@ -45,7 +45,8 @@
             <div class="ed-kpi-icon blue"><i class="fa-solid fa-bed"></i></div>
             <p class="ed-kpi-label">Average Length of Stay</p>
             <h3 class="ed-kpi-value">{{ $stats['avg_length_of_stay'] }} Days</h3>
-            <div class="ed-kpi-trend up"><i class="fa-solid fa-arrow-down"></i> 0.9 Days <span>vs Apr 01 - Apr 30</span></div>
+            @php $d = $deltas['avg_length_of_stay'] ?? 0; @endphp
+            <div class="ed-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }} Days <span>vs previous period</span></div>
             <div class="ed-kpi-spark"><canvas id="sparkALOS"></canvas></div>
         </div>
 
@@ -53,7 +54,8 @@
             <div class="ed-kpi-icon violet"><i class="fa-solid fa-bed-pulse"></i></div>
             <p class="ed-kpi-label">Bed Occupancy Rate</p>
             <h3 class="ed-kpi-value">{{ $stats['bed_occupancy'] }}%</h3>
-            <div class="ed-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 3.2% <span>vs Apr 01 - Apr 30</span></div>
+            @php $d = $deltas['bed_occupancy'] ?? 0; @endphp
+            <div class="ed-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
             <div class="ed-kpi-spark"><canvas id="sparkBedOccupancy"></canvas></div>
         </div>
 
@@ -61,7 +63,8 @@
             <div class="ed-kpi-icon orange"><i class="fa-solid fa-sack-dollar"></i></div>
             <p class="ed-kpi-label">Revenue Growth</p>
             <h3 class="ed-kpi-value">{{ $stats['revenue_growth'] }}%</h3>
-            <div class="ed-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 4.1% <span>vs Apr 01 - Apr 30</span></div>
+            @php $d = $deltas['revenue_growth'] ?? 0; @endphp
+            <div class="ed-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
             <div class="ed-kpi-spark"><canvas id="sparkRevenueGrowth"></canvas></div>
         </div>
 
@@ -69,7 +72,8 @@
             <div class="ed-kpi-icon teal"><i class="fa-regular fa-circle-check"></i></div>
             <p class="ed-kpi-label">Insurance Approval Rate</p>
             <h3 class="ed-kpi-value">92.3%</h3>
-            <div class="ed-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 4.1% <span>vs Apr 01 - Apr 30</span></div>
+            @php $d = $deltas['insurance_approval'] ?? 0; @endphp
+            <div class="ed-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
             <div class="ed-kpi-spark"><canvas id="sparkApprovalRate"></canvas></div>
         </div>
 
@@ -77,7 +81,8 @@
             <div class="ed-kpi-icon pink"><i class="fa-regular fa-face-smile"></i></div>
             <p class="ed-kpi-label">Patient Satisfaction</p>
             <h3 class="ed-kpi-value">94.1%</h3>
-            <div class="ed-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 1.8% <span>vs Apr 01 - Apr 30</span></div>
+            @php $d = $deltas['satisfaction'] ?? 0; @endphp
+            <div class="ed-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
             <div class="ed-kpi-spark"><canvas id="sparkSatisfaction"></canvas></div>
         </div>
 

@@ -73,7 +73,8 @@
             <div class="pc-kpi-icon violet"><i class="fa-regular fa-file-lines"></i></div>
             <p class="pc-kpi-label">Total Pending Claims</p>
             <h3 class="pc-kpi-value">{{ number_format($stats['total_pending']) }}</h3>
-            <div class="pc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 12.5% <span>from last month</span></div>
+            @php $d = $deltas['total_pending'] ?? 0; @endphp
+            <div class="pc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="pc-kpi-spark"><canvas id="sparkTotalPending"></canvas></div>
         </div>
 
@@ -81,7 +82,8 @@
             <div class="pc-kpi-icon blue"><i class="fa-regular fa-circle-check"></i></div>
             <p class="pc-kpi-label">For Review</p>
             <h3 class="pc-kpi-value">{{ number_format($stats['for_review']) }}</h3>
-            <div class="pc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 14.2% <span>from last month</span></div>
+            @php $d = $deltas['for_review'] ?? 0; @endphp
+            <div class="pc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="pc-kpi-spark"><canvas id="sparkForReview"></canvas></div>
         </div>
 
@@ -89,7 +91,8 @@
             <div class="pc-kpi-icon orange"><i class="fa-solid fa-file-circle-question"></i></div>
             <p class="pc-kpi-label">Awaiting Requirements</p>
             <h3 class="pc-kpi-value">{{ number_format($stats['awaiting']) }}</h3>
-            <div class="pc-kpi-trend orange"><i class="fa-solid fa-arrow-up"></i> 8.7% <span>from last month</span></div>
+            @php $d = $deltas['awaiting'] ?? 0; @endphp
+            <div class="pc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="pc-kpi-spark"><canvas id="sparkAwaiting"></canvas></div>
         </div>
 
@@ -97,7 +100,8 @@
             <div class="pc-kpi-icon purple"><i class="fa-solid fa-shield-halved"></i></div>
             <p class="pc-kpi-label">Pending Authorization</p>
             <h3 class="pc-kpi-value">{{ number_format($stats['authorization']) }}</h3>
-            <div class="pc-kpi-trend down"><i class="fa-solid fa-arrow-down"></i> 5.6% <span>from last month</span></div>
+            @php $d = $deltas['authorization'] ?? 0; @endphp
+            <div class="pc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="pc-kpi-spark"><canvas id="sparkAuthorization"></canvas></div>
         </div>
 
@@ -105,7 +109,8 @@
             <div class="pc-kpi-icon teal"><i class="fa-regular fa-file-lines"></i></div>
             <p class="pc-kpi-label">Document Verification</p>
             <h3 class="pc-kpi-value">{{ number_format($stats['verification']) }}</h3>
-            <div class="pc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 11.1% <span>from last month</span></div>
+            @php $d = $deltas['verification'] ?? 0; @endphp
+            <div class="pc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="pc-kpi-spark"><canvas id="sparkVerification"></canvas></div>
         </div>
 
@@ -113,7 +118,8 @@
             <div class="pc-kpi-icon teal"><i class="fa-solid fa-file-invoice-dollar"></i></div>
             <p class="pc-kpi-label">Total Amount (Pending)</p>
             <h3 class="pc-kpi-value">&#8369;{{ number_format($stats['amount_pending'], 2) }}</h3>
-            <div class="pc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 10.4% <span>from last month</span></div>
+            @php $d = $deltas['amount_pending'] ?? 0; @endphp
+            <div class="pc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="pc-kpi-spark"><canvas id="sparkAmountPending"></canvas></div>
         </div>
 

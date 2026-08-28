@@ -55,7 +55,8 @@
             <div class="dc-kpi-icon purple"><i class="fa-solid fa-users"></i></div>
             <p class="dc-kpi-label">Patients Waiting for Clearance</p>
             <h3 class="dc-kpi-value">{{ $stats['waiting'] }}</h3>
-            <div class="dc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 12.5% <span style="color:var(--text-light);font-weight:500;">from yesterday</span></div>
+            @php $d = $deltas['pending_clearances'] ?? 0; @endphp
+            <div class="dc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span style="color:var(--text-light);font-weight:500;">from yesterday</span></div>
             <div class="dc-kpi-spark"><canvas id="sparkWaiting"></canvas></div>
         </div>
 
@@ -63,7 +64,8 @@
             <div class="dc-kpi-icon green"><i class="fa-solid fa-circle-check"></i></div>
             <p class="dc-kpi-label">Ready for Discharge Today</p>
             <h3 class="dc-kpi-value">{{ $stats['ready'] }}</h3>
-            <div class="dc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 28.6% <span style="color:var(--text-light);font-weight:500;">from yesterday</span></div>
+            @php $d = $deltas['approved_today'] ?? 0; @endphp
+            <div class="dc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span style="color:var(--text-light);font-weight:500;">from yesterday</span></div>
             <div class="dc-kpi-spark"><canvas id="sparkReady"></canvas></div>
         </div>
 
@@ -71,7 +73,8 @@
             <div class="dc-kpi-icon orange"><i class="fa-solid fa-file-invoice-dollar"></i></div>
             <p class="dc-kpi-label">Pending Billing Clearance</p>
             <h3 class="dc-kpi-value">{{ $stats['billing'] }}</h3>
-            <div class="dc-kpi-trend down"><i class="fa-solid fa-arrow-down"></i> 8.3% <span style="color:var(--text-light);font-weight:500;">from yesterday</span></div>
+            @php $d = $deltas['completed_today'] ?? 0; @endphp
+            <div class="dc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span style="color:var(--text-light);font-weight:500;">from yesterday</span></div>
             <div class="dc-kpi-spark"><canvas id="sparkBilling"></canvas></div>
         </div>
 
@@ -79,7 +82,8 @@
             <div class="dc-kpi-icon blue"><i class="fa-solid fa-shield-halved"></i></div>
             <p class="dc-kpi-label">Insurance Review Pending</p>
             <h3 class="dc-kpi-value">{{ $stats['insurance'] }}</h3>
-            <div class="dc-kpi-trend down"><i class="fa-solid fa-arrow-down"></i> 3.2% <span style="color:var(--text-light);font-weight:500;">from yesterday</span></div>
+            @php $d = $deltas['cancelled_today'] ?? 0; @endphp
+            <div class="dc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span style="color:var(--text-light);font-weight:500;">from yesterday</span></div>
             <div class="dc-kpi-spark"><canvas id="sparkInsurance"></canvas></div>
         </div>
 

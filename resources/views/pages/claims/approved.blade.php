@@ -52,7 +52,8 @@
             <div class="apc-kpi-icon violet"><i class="fa-regular fa-file-lines"></i></div>
             <p class="apc-kpi-label">Total Approved Claims</p>
             <h3 class="apc-kpi-value">{{ number_format($stats['total_approved']) }}</h3>
-            <div class="apc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 18.7% <span>from last month</span></div>
+            @php $d = $deltas['total_approved'] ?? 0; @endphp
+            <div class="apc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="apc-kpi-spark"><canvas id="sparkTotalApproved"></canvas></div>
         </div>
 
@@ -60,7 +61,8 @@
             <div class="apc-kpi-icon blue"><i class="fa-regular fa-file-lines"></i></div>
             <p class="apc-kpi-label">Total Amount Approved</p>
             <h3 class="apc-kpi-value">&#8369;{{ number_format($stats['amount_approved'], 2) }}</h3>
-            <div class="apc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 16.9% <span>from last month</span></div>
+            @php $d = $deltas['amount_approved'] ?? 0; @endphp
+            <div class="apc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="apc-kpi-spark"><canvas id="sparkAmountApproved"></canvas></div>
         </div>
 
@@ -68,7 +70,8 @@
             <div class="apc-kpi-icon orange"><i class="fa-solid fa-calculator"></i></div>
             <p class="apc-kpi-label">Average Claim Amount</p>
             <h3 class="apc-kpi-value">&#8369;{{ number_format($stats['avg_claim'], 2) }}</h3>
-            <div class="apc-kpi-trend orange"><i class="fa-solid fa-arrow-up"></i> 4.3% <span>from last month</span></div>
+            @php $d = $deltas['avg_claim'] ?? 0; @endphp
+            <div class="apc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="apc-kpi-spark"><canvas id="sparkAvgClaim"></canvas></div>
         </div>
 
@@ -76,7 +79,8 @@
             <div class="apc-kpi-icon purple"><i class="fa-regular fa-circle-check"></i></div>
             <p class="apc-kpi-label">Approval Rate</p>
             <h3 class="apc-kpi-value">{{ $stats['approval_rate'] }}%</h3>
-            <div class="apc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 8.7% <span>from last month</span></div>
+            @php $d = $deltas['approval_rate'] ?? 0; @endphp
+            <div class="apc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="apc-kpi-spark"><canvas id="sparkApprovalRate"></canvas></div>
         </div>
 
@@ -84,7 +88,8 @@
             <div class="apc-kpi-icon teal"><i class="fa-solid fa-sack-dollar"></i></div>
             <p class="apc-kpi-label">Paid Amount (Settled)</p>
             <h3 class="apc-kpi-value">&#8369;{{ number_format($stats['paid_amount'], 2) }}</h3>
-            <div class="apc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 19.5% <span>from last month</span></div>
+            @php $d = $deltas['paid_amount'] ?? 0; @endphp
+            <div class="apc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="apc-kpi-spark"><canvas id="sparkPaidAmount"></canvas></div>
         </div>
 
@@ -92,7 +97,8 @@
             <div class="apc-kpi-icon orange"><i class="fa-regular fa-file-lines"></i></div>
             <p class="apc-kpi-label">Outstanding (For Payment)</p>
             <h3 class="apc-kpi-value">&#8369;{{ number_format($stats['outstanding'], 2) }}</h3>
-            <div class="apc-kpi-trend danger"><i class="fa-solid fa-arrow-down"></i> 3.2% <span>from last month</span></div>
+            @php $d = $deltas['outstanding'] ?? 0; @endphp
+            <div class="apc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="apc-kpi-spark"><canvas id="sparkOutstanding"></canvas></div>
         </div>
 

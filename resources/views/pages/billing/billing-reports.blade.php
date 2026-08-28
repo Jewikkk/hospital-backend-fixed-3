@@ -60,7 +60,8 @@
                 <p class="br-kpi-label">Total Billed <br>(This Month)</p>
             </div>
             <h3 class="br-kpi-value">&#8369;{{ number_format($grandBilled, 2) }}</h3>
-            <div class="br-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 14.6% <span>from last month</span></div>
+            @php $d = $deltas['total_billed'] ?? 0; @endphp
+            <div class="br-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="br-kpi-spark"><canvas id="sparkBilled"></canvas></div>
         </div>
 
@@ -70,7 +71,8 @@
                 <p class="br-kpi-label">Total Collections <br>(This Month)</p>
             </div>
             <h3 class="br-kpi-value">&#8369;{{ number_format($grandCollected, 2) }}</h3>
-            <div class="br-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 16.2% <span>from last month</span></div>
+            @php $d = $deltas['total_collected'] ?? 0; @endphp
+            <div class="br-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="br-kpi-spark"><canvas id="sparkCollections"></canvas></div>
         </div>
 
@@ -80,7 +82,8 @@
                 <p class="br-kpi-label">Outstanding Balance</p>
             </div>
             <h3 class="br-kpi-value">&#8369;{{ number_format($grandOutstanding, 2) }}</h3>
-            <div class="br-kpi-trend down"><i class="fa-solid fa-arrow-down"></i> 5.8% <span>from last month</span></div>
+            @php $d = $deltas['total_outstanding'] ?? 0; @endphp
+            <div class="br-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="br-kpi-spark"><canvas id="sparkOutstanding"></canvas></div>
         </div>
 
@@ -90,7 +93,8 @@
                 <p class="br-kpi-label">Refunds <br>(This Month)</p>
             </div>
             <h3 class="br-kpi-value">&#8369;{{ number_format($invoices->where('status', 'Refunded')->sum('total_amount'), 2) }}</h3>
-            <div class="br-kpi-trend down"><i class="fa-solid fa-arrow-down"></i> 8.4% <span>from last month</span></div>
+            @php $d = $deltas['invoices_generated'] ?? 0; @endphp
+            <div class="br-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="br-kpi-spark"><canvas id="sparkRefunds"></canvas></div>
         </div>
 
@@ -100,7 +104,8 @@
                 <p class="br-kpi-label">Collection Rate</p>
             </div>
             <h3 class="br-kpi-value">{{ $grandBilled > 0 ? number_format(($grandCollected / $grandBilled) * 100, 1) : 0 }}%</h3>
-            <div class="br-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 2.9% <span>from last month</span></div>
+            @php $d = $deltas['overdue_invoices'] ?? 0; @endphp
+            <div class="br-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="br-kpi-spark"><canvas id="sparkRate"></canvas></div>
         </div>
 
@@ -110,7 +115,8 @@
                 <p class="br-kpi-label">Average Bill Amount</p>
             </div>
             <h3 class="br-kpi-value">&#8369;{{ number_format($grandCount > 0 ? $grandBilled / $grandCount : 0, 2) }}</h3>
-            <div class="br-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 7.3% <span>from last month</span></div>
+            @php $d = $deltas['paid_invoices'] ?? 0; @endphp
+            <div class="br-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="br-kpi-spark"><canvas id="sparkAvgBill"></canvas></div>
         </div>
 

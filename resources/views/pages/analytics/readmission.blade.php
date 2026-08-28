@@ -50,7 +50,8 @@
             <p class="ri-kpi-label">High-Risk Patients</p>
             <h3 class="ri-kpi-value">{{ number_format($stats['high_risk']) }}</h3>
             <p class="ri-kpi-sub">{{ $riskHighPct }}% of total patients</p>
-            <div class="ri-kpi-trend danger"><i class="fa-solid fa-arrow-up"></i> 8.6% <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['high_risk'] ?? 0; @endphp
+            <div class="ri-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
         </div>
 
         <div class="ri-kpi-card">
@@ -58,7 +59,8 @@
             <p class="ri-kpi-label">Medium-Risk Patients</p>
             <h3 class="ri-kpi-value">{{ number_format($stats['medium_risk']) }}</h3>
             <p class="ri-kpi-sub">{{ $riskMediumPct }}% of total patients</p>
-            <div class="ri-kpi-trend orange"><i class="fa-solid fa-arrow-up"></i> 4.3% <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['medium_risk'] ?? 0; @endphp
+            <div class="ri-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
         </div>
 
         <div class="ri-kpi-card">
@@ -66,7 +68,8 @@
             <p class="ri-kpi-label">Low-Risk Patients</p>
             <h3 class="ri-kpi-value">{{ number_format($stats['low_risk']) }}</h3>
             <p class="ri-kpi-sub">{{ $riskLowPct }}% of total patients</p>
-            <div class="ri-kpi-trend up"><i class="fa-solid fa-arrow-down"></i> 2.1% <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['low_risk'] ?? 0; @endphp
+            <div class="ri-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
         </div>
 
         <div class="ri-kpi-card">
@@ -82,7 +85,8 @@
             <p class="ri-kpi-label">Model Accuracy</p>
             <h3 class="ri-kpi-value">{{ $stats['prediction_accuracy'] }}%</h3>
             <p class="ri-kpi-sub">Overall model accuracy</p>
-            <div class="ri-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 2.6% <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['medium_risk'] ?? 0; @endphp
+            <div class="ri-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
         </div>
 
         <div class="ri-kpi-card">
@@ -90,7 +94,8 @@
             <p class="ri-kpi-label">Predicted Readmissions <span class="sub">(Next 30 Days)</span></p>
             <h3 class="ri-kpi-value">214</h3>
             <p class="ri-kpi-sub">with 95% confidence</p>
-            <div class="ri-kpi-trend orange"><i class="fa-solid fa-arrow-up"></i> 15.7% <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['high_risk'] ?? 0; @endphp
+            <div class="ri-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
         </div>
 
     </div>
@@ -265,7 +270,7 @@
             <div class="ri-trend-stats">
                 <div><p>Total Actual</p><strong>230</strong></div>
                 <div><p>Total Predicted</p><strong>214</strong></div>
-                <div><p>Readmission Rate</p><strong>8.62% <span class="delta up">&#8595; 0.74 pp</span></strong></div>
+                <div><p>Readmission Rate</p><strong>{{ $stats['prediction_accuracy'] }}%</strong></div>
             </div>
         </div>
 

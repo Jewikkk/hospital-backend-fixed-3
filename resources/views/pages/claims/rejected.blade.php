@@ -73,7 +73,8 @@
             <div class="rjc-kpi-icon pink"><i class="fa-regular fa-file-lines"></i></div>
             <p class="rjc-kpi-label">Total Rejected Claims</p>
             <h3 class="rjc-kpi-value">{{ number_format($stats['total_rejected']) }}</h3>
-            <div class="rjc-kpi-trend down"><i class="fa-solid fa-arrow-down"></i> 16.7% <span>from last month</span></div>
+            @php $d = $deltas['total_rejected'] ?? 0; @endphp
+            <div class="rjc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="rjc-kpi-spark"><canvas id="sparkTotalRejected"></canvas></div>
         </div>
 
@@ -81,7 +82,8 @@
             <div class="rjc-kpi-icon orange"><i class="fa-regular fa-file-lines"></i></div>
             <p class="rjc-kpi-label">Rejected Amount</p>
             <h3 class="rjc-kpi-value">&#8369;{{ number_format($stats['rejected_amount'], 2) }}</h3>
-            <div class="rjc-kpi-trend down"><i class="fa-solid fa-arrow-down"></i> 11.4% <span>from last month</span></div>
+            @php $d = $deltas['rejected_amount'] ?? 0; @endphp
+            <div class="rjc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="rjc-kpi-spark"><canvas id="sparkRejectedAmount"></canvas></div>
         </div>
 
@@ -89,7 +91,8 @@
             <div class="rjc-kpi-icon teal"><i class="fa-solid fa-scale-balanced"></i></div>
             <p class="rjc-kpi-label">Appeal Eligible</p>
             <h3 class="rjc-kpi-value">{{ number_format($stats['appeal_eligible']) }}</h3>
-            <div class="rjc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 20.0% <span>from last month</span></div>
+            @php $d = $deltas['appeal_eligible'] ?? 0; @endphp
+            <div class="rjc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="rjc-kpi-spark"><canvas id="sparkAppealEligible"></canvas></div>
         </div>
 
@@ -97,7 +100,8 @@
             <div class="rjc-kpi-icon violet"><i class="fa-solid fa-rotate-left"></i></div>
             <p class="rjc-kpi-label">Returned for Correction</p>
             <h3 class="rjc-kpi-value">{{ number_format($stats['returned']) }}</h3>
-            <div class="rjc-kpi-trend orange"><i class="fa-solid fa-arrow-up"></i> 7.7% <span>from last month</span></div>
+            @php $d = $deltas['returned'] ?? 0; @endphp
+            <div class="rjc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="rjc-kpi-spark"><canvas id="sparkReturned"></canvas></div>
         </div>
 
@@ -105,7 +109,8 @@
             <div class="rjc-kpi-icon blue"><i class="fa-regular fa-clock"></i></div>
             <p class="rjc-kpi-label">Average Processing Time</p>
             <h3 class="rjc-kpi-value">{{ $stats['processing_time'] }} days</h3>
-            <div class="rjc-kpi-trend orange"><i class="fa-solid fa-arrow-up"></i> 1.2 days <span>from last month</span></div>
+            @php $d = $deltas['processing_time'] ?? 0; @endphp
+            <div class="rjc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="rjc-kpi-spark"><canvas id="sparkProcessingTime"></canvas></div>
         </div>
 
@@ -113,7 +118,8 @@
             <div class="rjc-kpi-icon orange"><i class="fa-solid fa-arrow-trend-up"></i></div>
             <p class="rjc-kpi-label">Rejection Rate</p>
             <h3 class="rjc-kpi-value">{{ $stats['rejection_rate'] }}%</h3>
-            <div class="rjc-kpi-trend orange"><i class="fa-solid fa-arrow-up"></i> 2.3% <span>from last month</span></div>
+            @php $d = $deltas['rejection_rate'] ?? 0; @endphp
+            <div class="rjc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="rjc-kpi-spark"><canvas id="sparkRejectionRate"></canvas></div>
         </div>
 

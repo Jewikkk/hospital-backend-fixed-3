@@ -11,6 +11,7 @@ use App\Models\Report;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Process;
@@ -99,11 +100,55 @@ class AdminController extends Controller
         // Departments for filter dropdown
         $departments = User::distinct()->orderBy('department')->pluck('department')->toArray();
 
+        // Compute deltas for users stats
+        $now = Carbon::now();
+        $startOfMonth = $now->copy()->startOfMonth();
+        $startOfLastMonth = $now->copy()->subMonth()->startOfMonth();
+        $endOfLastMonth = $now->copy()->subMonth()->endOfMonth();
+        $totalThisMonth = User::where('created_at', '>=', $startOfMonth)->count();
+        $totalLastMonth = User::whereBetween('created_at', [$startOfLastMonth, $endOfLastMonth])->count();
+        $activeThisMonth = User::where('status', 'Active')->where('created_at', '>=', $startOfMonth)->count();
+        $activeLastMonth = User::where('status', 'Active')->whereBetween('created_at', [$startOfLastMonth, $endOfLastMonth])->count();
+        $adminsThisMonth = User::whereIn('role', ['System Administrator', 'Hospital Administrator'])->where('created_at', '>=', $startOfMonth)->count();
+        $adminsLastMonth = User::whereIn('role', ['System Administrator', 'Hospital Administrator'])->whereBetween('created_at', [$startOfLastMonth, $endOfLastMonth])->count();
+        $clinicalThisMonth = User::whereIn('role', ['Physician', 'Nurse'])->where('created_at', '>=', $startOfMonth)->count();
+        $clinicalLastMonth = User::whereIn('role', ['Physician', 'Nurse'])->whereBetween('created_at', [$startOfLastMonth, $endOfLastMonth])->count();
+        $lockedThisMonth = User::where('status', 'Locked')->where('created_at', '>=', $startOfMonth)->count();
+        $lockedLastMonth = User::where('status', 'Locked')->whereBetween('created_at', [$startOfLastMonth, $endOfLastMonth])->count();
+        $pendingThisMonth = User::where('status', 'Pending')->where('created_at', '>=', $startOfMonth)->count();
+        $pendingLastMonth = User::where('status', 'Pending')->whereBetween('created_at', [$startOfLastMonth, $endOfLastMonth])->count();
+
+        $deltas = [
+            'total_users' => $totalLastMonth > 0 ? round((($totalThisMonth - $totalLastMonth) / $totalLastMonth) * 100, 1) : 0,
+            'active_users' => $activeLastMonth > 0 ? round((($activeThisMonth - $activeLastMonth) / $activeLastMonth) * 100, 1) : 0,
+            'admins' => $adminsLastMonth > 0 ? round((($adminsThisMonth - $adminsLastMonth) / $adminsLastMonth) * 100, 1) : 0,
+            'clinical_staff' => $clinicalLastMonth > 0 ? round((($clinicalThisMonth - $clinicalLastMonth) / $clinicalLastMonth) * 100, 1) : 0,
+            'locked' => $lockedLastMonth > 0 ? round((($lockedThisMonth - $lockedLastMonth) / $lockedLastMonth) * 100, 1) : 0,
+            'pending_inv' => $pendingLastMonth > 0 ? round((($pendingThisMonth - $pendingLastMonth) / $pendingLastMonth) * 100, 1) : 0,
+        ];
+
+        // Recent activity feed
+        $recentActivity = ActivityLog::orderByDesc('logged_at')
+            ->take(5)
+            ->get()
+            ->map(fn ($log) => [
+                'action' => $log->action,
+                'time' => $log->logged_at->diffForHumans(),
+            ]);
+
+        // Security summary stats
+        $securityStats = [
+            'mfa_enabled' => User::where('mfa', '!=', 'Disabled')->count(),
+            'failed_logins_today' => ActivityLog::where('status', 'Failed')->whereDate('logged_at', today())->count(),
+            'active_sessions' => User::where('status', 'Active')->count(),
+        ];
+
         return view('pages.admin.users-roles', compact(
             'users', 'stats', 'roles', 'departments',
             'chartLabels', 'chartTotalUsers', 'chartActiveUsers', 'chartAdmins',
             'chartClinical', 'chartLocked', 'chartPending',
-            'roleLabels', 'rolePercentages'
+            'roleLabels', 'rolePercentages',
+            'deltas', 'recentActivity', 'securityStats'
         ));
     }
 
@@ -396,11 +441,39 @@ class AdminController extends Controller
             ->take(5)
             ->get();
 
+        // Compute deltas for activity log stats
+        $now = Carbon::now();
+        $startOfMonth = $now->copy()->startOfMonth();
+        $startOfLastMonth = $now->copy()->subMonth()->startOfMonth();
+        $endOfLastMonth = $now->copy()->subMonth()->endOfMonth();
+        $totalThisMonth = ActivityLog::where('logged_at', '>=', $startOfMonth)->count();
+        $totalLastMonth = ActivityLog::whereBetween('logged_at', [$startOfLastMonth, $endOfLastMonth])->count();
+        $successfulThisMonth = ActivityLog::where('status', 'Success')->where('logged_at', '>=', $startOfMonth)->count();
+        $successfulLastMonth = ActivityLog::where('status', 'Success')->whereBetween('logged_at', [$startOfLastMonth, $endOfLastMonth])->count();
+        $warningThisMonth = ActivityLog::where('severity', 'Warning')->where('logged_at', '>=', $startOfMonth)->count();
+        $warningLastMonth = ActivityLog::where('severity', 'Warning')->whereBetween('logged_at', [$startOfLastMonth, $endOfLastMonth])->count();
+        $criticalThisMonth = ActivityLog::where('severity', 'Critical')->where('logged_at', '>=', $startOfMonth)->count();
+        $criticalLastMonth = ActivityLog::where('severity', 'Critical')->whereBetween('logged_at', [$startOfLastMonth, $endOfLastMonth])->count();
+        $usersThisMonth = ActivityLog::where('logged_at', '>=', $startOfMonth)->distinct('user')->count('user');
+        $usersLastMonth = ActivityLog::whereBetween('logged_at', [$startOfLastMonth, $endOfLastMonth])->distinct('user')->count('user');
+        $failedThisMonth = ActivityLog::where('status', 'Failed')->where('logged_at', '>=', $startOfMonth)->count();
+        $failedLastMonth = ActivityLog::where('status', 'Failed')->whereBetween('logged_at', [$startOfLastMonth, $endOfLastMonth])->count();
+
+        $deltas = [
+            'total_activities' => $totalLastMonth > 0 ? round((($totalThisMonth - $totalLastMonth) / $totalLastMonth) * 100, 1) : 0,
+            'successful' => $successfulLastMonth > 0 ? round((($successfulThisMonth - $successfulLastMonth) / $successfulLastMonth) * 100, 1) : 0,
+            'warning' => $warningLastMonth > 0 ? round((($warningThisMonth - $warningLastMonth) / $warningLastMonth) * 100, 1) : 0,
+            'critical' => $criticalLastMonth > 0 ? round((($criticalThisMonth - $criticalLastMonth) / $criticalLastMonth) * 100, 1) : 0,
+            'unique_users' => $usersLastMonth > 0 ? round((($usersThisMonth - $usersLastMonth) / $usersLastMonth) * 100, 1) : 0,
+            'failed_attempts' => $failedLastMonth > 0 ? round((($failedThisMonth - $failedLastMonth) / $failedLastMonth) * 100, 1) : 0,
+        ];
+
         return view('pages.admin.activity-logs', compact(
             'logs', 'stats', 'filterOptions',
             'chartLabels', 'chartTotal', 'chartSuccessful', 'chartWarning',
             'chartCritical', 'chartUniqueUsers', 'chartFailed',
-            'severityPercentages', 'topUsers', 'logCategories', 'criticalActivities'
+            'severityPercentages', 'topUsers', 'logCategories', 'criticalActivities',
+            'deltas'
         ));
     }
 

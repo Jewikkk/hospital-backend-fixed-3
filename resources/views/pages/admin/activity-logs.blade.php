@@ -104,7 +104,8 @@
             <div class="al-kpi-icon green"><i class="fa-regular fa-pen-to-square"></i></div>
             <p class="al-kpi-label">Total Activities</p>
             <h3 class="al-kpi-value">{{ number_format($stats['total_activities']) }}</h3>
-            <div class="al-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 18.6% <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['total_activities'] ?? 0; @endphp
+            <div class="al-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs Apr 01-30</span></div>
             <div class="al-kpi-spark"><canvas id="sparkTotalActivities"></canvas></div>
         </div>
 
@@ -112,7 +113,8 @@
             <div class="al-kpi-icon blue"><i class="fa-solid fa-shield-halved"></i></div>
             <p class="al-kpi-label">Successful Activities</p>
             <h3 class="al-kpi-value">{{ number_format($stats['successful']) }}</h3>
-            <div class="al-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 16.2% <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['successful'] ?? 0; @endphp
+            <div class="al-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs Apr 01-30</span></div>
             <div class="al-kpi-spark"><canvas id="sparkSuccessful"></canvas></div>
         </div>
 
@@ -120,7 +122,8 @@
             <div class="al-kpi-icon orange"><i class="fa-solid fa-triangle-exclamation"></i></div>
             <p class="al-kpi-label">Warning Activities</p>
             <h3 class="al-kpi-value">{{ number_format($stats['warning']) }}</h3>
-            <div class="al-kpi-trend danger"><i class="fa-solid fa-arrow-down"></i> 8.1% <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['warning'] ?? 0; @endphp
+            <div class="al-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs Apr 01-30</span></div>
             <div class="al-kpi-spark"><canvas id="sparkWarning"></canvas></div>
         </div>
 
@@ -128,7 +131,8 @@
             <div class="al-kpi-icon pink"><i class="fa-solid fa-triangle-exclamation"></i></div>
             <p class="al-kpi-label">Critical Activities</p>
             <h3 class="al-kpi-value">{{ number_format($stats['critical']) }}</h3>
-            <div class="al-kpi-trend danger"><i class="fa-solid fa-arrow-down"></i> 12.5% <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['critical'] ?? 0; @endphp
+            <div class="al-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs Apr 01-30</span></div>
             <div class="al-kpi-spark"><canvas id="sparkCritical"></canvas></div>
         </div>
 
@@ -136,7 +140,8 @@
             <div class="al-kpi-icon violet"><i class="fa-solid fa-users"></i></div>
             <p class="al-kpi-label">Unique Users</p>
             <h3 class="al-kpi-value">{{ number_format($stats['unique_users']) }}</h3>
-            <div class="al-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 9.3% <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['unique_users'] ?? 0; @endphp
+            <div class="al-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs Apr 01-30</span></div>
             <div class="al-kpi-spark"><canvas id="sparkUniqueUsers"></canvas></div>
         </div>
 
@@ -144,7 +149,8 @@
             <div class="al-kpi-icon teal"><i class="fa-solid fa-shield-halved"></i></div>
             <p class="al-kpi-label">Failed Attempts</p>
             <h3 class="al-kpi-value">{{ number_format($stats['failed_attempts']) }}</h3>
-            <div class="al-kpi-trend up"><i class="fa-solid fa-arrow-down"></i> 14.7% <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['failed_attempts'] ?? 0; @endphp
+            <div class="al-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs Apr 01-30</span></div>
             <div class="al-kpi-spark"><canvas id="sparkFailedAttempts"></canvas></div>
         </div>
 
@@ -200,32 +206,34 @@
             <div class="al-side-card">
                 <div class="al-side-card-header-row"><h4 style="margin-bottom:0;">Recent Critical Activities</h4><a href="{{ route('admin.activity-logs') }}" class="al-link-more">View All</a></div>
                 <ul class="al-critical-list">
-                    <li><span class="icon"><i class="fa-solid fa-user-shield"></i></span><div><strong>Role Permission Changed</strong><p>User: Ana Lopez</p></div><span class="time">01:35 PM</span></li>
-                    <li><span class="icon"><i class="fa-solid fa-lock"></i></span><div><strong>User Account Locked</strong><p>User: test.user1</p></div><span class="time">01:28 PM</span></li>
-                    <li><span class="icon"><i class="fa-solid fa-triangle-exclamation"></i></span><div><strong>Multiple Failed Login Attempts</strong><p>IP: 192.168.1.200</p></div><span class="time">01:24 PM</span></li>
-                    <li><span class="icon"><i class="fa-solid fa-gear"></i></span><div><strong>System Settings Modified</strong><p>By: System Administrator</p></div><span class="time">12:56 PM</span></li>
+                    @foreach($criticalActivities as $activity)
+                    <li class="cd-activity-item">
+                        <span class="cd-activity-dot red"></span>
+                        <div>
+                            <p>{{ $activity->action }}</p>
+                            <span>{{ $activity->logged_at->format('h:i A') }}</span>
+                        </div>
+                    </li>
+                    @endforeach
                 </ul>
             </div>
 
             <div class="al-side-card">
                 <div class="al-side-card-header-row"><h4 style="margin-bottom:0;">Top User Activity <span class="sub">(This Month)</span></h4><a href="{{ route('admin.activity-logs') }}" class="al-link-more">View All</a></div>
                 <ul class="al-bar-list">
-                    <li class="al-bar-row"><span class="al-bar-label">Maria Santos</span><div class="al-bar-track"><span class="al-bar-fill" style="width:100%;"></span></div><span class="al-bar-amount">1,245</span></li>
-                    <li class="al-bar-row"><span class="al-bar-label">Pedro Reyes</span><div class="al-bar-track"><span class="al-bar-fill" style="width:88%;"></span></div><span class="al-bar-amount">1,102</span></li>
-                    <li class="al-bar-row"><span class="al-bar-label">Ana Lopez</span><div class="al-bar-track"><span class="al-bar-fill" style="width:79%;"></span></div><span class="al-bar-amount">987</span></li>
-                    <li class="al-bar-row"><span class="al-bar-label">Dr. Jose Tan</span><div class="al-bar-track"><span class="al-bar-fill" style="width:69%;"></span></div><span class="al-bar-amount">856</span></li>
-                    <li class="al-bar-row"><span class="al-bar-label">Mark Garcia</span><div class="al-bar-track"><span class="al-bar-fill" style="width:51%;"></span></div><span class="al-bar-amount">632</span></li>
+                    @php $maxCount = count($topUsers) > 0 ? max($topUsers) : 1; @endphp
+                    @foreach($topUsers as $user => $count)
+                    <li class="al-bar-row"><span class="al-bar-label">{{ $user }}</span><div class="al-bar-track"><span class="al-bar-fill" style="width:{{ $maxCount > 0 ? ($count / $maxCount * 100) : 0 }}%;"></span></div><span class="al-bar-amount">{{ number_format($count) }}</span></li>
+                    @endforeach
                 </ul>
             </div>
 
             <div class="al-side-card">
                 <h4>Log Categories</h4>
                 <ul class="al-category-list">
-                    <li><i class="fa-solid fa-user-shield"></i><span>User Management</span><strong>2,145</strong></li>
-                    <li><i class="fa-solid fa-notes-medical"></i><span>Patient Records</span><strong>3,652</strong></li>
-                    <li><i class="fa-solid fa-sack-dollar"></i><span>Billing &amp; Payments</span><strong>2,589</strong></li>
-                    <li><i class="fa-solid fa-shield-halved"></i><span>Claims &amp; Insurance</span><strong>1,786</strong></li>
-                    <li><i class="fa-solid fa-lock"></i><span>System &amp; Security</span><strong>2,286</strong></li>
+                    @foreach($logCategories as $cat)
+                    <li><span class="name">{{ $cat->module }}</span><span class="count">{{ number_format($cat->cnt) }}</span></li>
+                    @endforeach
                 </ul>
             </div>
 

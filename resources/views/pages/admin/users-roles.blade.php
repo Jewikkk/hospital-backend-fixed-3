@@ -118,7 +118,8 @@
             <div class="ur-kpi-icon violet"><i class="fa-solid fa-users"></i></div>
             <p class="ur-kpi-label">Total Users</p>
             <h3 class="ur-kpi-value">{{ number_format($stats['total_users']) }}</h3>
-            <div class="ur-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 12.5% <span>vs last month</span></div>
+            @php $d = $deltas['total_users'] ?? 0; @endphp
+            <div class="ur-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs last month</span></div>
             <div class="ur-kpi-spark"><canvas id="sparkTotalUsers"></canvas></div>
         </div>
 
@@ -126,7 +127,8 @@
             <div class="ur-kpi-icon green"><i class="fa-solid fa-user-check"></i></div>
             <p class="ur-kpi-label">Active Users</p>
             <h3 class="ur-kpi-value">{{ number_format($stats['active_users']) }}</h3>
-            <div class="ur-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 8.7% <span>vs last month</span></div>
+            @php $d = $deltas['active_users'] ?? 0; @endphp
+            <div class="ur-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs last month</span></div>
             <div class="ur-kpi-spark"><canvas id="sparkActiveUsers"></canvas></div>
         </div>
 
@@ -134,7 +136,8 @@
             <div class="ur-kpi-icon blue"><i class="fa-solid fa-user-shield"></i></div>
             <p class="ur-kpi-label">Administrators</p>
             <h3 class="ur-kpi-value">{{ number_format($stats['admins']) }}</h3>
-            <div class="ur-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 7.1% <span>vs last month</span></div>
+            @php $d = $deltas['admins'] ?? 0; @endphp
+            <div class="ur-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs last month</span></div>
             <div class="ur-kpi-spark"><canvas id="sparkAdmins"></canvas></div>
         </div>
 
@@ -142,7 +145,8 @@
             <div class="ur-kpi-icon purple"><i class="fa-solid fa-user-nurse"></i></div>
             <p class="ur-kpi-label">Clinical Staff</p>
             <h3 class="ur-kpi-value">{{ number_format($stats['clinical_staff']) }}</h3>
-            <div class="ur-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 10.3% <span>vs last month</span></div>
+            @php $d = $deltas['clinical_staff'] ?? 0; @endphp
+            <div class="ur-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs last month</span></div>
             <div class="ur-kpi-spark"><canvas id="sparkClinicalStaff"></canvas></div>
         </div>
 
@@ -150,7 +154,8 @@
             <div class="ur-kpi-icon pink"><i class="fa-solid fa-lock"></i></div>
             <p class="ur-kpi-label">Locked Accounts</p>
             <h3 class="ur-kpi-value">{{ number_format($stats['locked']) }}</h3>
-            <div class="ur-kpi-trend danger"><i class="fa-solid fa-arrow-down"></i> 11.1% <span>vs last month</span></div>
+            @php $d = $deltas['locked'] ?? 0; @endphp
+            <div class="ur-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs last month</span></div>
             <div class="ur-kpi-spark"><canvas id="sparkLocked"></canvas></div>
         </div>
 
@@ -158,7 +163,8 @@
             <div class="ur-kpi-icon orange"><i class="fa-regular fa-envelope"></i></div>
             <p class="ur-kpi-label">Pending Invitations</p>
             <h3 class="ur-kpi-value">{{ number_format($stats['pending_inv']) }}</h3>
-            <div class="ur-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 20.0% <span>vs last month</span></div>
+            @php $d = $deltas['pending_inv'] ?? 0; @endphp
+            <div class="ur-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs last month</span></div>
             <div class="ur-kpi-spark"><canvas id="sparkPendingInv"></canvas></div>
         </div>
 
@@ -192,27 +198,34 @@
                     <div class="ur-donut-center"><strong>{{ number_format($stats['total_users']) }}</strong><p>Total Users</p></div>
                 </div>
                 <ul class="ur-mini-legend">
-                    <li><span class="lbl"><span class="dot" style="background:#7C5CFC;"></span>System Administrator</span><strong>15 (5.0%)</strong></li>
-                    <li><span class="lbl"><span class="dot" style="background:#2563EB;"></span>Hospital Administrator</span><strong>22 (7.4%)</strong></li>
-                    <li><span class="lbl"><span class="dot" style="background:#0AA66A;"></span>Medical Records Officer</span><strong>28 (9.4%)</strong></li>
-                    <li><span class="lbl"><span class="dot" style="background:#D97706;"></span>Billing Officer</span><strong>35 (11.7%)</strong></li>
-                    <li><span class="lbl"><span class="dot" style="background:#0FA98A;"></span>Cashier / Finance Officer</span><strong>30 (10.1%)</strong></li>
-                    <li><span class="lbl"><span class="dot" style="background:#E0538A;"></span>Claims Officer</span><strong>26 (8.7%)</strong></li>
-                    <li><span class="lbl"><span class="dot" style="background:#0AA6C9;"></span>Department Head</span><strong>20 (6.7%)</strong></li>
-                    <li><span class="lbl"><span class="dot" style="background:#94A3B8;"></span>Physician</span><strong>68 (22.8%)</strong></li>
-                    <li><span class="lbl"><span class="dot" style="background:#B45309;"></span>Nurse</span><strong>38 (12.8%)</strong></li>
-                    <li><span class="lbl"><span class="dot" style="background:#475569;"></span>Data Analyst</span><strong>16 (5.4%)</strong></li>
+                    @php
+                        $roleDotColors = [
+                            'System Administrator' => '#7C5CFC',
+                            'Hospital Administrator' => '#2563EB',
+                            'Medical Records Officer' => '#0AA66A',
+                            'Billing Officer' => '#D97706',
+                            'Cashier / Finance Officer' => '#0FA98A',
+                            'Claims Officer' => '#E0538A',
+                            'Department Head' => '#0AA6C9',
+                            'Physician' => '#94A3B8',
+                            'Nurse' => '#B45309',
+                            'Data Analyst' => '#475569',
+                        ];
+                    @endphp
+                    @foreach($roleLabels ?? [] as $i => $label)
+                        <li><span class="lbl"><span class="dot" style="background:{{ $roleDotColors[$label] ?? '#94A3B8' }};"></span>{{ $label }}</span><strong>{{ number_format($stats[$roleClasses[$label] ?? 'total_users'] ?? 0) }} ({{ $rolePercentages[$i] ?? 0 }}%)</strong></li>
+                    @endforeach
                 </ul>
             </div>
 
             <div class="ur-side-card">
                 <h4>Security Summary</h4>
                 <ul class="ur-summary-list">
-                    <li><span class="icon blue"><i class="fa-solid fa-fingerprint"></i></span><div><p>MFA Enabled Users</p><strong>248</strong></div><span class="pct">83.2%</span></li>
-                    <li><span class="icon red"><i class="fa-solid fa-lock"></i></span><div><p>Locked Accounts</p><strong>{{ number_format($stats['locked']) }}</strong></div><span class="pct">2.7%</span></li>
-                    <li><span class="icon orange"><i class="fa-solid fa-triangle-exclamation"></i></span><div><p>Failed Login Attempts (Today)</p><strong>23</strong></div></li>
-                    <li><span class="icon violet"><i class="fa-solid fa-key"></i></span><div><p>Passwords Expiring (&le; 14 days)</p><strong>19</strong></div></li>
-                    <li><span class="icon green"><i class="fa-solid fa-desktop"></i></span><div><p>Active Sessions</p><strong>186</strong></div></li>
+                    <li><span class="icon blue"><i class="fa-solid fa-fingerprint"></i></span><div><p>MFA Enabled Users</p><strong>{{ number_format($securityStats['mfa_enabled'] ?? 0) }}</strong></div><span class="pct">{{ $stats['total_users'] > 0 ? number_format(($securityStats['mfa_enabled'] ?? 0) / $stats['total_users'] * 100, 1) : 0 }}%</span></li>
+                    <li><span class="icon red"><i class="fa-solid fa-lock"></i></span><div><p>Locked Accounts</p><strong>{{ number_format($stats['locked']) }}</strong></div><span class="pct">{{ $stats['total_users'] > 0 ? number_format($stats['locked'] / $stats['total_users'] * 100, 1) : 0 }}%</span></li>
+                    <li><span class="icon orange"><i class="fa-solid fa-triangle-exclamation"></i></span><div><p>Failed Login Attempts (Today)</p><strong>{{ number_format($securityStats['failed_logins_today'] ?? 0) }}</strong></div></li>
+                    <li><span class="icon violet"><i class="fa-solid fa-key"></i></span><div><p>Passwords Expiring (&le; 14 days)</p><strong>{{ number_format($securityStats['passwords_expiring'] ?? 0) }}</strong></div></li>
+                    <li><span class="icon green"><i class="fa-solid fa-desktop"></i></span><div><p>Active Sessions</p><strong>{{ number_format($securityStats['active_sessions'] ?? 0) }}</strong></div></li>
                 </ul>
             </div>
 
@@ -222,11 +235,17 @@
                     <a href="{{ route('admin.activity-logs') }}" class="ur-link-more">View All</a>
                 </div>
                 <ul class="ur-activity-list">
-                    <li><span class="dot"></span><div><p>Juan Dela Cruz logged in</p><span>May 31, 2026 02:15 PM</span></div></li>
-                    <li><span class="dot"></span><div><p>New user Mark Garcia created</p><span>May 31, 2026 10:02 AM</span></div></li>
-                    <li><span class="dot"></span><div><p>Password reset for Maria Santos</p><span>May 30, 2026 09:58 AM</span></div></li>
-                    <li><span class="dot"></span><div><p>Role updated for Ana Lopez</p><span>May 30, 2026 04:21 PM</span></div></li>
-                    <li><span class="dot"></span><div><p>Account locked for EMP-0091</p><span>May 30, 2026 11:12 AM</span></div></li>
+                    @forelse($recentActivity ?? [] as $activity)
+                    <li class="cd-activity-item">
+                        <span class="cd-activity-dot blue"></span>
+                        <div>
+                            <p>{{ $activity['action'] }}</p>
+                            <span>{{ $activity['time'] }}</span>
+                        </div>
+                    </li>
+                    @empty
+                    <li class="cd-activity-item"><div><p>No recent activity</p></div></li>
+                    @endforelse
                 </ul>
             </div>
 

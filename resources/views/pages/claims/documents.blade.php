@@ -67,7 +67,8 @@
             <div class="cdoc-kpi-icon green"><i class="fa-regular fa-file-lines"></i></div>
             <p class="cdoc-kpi-label">Total Documents</p>
             <h3 class="cdoc-kpi-value">{{ number_format($stats['total_docs']) }}</h3>
-            <div class="cdoc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 12.6% <span>from last month</span></div>
+            @php $d = $deltas['total_docs'] ?? 0; @endphp
+            <div class="cdoc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="cdoc-kpi-spark"><canvas id="sparkTotalDocs"></canvas></div>
         </div>
 
@@ -75,7 +76,8 @@
             <div class="cdoc-kpi-icon blue"><i class="fa-solid fa-arrow-up-from-bracket"></i></div>
             <p class="cdoc-kpi-label">Uploaded This Month</p>
             <h3 class="cdoc-kpi-value">{{ number_format($stats['uploaded']) }}</h3>
-            <div class="cdoc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 18.3% <span>from last month</span></div>
+            @php $d = $deltas['uploaded'] ?? 0; @endphp
+            <div class="cdoc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="cdoc-kpi-spark"><canvas id="sparkUploaded"></canvas></div>
         </div>
 
@@ -83,7 +85,7 @@
             <div class="cdoc-kpi-icon violet"><i class="fa-solid fa-database"></i></div>
             <p class="cdoc-kpi-label">Total File Size</p>
             <h3 class="cdoc-kpi-value">{{ $stats['file_size'] }} GB</h3>
-            <div class="cdoc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 9.4% <span>from last month</span></div>
+            <div class="cdoc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> {{ $stats['file_size'] }} GB</div>
             <div class="cdoc-kpi-spark"><canvas id="sparkFileSize"></canvas></div>
         </div>
 
@@ -91,7 +93,8 @@
             <div class="cdoc-kpi-icon orange"><i class="fa-regular fa-file-lines"></i></div>
             <p class="cdoc-kpi-label">Pending Verification</p>
             <h3 class="cdoc-kpi-value">{{ number_format($stats['pending_verify']) }}</h3>
-            <div class="cdoc-kpi-trend orange"><i class="fa-solid fa-arrow-up"></i> 5.9% <span>from last month</span></div>
+            @php $d = $deltas['pending_verify'] ?? 0; @endphp
+            <div class="cdoc-kpi-trend {{ $d >= 0 ? 'orange' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="cdoc-kpi-spark"><canvas id="sparkPendingVerify"></canvas></div>
         </div>
 
@@ -99,7 +102,7 @@
             <div class="cdoc-kpi-icon pink"><i class="fa-solid fa-triangle-exclamation"></i></div>
             <p class="cdoc-kpi-label">Documents Expiring Soon</p>
             <h3 class="cdoc-kpi-value">{{ number_format($stats['expiring_soon']) }}</h3>
-            <div class="cdoc-kpi-trend danger"><i class="fa-solid fa-arrow-up"></i> 7.2% <span>from last month</span></div>
+            <div class="cdoc-kpi-trend danger"><i class="fa-solid fa-triangle-exclamation"></i> {{ number_format($stats['expiring_soon']) }} docs</div>
             <div class="cdoc-kpi-spark"><canvas id="sparkExpiringSoon"></canvas></div>
         </div>
 

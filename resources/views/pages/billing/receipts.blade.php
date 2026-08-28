@@ -55,7 +55,8 @@
                 <p class="rc-kpi-label">Receipts Issued <br>(Today)</p>
             </div>
             <h3 class="rc-kpi-value">{{ number_format($stats['issued']) }}</h3>
-            <div class="rc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 18.3% <span>from yesterday</span></div>
+            @php $d = $deltas['issued_today'] ?? 0; @endphp
+            <div class="rc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from yesterday</span></div>
             <div class="rc-kpi-spark"><canvas id="sparkIssued"></canvas></div>
         </div>
 
@@ -65,7 +66,8 @@
                 <p class="rc-kpi-label">Total Amount <br>(Today)</p>
             </div>
             <h3 class="rc-kpi-value">&#8369;{{ number_format($stats['total_amount'], 2) }}</h3>
-            <div class="rc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 22.6% <span>from yesterday</span></div>
+            @php $d = $deltas['total_amount_today'] ?? 0; @endphp
+            <div class="rc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from yesterday</span></div>
             <div class="rc-kpi-spark"><canvas id="sparkTotalAmount"></canvas></div>
         </div>
 
@@ -75,7 +77,8 @@
                 <p class="rc-kpi-label">This Month <br>(Receipts)</p>
             </div>
             <h3 class="rc-kpi-value">{{ number_format($stats['month_receipts']) }}</h3>
-            <div class="rc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 12.7% <span>from last month</span></div>
+            @php $d = $deltas['issued'] ?? 0; @endphp
+            <div class="rc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="rc-kpi-spark"><canvas id="sparkMonthReceipts"></canvas></div>
         </div>
 
@@ -85,7 +88,8 @@
                 <p class="rc-kpi-label">This Month <br>(Amount)</p>
             </div>
             <h3 class="rc-kpi-value">&#8369;{{ number_format($stats['month_amount'], 2) }}</h3>
-            <div class="rc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 15.9% <span>from last month</span></div>
+            @php $d = $deltas['total_amount'] ?? 0; @endphp
+            <div class="rc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="rc-kpi-spark"><canvas id="sparkMonthAmount"></canvas></div>
         </div>
 
@@ -95,7 +99,8 @@
                 <p class="rc-kpi-label">Refunds <br>(This Month)</p>
             </div>
             <h3 class="rc-kpi-value">&#8369;{{ number_format($stats['refunds'], 2) }}</h3>
-            <div class="rc-kpi-trend down"><i class="fa-solid fa-arrow-down"></i> 8.4% <span>from last month</span></div>
+            @php $d = $deltas['month_amount'] ?? 0; @endphp
+            <div class="rc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="rc-kpi-spark"><canvas id="sparkRefunds"></canvas></div>
         </div>
 
@@ -105,7 +110,8 @@
                 <p class="rc-kpi-label">Average Receipt <br>Amount</p>
             </div>
             <h3 class="rc-kpi-value">&#8369;{{ number_format($stats['average'], 2) }}</h3>
-            <div class="rc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 7.6% <span>from last month</span></div>
+            @php $d = $deltas['refunds'] ?? 0; @endphp
+            <div class="rc-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="rc-kpi-spark"><canvas id="sparkAverage"></canvas></div>
         </div>
 

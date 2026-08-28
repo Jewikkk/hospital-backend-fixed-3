@@ -209,6 +209,17 @@ class DashboardController extends Controller
                 ->select('patient_id')->groupBy('patient_id')->havingRaw('COUNT(*) >= 2')->get()->count();
         }
 
+        // Model performance proxy: track approval rate over last 7 days
+        $sparkModelPerformance = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $day = Carbon::now()->subDays($i);
+            $decided = Claim::whereIn('status', ['Approved', 'Rejected'])
+                ->whereDate('date_filed', $day)->count();
+            $approved = Claim::where('status', 'Approved')
+                ->whereDate('date_filed', $day)->count();
+            $sparkModelPerformance[] = $decided > 0 ? round(($approved / $decided) * 100, 1) : 0;
+        }
+
         $chartData = [
             'revenue_trend' => [
                 'labels' => $revenueLabels,
@@ -239,7 +250,7 @@ class DashboardController extends Controller
                 'revenue' => $sparkRevenue,
                 'pending_claims' => $sparkPending,
                 'readmission_risk' => $sparkReadmissionRisk,
-                'model_performance' => [86, 87.5, 87, 89, 88.5, 90, 91.3],
+                'model_performance' => $sparkModelPerformance,
             ],
         ];
 

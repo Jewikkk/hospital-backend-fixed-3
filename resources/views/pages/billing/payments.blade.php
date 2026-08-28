@@ -55,7 +55,8 @@
             <div class="pay-kpi-icon green"><i class="fa-solid fa-money-bill-wave"></i></div>
             <p class="pay-kpi-label">Total Collections (Today)</p>
             <h3 class="pay-kpi-value">&#8369;{{ number_format($stats['collections'], 2) }}</h3>
-            <div class="pay-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 21.4% <span>from yesterday</span></div>
+            @php $d = $deltas['total_received'] ?? 0; @endphp
+            <div class="pay-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from yesterday</span></div>
             <div class="pay-kpi-spark"><canvas id="sparkCollections"></canvas></div>
         </div>
 
@@ -63,7 +64,8 @@
             <div class="pay-kpi-icon blue"><i class="fa-solid fa-circle-check"></i></div>
             <p class="pay-kpi-label">Successful Payments</p>
             <h3 class="pay-kpi-value">{{ number_format($stats['success']) }}</h3>
-            <div class="pay-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 15.7% <span>from yesterday</span></div>
+            @php $d = $deltas['check_payments'] ?? 0; @endphp
+            <div class="pay-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from yesterday</span></div>
             <div class="pay-kpi-spark"><canvas id="sparkSuccess"></canvas></div>
         </div>
 
@@ -71,7 +73,8 @@
             <div class="pay-kpi-icon orange"><i class="fa-solid fa-hourglass-half"></i></div>
             <p class="pay-kpi-label">Pending Payments</p>
             <h3 class="pay-kpi-value">{{ number_format($stats['pending']) }}</h3>
-            <div class="pay-kpi-trend up" style="color:var(--warning);"><i class="fa-solid fa-arrow-up"></i> 8.2% <span>from yesterday</span></div>
+            @php $d = $deltas['credit_card'] ?? 0; @endphp
+            <div class="pay-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}" style="color:var(--warning);"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from yesterday</span></div>
             <div class="pay-kpi-spark"><canvas id="sparkPending"></canvas></div>
         </div>
 
@@ -79,7 +82,8 @@
             <div class="pay-kpi-icon red"><i class="fa-solid fa-rotate-left"></i></div>
             <p class="pay-kpi-label">Refunds (Today)</p>
             <h3 class="pay-kpi-value">&#8369;{{ number_format($stats['refunds'], 2) }}</h3>
-            <div class="pay-kpi-trend down"><i class="fa-solid fa-arrow-up"></i> 9.8% <span>from yesterday</span></div>
+            @php $d = $deltas['online_payments'] ?? 0; @endphp
+            <div class="pay-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from yesterday</span></div>
             <div class="pay-kpi-spark"><canvas id="sparkRefunds"></canvas></div>
         </div>
 
@@ -87,7 +91,8 @@
             <div class="pay-kpi-icon purple"><i class="fa-solid fa-calculator"></i></div>
             <p class="pay-kpi-label">Average Payment</p>
             <h3 class="pay-kpi-value">&#8369;{{ number_format($stats['average'], 2) }}</h3>
-            <div class="pay-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 7.6% <span>from yesterday</span></div>
+            @php $d = $deltas['refunds'] ?? 0; @endphp
+            <div class="pay-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from yesterday</span></div>
             <div class="pay-kpi-spark"><canvas id="sparkAverage"></canvas></div>
         </div>
 

@@ -46,7 +46,8 @@
             <div class="pa-kpi-icon blue"><i class="fa-solid fa-user-plus"></i></div>
             <p class="pa-kpi-label">New Patients</p>
             <h3 class="pa-kpi-value">{{ number_format($stats['new_patients']) }}</h3>
-            <div class="pa-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 9.8% <span>vs Apr 01 - Apr 30</span></div>
+            @php $d = $deltas['total_patients'] ?? 0; @endphp
+            <div class="pa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
             <div class="pa-kpi-spark"><canvas id="sparkNewPatients"></canvas></div>
         </div>
 
@@ -54,7 +55,8 @@
             <div class="pa-kpi-icon violet"><i class="fa-solid fa-heart-pulse"></i></div>
             <p class="pa-kpi-label">Active Patients</p>
             <h3 class="pa-kpi-value">{{ number_format($stats['active_patients']) }}</h3>
-            <div class="pa-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 4.6% <span>vs Apr 01 - Apr 30</span></div>
+            @php $d = $deltas['new_patients'] ?? 0; @endphp
+            <div class="pa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
             <div class="pa-kpi-spark"><canvas id="sparkActivePatients"></canvas></div>
         </div>
 
@@ -62,7 +64,8 @@
             <div class="pa-kpi-icon orange"><i class="fa-solid fa-rotate"></i></div>
             <p class="pa-kpi-label">Returning Patients</p>
             <h3 class="pa-kpi-value">{{ number_format($stats['returning_patients']) }}</h3>
-            <div class="pa-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 5.2% <span>vs Apr 01 - Apr 30</span></div>
+            @php $d = $deltas['active_patients'] ?? 0; @endphp
+            <div class="pa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
             <div class="pa-kpi-spark"><canvas id="sparkReturningPatients"></canvas></div>
         </div>
 
@@ -70,7 +73,8 @@
             <div class="pa-kpi-icon teal"><i class="fa-solid fa-fingerprint"></i></div>
             <p class="pa-kpi-label">Unique Patients</p>
             <h3 class="pa-kpi-value">{{ number_format($stats['unique_patients']) }}</h3>
-            <div class="pa-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 6.1% <span>vs Apr 01 - Apr 30</span></div>
+            @php $d = $deltas['returning_patients'] ?? 0; @endphp
+            <div class="pa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
             <div class="pa-kpi-spark"><canvas id="sparkUniquePatients"></canvas></div>
         </div>
 
