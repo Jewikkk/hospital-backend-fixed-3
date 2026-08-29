@@ -577,10 +577,20 @@ class AdminController extends Controller
         $validated = $request->validate([
             'system_name' => ['required', 'string', 'max:255'],
             'system_short_name' => ['required', 'string', 'max:50'],
+            'default_dashboard' => ['nullable', 'string', Rule::in(['Executive Dashboard','EMR Dashboard','Billing Dashboard','Analytics Dashboard'])],
+            'items_per_page' => ['nullable', Rule::in(['10','25','50','100'])],
+            'date_format' => ['nullable', Rule::in(['MMM DD, YYYY','DD/MM/YYYY','MM/DD/YYYY','YYYY-MM-DD'])],
+            'time_format' => ['nullable', Rule::in(['12 Hour','24 Hour'])],
+            'timezone' => ['nullable', Rule::in(['Asia/Manila','Asia/Singapore','Asia/Tokyo','UTC','America/New_York'])],
+            'currency' => ['nullable', Rule::in(['PHP (₱)','USD ($)','EUR (€)'])],
+            'session_timeout' => ['nullable', Rule::in(['15','30','60','120'])],
+            'max_login_attempts' => ['nullable', Rule::in(['3','5','10'])],
             'hospital_name' => ['required', 'string', 'max:255'],
             'hospital_address' => ['nullable', 'string', 'max:500'],
             'hospital_phone' => ['nullable', 'string', 'max:50'],
             'hospital_email' => ['nullable', 'email', 'max:255'],
+            'system_logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
+            'favicon' => ['nullable', 'file', 'mimes:ico,png', 'max:1024'],
         ]);
 
         $toggleKeys = [
@@ -619,8 +629,19 @@ class AdminController extends Controller
             ]
         );
 
+        // Handle General Settings file uploads (logo / favicon)
+        if ($request->hasFile('system_logo')) {
+            $path = $request->file('system_logo')->store('system', 'public');
+            Setting::updateOrCreate(['setting_key' => 'system_logo'], ['setting_value' => $path, 'group' => 'general']);
+        }
+        if ($request->hasFile('favicon')) {
+            $path = $request->file('favicon')->store('system', 'public');
+            Setting::updateOrCreate(['setting_key' => 'favicon'], ['setting_value' => $path, 'group' => 'general']);
+        }
+
         // Localization panel uses _loc suffixed names to avoid duplicate HTML name attributes;
         // map them back to the real setting keys before persisting.
+        // Only apply loc values if the real general input wasn't sent (prevents double-write).
         $locMap = [
             'timezone_loc' => 'timezone',
             'date_format_loc' => 'date_format',
@@ -628,6 +649,8 @@ class AdminController extends Controller
             'currency_loc' => 'currency',
         ];
         foreach ($locMap as $formKey => $settingKey) {
+            // Skip if the canonical general field was already submitted in this request
+            if ($request->has($settingKey)) continue;
             $val = $request->input($formKey);
             if ($val !== null) {
                 Setting::updateOrCreate(
@@ -636,6 +659,10 @@ class AdminController extends Controller
                 );
             }
         }
+
+        // Exclude file keys from generic string handling (already stored as paths above)
+        $fileKeys = ['system_logo','favicon'];
+        $allKeys = array_diff($allKeys, $fileKeys);
 
         foreach ($allKeys as $key) {
             $value = $request->input($key);

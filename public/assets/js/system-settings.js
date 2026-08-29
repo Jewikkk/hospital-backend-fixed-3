@@ -65,4 +65,32 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
+    // General Settings: show selected file name for logo / favicon + drag-and-drop
+    function bindFileInput(inputId, nameId) {
+        var input = document.getElementById(inputId);
+        var nameEl = document.getElementById(nameId);
+        if (!input || !nameEl) return;
+        input.addEventListener("change", function () {
+            var file = input.files && input.files[0];
+            nameEl.textContent = file ? file.name + " (" + (file.size/1024).toFixed(1) + " KB)" : "";
+        });
+        var box = input.closest(".ss-upload-box");
+        if (box) {
+            ["dragenter","dragover"].forEach(function (evt) {
+                box.addEventListener(evt, function (e) { e.preventDefault(); box.style.borderColor = "#0AA66A"; });
+            });
+            ["dragleave","drop"].forEach(function (evt) {
+                box.addEventListener(evt, function (e) { e.preventDefault(); box.style.borderColor = ""; });
+            });
+            box.addEventListener("drop", function (e) {
+                if (e.dataTransfer.files.length) {
+                    input.files = e.dataTransfer.files;
+                    input.dispatchEvent(new Event("change", { bubbles: true }));
+                }
+            });
+        }
+    }
+    bindFileInput("ss-logo-input", "ss-logo-name");
+    bindFileInput("ss-favicon-input", "ss-favicon-name");
+
 });
