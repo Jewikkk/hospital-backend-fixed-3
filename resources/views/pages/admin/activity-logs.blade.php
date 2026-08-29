@@ -303,9 +303,9 @@
                     <div style="grid-column:1/-1;"><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">Date & Time</p><span id="al-modal-datetime" style="font-size:13px;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;padding:8px 10px;border-radius:8px;display:inline-block;"></span></div>
                 </div>
                 <div>
-                    <p style="margin:0 0 8px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">Details</p>
-                    <div id="al-modal-details" style="display:flex;flex-wrap:wrap;gap:8px;min-height:40px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;"></div>
-                    <p style="margin:8px 0 0;font-size:11px;color:#94a3b8;">Highlighted: Email / Role / Emp ID are the real info. Time shown in Asia/Manila (your laptop time).</p>
+                    <p style="margin:0 0 8px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">Details <span style="font-weight:400;text-transform:none;letter-spacing:0;">— main info highlighted in blue with <span style="background:#2563EB;color:#fff;font-size:9px;padding:2px 6px;border-radius:999px;">MAIN</span></span></p>
+                    <div id="al-modal-details" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;min-height:40px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;"></div>
+                    <p style="margin:8px 0 0;font-size:11px;color:#94a3b8;">Main info = Email, Role, Emp ID, System/Hospital names, Department. Secondary = timestamps, prefixes. Time shown in Asia/Manila (your laptop time).</p>
                 </div>
             </div>
         </div>
