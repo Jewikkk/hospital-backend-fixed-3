@@ -15,7 +15,8 @@ Route::get('/', function () {
 
 // 'active' rejects Pending/Locked accounts even though they can log in;
 // applied to every authenticated route below, before module-level RBAC.
-Route::middleware(['auth', 'verified', 'active'])->group(function () {
+// 'session.timeout' enforces User & Security > Idle Session Timeout.
+Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
