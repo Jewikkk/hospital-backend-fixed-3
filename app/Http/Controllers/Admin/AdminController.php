@@ -10,6 +10,7 @@ use App\Models\BackupSchedule;
 use App\Models\Report;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\PasswordPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -239,7 +240,7 @@ class AdminController extends Controller
             'emp_id' => ['required', 'string', 'max:50', 'unique:users,emp_id'],
             'department' => ['required', 'string', 'max:255'],
             'role' => ['required', Rule::in($this->assignableRoles())],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => PasswordPolicy::rules(),
         ]);
 
         $user = User::create([
@@ -621,6 +622,14 @@ class AdminController extends Controller
             'currency' => ['nullable', Rule::in(['PHP (₱)','USD ($)','EUR (€)'])],
             'session_timeout' => ['nullable', Rule::in(['15','30','60','120'])],
             'max_login_attempts' => ['nullable', Rule::in(['3','5','10'])],
+            'idle_session_timeout' => ['nullable', Rule::in(['15','30','60','120'])],
+            'max_concurrent_sessions' => ['nullable', Rule::in(['1','3','5','10'])],
+            'account_lockout_duration' => ['nullable', Rule::in(['15','30','60'])],
+            'ip_restriction' => ['nullable', Rule::in(['Disabled','Enabled'])],
+            'password_min_length' => ['nullable', Rule::in(['6','7','8','9','10','11','12','13','14'])],
+            'password_expiration_days' => ['nullable', Rule::in(['0','30','60','90','180'])],
+            'password_prevent_reuse' => ['nullable', Rule::in(['0','1','2','3','4','5','6','7','8','9','10'])],
+            'audit_log_retention_days' => ['nullable', Rule::in(['30','90','180','365'])],
             'hospital_name' => ['required', 'string', 'max:255'],
             'hospital_address' => ['nullable', 'string', 'max:500'],
             'hospital_phone' => ['nullable', 'string', 'max:50'],
@@ -639,6 +648,7 @@ class AdminController extends Controller
             'auto_submit_claims', 'require_document_verification', 'notify_claim_status',
             'auto_flag_expiring_documents',
             'maintenance_mode',
+            'password_require_uppercase', 'password_require_lowercase', 'password_require_numbers', 'password_require_special',
         ];
 
         $allKeys = array_merge(

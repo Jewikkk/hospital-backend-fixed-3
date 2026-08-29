@@ -373,21 +373,98 @@
                     <div class="ss-panel-card">
                         <h4>Authentication</h4>
                         <ul class="ss-feature-list">
-                            <li><div><strong>Require MFA for Administrators</strong><span>Mandatory two-factor authentication</span></div><label class="ss-switch"><input type="checkbox" name="mfa_required_admins" value="1" {{ ($settings['mfa_required_admins'] ?? '1') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
-                            <li><div><strong>Require MFA for Clinical Staff</strong><span>Applies to physicians and nurses</span></div><label class="ss-switch"><input type="checkbox" name="mfa_required_clinical" value="1" {{ ($settings['mfa_required_clinical'] ?? '0') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
-                            <li><div><strong>Single Sign-On (SSO)</strong><span>Allow login via hospital SSO provider</span></div><label class="ss-switch"><input type="checkbox" name="sso_enabled" value="1" {{ ($settings['sso_enabled'] ?? '0') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
-                            <li><div><strong>Remember Device (30 days)</strong><span>Skip MFA on trusted devices</span></div><label class="ss-switch"><input type="checkbox" name="remember_device" value="1" {{ ($settings['remember_device'] ?? '1') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
+                            <li><div><strong>Require MFA for Administrators</strong><span>Mandatory two-factor authentication</span></div><label class="ss-switch"><input type="checkbox" name="mfa_required_admins" value="1" {{ old('mfa_required_admins', $settings['mfa_required_admins'] ?? '1') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
+                            <li><div><strong>Require MFA for Clinical Staff</strong><span>Applies to physicians and nurses</span></div><label class="ss-switch"><input type="checkbox" name="mfa_required_clinical" value="1" {{ old('mfa_required_clinical', $settings['mfa_required_clinical'] ?? '0') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
+                            <li><div><strong>Single Sign-On (SSO)</strong><span>Allow login via hospital SSO provider</span></div><label class="ss-switch"><input type="checkbox" name="sso_enabled" value="1" {{ old('sso_enabled', $settings['sso_enabled'] ?? '0') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
+                            <li><div><strong>Remember Device (30 days)</strong><span>Skip MFA on trusted devices</span></div><label class="ss-switch"><input type="checkbox" name="remember_device" value="1" {{ old('remember_device', $settings['remember_device'] ?? '1') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
                         </ul>
                     </div>
                     <div class="ss-panel-card">
                         <h4>Session &amp; Access</h4>
                         <div class="ss-form-grid one-col">
-                            <div class="ss-form-field"><label>Idle Session Timeout</label><select class="ss-input" name="idle_session_timeout"><option {{ ($settings['idle_session_timeout'] ?? '') === '30' ? 'selected' : '' }}>30 Minutes</option></select></div>
-                            <div class="ss-form-field"><label>Max Concurrent Sessions</label><select class="ss-input" name="max_concurrent_sessions"><option {{ ($settings['max_concurrent_sessions'] ?? '') === '3' ? 'selected' : '' }}>3 sessions</option></select></div>
-                            <div class="ss-form-field"><label>Account Lockout Duration</label><select class="ss-input" name="account_lockout_duration"><option {{ ($settings['account_lockout_duration'] ?? '') === '30' ? 'selected' : '' }}>30 Minutes</option></select></div>
-                            <div class="ss-form-field"><label>IP Restriction</label><select class="ss-input" name="ip_restriction"><option {{ ($settings['ip_restriction'] ?? '') === 'Disabled' ? 'selected' : '' }}>Disabled</option><option {{ ($settings['ip_restriction'] ?? '') === 'Enabled' ? 'selected' : '' }}>Enabled</option></select></div>
+                            <div class="ss-form-field">
+                                <label>Idle Session Timeout</label>
+                                <select class="ss-input" name="idle_session_timeout">
+                                    <option value="15" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '30') === '15' ? 'selected' : '' }}>15 Minutes</option>
+                                    <option value="30" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '30') === '30' ? 'selected' : '' }}>30 Minutes</option>
+                                    <option value="60" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '30') === '60' ? 'selected' : '' }}>60 Minutes</option>
+                                    <option value="120" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '30') === '120' ? 'selected' : '' }}>120 Minutes</option>
+                                </select>
+                            </div>
+                            <div class="ss-form-field">
+                                <label>Max Concurrent Sessions</label>
+                                <select class="ss-input" name="max_concurrent_sessions">
+                                    <option value="1" {{ old('max_concurrent_sessions', $settings['max_concurrent_sessions'] ?? '3') === '1' ? 'selected' : '' }}>1 session</option>
+                                    <option value="3" {{ old('max_concurrent_sessions', $settings['max_concurrent_sessions'] ?? '3') === '3' ? 'selected' : '' }}>3 sessions</option>
+                                    <option value="5" {{ old('max_concurrent_sessions', $settings['max_concurrent_sessions'] ?? '3') === '5' ? 'selected' : '' }}>5 sessions</option>
+                                    <option value="10" {{ old('max_concurrent_sessions', $settings['max_concurrent_sessions'] ?? '3') === '10' ? 'selected' : '' }}>10 sessions</option>
+                                </select>
+                            </div>
+                            <div class="ss-form-field">
+                                <label>Account Lockout Duration</label>
+                                <select class="ss-input" name="account_lockout_duration">
+                                    <option value="15" {{ old('account_lockout_duration', $settings['account_lockout_duration'] ?? '30') === '15' ? 'selected' : '' }}>15 Minutes</option>
+                                    <option value="30" {{ old('account_lockout_duration', $settings['account_lockout_duration'] ?? '30') === '30' ? 'selected' : '' }}>30 Minutes</option>
+                                    <option value="60" {{ old('account_lockout_duration', $settings['account_lockout_duration'] ?? '30') === '60' ? 'selected' : '' }}>60 Minutes</option>
+                                </select>
+                            </div>
+                            <div class="ss-form-field">
+                                <label>IP Restriction</label>
+                                <select class="ss-input" name="ip_restriction">
+                                    <option value="Disabled" {{ old('ip_restriction', $settings['ip_restriction'] ?? 'Disabled') === 'Disabled' ? 'selected' : '' }}>Disabled</option>
+                                    <option value="Enabled" {{ old('ip_restriction', $settings['ip_restriction'] ?? 'Disabled') === 'Enabled' ? 'selected' : '' }}>Enabled (whitelist)</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
+                </div>
+                <div class="ss-panel-card" style="margin-top:20px;">
+                    <h4>Password Policy</h4>
+                    <p class="ss-panel-sub">Configure password requirements for all users. Changes are enforced immediately on registration and password change.</p>
+                    <div class="ss-form-grid">
+                        <div class="ss-form-field">
+                            <label>Minimum length</label>
+                            <select class="ss-input" name="password_min_length">
+                                @for($i=6;$i<=14;$i++)
+                                    <option value="{{ $i }}" {{ old('password_min_length', $settings['password_min_length'] ?? '8') == $i ? 'selected' : '' }}>{{ $i }} characters</option>
+                                @endfor
+                            </select>
+                        </div>
+                        <div class="ss-form-field">
+                            <label>Password expiration</label>
+                            <select class="ss-input" name="password_expiration_days">
+                                <option value="30" {{ old('password_expiration_days', $settings['password_expiration_days'] ?? '90') == '30' ? 'selected' : '' }}>30 days</option>
+                                <option value="60" {{ old('password_expiration_days', $settings['password_expiration_days'] ?? '90') == '60' ? 'selected' : '' }}>60 days</option>
+                                <option value="90" {{ old('password_expiration_days', $settings['password_expiration_days'] ?? '90') == '90' ? 'selected' : '' }}>90 days</option>
+                                <option value="180" {{ old('password_expiration_days', $settings['password_expiration_days'] ?? '90') == '180' ? 'selected' : '' }}>180 days</option>
+                                <option value="0" {{ old('password_expiration_days', $settings['password_expiration_days'] ?? '90') == '0' ? 'selected' : '' }}>Never</option>
+                            </select>
+                        </div>
+                        <div class="ss-form-field">
+                            <label>Prevent password reuse</label>
+                            <select class="ss-input" name="password_prevent_reuse">
+                                <option value="0" {{ old('password_prevent_reuse', $settings['password_prevent_reuse'] ?? '5') == '0' ? 'selected' : '' }}>Disabled</option>
+                                @for($i=1;$i<=10;$i++)
+                                    <option value="{{ $i }}" {{ old('password_prevent_reuse', $settings['password_prevent_reuse'] ?? '5') == $i ? 'selected' : '' }}>{{ $i }} passwords</option>
+                                @endfor
+                            </select>
+                        </div>
+                        <div class="ss-form-field">
+                            <label>Audit Log Retention</label>
+                            <select class="ss-input" name="audit_log_retention_days">
+                                <option value="30" {{ old('audit_log_retention_days', $settings['audit_log_retention_days'] ?? '365') == '30' ? 'selected' : '' }}>30 days</option>
+                                <option value="90" {{ old('audit_log_retention_days', $settings['audit_log_retention_days'] ?? '365') == '90' ? 'selected' : '' }}>90 days</option>
+                                <option value="180" {{ old('audit_log_retention_days', $settings['audit_log_retention_days'] ?? '365') == '180' ? 'selected' : '' }}>180 days</option>
+                                <option value="365" {{ old('audit_log_retention_days', $settings['audit_log_retention_days'] ?? '365') == '365' ? 'selected' : '' }}>365 days</option>
+                            </select>
+                        </div>
+                    </div>
+                    <ul class="ss-feature-list" style="margin-top:16px;">
+                        <li><div><strong>Require uppercase letters</strong><span>At least one A-Z</span></div><label class="ss-switch"><input type="checkbox" name="password_require_uppercase" value="1" {{ old('password_require_uppercase', $settings['password_require_uppercase'] ?? '1') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
+                        <li><div><strong>Require lowercase letters</strong><span>At least one a-z</span></div><label class="ss-switch"><input type="checkbox" name="password_require_lowercase" value="1" {{ old('password_require_lowercase', $settings['password_require_lowercase'] ?? '1') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
+                        <li><div><strong>Require numbers</strong><span>At least one 0-9</span></div><label class="ss-switch"><input type="checkbox" name="password_require_numbers" value="1" {{ old('password_require_numbers', $settings['password_require_numbers'] ?? '1') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
+                        <li><div><strong>Require special characters</strong><span>At least one !@#$%</span></div><label class="ss-switch"><input type="checkbox" name="password_require_special" value="1" {{ old('password_require_special', $settings['password_require_special'] ?? '1') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
+                    </ul>
                 </div>
             </div>
 
