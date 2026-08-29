@@ -8,6 +8,14 @@
             @if (session('status') == 'verification-link-sent')
                 A new verification link has been sent to the email address you provided during registration.
             @endif
+            @if ($errors->has('email'))
+                <div style="margin-top:8px;padding:10px;background:#f8d7da;border:1px solid #f5c6cb;border-radius:6px;color:#721c24;font-size:13px;">
+                    <i class="fa-solid fa-circle-exclamation"></i> {{ $errors->first('email') }}
+                </div>
+            @endif
+            @if ($errors->any() && !$errors->has('email'))
+                <div style="margin-top:8px;color:#721c24;">{{ $errors->first() }}</div>
+            @endif
         </div>
     </div>
 

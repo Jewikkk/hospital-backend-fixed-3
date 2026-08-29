@@ -232,15 +232,25 @@
 
                     <div class="ss-panel-card">
                         <h4>Email Settings</h4>
-                        <p class="ss-panel-sub">Configure email server for system notifications.</p>
+                        <p class="ss-panel-sub">Configure email server for system notifications. Values come from <code>.env</code> &mdash; edit <code>.env</code> then run <code>php artisan config:clear</code>.</p>
                         <ul class="ss-kv-list plain">
-                            <li><span>Mail Driver</span><strong>SMTP</strong></li>
-                            <li><span>SMTP Host</span><strong>smtp.hospital.com</strong></li>
-                            <li><span>SMTP Port</span><strong>587</strong></li>
-                            <li><span>Encryption</span><strong>TLS</strong></li>
-                            <li><span>From Email</span><strong>no-reply@hospital.com</strong></li>
-                            <li><span>From Name</span><strong>HIMS System</strong></li>
+                            <li><span>Mail Driver</span><strong>{{ config('mail.default') }}</strong></li>
+                            <li><span>SMTP Host</span><strong>{{ config('mail.mailers.smtp.host') }}</strong></li>
+                            <li><span>SMTP Port</span><strong>{{ config('mail.mailers.smtp.port') }}</strong></li>
+                            <li><span>Encryption</span><strong>{{ config('mail.mailers.smtp.encryption') ?? config('mail.mailers.smtp.scheme') ?? 'none' }}</strong></li>
+                            <li><span>From Email</span><strong>{{ config('mail.from.address') }}</strong></li>
+                            <li><span>From Name</span><strong>{{ config('mail.from.name') }}</strong></li>
                         </ul>
+                        @if (config('mail.default') === 'log')
+                            <div style="margin-top:12px;padding:10px 12px;background:#fff3cd;border:1px solid #ffc107;border-radius:6px;color:#664d03;font-size:13px;">
+                                <i class="fa-solid fa-triangle-exclamation"></i> <strong>Mail is in LOG mode</strong> &mdash; emails are written to <code>storage/logs/laravel.log</code> and never reach Gmail. Set <code>MAIL_MAILER=smtp</code> with Gmail credentials to actually send.
+                            </div>
+                        @endif
+                        @if (config('mail.default') === 'smtp' && empty(config('mail.mailers.smtp.username')))
+                            <div style="margin-top:12px;padding:10px 12px;background:#f8d7da;border:1px solid #f5c6cb;border-radius:6px;color:#721c24;font-size:13px;">
+                                <i class="fa-solid fa-circle-exclamation"></i> SMTP username/password is empty &mdash; verification emails will fail. Set <code>MAIL_USERNAME</code> (your Gmail) and <code>MAIL_PASSWORD</code> (16-char App Password).
+                            </div>
+                        @endif
                         <a href="#" class="ss-manage-link" data-ss-goto="notifications">Test Email Configuration <i class="fa-solid fa-arrow-right"></i></a>
                     </div>
 
