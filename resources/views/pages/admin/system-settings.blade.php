@@ -8,7 +8,7 @@
 
 @section('content')
 
-    <form id="ss-form" method="POST" action="{{ route('admin.system-settings.store') }}">
+    <form id="ss-form" method="POST" action="{{ route('admin.system-settings.store') }}" enctype="multipart/form-data">
     @csrf
 
     <div class="ss-header-row">
@@ -149,32 +149,123 @@
                         <h4>General Settings</h4>
 
                         <div class="ss-form-grid">
-                            <div class="ss-form-field"><label>System Name</label><input type="text" class="ss-input" name="system_name" value="{{ $settings['system_name'] ?? '' }}"></div>
-                            <div class="ss-form-field"><label>System Short Name</label><input type="text" class="ss-input" name="system_short_name" value="{{ $settings['system_short_name'] ?? '' }}"></div>
-                            <div class="ss-form-field"><label>Default Dashboard</label><select class="ss-input" name="default_dashboard"><option {{ ($settings['default_dashboard'] ?? '') === 'Executive Dashboard' ? 'selected' : '' }}>Executive Dashboard</option></select></div>
-                            <div class="ss-form-field"><label>Items Per Page</label><select class="ss-input" name="items_per_page"><option {{ ($settings['items_per_page'] ?? '') === '10' ? 'selected' : '' }}>10</option><option {{ ($settings['items_per_page'] ?? '') === '25' ? 'selected' : '' }}>25</option><option {{ ($settings['items_per_page'] ?? '') === '50' ? 'selected' : '' }}>50</option></select></div>
-                            <div class="ss-form-field"><label>Date Format</label><select class="ss-input" name="date_format"><option {{ ($settings['date_format'] ?? '') === 'MMM DD, YYYY' ? 'selected' : '' }}>May 31, 2026 (MMM DD, YYYY)</option></select></div>
-                            <div class="ss-form-field"><label>Time Format</label><select class="ss-input" name="time_format"><option {{ ($settings['time_format'] ?? '') === '12 Hour' ? 'selected' : '' }}>12 Hour (hh:mm AM/PM)</option><option {{ ($settings['time_format'] ?? '') === '24 Hour' ? 'selected' : '' }}>24 Hour</option></select></div>
-                            <div class="ss-form-field"><label>Timezone</label><select class="ss-input" name="timezone"><option {{ ($settings['timezone'] ?? '') === 'Asia/Manila' ? 'selected' : '' }}>(GMT+8) Asia/Manila</option></select></div>
-                            <div class="ss-form-field"><label>Currency</label><select class="ss-input" name="currency"><option {{ ($settings['currency'] ?? '') === 'PHP (₱)' ? 'selected' : '' }}>Philippine Peso (PHP) &ndash; &#8369;</option></select></div>
-                            <div class="ss-form-field"><label>Session Timeout</label><select class="ss-input" name="session_timeout"><option {{ ($settings['session_timeout'] ?? '') === '30' ? 'selected' : '' }}>30 Minutes</option></select></div>
-                            <div class="ss-form-field"><label>Max Login Attempts</label><select class="ss-input" name="max_login_attempts"><option {{ ($settings['max_login_attempts'] ?? '') === '5' ? 'selected' : '' }}>5 Attempts</option></select></div>
+                            <div class="ss-form-field">
+                                <label>System Name <span style="color:#dc2626;">*</span></label>
+                                <input type="text" class="ss-input @error('system_name') is-invalid @enderror" name="system_name" value="{{ old('system_name', $settings['system_name'] ?? '') }}" placeholder="HIMS - Hospital Information Management System" required>
+                                @error('system_name')<small style="color:#dc2626;">{{ $message }}</small>@enderror
+                            </div>
+                            <div class="ss-form-field">
+                                <label>System Short Name <span style="color:#dc2626;">*</span></label>
+                                <input type="text" class="ss-input @error('system_short_name') is-invalid @enderror" name="system_short_name" value="{{ old('system_short_name', $settings['system_short_name'] ?? '') }}" placeholder="HIMS" maxlength="50" required>
+                                @error('system_short_name')<small style="color:#dc2626;">{{ $message }}</small>@enderror
+                            </div>
+                            <div class="ss-form-field">
+                                <label>Default Dashboard</label>
+                                <select class="ss-input" name="default_dashboard">
+                                    <option value="Executive Dashboard" {{ old('default_dashboard', $settings['default_dashboard'] ?? '') === 'Executive Dashboard' ? 'selected' : '' }}>Executive Dashboard</option>
+                                    <option value="EMR Dashboard" {{ old('default_dashboard', $settings['default_dashboard'] ?? '') === 'EMR Dashboard' ? 'selected' : '' }}>EMR Dashboard</option>
+                                    <option value="Billing Dashboard" {{ old('default_dashboard', $settings['default_dashboard'] ?? '') === 'Billing Dashboard' ? 'selected' : '' }}>Billing Dashboard</option>
+                                    <option value="Analytics Dashboard" {{ old('default_dashboard', $settings['default_dashboard'] ?? '') === 'Analytics Dashboard' ? 'selected' : '' }}>Analytics Dashboard</option>
+                                </select>
+                            </div>
+                            <div class="ss-form-field">
+                                <label>Items Per Page</label>
+                                <select class="ss-input" name="items_per_page">
+                                    <option value="10" {{ old('items_per_page', $settings['items_per_page'] ?? '10') === '10' ? 'selected' : '' }}>10</option>
+                                    <option value="25" {{ old('items_per_page', $settings['items_per_page'] ?? '10') === '25' ? 'selected' : '' }}>25</option>
+                                    <option value="50" {{ old('items_per_page', $settings['items_per_page'] ?? '10') === '50' ? 'selected' : '' }}>50</option>
+                                    <option value="100" {{ old('items_per_page', $settings['items_per_page'] ?? '10') === '100' ? 'selected' : '' }}>100</option>
+                                </select>
+                            </div>
+                            <div class="ss-form-field">
+                                <label>Date Format</label>
+                                <select class="ss-input" name="date_format">
+                                    <option value="MMM DD, YYYY" {{ old('date_format', $settings['date_format'] ?? '') === 'MMM DD, YYYY' ? 'selected' : '' }}>May 31, 2026 (MMM DD, YYYY)</option>
+                                    <option value="DD/MM/YYYY" {{ old('date_format', $settings['date_format'] ?? '') === 'DD/MM/YYYY' ? 'selected' : '' }}>31/05/2026 (DD/MM/YYYY)</option>
+                                    <option value="MM/DD/YYYY" {{ old('date_format', $settings['date_format'] ?? '') === 'MM/DD/YYYY' ? 'selected' : '' }}>05/31/2026 (MM/DD/YYYY)</option>
+                                    <option value="YYYY-MM-DD" {{ old('date_format', $settings['date_format'] ?? '') === 'YYYY-MM-DD' ? 'selected' : '' }}>2026-05-31 (YYYY-MM-DD)</option>
+                                </select>
+                            </div>
+                            <div class="ss-form-field">
+                                <label>Time Format</label>
+                                <select class="ss-input" name="time_format">
+                                    <option value="12 Hour" {{ old('time_format', $settings['time_format'] ?? '') === '12 Hour' ? 'selected' : '' }}>12 Hour (hh:mm AM/PM)</option>
+                                    <option value="24 Hour" {{ old('time_format', $settings['time_format'] ?? '') === '24 Hour' ? 'selected' : '' }}>24 Hour (HH:mm)</option>
+                                </select>
+                            </div>
+                            <div class="ss-form-field">
+                                <label>Timezone</label>
+                                <select class="ss-input" name="timezone">
+                                    <option value="Asia/Manila" {{ old('timezone', $settings['timezone'] ?? '') === 'Asia/Manila' ? 'selected' : '' }}>(GMT+8) Asia/Manila</option>
+                                    <option value="Asia/Singapore" {{ old('timezone', $settings['timezone'] ?? '') === 'Asia/Singapore' ? 'selected' : '' }}>(GMT+8) Asia/Singapore</option>
+                                    <option value="Asia/Tokyo" {{ old('timezone', $settings['timezone'] ?? '') === 'Asia/Tokyo' ? 'selected' : '' }}>(GMT+9) Asia/Tokyo</option>
+                                    <option value="UTC" {{ old('timezone', $settings['timezone'] ?? '') === 'UTC' ? 'selected' : '' }}>(GMT+0) UTC</option>
+                                    <option value="America/New_York" {{ old('timezone', $settings['timezone'] ?? '') === 'America/New_York' ? 'selected' : '' }}>(GMT-5) America/New_York</option>
+                                </select>
+                            </div>
+                            <div class="ss-form-field">
+                                <label>Currency</label>
+                                <select class="ss-input" name="currency">
+                                    <option value="PHP (₱)" {{ old('currency', $settings['currency'] ?? '') === 'PHP (₱)' ? 'selected' : '' }}>Philippine Peso (PHP) – ₱</option>
+                                    <option value="USD ($)" {{ old('currency', $settings['currency'] ?? '') === 'USD ($)' ? 'selected' : '' }}>US Dollar (USD) – $</option>
+                                    <option value="EUR (€)" {{ old('currency', $settings['currency'] ?? '') === 'EUR (€)' ? 'selected' : '' }}>Euro (EUR) – €</option>
+                                </select>
+                            </div>
+                            <div class="ss-form-field">
+                                <label>Session Timeout</label>
+                                <select class="ss-input" name="session_timeout">
+                                    <option value="15" {{ old('session_timeout', $settings['session_timeout'] ?? '30') === '15' ? 'selected' : '' }}>15 Minutes</option>
+                                    <option value="30" {{ old('session_timeout', $settings['session_timeout'] ?? '30') === '30' ? 'selected' : '' }}>30 Minutes</option>
+                                    <option value="60" {{ old('session_timeout', $settings['session_timeout'] ?? '30') === '60' ? 'selected' : '' }}>60 Minutes</option>
+                                    <option value="120" {{ old('session_timeout', $settings['session_timeout'] ?? '30') === '120' ? 'selected' : '' }}>120 Minutes</option>
+                                </select>
+                            </div>
+                            <div class="ss-form-field">
+                                <label>Max Login Attempts</label>
+                                <select class="ss-input" name="max_login_attempts">
+                                    <option value="3" {{ old('max_login_attempts', $settings['max_login_attempts'] ?? '5') === '3' ? 'selected' : '' }}>3 Attempts</option>
+                                    <option value="5" {{ old('max_login_attempts', $settings['max_login_attempts'] ?? '5') === '5' ? 'selected' : '' }}>5 Attempts</option>
+                                    <option value="10" {{ old('max_login_attempts', $settings['max_login_attempts'] ?? '5') === '10' ? 'selected' : '' }}>10 Attempts</option>
+                                </select>
+                            </div>
                         </div>
 
                         <div class="ss-upload-grid">
                             <div class="ss-upload-field">
                                 <label>System Logo</label>
                                 <div class="ss-upload-row">
-                                    <div class="ss-logo-preview"><i class="fa-solid fa-hospital"></i><span>HIMS</span></div>
-                                    <div class="ss-upload-box"><i class="fa-solid fa-cloud-arrow-up"></i><p>Click to upload</p><span>or drag and drop<br>PNG, JPG (Max 2MB)</span></div>
+                                    <div class="ss-logo-preview">
+                                        @if(!empty($settings['system_logo']))
+                                            <img src="{{ asset('storage/'.$settings['system_logo']) }}" alt="Logo" style="max-height:40px;max-width:100px;object-fit:contain;">
+                                        @else
+                                            <i class="fa-solid fa-hospital"></i><span>{{ $settings['system_short_name'] ?? 'HIMS' }}</span>
+                                        @endif
+                                    </div>
+                                    <label class="ss-upload-box" style="cursor:pointer;">
+                                        <input type="file" name="system_logo" accept=".png,.jpg,.jpeg" style="display:none;" id="ss-logo-input">
+                                        <i class="fa-solid fa-cloud-arrow-up"></i><p>Click to upload</p><span>or drag and drop<br>PNG, JPG (Max 2MB)</span>
+                                        <small id="ss-logo-name" style="display:block;margin-top:6px;color:#0AA66A;"></small>
+                                    </label>
                                 </div>
+                                @error('system_logo')<small style="color:#dc2626;">{{ $message }}</small>@enderror
                             </div>
                             <div class="ss-upload-field">
                                 <label>Favicon</label>
                                 <div class="ss-upload-row">
-                                    <div class="ss-logo-preview small"><i class="fa-solid fa-hospital"></i></div>
-                                    <div class="ss-upload-box"><i class="fa-solid fa-cloud-arrow-up"></i><p>Click to upload</p><span>or drag and drop<br>ICO, PNG (Max 1MB)</span></div>
+                                    <div class="ss-logo-preview small">
+                                        @if(!empty($settings['favicon']))
+                                            <img src="{{ asset('storage/'.$settings['favicon']) }}" alt="Favicon" style="max-height:32px;max-width:32px;object-fit:contain;">
+                                        @else
+                                            <i class="fa-solid fa-hospital"></i>
+                                        @endif
+                                    </div>
+                                    <label class="ss-upload-box" style="cursor:pointer;">
+                                        <input type="file" name="favicon" accept=".ico,.png" style="display:none;" id="ss-favicon-input">
+                                        <i class="fa-solid fa-cloud-arrow-up"></i><p>Click to upload</p><span>or drag and drop<br>ICO, PNG (Max 1MB)</span>
+                                        <small id="ss-favicon-name" style="display:block;margin-top:6px;color:#0AA66A;"></small>
+                                    </label>
                                 </div>
+                                @error('favicon')<small style="color:#dc2626;">{{ $message }}</small>@enderror
                             </div>
                         </div>
                     </div>
