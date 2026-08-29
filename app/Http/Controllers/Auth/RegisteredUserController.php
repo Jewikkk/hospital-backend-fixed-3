@@ -56,7 +56,16 @@ class RegisteredUserController extends Controller
             'status' => 'Pending',
         ])->save();
 
-        event(new Registered($user));
+        try {
+            event(new Registered($user));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Registered event mail failed (user still created)', [
+                'user_id' => $user->id,
+                'email' => $user->email,
+                'error' => $e->getMessage(),
+            ]);
+            // Do NOT fail registration if mail fails — user can use Resend button
+        }
 
         Auth::login($user);
 

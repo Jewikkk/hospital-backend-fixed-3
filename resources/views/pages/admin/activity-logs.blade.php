@@ -221,7 +221,7 @@
             <div class="al-side-card">
                 <div class="al-side-card-header-row"><h4 style="margin-bottom:0;">Top User Activity <span class="sub">(This Month)</span></h4><a href="{{ route('admin.activity-logs') }}" class="al-link-more">View All</a></div>
                 <ul class="al-bar-list">
-                    @php $maxCount = count($topUsers) > 0 ? max($topUsers) : 1; @endphp
+                    @php $maxCount = $topUsers instanceof \Illuminate\Support\Collection ? ($topUsers->isNotEmpty() ? $topUsers->max() : 1) : (count($topUsers) > 0 ? max($topUsers) : 1); @endphp
                     @foreach($topUsers as $user => $count)
                     <li class="al-bar-row"><span class="al-bar-label">{{ $user }}</span><div class="al-bar-track"><span class="al-bar-fill" style="width:{{ $maxCount > 0 ? ($count / $maxCount * 100) : 0 }}%;"></span></div><span class="al-bar-amount">{{ number_format($count) }}</span></li>
                     @endforeach
