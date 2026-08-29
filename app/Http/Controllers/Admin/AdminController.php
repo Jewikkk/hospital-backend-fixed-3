@@ -21,6 +21,26 @@ use ZipArchive;
 
 class AdminController extends Controller
 {
+    private function formatDevice(?string $ua): string
+    {
+        if (!$ua) return 'Unknown device';
+        $ua = trim($ua);
+        if (str_starts_with($ua, 'Chrome ') || str_starts_with($ua, 'Edge ') || str_starts_with($ua, 'Firefox') || str_starts_with($ua, 'Safari')) return $ua;
+        $browser = 'Unknown Browser'; $version='';
+        if (preg_match('/Edg\/([\d\.]+)/i', $ua, $m)) { $browser='Edge'; $version=explode('.', $m[1])[0]; }
+        elseif (preg_match('/Chrome\/([\d\.]+)/i', $ua, $m) && !str_contains($ua,'Chromium')) { $browser='Chrome'; $version=explode('.', $m[1])[0]; }
+        elseif (preg_match('/Firefox\/([\d\.]+)/i', $ua, $m)) { $browser='Firefox'; $version=explode('.', $m[1])[0]; }
+        elseif (preg_match('/Version\/([\d\.]+).*Safari/i', $ua, $m)) { $browser='Safari'; $version=explode('.', $m[1])[0]; }
+        elseif (str_contains(strtolower($ua),'safari') && !str_contains(strtolower($ua),'chrome')) { $browser='Safari'; }
+        $os='Unknown OS';
+        if (preg_match('/Windows NT 10\.0/i', $ua)) $os='Windows 11/10';
+        elseif (preg_match('/Mac OS X ([\d_]+)/i', $ua, $m)) $os='macOS '.str_replace('_','.',$m[1]);
+        elseif (preg_match('/Android ([\d\.]+)/i', $ua, $m)) $os='Android '.$m[1];
+        elseif (stripos($ua,'Linux')!==false) $os='Linux';
+        if ($version!=='') return "$browser $version on $os";
+        return "$browser on $os";
+    }
+
     /**
      * Roles a System Administrator is allowed to assign through this UI.
      * 'Unassigned' is deliberately excluded — that state only exists as
@@ -242,6 +262,10 @@ class AdminController extends Controller
         ActivityLog::create([
             'user' => $request->user()->name,
             'action' => "Created user account for {$user->name} ({$user->role})",
+            'module' => 'Administration',
+            'details' => json_encode(['email' => $user->email, 'role' => $user->role, 'emp_id' => $user->emp_id, 'department' => $user->department]),
+            'ip_address' => $request->ip(),
+            'device' => $this->formatDevice($request->userAgent()),
             'status' => 'Success',
             'severity' => 'Info',
             'logged_at' => now(),
@@ -279,6 +303,10 @@ class AdminController extends Controller
         ActivityLog::create([
             'user' => $request->user()->name,
             'action' => "Updated user account for {$user->name} (role: {$user->role})",
+            'module' => 'Administration',
+            'details' => json_encode(['email' => $user->email, 'new_role' => $validated['role'], 'department' => $validated['department']]),
+            'ip_address' => $request->ip(),
+            'device' => $this->formatDevice($request->userAgent()),
             'status' => 'Success',
             'severity' => 'Info',
             'logged_at' => now(),
@@ -303,6 +331,10 @@ class AdminController extends Controller
         ActivityLog::create([
             'user' => $request->user()->name,
             'action' => ($newStatus === 'Locked' ? 'Locked' : 'Unlocked')." user account {$user->name}",
+            'module' => 'Administration',
+            'details' => json_encode(['target_email' => $user->email, 'new_status' => $newStatus]),
+            'ip_address' => $request->ip(),
+            'device' => $this->formatDevice($request->userAgent()),
             'status' => 'Success',
             'severity' => $newStatus === 'Locked' ? 'Warning' : 'Info',
             'logged_at' => now(),
@@ -325,6 +357,10 @@ class AdminController extends Controller
         ActivityLog::create([
             'user' => $request->user()->name,
             'action' => "Deleted user account {$name}",
+            'module' => 'Administration',
+            'details' => json_encode(['deleted_user' => $name, 'deleted_role' => $user->role ?? null]),
+            'ip_address' => $request->ip(),
+            'device' => $this->formatDevice($request->userAgent()),
             'status' => 'Success',
             'severity' => 'Warning',
             'logged_at' => now(),
@@ -678,10 +714,22 @@ class AdminController extends Controller
             }
         }
 
+        // Build details with actually submitted general settings for clarity (no brackets - rendered as pills)
+        $details = [];
+        foreach (['system_name','system_short_name','default_dashboard','items_per_page','date_format','time_format','timezone','currency','session_timeout','max_login_attempts'] as $k) {
+            if ($request->has($k)) $details[$k] = $request->input($k);
+        }
+        if ($request->hasFile('system_logo')) $details['system_logo'] = 'updated';
+        if ($request->hasFile('favicon')) $details['favicon'] = 'updated';
+        if (empty($details)) $details = ['updated_keys' => implode(', ', array_filter($allKeys, fn($k)=>$request->has($k)))];
+
         ActivityLog::create([
             'user' => $request->user()->name,
             'action' => 'Updated system settings',
             'module' => 'Administration',
+            'details' => json_encode($details),
+            'ip_address' => $request->ip(),
+            'device' => $this->formatDevice($request->userAgent()),
             'status' => 'Success',
             'severity' => 'Info',
             'logged_at' => now(),

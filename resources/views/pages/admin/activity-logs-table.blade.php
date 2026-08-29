@@ -16,7 +16,7 @@
 
 @forelse ($logs as $log)
     <tr>
-        <td><span class="al-log-icon {{ $severityClasses[$log->severity] ?? 'info' }}"><i class="fa-regular fa-pen-to-square"></i></span>{{ $log->logged_at->format('M d, Y h:i A') }}<br><small style="color:#64748b;">{{ $log->device }}</small></td>
+        <td><span class="al-log-icon {{ $severityClasses[$log->severity] ?? 'info' }}"><i class="fa-regular fa-pen-to-square"></i></span>{{ $log->logged_at->timezone('Asia/Manila')->format('M d, Y h:i A') }}<br><small style="color:#64748b;">{{ $log->logged_at->timezone('Asia/Manila')->format('D') }} • {{ $log->device }}</small></td>
         <td><div class="al-user-cell"><img src="https://ui-avatars.com/api/?name={{ urlencode($log->user) }}&background=2563EB&color=fff" alt=""><div><strong>{{ $log->user }}</strong><span>User</span></div></div></td>
         <td>{{ $log->action }}</td>
         <td><span class="al-module-tag {{ $moduleClasses[$log->module] ?? 'emr' }}">{{ $log->module }}</span></td>

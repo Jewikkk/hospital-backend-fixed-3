@@ -211,7 +211,7 @@
                         <span class="cd-activity-dot red"></span>
                         <div>
                             <p>{{ $activity->action }}</p>
-                            <span>{{ $activity->logged_at->format('h:i A') }}</span>
+                            <span>{{ $activity->logged_at->timezone('Asia/Manila')->format('M d h:i A') }}</span>
                         </div>
                     </li>
                     @endforeach
