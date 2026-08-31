@@ -56,13 +56,18 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
     // Billing & Discharge — Billing Staff, Admins
     Route::prefix('billing')->name('billing.')->middleware('module:billing')->group(function () {
         Route::get('/', [BillingController::class, 'billing'])->name('billing');
+        Route::get('/invoices/export', [BillingController::class, 'exportInvoices'])->name('invoices.export');
+        Route::post('/invoices', [BillingController::class, 'storeInvoice'])->name('invoices.store');
+        Route::put('/invoices/{invoice}', [BillingController::class, 'updateInvoice'])->name('invoices.update');
         Route::get('/invoices/{invoice}', [BillingController::class, 'showInvoice'])->name('invoices.show');
-        Route::get('/receipts/{payment}', [BillingController::class, 'showReceipt'])->name('receipts.show');
         Route::get('/payments', [BillingController::class, 'payments'])->name('payments');
+        Route::post('/payments', [BillingController::class, 'storePayment'])->name('payments.store');
         Route::get('/payments/export', [BillingController::class, 'exportPayments'])->name('payments.export');
         Route::get('/discharge-clearance', [BillingController::class, 'dischargeClearance'])->name('discharge-clearance');
+        Route::post('/discharge-clearance/{clearance}/finalize', [BillingController::class, 'finalizeDischarge'])->name('discharge-clearance.finalize');
         Route::get('/receipts', [BillingController::class, 'receipts'])->name('receipts');
         Route::get('/receipts/export', [BillingController::class, 'exportReceipts'])->name('receipts.export');
+        Route::get('/receipts/{payment}', [BillingController::class, 'showReceipt'])->name('receipts.show');
         Route::get('/billing-reports', [BillingController::class, 'billingReports'])->name('billing-reports');
         Route::get('/patient-ledger/{patient}', [BillingController::class, 'patientLedger'])->name('patient-ledger');
         Route::get('/statement-of-account/{patient}', [BillingController::class, 'statementOfAccount'])->name('statement-of-account');
