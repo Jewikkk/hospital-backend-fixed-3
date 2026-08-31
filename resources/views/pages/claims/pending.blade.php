@@ -265,7 +265,11 @@
                     Please submit the required documents to proceed with claim processing.
                 </div>
 
-                <button class="btn-pc-outline full-width" data-url="{{ route('claims.show', $claim) }}"><i class="fa-regular fa-eye"></i> View Claim</button>
+                @if($claims->first())
+                    <button class="btn-pc-outline full-width" data-url="{{ route('claims.show', $claims->first()) }}"><i class="fa-regular fa-eye"></i> View Claim</button>
+                @else
+                    <button class="btn-pc-outline full-width" disabled><i class="fa-regular fa-eye"></i> View Claim</button>
+                @endif
             </div>
 
         </div>

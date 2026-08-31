@@ -79,17 +79,17 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
     // Insurance Claims — Claims Officers, Admins
     Route::prefix('claims')->name('claims.')->middleware('module:claims')->group(function () {
         Route::get('/', [ClaimsController::class, 'dashboard'])->name('dashboard');
-        Route::get('/{claim}', [ClaimsController::class, 'show'])->name('show');
         Route::get('/pending', [ClaimsController::class, 'pending'])->name('pending');
         Route::get('/approved', [ClaimsController::class, 'approved'])->name('approved');
         Route::get('/rejected', [ClaimsController::class, 'rejected'])->name('rejected');
+        Route::get('/documents', [ClaimsController::class, 'documents'])->name('documents');
+        Route::get('/documents/data', [ClaimsController::class, 'documentsData'])->name('documents.data');
+        Route::get('/documents/{document}/download', [ClaimsController::class, 'downloadClaimDocument'])->name('documents.download');
+        Route::post('/documents', [ClaimsController::class, 'storeClaimDocument'])->name('documents.store');
         Route::post('/{claim}/approve', [ClaimsController::class, 'approve'])->name('approve');
         Route::post('/{claim}/reject', [ClaimsController::class, 'reject'])->name('reject');
         Route::post('/{claim}/return', [ClaimsController::class, 'returnForRequirements'])->name('return');
-        Route::get('/documents', [ClaimsController::class, 'documents'])->name('documents');
-        Route::get('/documents/data', [ClaimsController::class, 'documentsData'])->name('documents.data');
-        Route::post('/documents', [ClaimsController::class, 'storeClaimDocument'])->name('documents.store');
-        Route::get('/documents/{document}/download', [ClaimsController::class, 'downloadClaimDocument'])->name('documents.download');
+        Route::get('/{claim}', [ClaimsController::class, 'show'])->name('show');
     });
 
     // Healthcare Analytics — Physicians, Billing Staff, Claims Officers, Admins
