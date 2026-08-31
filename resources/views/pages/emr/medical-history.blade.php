@@ -103,22 +103,35 @@
 
             <div class="patient-info-block">
                 <p>Attending Physician</p>
-                <h6>Dr. Maria Santos</h6>
+                <h6>{{ $latestAdmission->attending_physician ?? '—' }}</h6>
             </div>
 
             <div class="patient-info-block">
                 <p>Last Admission</p>
-                <h6>July 10, 2026</h6>
+                <h6>{{ $latestAdmission && $latestAdmission->admission_date ? $latestAdmission->admission_date->format('M d, Y') : '—' }}</h6>
             </div>
 
             <div class="patient-info-block">
                 <p>Last Discharge</p>
-                <h6>July 13, 2026</h6>
+                <h6>{{ $latestAdmission && $latestAdmission->discharge_date ? $latestAdmission->discharge_date->format('M d, Y') : ($latestAdmission ? 'Admitted' : '—') }}</h6>
             </div>
 
         </div>
 
     </div>
+
+    @if(session('success'))
+        <div class="alert alert-success" style="margin:12px 0;">{{ session('success') }}</div>
+    @endif
+    @if($errors->any())
+        <div class="alert alert-danger" style="margin:12px 0;">
+            <ul style="margin:0;padding-left:18px;">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     <ul class="nav mh-tabs" id="mhTabs" role="tablist">
 
@@ -732,29 +745,36 @@
             <div class="mh-panel">
                 <div class="mh-panel-header">
                     <h5>Social History</h5>
+                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#editSocialHistoryModal"><i class="fa-solid fa-pen"></i> {{ $socialHistory ? 'Edit' : 'Add' }} Social History</button>
                 </div>
+                @if(session('success'))
+                    <div class="alert alert-success m-3" style="margin:12px;">{{ session('success') }}</div>
+                @endif
                 <div class="table-responsive">
                     <table class="mh-table">
                         <tbody>
                             <tr>
                                 <td style="width:220px;color:var(--text-light);">Marital Status</td>
-                                <td>Married</td>
+                                <td>{{ $socialHistory->marital_status ?? '—' }}</td>
                             </tr>
                             <tr>
                                 <td style="color:var(--text-light);">Occupation</td>
-                                <td>Office Employee</td>
+                                <td>{{ $socialHistory->occupation ?? '—' }}</td>
                             </tr>
                             <tr>
                                 <td style="color:var(--text-light);">Living Situation</td>
-                                <td>Lives with spouse and 2 children</td>
+                                <td>{{ $socialHistory->living_situation ?? '—' }}</td>
                             </tr>
                             <tr>
                                 <td style="color:var(--text-light);">Education</td>
-                                <td>College Graduate</td>
+                                <td>{{ $socialHistory->education ?? '—' }}</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
+                @if(!$socialHistory)
+                    <p style="padding:12px;color:var(--text-light);font-size:13px;">No social history recorded yet. Click “Add Social History” to create one.</p>
+                @endif
             </div>
         </div>
 
@@ -762,44 +782,60 @@
             <div class="mh-panel">
                 <div class="mh-panel-header">
                     <h5>Lifestyle</h5>
+                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#editLifestyleModal"><i class="fa-solid fa-pen"></i> {{ $lifestyle ? 'Edit' : 'Add' }} Lifestyle</button>
                 </div>
                 <div class="table-responsive">
                     <table class="mh-table">
                         <tbody>
                             <tr>
                                 <td style="width:220px;color:var(--text-light);">Smoking Status</td>
-                                <td><span class="mh-pill resolved">Former Smoker (Quit 2015)</span></td>
+                                <td>
+                                    @if($lifestyle && $lifestyle->smoking_status)
+                                        <span class="mh-pill {{ Str::lower(str_replace(' ', '-', $lifestyle->smoking_status)) }}">{{ $lifestyle->smoking_status }}</span>
+                                    @else
+                                        —
+                                    @endif
+                                </td>
                             </tr>
                             <tr>
                                 <td style="color:var(--text-light);">Alcohol Use</td>
-                                <td>Occasional, social drinking</td>
+                                <td>{{ $lifestyle->alcohol_use ?? '—' }}</td>
                             </tr>
                             <tr>
                                 <td style="color:var(--text-light);">Exercise</td>
-                                <td>3x per week, brisk walking</td>
+                                <td>{{ $lifestyle->exercise ?? '—' }}</td>
                             </tr>
                             <tr>
                                 <td style="color:var(--text-light);">Diet</td>
-                                <td>Low-salt, low-sugar diabetic diet</td>
+                                <td>{{ $lifestyle->diet ?? '—' }}</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
+                @if(!$lifestyle)
+                    <p style="padding:12px;color:var(--text-light);font-size:13px;">No lifestyle data yet. Click “Add Lifestyle” to create one.</p>
+                @endif
             </div>
         </div>
 
         <div class="tab-pane fade" id="tab-notes" role="tabpanel">
-            <div class="mh-notes-card" style="width:100%;">
-                <div class="mh-notes-header">
+            <div class="mh-panel">
+                <div class="mh-panel-header">
                     <h5><i class="fa-regular fa-note-sticky"></i> Clinical Notes</h5>
-                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;"><i class="fa-solid fa-plus"></i> Add Note</button>
+                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addMedicalHistoryNoteModal"><i class="fa-solid fa-plus"></i> Add Note</button>
                 </div>
-                <div class="mh-notes-body">
-                    <p>Patient has a history of hypertension and diabetes. Monitor blood pressure and blood sugar levels regularly. Advise low-salt diet and regular exercise.</p>
-                </div>
-                <div class="mh-notes-footer">
-                    <strong>Added by:</strong> Dr. Maria Santos&nbsp;&nbsp;|&nbsp;&nbsp;<strong>Date:</strong> July 10, 2026 10:15 AM
-                </div>
+                @forelse($notes as $note)
+                    <div class="mh-notes-card" style="width:100%;margin-bottom:12px;">
+                        <div class="mh-notes-body">
+                            <p>{{ $note->note }}</p>
+                        </div>
+                        <div class="mh-notes-footer" style="padding:10px 16px;">
+                            <strong>Added by:</strong> {{ $note->authored_by ?? 'Unknown' }}&nbsp;&nbsp;|&nbsp;&nbsp;<strong>Date:</strong> {{ $note->created_at ? $note->created_at->format('M d, Y h:i A') : '-' }}
+                        </div>
+                    </div>
+                @empty
+                    <p style="padding:16px;color:var(--text-light);">No clinical notes yet. Click “Add Note” to create one.</p>
+                @endforelse
             </div>
         </div>
 
@@ -1073,6 +1109,121 @@
                     <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
                         <button type="button" class="btn-mh" data-bs-dismiss="modal">Cancel</button>
                         <button type="submit" class="btn-mh primary">Save Immunization</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Social History Modal -->
+    <div class="modal fade" id="editSocialHistoryModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content" style="border-radius:16px;border:none;">
+                <form action="{{ route('emr.medical-history.social-history.store') }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="patient_id" value="{{ $patient->id }}">
+                    <div class="modal-header" style="border-bottom:1px solid var(--border-lighter);">
+                        <h5 class="modal-title" style="font-weight:700;">{{ $socialHistory ? 'Edit' : 'Add' }} Social History</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Marital Status</label>
+                                <select name="marital_status" class="form-select">
+                                    <option value="">Select...</option>
+                                    @foreach(['Single','Married','Divorced','Widowed','Separated'] as $opt)
+                                        <option value="{{ $opt }}" @selected(old('marital_status', $socialHistory->marital_status ?? '') === $opt)>{{ $opt }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Occupation</label>
+                                <input type="text" name="occupation" class="form-control" placeholder="e.g. Office Employee" value="{{ old('occupation', $socialHistory->occupation ?? '') }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Living Situation</label>
+                                <input type="text" name="living_situation" class="form-control" placeholder="e.g. Lives with spouse and 2 children" value="{{ old('living_situation', $socialHistory->living_situation ?? '') }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Education</label>
+                                <input type="text" name="education" class="form-control" placeholder="e.g. College Graduate" value="{{ old('education', $socialHistory->education ?? '') }}">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
+                        <button type="button" class="btn-mh" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn-mh primary">Save</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lifestyle Modal -->
+    <div class="modal fade" id="editLifestyleModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content" style="border-radius:16px;border:none;">
+                <form action="{{ route('emr.medical-history.lifestyle.store') }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="patient_id" value="{{ $patient->id }}">
+                    <div class="modal-header" style="border-bottom:1px solid var(--border-lighter);">
+                        <h5 class="modal-title" style="font-weight:700;">{{ $lifestyle ? 'Edit' : 'Add' }} Lifestyle</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Smoking Status</label>
+                                <input type="text" name="smoking_status" class="form-control" placeholder="e.g. Former Smoker (Quit 2015)" value="{{ old('smoking_status', $lifestyle->smoking_status ?? '') }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Alcohol Use</label>
+                                <input type="text" name="alcohol_use" class="form-control" placeholder="e.g. Occasional, social drinking" value="{{ old('alcohol_use', $lifestyle->alcohol_use ?? '') }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Exercise</label>
+                                <input type="text" name="exercise" class="form-control" placeholder="e.g. 3x per week, brisk walking" value="{{ old('exercise', $lifestyle->exercise ?? '') }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Diet</label>
+                                <input type="text" name="diet" class="form-control" placeholder="e.g. Low-salt, low-sugar diabetic diet" value="{{ old('diet', $lifestyle->diet ?? '') }}">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
+                        <button type="button" class="btn-mh" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn-mh primary">Save</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Medical History Note Modal -->
+    <div class="modal fade" id="addMedicalHistoryNoteModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content" style="border-radius:16px;border:none;">
+                <form action="{{ route('emr.medical-history.notes.store') }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="patient_id" value="{{ $patient->id }}">
+                    <div class="modal-header" style="border-bottom:1px solid var(--border-lighter);">
+                        <h5 class="modal-title" style="font-weight:700;">Add Clinical Note</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Note <span class="text-danger">*</span></label>
+                            <textarea name="note" class="form-control" rows="5" placeholder="Enter clinical note..." required>{{ old('note') }}</textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Authored By</label>
+                            <input type="text" name="authored_by" class="form-control" placeholder="e.g. Dr. Maria Santos" value="{{ old('authored_by') }}">
+                        </div>
+                    </div>
+                    <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
+                        <button type="button" class="btn-mh" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn-mh primary">Save Note</button>
                     </div>
                 </form>
             </div>

@@ -42,6 +42,9 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
         Route::post('medical-history/medications', [EmrController::class, 'storeMedication'])->name('medical-history.medications.store');
         Route::post('medical-history/immunizations', [EmrController::class, 'storeImmunization'])->name('medical-history.immunizations.store');
         Route::post('medical-history/family-history', [EmrController::class, 'storeFamilyHistory'])->name('medical-history.family-history.store');
+        Route::post('medical-history/social-history', [EmrController::class, 'storeSocialHistory'])->name('medical-history.social-history.store');
+        Route::post('medical-history/lifestyle', [EmrController::class, 'storeLifestyle'])->name('medical-history.lifestyle.store');
+        Route::post('medical-history/notes', [EmrController::class, 'storeMedicalHistoryNote'])->name('medical-history.notes.store');
         Route::get('laboratory-results', [EmrController::class, 'laboratoryResults'])->name('laboratory-results');
         Route::get('laboratory-results/{labRequest}', [EmrController::class, 'showLabRequest'])->name('laboratory-results.show');
         Route::post('laboratory-results', [EmrController::class, 'storeLabRequest'])->name('laboratory-results.store');

@@ -18,7 +18,9 @@ use App\Models\PatientAllergy;
 use App\Models\PatientCondition;
 use App\Models\PatientFamilyHistory;
 use App\Models\PatientImmunization;
+use App\Models\PatientLifestyle;
 use App\Models\PatientMedication;
+use App\Models\PatientSocialHistory;
 use App\Models\PatientSurgery;
 use App\Models\Payment;
 use App\Models\Prescription;
@@ -266,6 +268,27 @@ class DatabaseSeeder extends Seeder
                 'recorded_by' => $v[6],
             ]);
         }
+
+        // Social History & Lifestyle (previously hardcoded in medical-history.blade.php)
+        PatientSocialHistory::updateOrCreate(['patient_id' => $patientId], [
+            'marital_status' => 'Married',
+            'occupation' => 'Office Employee',
+            'living_situation' => 'Lives with spouse and 2 children',
+            'education' => 'College Graduate',
+        ]);
+
+        PatientLifestyle::updateOrCreate(['patient_id' => $patientId], [
+            'smoking_status' => 'Former Smoker (Quit 2015)',
+            'alcohol_use' => 'Occasional, social drinking',
+            'exercise' => '3x per week, brisk walking',
+            'diet' => 'Low-salt, low-sugar diabetic diet',
+        ]);
+
+        // One demo clinical note for the patient (used in patient-records & medical-history notes)
+        \App\Models\PatientNote::firstOrCreate(
+            ['patient_id' => $patientId, 'note' => 'Patient has a history of hypertension and diabetes. Monitor blood pressure and blood sugar levels regularly. Advise low-salt diet and regular exercise.'],
+            ['authored_by' => 'Dr. Maria Santos']
+        );
     }
 
     private function seedAdmissions(): void

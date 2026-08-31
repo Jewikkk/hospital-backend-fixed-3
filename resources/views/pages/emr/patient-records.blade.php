@@ -48,6 +48,19 @@
         </div>
     </div>
 
+    @if(session('success'))
+        <div class="alert alert-success" style="margin:12px 0;">{{ session('success') }}</div>
+    @endif
+    @if($errors->any())
+        <div class="alert alert-danger" style="margin:12px 0;">
+            <ul style="margin:0;padding-left:18px;">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <div class="profile-banner mb-4">
 
         <div class="profile-banner-avatar">{{ $initials($patient->full_name) }}</div>
@@ -76,15 +89,28 @@
         <div class="profile-banner-facts">
             <div>
                 <p class="fact-label">Admission Date</p>
-                <p class="fact-value">July 10, 2026 09:30 AM</p>
+                <p class="fact-value">
+                    @if($latestAdmission)
+                        {{ $latestAdmission->admission_date ? $latestAdmission->admission_date->format('F d, Y h:i A') : '-' }}
+                        <span style="font-size:11px;color:var(--text-light);margin-left:6px;">{{ $latestAdmission->admission_no }}</span>
+                    @else
+                        No admission
+                    @endif
+                </p>
             </div>
             <div>
                 <p class="fact-label">Attending Physician</p>
-                <p class="fact-value">Dr. Maria Santos</p>
+                <p class="fact-value">{{ $latestAdmission->attending_physician ?? '—' }}</p>
             </div>
             <div>
                 <p class="fact-label">Room / Bed</p>
-                <p class="fact-value">Room 305 / Bed 2</p>
+                <p class="fact-value">
+                    @if($latestAdmission && $latestAdmission->room)
+                        Room {{ $latestAdmission->room }} / Bed {{ $latestAdmission->bed ?? '-' }}
+                    @else
+                        —
+                    @endif
+                </p>
             </div>
         </div>
 

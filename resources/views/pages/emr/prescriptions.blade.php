@@ -187,69 +187,102 @@
 
                 <div class="analytics-header">
                     <h4><i class="fa-regular fa-clipboard rx-header-icon"></i> Prescription Details</h4>
+                    @if($previewPrescription)
+                        <a href="{{ route('emr.prescriptions.show', $previewPrescription) }}" class="card-link-more small-link">View Full</a>
+                    @endif
                 </div>
 
-                <div class="lab-preview-patient">
-                    <img src="https://ui-avatars.com/api/?name=Juan+Dela+Cruz&background=0AA66A&color=fff" alt="Patient">
-                    <div>
-                        <h5>Juan Dela Cruz <span class="badge-gender male">Male</span></h5>
-                        <p>ID: P-2026-00158 &nbsp; Age: 32 years</p>
-                        <p>Admission No.: A-2026-00078</p>
-                        <p>Attending Physician: Dr. Maria Santos</p>
+                @if($previewPrescription)
+                    @php
+                        $previewPatient = $previewPrescription->patient;
+                        $previewAdmission = $previewPatient ? \App\Models\Admission::where('patient_id', $previewPatient->id)->orderByDesc('admission_date')->first() : null;
+                    @endphp
+                    <div class="lab-preview-patient">
+                        <img src="https://ui-avatars.com/api/?name={{ urlencode($previewPatient->full_name ?? 'Patient') }}&background=0AA66A&color=fff" alt="Patient">
+                        <div>
+                            <h5>{{ $previewPatient->full_name ?? '—' }} <span class="badge-gender {{ Str::lower($previewPatient->gender ?? '') }}">{{ $previewPatient->gender ?? '—' }}</span></h5>
+                            <p>ID: {{ $previewPatient->patient_no ?? '—' }} &nbsp; Age: {{ $previewPatient->age ?? '—' }} years</p>
+                            <p>Admission No.: {{ $previewAdmission->admission_no ?? '—' }}</p>
+                            <p>Attending Physician: {{ $previewAdmission->attending_physician ?? $previewPrescription->prescribed_by ?? '—' }}</p>
+                        </div>
                     </div>
-                </div>
 
-                @if ($prescriptions->isNotEmpty())
                     <div class="lab-preview-test-header">
                         <div>
-                            <h6>{{ $prescriptions->first()->rx_no }}</h6>
+                            <h6>{{ $previewPrescription->rx_no }} <small style="font-weight:400;color:var(--text-light);">{{ $previewPrescription->priority }}</small></h6>
                         </div>
-                        <span class="badge-status {{ $rxStatusClass($prescriptions->first()->status) }}">{{ $prescriptions->first()->status }}</span>
+                        <span class="badge-status {{ $rxStatusClass($previewPrescription->status) }}">{{ $previewPrescription->status }}</span>
                     </div>
 
                     <div class="lab-preview-meta rx-meta-grid">
-                        <span>Date: {{ $prescriptions->first()->date_prescribed ? $prescriptions->first()->date_prescribed->format('M d, Y') : '-' }}</span>
-                        <span>Prescribed By: {{ $prescriptions->first()->prescribed_by }}</span>
+                        <span>Date: {{ $previewPrescription->date_prescribed ? $previewPrescription->date_prescribed->format('M d, Y') : '-' }}</span>
+                        <span>Prescribed By: {{ $previewPrescription->prescribed_by ?? '—' }}</span>
                         <span>Pharmacy: Main Pharmacy</span>
                     </div>
+
+                    <p class="lab-section-label">Medications ({{ $previewPrescription->items->count() }})</p>
+
+                    <div class="table-responsive lab-result-table-wrap">
+                        <table class="table lab-result-table rx-med-table">
+                            <thead>
+                                <tr>
+                                    <th>Medication</th>
+                                    <th>Dose</th>
+                                    <th>Route</th>
+                                    <th>Frequency</th>
+                                    <th>Duration</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($previewPrescription->items as $item)
+                                    <tr>
+                                        <td>{{ $item->medication }}</td>
+                                        <td>{{ $item->dosage }}</td>
+                                        <td>{{ $item->route ?? '—' }}</td>
+                                        <td>{{ $item->frequency ?? '—' }}</td>
+                                        <td>{{ $item->duration ?? '—' }}</td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="5" class="text-center">No medications ({{ $previewPrescription->status }})</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <p class="lab-section-label">Instructions to Patient</p>
+                    <div class="lab-notes-box">
+                        @if($previewPrescription->status === 'Dispensed')
+                            Take as prescribed. Complete the full course. Return for follow-up as advised by {{ $previewPrescription->prescribed_by ?? 'your physician' }}.
+                        @elseif($previewPrescription->status === 'Pending Review')
+                            Prescription is pending review by pharmacy. Please wait for confirmation before dispensing.
+                        @elseif($previewPrescription->status === 'Cancelled')
+                            This prescription has been cancelled. Consult your physician for alternative.
+                        @else
+                            Follow dosage and frequency as listed. Contact your physician if you experience side effects.
+                        @endif
+                        <small style="display:block;margin-top:8px;color:var(--text-light);">Priority: {{ $previewPrescription->priority }} • {{ $previewPrescription->items->count() }} item(s) • {{ $previewPrescription->date_prescribed->format('M d, Y') }}</small>
+                    </div>
+
+                    <p class="lab-section-label">Notes</p>
+                    <div class="lab-notes-box">
+                        @if($previewPrescription->status === 'Dispensed')
+                            Dispensed at Main Pharmacy. Patient counselled on proper use.
+                        @else
+                            Status: {{ $previewPrescription->status }}. Awaiting next step (review/dispensing).
+                        @endif
+                    </div>
+
+                    <div class="lab-preview-actions">
+                        <a href="{{ route('emr.prescriptions.show', $previewPrescription) }}" class="btn-lab-secondary"><i class="fa-regular fa-eye"></i> View Detail</a>
+                        <button class="btn-lab-secondary" onclick="window.print()"><i class="fa-solid fa-print"></i> Print</button>
+                    </div>
+                @else
+                    <div style="padding:32px;text-align:center;color:var(--text-light);">
+                        <i class="fa-solid fa-prescription-bottle-medical" style="font-size:28px;margin-bottom:12px;display:block;"></i>
+                        <p>No prescription to preview. Create a prescription or adjust filters.</p>
+                        <button class="btn-primary-pill mt-3" data-bs-toggle="modal" data-bs-target="#addPrescriptionModal"><i class="fa-solid fa-plus"></i> New Prescription</button>
+                    </div>
                 @endif
-
-                <p class="lab-section-label">Medications</p>
-
-                <div class="table-responsive lab-result-table-wrap">
-                    <table class="table lab-result-table rx-med-table">
-                        <thead>
-                            <tr>
-                                <th>Medication</th>
-                                <th>Dose</th>
-                                <th>Route</th>
-                                <th>Frequency</th>
-                                <th>Duration</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr><td>Paracetamol 500mg</td><td>1 tablet</td><td>Oral</td><td>Every 8 hours</td><td>5 days</td></tr>
-                            <tr><td>Amoxicillin 500mg</td><td>1 capsule</td><td>Oral</td><td>Every 12 hours</td><td>7 days</td></tr>
-                            <tr><td>Ibuprofen 400mg</td><td>1 tablet</td><td>Oral</td><td>Every 8 hours</td><td>5 days</td></tr>
-                            <tr><td>Loratadine 10mg</td><td>1 tablet</td><td>Oral</td><td>Once daily</td><td>5 days</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <p class="lab-section-label">Instructions to Patient</p>
-                <div class="lab-notes-box">
-                    Take after meals. Complete the full course of antibiotics. Return for follow-up after 5 days.
-                </div>
-
-                <p class="lab-section-label">Notes</p>
-                <div class="lab-notes-box">
-                    Patient advised rest and increase fluid intake.
-                </div>
-
-                <div class="lab-preview-actions">
-                    <button class="btn-lab-secondary"><i class="fa-solid fa-print"></i> Print</button>
-                    <button class="btn-lab-secondary"><i class="fa-solid fa-download"></i> Download PDF</button>
-                </div>
 
             </div>
 

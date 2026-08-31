@@ -14,8 +14,10 @@ use App\Models\PatientAllergy;
 use App\Models\PatientCondition;
 use App\Models\PatientFamilyHistory;
 use App\Models\PatientImmunization;
+use App\Models\PatientLifestyle;
 use App\Models\PatientMedication;
 use App\Models\PatientNote;
+use App\Models\PatientSocialHistory;
 use App\Models\PatientSurgery;
 use App\Models\Prescription;
 use App\Models\PrescriptionItem;
@@ -376,8 +378,9 @@ class EmrController extends Controller
         $vitals = VitalSign::where('patient_id', $patient->id)->orderByDesc('recorded_at')->get();
         $medications = PatientMedication::where('patient_id', $patient->id)->get();
         $notes = PatientNote::where('patient_id', $patient->id)->orderByDesc('created_at')->get();
+        $latestAdmission = Admission::where('patient_id', $patient->id)->orderByDesc('admission_date')->first();
 
-        return view('pages.emr.patient-records', compact('patient', 'conditions', 'allergies', 'vitals', 'medications', 'notes'));
+        return view('pages.emr.patient-records', compact('patient', 'conditions', 'allergies', 'vitals', 'medications', 'notes', 'latestAdmission'));
     }
 
     public function storeNote(Request $request)
@@ -634,8 +637,12 @@ class EmrController extends Controller
         $familyHistory = PatientFamilyHistory::where('patient_id', $patient->id)->get();
         $immunizations = PatientImmunization::where('patient_id', $patient->id)->get();
         $medications = PatientMedication::where('patient_id', $patient->id)->get();
+        $socialHistory = PatientSocialHistory::where('patient_id', $patient->id)->first();
+        $lifestyle = PatientLifestyle::where('patient_id', $patient->id)->first();
+        $notes = PatientNote::where('patient_id', $patient->id)->orderByDesc('created_at')->get();
+        $latestAdmission = Admission::where('patient_id', $patient->id)->orderByDesc('admission_date')->first();
 
-        return view('pages.emr.medical-history', compact('patient', 'conditions', 'surgeries', 'allergies', 'familyHistory', 'immunizations', 'medications'));
+        return view('pages.emr.medical-history', compact('patient', 'conditions', 'surgeries', 'allergies', 'familyHistory', 'immunizations', 'medications', 'socialHistory', 'lifestyle', 'notes', 'latestAdmission'));
     }
 
     public function storeCondition(Request $request)
@@ -739,6 +746,58 @@ class EmrController extends Controller
             ->with('success', 'Family history record added successfully.');
     }
 
+    public function storeSocialHistory(Request $request)
+    {
+        $validated = $request->validate([
+            'patient_id' => 'required|exists:patients,id',
+            'marital_status' => 'nullable|string|max:50',
+            'occupation' => 'nullable|string|max:255',
+            'living_situation' => 'nullable|string|max:255',
+            'education' => 'nullable|string|max:255',
+        ]);
+
+        PatientSocialHistory::updateOrCreate(
+            ['patient_id' => $validated['patient_id']],
+            $validated
+        );
+
+        return redirect()->route('emr.medical-history', ['patient' => $request->patient_id])
+            ->with('success', 'Social history saved successfully.');
+    }
+
+    public function storeLifestyle(Request $request)
+    {
+        $validated = $request->validate([
+            'patient_id' => 'required|exists:patients,id',
+            'smoking_status' => 'nullable|string|max:255',
+            'alcohol_use' => 'nullable|string|max:255',
+            'exercise' => 'nullable|string|max:255',
+            'diet' => 'nullable|string|max:255',
+        ]);
+
+        PatientLifestyle::updateOrCreate(
+            ['patient_id' => $validated['patient_id']],
+            $validated
+        );
+
+        return redirect()->route('emr.medical-history', ['patient' => $request->patient_id])
+            ->with('success', 'Lifestyle saved successfully.');
+    }
+
+    public function storeMedicalHistoryNote(Request $request)
+    {
+        $validated = $request->validate([
+            'patient_id' => 'required|exists:patients,id',
+            'note' => 'required|string',
+            'authored_by' => 'nullable|string|max:255',
+        ]);
+
+        PatientNote::create($validated);
+
+        return redirect()->route('emr.medical-history', ['patient' => $request->patient_id])
+            ->with('success', 'Note added successfully.');
+    }
+
     public function laboratoryResults()
     {
         $search = trim((string) request('search'));
@@ -798,7 +857,21 @@ class EmrController extends Controller
 
         $labCharts = $this->laboratoryChartData();
 
-        return view('pages.emr.laboratory-results', compact('requests', 'stats', 'patients', 'labCharts'));
+        // Dynamic preview: first request on current page, or preview_lab query param, with results
+        $previewLabRequest = null;
+        if ($requests->isNotEmpty()) {
+            $previewId = request()->input('preview_lab', $requests->first()->id);
+            $previewLabRequest = LaboratoryRequest::with(['patient', 'results'])->find($previewId);
+            if (!$previewLabRequest) {
+                $previewLabRequest = LaboratoryRequest::with(['patient', 'results'])->find($requests->first()->id);
+            }
+            // Attach admission for preview if available
+            if ($previewLabRequest && $previewLabRequest->patient) {
+                $previewLabRequest->patient->loadMissing('admissions');
+            }
+        }
+
+        return view('pages.emr.laboratory-results', compact('requests', 'stats', 'patients', 'labCharts', 'previewLabRequest'));
     }
 
     public function prescriptions()
@@ -848,12 +921,23 @@ class EmrController extends Controller
 
         $rxChartData = $this->prescriptionChartData();
 
+        // Dynamic preview: first prescription on current page, or preview_rx query param, with items and patient admission
+        $previewPrescription = null;
+        if ($prescriptions->isNotEmpty()) {
+            $previewId = request()->input('preview_rx', $prescriptions->first()->id);
+            $previewPrescription = Prescription::with(['patient', 'items'])->find($previewId);
+            if (!$previewPrescription) {
+                $previewPrescription = Prescription::with(['patient', 'items'])->find($prescriptions->first()->id);
+            }
+        }
+
         return view('pages.emr.prescriptions', [
             'prescriptions' => $prescriptions,
             'stats' => $stats,
             'patients' => $patients,
             'rxCharts' => $rxChartData['series'],
             'avgTurnaroundMinutes' => $rxChartData['avg_turnaround_minutes'],
+            'previewPrescription' => $previewPrescription,
         ]);
     }
 
