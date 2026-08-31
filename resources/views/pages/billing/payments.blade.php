@@ -280,11 +280,15 @@
             @endif
 
             <div class="pay-details-btn-row">
-                <button class="btn-pay-detail"><i class="fa-solid fa-print"></i> Print Receipt</button>
-                <button class="btn-pay-detail"><i class="fa-solid fa-download"></i> Download Receipt</button>
+                <button class="btn-pay-detail" data-no-global-action onclick="window.print()"><i class="fa-solid fa-print"></i> Print Receipt</button>
+                @if($summaryPayment)
+                    <button class="btn-pay-detail" data-export-url="{{ route('billing.receipts.export') }}?search={{ $summaryPayment->receipt_no }}" data-no-global-action><i class="fa-solid fa-download"></i> Download Receipt</button>
+                @else
+                    <button class="btn-pay-detail" disabled title="No payment selected"><i class="fa-solid fa-download"></i> Download Receipt</button>
+                @endif
             </div>
 
-            <button class="btn-pay-danger"><i class="fa-solid fa-rotate-left"></i> Refund / Void Payment</button>
+            <button class="btn-pay-danger" data-no-global-action onclick="HIMS.toast('Refund/void requires supervisor approval — contact Finance.', {type:'warning'})"><i class="fa-solid fa-rotate-left"></i> Refund / Void Payment</button>
 
         </div>
 

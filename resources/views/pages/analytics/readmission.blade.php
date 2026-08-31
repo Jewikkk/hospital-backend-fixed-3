@@ -36,8 +36,8 @@
                 <span>Prediction Period</span>
                 <select class="ri-period-select"><option>30 Days</option><option>60 Days</option><option>90 Days</option></select>
             </div>
-            <button class="btn-ri-outline"><i class="fa-solid fa-rotate"></i> Refresh Prediction</button>
-            <button class="btn-ri-primary"><i class="fa-solid fa-download"></i> Export Report</button>
+            <button class="btn-ri-outline" data-no-global-action onclick="window.location.reload()"><i class="fa-solid fa-rotate"></i> Refresh Prediction</button>
+            <button class="btn-ri-primary" data-no-global-action onclick="window.location.href='{{ route('analytics.reports') }}'"><i class="fa-solid fa-download"></i> Export Report</button>
         </div>
     </div>
 

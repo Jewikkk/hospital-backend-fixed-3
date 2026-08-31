@@ -17,9 +17,10 @@
             'Archive Backup' => ['icon' => 'fa-solid fa-box-archive', 'color' => 'pink', 'sub' => 'Monthly archive backup'],
             'Database Backup' => ['icon' => 'fa-solid fa-database', 'color' => 'violet', 'sub' => 'Database-only backup'],
         ];
-        $lastBackup = $history->firstWhere('status', 'Success');
-        $totalBackups = $history->count();
-        $successfulBackups = $history->where('status', 'Success')->count();
+        // $lastBackup, $totalBackups, $successfulBackups are now passed from controller (paginated, so don't recompute from $history)
+        $lastBackup = $lastBackup ?? $history->firstWhere('status', 'Success');
+        $totalBackups = $totalBackups ?? $history->count();
+        $successfulBackups = $successfulBackups ?? $history->where('status', 'Success')->count();
     @endphp
 
     @if (session('success'))
@@ -205,12 +206,22 @@
             </div>
 
             <div class="bkr-table-footer">
-                <span class="showing">Showing 1 to {{ $history->count() }} of {{ $history->count() }} backups</span>
+                <span class="showing">Showing {{ $history->firstItem() ?? 0 }} to {{ $history->lastItem() ?? 0 }} of {{ number_format($history->total()) }} backups</span>
                 <div class="bkr-pagination">
-                    <button><i class="fa-solid fa-chevron-left"></i></button>
-                    <button class="active">1</button><button>2</button><button>3</button><button>4</button><button>5</button>
-                    <span class="ellipsis">&hellip;</span><button>26</button>
-                    <button><i class="fa-solid fa-chevron-right"></i></button>
+                    @php
+                        $currentPage = $history->currentPage();
+                        $lastPage = $history->lastPage();
+                        $pages = $lastPage <= 7 ? range(1, $lastPage) : array_merge([1], $currentPage > 4 ? ['...'] : [], range(max(2, $currentPage-2), min($lastPage-1, $currentPage+2)), $currentPage < $lastPage-3 ? ['...'] : [], [$lastPage]);
+                    @endphp
+                    <a href="{{ $history->previousPageUrl() }}" class="page-btn {{ $history->onFirstPage() ? 'disabled' : '' }}" @if($history->onFirstPage()) aria-disabled="true" @endif><i class="fa-solid fa-chevron-left"></i></a>
+                    @foreach($pages as $p)
+                        @if($p === '...')
+                            <span class="ellipsis">&hellip;</span>
+                        @else
+                            <a href="{{ $history->url($p) }}" class="page-btn {{ $p == $currentPage ? 'active' : '' }}">{{ $p }}</a>
+                        @endif
+                    @endforeach
+                    <a href="{{ $history->nextPageUrl() }}" class="page-btn {{ !$history->hasMorePages() ? 'disabled' : '' }}" @if(!$history->hasMorePages()) aria-disabled="true" @endif><i class="fa-solid fa-chevron-right"></i></a>
                 </div>
             </div>
             <a href="{{ route('admin.backup-restore') }}" class="bkr-view-all">View All Backups <i class="fa-solid fa-arrow-right"></i></a>

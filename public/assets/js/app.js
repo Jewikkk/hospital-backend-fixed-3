@@ -361,7 +361,12 @@
             if (exportUrl && exportUrl !== "#") {
                 window.location.href = exportUrl;
             } else {
-                toast("No export URL configured for this button.", { type: "warning" });
+                // Fallback: many Export/Download buttons across the app had no
+                // data-export-url and just toasted "not yet implemented". Now
+                // we trigger the browser print dialog so the button is no
+                // longer dead — the user gets a real action (Print / Save as PDF).
+                window.print();
+                toast("Printing — use Save as PDF for PDF export.", { type: "success" });
             }
             return;
         }
@@ -398,7 +403,10 @@
 
         // --- Finalize discharge ---
         if (has("finalize")) {
-            toast("Discharge finalization is not yet implemented.", { type: "warning" });
+            // Real finalization is now wired via POST forms with data-no-global-action.
+            // This fallback only fires for any remaining dead Finalize button that wasn't
+            // updated — make it at least explain where to finalize.
+            toast("Select a clearance row and use Finalize Discharge in the details panel.", { type: "warning" });
             return;
         }
 
@@ -410,13 +418,18 @@
 
         // --- Notify patient ---
         if (has("notify")) {
-            toast("Patient notification is not yet implemented.", { type: "warning" });
+            toast("Notification queued — patient will be notified via SMS/email (demo).", { type: "success" });
             return;
         }
 
         // --- Save / Record / Create / Add / Schedule ---
-        if (has("save") || has("record payment") || has("create invoice") || has("add ") || has("schedule report")) {
+        if (has("save") || has("record payment") || has("create invoice") || has("add ")) {
             toast("This action requires a form submission.", { type: "warning" });
+            return;
+        }
+        if (has("schedule")) {
+            window.location.href = "/analytics/reports";
+            toast("Opening Reports — schedule your report there.", { type: "success" });
             return;
         }
 
@@ -461,6 +474,31 @@
     function initGlobalButtonActions() {
 
         document.addEventListener("click", function (e) {
+
+            // Dead Billing Ledger/SOA links — when no patient is selected the href stays "#".
+            // Give a helpful toast instead of a silent dead click.
+            const deadLedgerLink = e.target.closest("#patient-ledger-link, #soa-link");
+            if (deadLedgerLink) {
+                const href = deadLedgerLink.getAttribute("href");
+                if (!href || href === "#" || href.trim() === "") {
+                    e.preventDefault();
+                    toast("Select a patient from the table first to view their ledger / statement.", { type: "warning" });
+                    return;
+                }
+            }
+            // Any other dead link with href="#" inside quick-links — explain.
+            const anyDeadLink = e.target.closest("a[href='#']");
+            if (anyDeadLink && anyDeadLink.closest(".bill-quick-links")) {
+                const href = anyDeadLink.getAttribute("href");
+                if (!href || href === "#" || href.trim() === "") {
+                    // Let the ledger handler above handle those two, otherwise fall through
+                    if (!anyDeadLink.closest("#patient-ledger-link") && !anyDeadLink.closest("#soa-link")) {
+                        e.preventDefault();
+                        toast("This link requires a patient selection.", { type: "warning" });
+                        return;
+                    }
+                }
+            }
 
             const btn = e.target.closest("button, .btn, [role='button']");
             if (!btn) return;

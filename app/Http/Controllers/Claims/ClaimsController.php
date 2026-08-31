@@ -30,7 +30,7 @@ class ClaimsController extends Controller
 
     public function dashboard()
     {
-        $claims = Claim::with('patient')->orderByDesc('date_filed')->get();
+        $claims = Claim::with(['patient', 'admission'])->orderByDesc('date_filed')->paginate(10);
         $now = Carbon::now();
         $startOfMonth = $now->copy()->startOfMonth();
         $startOfLastMonth = $now->copy()->subMonth()->startOfMonth();

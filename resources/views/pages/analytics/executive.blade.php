@@ -24,7 +24,7 @@
 
         <div class="ed-header-actions">
             <span class="ed-date-range"><i class="fa-regular fa-calendar"></i> May 01, 2026 &ndash; May 31, 2026</span>
-            <button class="btn-ed-primary"><i class="fa-solid fa-download"></i> Export Report</button>
+            <button class="btn-ed-primary" data-no-global-action onclick="window.location.href='{{ route('analytics.reports') }}'"><i class="fa-solid fa-download"></i> Export Report</button>
         </div>
     </div>
 

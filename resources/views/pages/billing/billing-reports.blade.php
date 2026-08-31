@@ -41,8 +41,8 @@
         </div>
 
         <div class="br-header-actions">
-            <button class="btn-br-outline"><i class="fa-regular fa-calendar-check"></i> Schedule Report</button>
-            <button class="btn-br-primary">
+            <button class="btn-br-outline" data-no-global-action onclick="window.location.href='{{ route('analytics.reports') }}'"><i class="fa-regular fa-calendar-check"></i> Schedule Report</button>
+            <button class="btn-br-primary" data-export-url="{{ route('billing.invoices.export') }}">
                 <i class="fa-solid fa-download"></i>
                 Export Report
                 <i class="fa-solid fa-chevron-down" style="font-size:11px;"></i>
@@ -538,7 +538,7 @@
                     </div>
                 </div>
 
-                <button class="btn-br-manage"><i class="fa-solid fa-gear"></i> Manage Schedules</button>
+                <button class="btn-br-manage" data-no-global-action onclick="window.location.href='{{ route('analytics.reports') }}'"><i class="fa-solid fa-gear"></i> Manage Schedules</button>
 
             </div>
 
