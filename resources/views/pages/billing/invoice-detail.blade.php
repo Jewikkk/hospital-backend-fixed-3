@@ -22,9 +22,25 @@
             </p>
         </div>
         <div class="cd-header-actions">
+            @canEdit('billing')
+                <button class="btn-cdoc-outline" data-bs-toggle="modal" data-bs-target="#editInvoiceModal" style="background:var(--primary);color:#fff;border-color:var(--primary);"><i class="fa-solid fa-pen"></i> Edit Invoice</button>
+            @endcanEdit
             <a href="{{ url()->previous() }}" class="btn-cdoc-outline"><i class="fa-solid fa-arrow-left"></i> Back to List</a>
         </div>
     </div>
+
+    @if (session('status'))
+        <div class="alert alert-success" role="alert" style="margin:12px 0;">{{ session('status') }}</div>
+    @endif
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert" style="margin:12px 0;">
+            <ul style="margin:0;padding-left:18px;">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     <div class="cd-detail-grid">
 
@@ -95,9 +111,126 @@
             <div class="cd-side-card">
                 <h4>Quick Actions</h4>
                 <a href="{{ route('billing.billing') }}" class="btn-cdoc-outline full-width"><i class="fa-solid fa-arrow-left"></i> Back to Invoices</a>
+                @canEdit('billing')
+                    <button class="btn-cdoc-outline full-width" data-bs-toggle="modal" data-bs-target="#editInvoiceModal" style="margin-top:8px;"><i class="fa-solid fa-pen"></i> Edit Invoice</button>
+                @endcanEdit
             </div>
         </div>
 
     </div>
 
+    @canEdit('billing')
+    <!-- Edit Invoice Modal -->
+    <div class="modal fade" id="editInvoiceModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form action="{{ route('billing.invoices.update', $invoice) }}" method="POST" id="editInvoiceForm">
+                    @csrf
+                    @method('PUT')
+                    <div class="modal-header">
+                        <h5 class="modal-title">Edit Invoice {{ $invoice->invoice_no }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Patient <span class="text-danger">*</span></label>
+                                <select name="patient_id" class="form-select" required>
+                                    @foreach ($patients as $patientOption)
+                                        <option value="{{ $patientOption->id }}" @selected(old('patient_id', $invoice->patient_id) == $patientOption->id)>{{ $patientOption->patient_no }} — {{ $patientOption->first_name }} {{ $patientOption->last_name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Admission (optional)</label>
+                                <select name="admission_id" class="form-select">
+                                    <option value="">No admission linked</option>
+                                    @foreach ($admissions as $admOption)
+                                        <option value="{{ $admOption->id }}" @selected(old('admission_id', $invoice->admission_id) == $admOption->id)>{{ $admOption->admission_no }} — {{ $admOption->department }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Department <span class="text-danger">*</span></label>
+                                <select name="department" class="form-select" required>
+                                    @foreach ($departments as $deptOption)
+                                        <option value="{{ $deptOption }}" @selected(old('department', $invoice->department) == $deptOption)>{{ $deptOption }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Invoice Date <span class="text-danger">*</span></label>
+                                <input type="date" name="invoice_date" class="form-control" value="{{ old('invoice_date', $invoice->invoice_date->format('Y-m-d')) }}" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Status <span class="text-danger">*</span></label>
+                                <select name="status" class="form-select" required>
+                                    @foreach (['Unpaid', 'Partially Paid', 'Paid', 'Overdue'] as $st)
+                                        <option value="{{ $st }}" @selected(old('status', $invoice->status) === $st)>{{ $st }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Line Items <span class="text-danger">*</span></label>
+                                <div id="editInvoiceItemsContainer">
+                                    @php $editItems = old('items', $invoice->items->map(fn($i)=>['description'=>$i->description,'amount'=>$i->amount])->toArray()); @endphp
+                                    @foreach ($editItems as $idx => $item)
+                                        <div class="row g-2 mb-2 edit-item-row">
+                                            <div class="col-7"><input type="text" name="items[{{ $idx }}][description]" class="form-control" value="{{ $item['description'] ?? '' }}" required></div>
+                                            <div class="col-4"><input type="number" step="0.01" min="0.01" name="items[{{ $idx }}][amount]" class="form-control" value="{{ $item['amount'] ?? '' }}" required></div>
+                                            <div class="col-1 d-flex align-items-center"><button type="button" class="btn btn-outline-danger btn-sm remove-edit-item-btn" data-no-global-action><i class="fa-solid fa-xmark"></i></button></div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-secondary mt-1" id="addEditInvoiceItemBtn" data-no-global-action><i class="fa-solid fa-plus"></i> Add Item</button>
+                                <p style="font-size:11px;color:var(--text-secondary);margin-top:6px;">Paid amount: ₱{{ number_format($invoice->paid_amount, 2) }} — total cannot be less than this.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" data-no-global-action>Save Changes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    @endcanEdit
+
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var container = document.getElementById('editInvoiceItemsContainer');
+    var addBtn = document.getElementById('addEditInvoiceItemBtn');
+    if (container && addBtn) {
+        addBtn.addEventListener('click', function() {
+            var idx = container.querySelectorAll('.edit-item-row').length;
+            var row = document.createElement('div');
+            row.className = 'row g-2 mb-2 edit-item-row';
+            row.innerHTML = '<div class="col-7"><input type="text" name="items['+idx+'][description]" class="form-control" placeholder="Description" required></div>'
+                + '<div class="col-4"><input type="number" step="0.01" min="0.01" name="items['+idx+'][amount]" class="form-control" placeholder="Amount" required></div>'
+                + '<div class="col-1 d-flex align-items-center"><button type="button" class="btn btn-outline-danger btn-sm remove-edit-item-btn" data-no-global-action><i class="fa-solid fa-xmark"></i></button></div>';
+            container.appendChild(row);
+        });
+        container.addEventListener('click', function(e) {
+            var btn = e.target.closest('.remove-edit-item-btn');
+            if (!btn) return;
+            if (container.querySelectorAll('.edit-item-row').length <= 1) { alert('At least one line item is required.'); return; }
+            btn.closest('.edit-item-row').remove();
+            container.querySelectorAll('.edit-item-row').forEach(function(r, i) {
+                r.querySelectorAll('input').forEach(function(inp) {
+                    if (inp.name.includes('[description]')) inp.name = 'items['+i+'][description]';
+                    if (inp.name.includes('[amount]')) inp.name = 'items['+i+'][amount]';
+                });
+            });
+        });
+    }
+    @if ($errors->any())
+        var m = document.getElementById('editInvoiceModal');
+        if (m && window.bootstrap) new bootstrap.Modal(m).show();
+    @endif
+});
+</script>
+@endpush

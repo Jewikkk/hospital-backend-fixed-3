@@ -30,6 +30,19 @@
 
     <p class="bill-subtitle">Create, manage, and track patient invoices with secure billing workflow.</p>
 
+    @if (session('status'))
+        <div class="alert alert-success" role="alert" style="margin:12px 0;">{{ session('status') }}</div>
+    @endif
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert" style="margin:12px 0;">
+            <ul style="margin:0;padding-left:18px;">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <div class="bill-kpi-strip">
 
         <div class="bill-kpi-card">
@@ -154,7 +167,7 @@
             <div class="bill-table-header">
                 <h4><i class="fa-regular fa-file-lines"></i> Invoices</h4>
                 <div class="bill-header-btn-group">
-                    <button class="btn-bill-outline">
+                    <button class="btn-bill-outline" data-export-url="{{ route('billing.invoices.export') }}">
                         <i class="fa-solid fa-arrow-down-to-line"></i>
                         Export
                     </button>
@@ -237,10 +250,17 @@
                 <p class="bill-section-label">No invoice selected</p>
             @endif
 
+            @canEdit('billing')
             <button class="btn-bill-receive" data-bs-toggle="modal" data-bs-target="#receivePaymentModal">
                 <i class="fa-regular fa-credit-card"></i>
                 Receive Payment
             </button>
+            @else
+            <button class="btn-bill-receive" disabled title="Read-only access — your role can view billing but not record payments">
+                <i class="fa-regular fa-credit-card"></i>
+                Receive Payment
+            </button>
+            @endcanEdit
 
             <div class="bill-summary-btn-row">
                 <button class="btn-bill-outline full-width">
@@ -375,6 +395,168 @@
         </div>
     </div>
 
+    <!-- Create Invoice Modal -->
+    <div class="modal fade" id="createInvoiceModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form action="{{ route('billing.invoices.store') }}" method="POST" id="createInvoiceForm">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">Create Invoice</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Patient <span class="text-danger">*</span></label>
+                                <select name="patient_id" class="form-select" required>
+                                    <option value="" disabled {{ old('patient_id') ? '' : 'selected' }}>Select patient</option>
+                                    @foreach ($patients as $patientOption)
+                                        <option value="{{ $patientOption->id }}" @selected(old('patient_id') == $patientOption->id)>{{ $patientOption->patient_no }} — {{ $patientOption->first_name }} {{ $patientOption->last_name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Admission (optional)</label>
+                                <select name="admission_id" class="form-select">
+                                    <option value="">No admission linked</option>
+                                    @foreach ($admissions as $admOption)
+                                        <option value="{{ $admOption->id }}" @selected(old('admission_id') == $admOption->id)>{{ $admOption->admission_no }} — {{ $admOption->patient->patient_no ?? '' }} ({{ $admOption->department }})</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Department <span class="text-danger">*</span></label>
+                                <select name="department" class="form-select" required>
+                                    <option value="" disabled {{ old('department') ? '' : 'selected' }}>Select department</option>
+                                    @foreach ($departments as $deptOption)
+                                        <option value="{{ $deptOption }}" @selected(old('department') == $deptOption)>{{ $deptOption }}</option>
+                                    @endforeach
+                                    @if (!$departments->contains('Internal Medicine'))
+                                        <option value="Internal Medicine">Internal Medicine</option>
+                                    @endif
+                                    @if (!$departments->contains('Cardiology'))
+                                        <option value="Cardiology">Cardiology</option>
+                                    @endif
+                                    @if (!$departments->contains('Surgery'))
+                                        <option value="Surgery">Surgery</option>
+                                    @endif
+                                    @if (!$departments->contains('Laboratory'))
+                                        <option value="Laboratory">Laboratory</option>
+                                    @endif
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Invoice Date <span class="text-danger">*</span></label>
+                                <input type="date" name="invoice_date" class="form-control" value="{{ old('invoice_date', now()->format('Y-m-d')) }}" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Status</label>
+                                <select name="status" class="form-select">
+                                    @foreach (['Unpaid', 'Partially Paid', 'Paid', 'Overdue'] as $st)
+                                        <option value="{{ $st }}" @selected(old('status', 'Unpaid') === $st)>{{ $st }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Line Items <span class="text-danger">*</span></label>
+                                <div id="invoiceItemsContainer">
+                                    @php $oldItems = old('items', [['description' => '', 'amount' => '']]); @endphp
+                                    @foreach ($oldItems as $idx => $item)
+                                        <div class="row g-2 mb-2 invoice-item-row">
+                                            <div class="col-7"><input type="text" name="items[{{ $idx }}][description]" class="form-control" placeholder="Description (e.g. Room & Board)" value="{{ $item['description'] ?? '' }}" required></div>
+                                            <div class="col-4"><input type="number" step="0.01" min="0.01" name="items[{{ $idx }}][amount]" class="form-control" placeholder="Amount" value="{{ $item['amount'] ?? '' }}" required></div>
+                                            <div class="col-1 d-flex align-items-center"><button type="button" class="btn btn-outline-danger btn-sm remove-item-btn" title="Remove" data-no-global-action><i class="fa-solid fa-xmark"></i></button></div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-secondary mt-1" id="addInvoiceItemBtn" data-no-global-action><i class="fa-solid fa-plus"></i> Add Item</button>
+                                <p style="font-size:11px;color:var(--text-secondary);margin-top:6px;">Total amount is auto-computed from line items.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" data-no-global-action>Create Invoice</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Receive Payment Modal (from Billing page) -->
+    <div class="modal fade" id="receivePaymentModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form action="{{ route('billing.payments.store') }}" method="POST">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">Receive Payment</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-12">
+                                <label class="form-label">Patient <span class="text-danger">*</span></label>
+                                <select name="patient_id" class="form-select" required>
+                                    <option value="" disabled {{ old('patient_id') ? '' : 'selected' }}>Select patient</option>
+                                    @foreach ($patients as $patientOption)
+                                        <option value="{{ $patientOption->id }}" @selected(old('patient_id') == $patientOption->id)>{{ $patientOption->patient_no }} — {{ $patientOption->first_name }} {{ $patientOption->last_name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-12">
+                                <label class="form-label">Invoice (optional — leave blank for advance payment)</label>
+                                <select name="invoice_id" class="form-select">
+                                    <option value="">No invoice linked</option>
+                                    @foreach ($unpaidInvoices as $invOption)
+                                        <option value="{{ $invOption->id }}" @selected(old('invoice_id') == $invOption->id)>{{ $invOption->invoice_no }} — {{ number_format($invOption->total_amount - $invOption->paid_amount, 2) }} outstanding ({{ $invOption->status }})</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Payment Date <span class="text-danger">*</span></label>
+                                <input type="date" name="payment_date" class="form-control" value="{{ old('payment_date', now()->format('Y-m-d')) }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Payment Method <span class="text-danger">*</span></label>
+                                <select name="payment_method" class="form-select" required>
+                                    @foreach (['Cash', 'GCash', 'Maya', 'Credit Card', 'BDO Bank', 'Bank Transfer', 'PhilHealth'] as $pm)
+                                        <option value="{{ $pm }}" @selected(old('payment_method') == $pm)>{{ $pm }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Payer Type</label>
+                                <select name="payer" class="form-select">
+                                    @foreach (['Patient', 'HMO – Maxicare', 'Insurance – PhilHealth', 'Insurance'] as $payerOpt)
+                                        <option value="{{ $payerOpt }}" @selected(old('payer') == $payerOpt)>{{ $payerOpt }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Amount Paid <span class="text-danger">*</span></label>
+                                <input type="number" step="0.01" min="0.01" name="amount_paid" class="form-control" placeholder="0.00" value="{{ old('amount_paid') }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Status</label>
+                                <select name="status" class="form-select">
+                                    @foreach (['Completed', 'Pending', 'Refunded'] as $st)
+                                        <option value="{{ $st }}" @selected(old('status', 'Completed') === $st)>{{ $st }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" data-no-global-action>Record Payment</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
 @endsection
 
 @push('scripts')
@@ -392,6 +574,50 @@
             if (patientId && soaLink) {
                 soaLink.href = '{{ url("billing/statement-of-account") }}/' + patientId;
             }
+
+            // Invoice line-items: add / remove rows
+            var container = document.getElementById('invoiceItemsContainer');
+            var addBtn = document.getElementById('addInvoiceItemBtn');
+            if (container && addBtn) {
+                addBtn.addEventListener('click', function() {
+                    var idx = container.querySelectorAll('.invoice-item-row').length;
+                    var row = document.createElement('div');
+                    row.className = 'row g-2 mb-2 invoice-item-row';
+                    row.innerHTML = '<div class="col-7"><input type="text" name="items['+idx+'][description]" class="form-control" placeholder="Description" required></div>'
+                        + '<div class="col-4"><input type="number" step="0.01" min="0.01" name="items['+idx+'][amount]" class="form-control" placeholder="Amount" required></div>'
+                        + '<div class="col-1 d-flex align-items-center"><button type="button" class="btn btn-outline-danger btn-sm remove-item-btn" title="Remove" data-no-global-action><i class="fa-solid fa-xmark"></i></button></div>';
+                    container.appendChild(row);
+                });
+                container.addEventListener('click', function(e) {
+                    var btn = e.target.closest('.remove-item-btn');
+                    if (!btn) return;
+                    var rows = container.querySelectorAll('.invoice-item-row');
+                    if (rows.length <= 1) { alert('At least one line item is required.'); return; }
+                    btn.closest('.invoice-item-row').remove();
+                    // reindex names
+                    container.querySelectorAll('.invoice-item-row').forEach(function(r, i) {
+                        r.querySelectorAll('input').forEach(function(inp) {
+                            if (inp.name.includes('[description]')) inp.name = 'items['+i+'][description]';
+                            if (inp.name.includes('[amount]')) inp.name = 'items['+i+'][amount]';
+                        });
+                    });
+                });
+            }
+
+            // Export button: already handled by global handler via data-export-url, but ensure direct handling if global not yet loaded
+            var exportBtn = document.querySelector('[data-export-url]');
+            // let global handler manage; no extra code needed
+
+            // If validation failed, reopen the relevant modal
+            @if ($errors->any())
+                @if ($errors->has('items') || $errors->has('department') || $errors->has('invoice_date'))
+                    var m = document.getElementById('createInvoiceModal');
+                    if (m && window.bootstrap) new bootstrap.Modal(m).show();
+                @elseif ($errors->has('payment_method') || $errors->has('amount_paid'))
+                    var m2 = document.getElementById('receivePaymentModal');
+                    if (m2 && window.bootstrap) new bootstrap.Modal(m2).show();
+                @endif
+            @endif
         });
     </script>
 @endpush

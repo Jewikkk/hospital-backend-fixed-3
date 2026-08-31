@@ -34,11 +34,21 @@
         </div>
 
         @canEdit('billing')
-        <button class="btn-dc-primary">
-            <i class="fa-solid fa-file-export"></i>
-            Finalize Discharge
-            <i class="fa-solid fa-arrow-right" style="font-size:12px;"></i>
-        </button>
+            @if ($summaryClearance)
+                <form action="{{ route('billing.discharge-clearance.finalize', $summaryClearance) }}" method="POST" style="display:inline;">
+                    @csrf
+                    <button type="submit" class="btn-dc-primary" data-no-global-action onclick="return confirm('Finalize discharge for {{ $summaryClearance->patient->full_name ?? 'this patient' }}? This will mark the clearance as Ready for Discharge and close the admission.')">
+                        <i class="fa-solid fa-file-export"></i>
+                        Finalize Discharge
+                        <i class="fa-solid fa-arrow-right" style="font-size:12px;"></i>
+                    </button>
+                </form>
+            @else
+                <button class="btn-dc-primary" disabled title="No clearance selected">
+                    <i class="fa-solid fa-file-export"></i>
+                    Finalize Discharge
+                </button>
+            @endif
         @else
         <button class="btn-dc-primary" disabled title="Read-only access — your role can view discharge clearance but not finalize it">
             <i class="fa-solid fa-file-export"></i>
@@ -48,6 +58,19 @@
     </div>
 
     <p class="dc-subtitle">Automatically verify all department clearances before patient discharge.</p>
+
+    @if (session('status'))
+        <div class="alert alert-success" role="alert" style="margin:12px 0;">{{ session('status') }}</div>
+    @endif
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert" style="margin:12px 0;">
+            <ul style="margin:0;padding-left:18px;">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     <div class="dc-kpi-strip">
 
@@ -330,7 +353,20 @@
                 <button class="btn-dc-detail"><i class="fa-regular fa-comment-dots"></i> Notify Patient</button>
             </div>
 
-            <button class="btn-dc-finalize"><i class="fa-solid fa-circle-check"></i> Finalize Discharge</button>
+            @canEdit('billing')
+                @if ($summaryClearance)
+                    <form action="{{ route('billing.discharge-clearance.finalize', $summaryClearance) }}" method="POST">
+                        @csrf
+                        <button type="submit" class="btn-dc-finalize" data-no-global-action onclick="return confirm('Finalize discharge for {{ $summaryClearance->patient->full_name ?? 'this patient' }}?')">
+                            <i class="fa-solid fa-circle-check"></i> Finalize Discharge
+                        </button>
+                    </form>
+                @else
+                    <button class="btn-dc-finalize" disabled>No clearance to finalize</button>
+                @endif
+            @else
+                <button class="btn-dc-finalize" disabled title="Read-only access"> <i class="fa-solid fa-circle-check"></i> Finalize Discharge</button>
+            @endcanEdit
 
         </div>
 

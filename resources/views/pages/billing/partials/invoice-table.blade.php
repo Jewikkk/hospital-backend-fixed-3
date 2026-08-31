@@ -54,8 +54,11 @@
                     <td><span class="bill-status-pill {{ Str::lower(str_replace(' ', '-', $invoice->status)) }}">{{ $invoice->status }}</span></td>
                     <td>
                         <div class="bill-row-actions">
-                            <a href="{{ route('billing.invoices.show', $invoice) }}" title="View"><i class="fa-regular fa-eye"></i></a>
-                            <button title="Print"><i class="fa-solid fa-print"></i></button>
+                            <a href="{{ route('billing.invoices.show', $invoice) }}" title="View" data-no-global-action><i class="fa-regular fa-eye"></i></a>
+                            @canEdit('billing')
+                                <a href="{{ route('billing.invoices.show', $invoice) }}" title="Edit" data-no-global-action><i class="fa-solid fa-pen"></i></a>
+                            @endcanEdit
+                            <button title="Print" data-no-global-action><i class="fa-solid fa-print"></i></button>
                         </div>
                     </td>
                 </tr>
