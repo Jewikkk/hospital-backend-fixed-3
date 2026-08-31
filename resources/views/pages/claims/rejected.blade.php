@@ -292,7 +292,11 @@
             </div>
 
             <div class="rjc-detail-section">
-                <button class="btn-rjc-outline full-width" data-url="{{ route('claims.show', $claim) }}"><i class="fa-regular fa-eye"></i> View Full Claim</button>
+                @if($claims->first())
+                    <button class="btn-rjc-outline full-width" data-url="{{ route('claims.show', $claims->first()) }}"><i class="fa-regular fa-eye"></i> View Full Claim</button>
+                @else
+                    <button class="btn-rjc-outline full-width" disabled><i class="fa-regular fa-eye"></i> View Full Claim</button>
+                @endif
             </div>
 
         </div>

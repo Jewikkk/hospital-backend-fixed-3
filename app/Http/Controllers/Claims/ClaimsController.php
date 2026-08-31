@@ -455,7 +455,7 @@ class ClaimsController extends Controller
 
     private function rejectedChartData(): array
     {
-        $rejectedBase = Claim::where('status', 'Rejected');
+        $rejectedBase = Claim::where('claims.status', 'Rejected');
 
         // Rejection Trend: daily rejected amount for last 6 data points
         $trendLabels = [];
