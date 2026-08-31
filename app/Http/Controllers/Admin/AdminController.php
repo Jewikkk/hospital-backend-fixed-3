@@ -800,7 +800,7 @@ class AdminController extends Controller
     public function backupRestore()
     {
         $schedules = BackupSchedule::get();
-        $history = BackupHistory::orderByDesc('run_at')->get();
+        $history = BackupHistory::orderByDesc('run_at')->paginate(10);
         $used = round(collect(\File::allFiles(storage_path('app')))->sum(fn ($f) => $f->getSize()) / 1048576, 2);
 
         // Storage breakdown donut
@@ -835,9 +835,15 @@ class AdminController extends Controller
             ['label' => 'Other', 'color' => '#94A3B8', 'size' => $otherSize, 'pct' => $storagePercentages[3]],
         ];
 
+        // Stats for header (use full table, not just current page)
+        $lastBackup = BackupHistory::where('status', 'Success')->orderByDesc('run_at')->first();
+        $totalBackups = BackupHistory::count();
+        $successfulBackups = BackupHistory::where('status', 'Success')->count();
+
         return view('pages.admin.backup-restore', compact(
             'schedules', 'history', 'used',
-            'storageLabels', 'storagePercentages', 'storageBreakdown'
+            'storageLabels', 'storagePercentages', 'storageBreakdown',
+            'lastBackup', 'totalBackups', 'successfulBackups'
         ));
     }
 

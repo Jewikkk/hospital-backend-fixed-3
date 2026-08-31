@@ -127,8 +127,8 @@
 </nav>
 
 <div class="sidebar-footer">
-    <button class="btn-export"><i class="fa-solid fa-file-export"></i> Export Report</button>
-    <a href="#"><i class="fa-regular fa-circle-question"></i> Support</a>
+    <a href="{{ route('analytics.reports') }}" class="btn-export"><i class="fa-solid fa-file-export"></i> Export Report</a>
+    <a href="mailto:support@citycare.hospital.com" title="Contact support: support@citycare.hospital.com"><i class="fa-regular fa-circle-question"></i> Support</a>
     <a href="#" onclick="event.preventDefault(); document.getElementById('logout-form').submit();"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
     <form id="logout-form" method="POST" action="{{ route('logout') }}" class="d-none">@csrf</form>
 </div>

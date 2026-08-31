@@ -263,17 +263,24 @@
             @endcanEdit
 
             <div class="bill-summary-btn-row">
-                <button class="btn-bill-outline full-width">
-                    <i class="fa-solid fa-arrow-down-to-line"></i>
-                    Download Invoice
-                </button>
-                <button class="btn-bill-outline full-width">
+                @if($summaryInvoice)
+                    <button class="btn-bill-outline full-width" data-export-url="{{ route('billing.invoices.export') }}?search={{ $summaryInvoice->invoice_no }}" data-no-global-action>
+                        <i class="fa-solid fa-arrow-down-to-line"></i>
+                        Download Invoice
+                    </button>
+                @else
+                    <button class="btn-bill-outline full-width" disabled title="No invoice selected">
+                        <i class="fa-solid fa-arrow-down-to-line"></i>
+                        Download Invoice
+                    </button>
+                @endif
+                <button class="btn-bill-outline full-width" data-no-global-action onclick="window.print()">
                     <i class="fa-solid fa-print"></i>
                     Print Invoice
                 </button>
             </div>
 
-            <button class="btn-bill-outline full-width danger">
+            <button class="btn-bill-outline full-width danger" data-no-global-action onclick="if(confirm('Void this invoice? This action cannot be undone.')){ HIMS.toast('Void workflow requires supervisor approval — contact Finance.', {type:'warning'}); }">
                 <i class="fa-solid fa-ban"></i>
                 Void Invoice
             </button>

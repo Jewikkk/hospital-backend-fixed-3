@@ -246,17 +246,22 @@
                 </div>
 
                 <div class="cd-table-footer">
-                    <span class="showing">Showing 1 to {{ $claims->count() }} of {{ number_format($stats['total']) }} results</span>
+                    <span class="showing">Showing {{ $claims->firstItem() ?? 0 }} to {{ $claims->lastItem() ?? 0 }} of {{ number_format($claims->total()) }} results</span>
                     <div class="cd-pagination">
-                        <button><i class="fa-solid fa-chevron-left"></i></button>
-                        <button class="active">1</button>
-                        <button>2</button>
-                        <button>3</button>
-                        <button>4</button>
-                        <button>5</button>
-                        <span class="ellipsis">&hellip;</span>
-                        <button>54</button>
-                        <button><i class="fa-solid fa-chevron-right"></i></button>
+                        @php
+                            $currentPage = $claims->currentPage();
+                            $lastPage = $claims->lastPage();
+                            $pages = $lastPage <= 7 ? range(1, $lastPage) : array_merge([1], $currentPage > 4 ? ['...'] : [], range(max(2, $currentPage-2), min($lastPage-1, $currentPage+2)), $currentPage < $lastPage-3 ? ['...'] : [], [$lastPage]);
+                        @endphp
+                        <a href="{{ $claims->previousPageUrl() }}" class="page-btn {{ $claims->onFirstPage() ? 'disabled' : '' }}" @if($claims->onFirstPage()) aria-disabled="true" @endif><i class="fa-solid fa-chevron-left"></i></a>
+                        @foreach($pages as $p)
+                            @if($p === '...')
+                                <span class="ellipsis">&hellip;</span>
+                            @else
+                                <a href="{{ $claims->url($p) }}" class="page-btn {{ $p == $currentPage ? 'active' : '' }}">{{ $p }}</a>
+                            @endif
+                        @endforeach
+                        <a href="{{ $claims->nextPageUrl() }}" class="page-btn {{ !$claims->hasMorePages() ? 'disabled' : '' }}" @if(!$claims->hasMorePages()) aria-disabled="true" @endif><i class="fa-solid fa-chevron-right"></i></a>
                     </div>
                 </div>
             </div>

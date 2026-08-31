@@ -40,7 +40,7 @@
 
         <div class="ur-header-actions">
             <button class="btn-ur-primary" data-bs-toggle="modal" data-bs-target="#addUserModal"><i class="fa-solid fa-plus"></i> Add User</button>
-            <button class="btn-ur-outline"><i class="fa-solid fa-download"></i> Export Users</button>
+            <button class="btn-ur-outline" data-no-global-action onclick="window.print()"><i class="fa-solid fa-download"></i> Export Users</button>
         </div>
     </div>
 
