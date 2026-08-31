@@ -223,93 +223,126 @@
 
                 <div class="analytics-header">
                     <h4>Laboratory Result Preview</h4>
+                    @if($previewLabRequest)
+                        <a href="{{ route('emr.laboratory-results.show', $previewLabRequest) }}" class="card-link-more small-link">View Full</a>
+                    @endif
                 </div>
 
-                <div class="lab-preview-patient">
-                    <img src="https://ui-avatars.com/api/?name=Juan+Dela+Cruz&background=0AA66A&color=fff" alt="Patient">
-                    <div>
-                        <h5>Juan Dela Cruz</h5>
-                        <p>ID: P-2026-00158 <span class="badge-gender male">Male</span> 32 years</p>
-                        <p>Blood Type: O+ &nbsp; Admission No.: A-2026-00078</p>
-                        <p>Attending Physician: Dr. Maria Santos</p>
+                @if($previewLabRequest)
+                    @php
+                        $previewPatient = $previewLabRequest->patient;
+                        $previewAdmission = $previewPatient ? \App\Models\Admission::where('patient_id', $previewPatient->id)->orderByDesc('admission_date')->first() : null;
+                        $hasCritical = $previewLabRequest->results->contains(fn($r) => Str::lower($r->interpretation) === 'critical');
+                        $hasAbnormal = $previewLabRequest->results->contains(fn($r) => in_array(Str::lower($r->interpretation), ['high','low','abnormal']));
+                        $overall = $hasCritical ? 'critical' : ($hasAbnormal ? 'abnormal' : 'normal');
+                    @endphp
+                    <div class="lab-preview-patient">
+                        <img src="https://ui-avatars.com/api/?name={{ urlencode($previewPatient->full_name ?? 'Patient') }}&background=0AA66A&color=fff" alt="Patient">
+                        <div>
+                            <h5>{{ $previewPatient->full_name ?? '—' }}</h5>
+                            <p>ID: {{ $previewPatient->patient_no ?? '—' }} <span class="badge-gender {{ Str::lower($previewPatient->gender ?? '') }}">{{ $previewPatient->gender ?? '—' }}</span> {{ $previewPatient->age ?? '—' }} years</p>
+                            <p>Blood Type: {{ $previewPatient->blood_type ?? '—' }} &nbsp; Admission No.: {{ $previewAdmission->admission_no ?? '—' }}</p>
+                            <p>Attending Physician: {{ $previewAdmission->attending_physician ?? $previewLabRequest->requested_by ?? '—' }}</p>
+                        </div>
                     </div>
-                </div>
 
-                <div class="lab-preview-test-header">
-                    <div>
-                        <h6>Complete Blood Count (CBC)</h6>
+                    <div class="lab-preview-test-header">
+                        <div>
+                            <h6>{{ $previewLabRequest->test_type }} <small style="font-weight:400;color:var(--text-light);">({{ $previewLabRequest->request_no }})</small></h6>
+                        </div>
+                        <span class="badge-status {{ Str::lower($previewLabRequest->status) }}">{{ $previewLabRequest->status }}</span>
                     </div>
-                    <span class="badge-status released">Released</span>
-                </div>
 
-                <div class="lab-preview-meta">
-                    <span>Specimen Date: Jul 11, 2026 07:30 AM</span>
-                    <span>Released: Jul 11, 2026 10:15 AM</span>
-                </div>
+                    <div class="lab-preview-meta">
+                        <span>Specimen Date: {{ $previewLabRequest->date_requested ? $previewLabRequest->date_requested->format('M d, Y h:i A') : '—' }}</span>
+                        @if($previewLabRequest->status === 'Released')
+                            <span>Released: {{ $previewLabRequest->updated_at ? $previewLabRequest->updated_at->format('M d, Y h:i A') : $previewLabRequest->date_requested->format('M d, Y h:i A') }}</span>
+                        @endif
+                    </div>
 
-                <div class="table-responsive lab-result-table-wrap">
-                    <table class="table lab-result-table">
-                        <thead>
-                            <tr>
-                                <th>Test Parameter</th>
-                                <th>Result</th>
-                                <th>Reference Range</th>
-                                <th>Interpretation</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr><td>Hemoglobin</td><td>13.8 g/dL</td><td>13.0 - 17.0</td><td class="normal">Normal</td></tr>
-                            <tr><td>WBC</td><td>6.5 x10&sup3;/&micro;L</td><td>4.5 - 10.0</td><td class="normal">Normal</td></tr>
-                            <tr><td>Platelets</td><td>250 x10&sup3;/&micro;L</td><td>150 - 450</td><td class="normal">Normal</td></tr>
-                            <tr><td>RBC</td><td>4.9 x10&#8310;/&micro;L</td><td>4.5 - 5.9</td><td class="normal">Normal</td></tr>
-                            <tr><td>Hematocrit</td><td>41%</td><td>40 - 50</td><td class="normal">Normal</td></tr>
-                            <tr><td>MCV</td><td>88 fL</td><td>80 - 96</td><td class="normal">Normal</td></tr>
-                            <tr><td>MCH</td><td>29 pg</td><td>27 - 33</td><td class="normal">Normal</td></tr>
-                            <tr><td>MCHC</td><td>34 g/dL</td><td>32 - 36</td><td class="normal">Normal</td></tr>
-                        </tbody>
-                    </table>
-                </div>
+                    <div class="table-responsive lab-result-table-wrap">
+                        <table class="table lab-result-table">
+                            <thead>
+                                <tr>
+                                    <th>Test Parameter</th>
+                                    <th>Result</th>
+                                    <th>Reference Range</th>
+                                    <th>Interpretation</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($previewLabRequest->results as $result)
+                                    <tr>
+                                        <td>{{ $result->parameter }}</td>
+                                        <td>{{ $result->result }}</td>
+                                        <td>{{ $result->reference_range }}</td>
+                                        <td class="{{ Str::lower($result->interpretation) }}">{{ $result->interpretation }}</td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="4" class="text-center">No results yet ({{ $previewLabRequest->status }})</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
 
-                <p class="lab-section-label">Result Interpretation</p>
+                    <p class="lab-section-label">Result Interpretation</p>
 
-                <div class="lab-interpretation-btns">
-                    <button type="button" class="interp-btn normal active" data-no-global-action>Normal</button>
-                    <button type="button" class="interp-btn abnormal" data-no-global-action>Abnormal</button>
-                    <button type="button" class="interp-btn critical" data-no-global-action>Critical</button>
-                </div>
+                    <div class="lab-interpretation-btns">
+                        <button type="button" class="interp-btn normal {{ $overall === 'normal' ? 'active' : '' }}" data-no-global-action>Normal</button>
+                        <button type="button" class="interp-btn abnormal {{ $overall === 'abnormal' ? 'active' : '' }}" data-no-global-action>Abnormal</button>
+                        <button type="button" class="interp-btn critical {{ $overall === 'critical' ? 'active' : '' }}" data-no-global-action>Critical</button>
+                    </div>
 
-                <p class="lab-section-label">Doctor's Notes</p>
-                <div class="lab-notes-box">
-                    Patient is in good condition. No further action required.
-                </div>
+                    <p class="lab-section-label">Doctor's Notes</p>
+                    <div class="lab-notes-box">
+                        @if($previewLabRequest->status === 'Released')
+                            @if($overall === 'critical')
+                                Critical value detected — requires immediate clinical correlation and repeat testing.
+                            @elseif($overall === 'abnormal')
+                                Some parameters outside reference range. Correlate clinically and consider follow-up.
+                            @else
+                                Patient is in good condition. No further action required.
+                            @endif
+                        @else
+                            Result is {{ $previewLabRequest->status }}. Awaiting laboratory processing and verification.
+                        @endif
+                        <small style="display:block;margin-top:8px;color:var(--text-light);">Requested by {{ $previewLabRequest->requested_by ?? '—' }} • {{ $previewLabRequest->department ?? '—' }} • Priority: {{ $previewLabRequest->priority }}</small>
+                    </div>
 
-                <div class="lab-signoff">
-                    <div>
-                        <p class="lab-signoff-label">Released By:</p>
-                        <div class="lab-signoff-person">
-                            <img src="https://ui-avatars.com/api/?name=Maria+Santos&background=ECFDF5&color=0AA66A" alt="">
-                            <div>
-                                <h6>Maria Santos, RMT</h6>
-                                <small>Medical Technologist</small>
+                    <div class="lab-signoff">
+                        <div>
+                            <p class="lab-signoff-label">Released By:</p>
+                            <div class="lab-signoff-person">
+                                <img src="https://ui-avatars.com/api/?name={{ urlencode($previewLabRequest->requested_by ?? 'Lab') }}&background=ECFDF5&color=0AA66A" alt="">
+                                <div>
+                                    <h6>{{ $previewLabRequest->requested_by ?? 'Lab Staff' }}</h6>
+                                    <small>Medical Technologist</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <p class="lab-signoff-label">Verified By:</p>
+                            <div class="lab-signoff-person">
+                                <img src="https://ui-avatars.com/api/?name={{ urlencode($previewAdmission->attending_physician ?? $previewLabRequest->requested_by ?? 'Doctor') }}&background=ECFDF5&color=0AA66A" alt="">
+                                <div>
+                                    <h6>{{ $previewAdmission->attending_physician ?? $previewLabRequest->requested_by ?? '—' }}</h6>
+                                    <small>Pathologist</small>
+                                </div>
                             </div>
                         </div>
                     </div>
-                    <div>
-                        <p class="lab-signoff-label">Verified By:</p>
-                        <div class="lab-signoff-person">
-                            <img src="https://ui-avatars.com/api/?name=Maria+Santos&background=ECFDF5&color=0AA66A" alt="">
-                            <div>
-                                <h6>Dr. Maria Santos</h6>
-                                <small>Pathologist</small>
-                            </div>
-                        </div>
-                    </div>
-                </div>
 
-                <div class="lab-preview-actions">
-                    <button class="btn-lab-secondary"><i class="fa-solid fa-download"></i> Download PDF</button>
-                    <button class="btn-lab-secondary"><i class="fa-solid fa-print"></i> Print Report</button>
-                </div>
+                    <div class="lab-preview-actions">
+                        <a href="{{ route('emr.laboratory-results.show', $previewLabRequest) }}" class="btn-lab-secondary"><i class="fa-solid fa-eye"></i> View Detail</a>
+                        <button class="btn-lab-secondary" onclick="window.print()"><i class="fa-solid fa-print"></i> Print Report</button>
+                    </div>
+                @else
+                    <div style="padding:32px;text-align:center;color:var(--text-light);">
+                        <i class="fa-solid fa-flask" style="font-size:28px;margin-bottom:12px;display:block;"></i>
+                        <p>No laboratory request to preview. Create a request or adjust filters.</p>
+                        <button class="btn-primary-pill mt-3" data-bs-toggle="modal" data-bs-target="#addLabRequestModal"><i class="fa-solid fa-plus"></i> New Lab Request</button>
+                    </div>
+                @endif
 
             </div>
 
