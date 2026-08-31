@@ -402,8 +402,7 @@ class AnalyticsController extends Controller
         // Previous period for deltas
         $prevStart = $start ? $start->copy()->subMonth()->startOfMonth() : null;
         $prevEnd = $end ? $end->copy()->subMonth()->endOfMonth() : null;
-        $prevCounts = Admission::query();
-        $this->applyDateRange($prevCounts, 'admission_date', $prevStart, $prevEnd)
+        $prevCounts = $this->applyDateRange(Admission::query(), 'admission_date', $prevStart, $prevEnd)
             ->select('patient_id', DB::raw('COUNT(*) as admission_count'))
             ->groupBy('patient_id')
             ->get();
