@@ -271,12 +271,11 @@
                         </select>
                     </div>
                     <ul class="cd-bar-list">
-                        <li class="cd-bar-row"><span class="cd-bar-label">Internal Medicine</span><div class="cd-bar-track"><span class="cd-bar-fill" style="width:100%;"></span></div><span class="cd-bar-amount">86 <span class="pct">(32.1%)</span></span></li>
-                        <li class="cd-bar-row"><span class="cd-bar-label">Surgery</span><div class="cd-bar-track"><span class="cd-bar-fill" style="width:74%;"></span></div><span class="cd-bar-amount">64 <span class="pct">(23.9%)</span></span></li>
-                        <li class="cd-bar-row"><span class="cd-bar-label">OB-GYN</span><div class="cd-bar-track"><span class="cd-bar-fill" style="width:46%;"></span></div><span class="cd-bar-amount">40 <span class="pct">(14.9%)</span></span></li>
-                        <li class="cd-bar-row"><span class="cd-bar-label">Pediatrics</span><div class="cd-bar-track"><span class="cd-bar-fill" style="width:36%;"></span></div><span class="cd-bar-amount">31 <span class="pct">(11.6%)</span></span></li>
-                        <li class="cd-bar-row"><span class="cd-bar-label">Cardiology</span><div class="cd-bar-track"><span class="cd-bar-fill" style="width:28%;"></span></div><span class="cd-bar-amount">24 <span class="pct">(9.0%)</span></span></li>
-                        <li class="cd-bar-row"><span class="cd-bar-label">Others</span><div class="cd-bar-track"><span class="cd-bar-fill" style="width:27%;"></span></div><span class="cd-bar-amount">23 <span class="pct">(8.6%)</span></span></li>
+                        @forelse($departmentBreakdown ?? [] as $dept)
+                            <li class="cd-bar-row"><span class="cd-bar-label">{{ $dept['label'] }}</span><div class="cd-bar-track"><span class="cd-bar-fill" style="width:{{ $deptMax > 0 ? ($dept['count'] / $deptMax) * 100 : 0 }}%;"></span></div><span class="cd-bar-amount">{{ $dept['count'] }} <span class="pct">({{ $dept['pct'] }}%)</span></span></li>
+                        @empty
+                            <li class="cd-bar-row"><span class="cd-bar-label">No departments</span><div class="cd-bar-track"><span class="cd-bar-fill" style="width:0%;"></span></div><span class="cd-bar-amount">0 <span class="pct">(0%)</span></span></li>
+                        @endforelse
                     </ul>
                     <a href="{{ route('claims.pending') }}" class="cd-view-report-link">View Department Report <i class="fa-solid fa-arrow-right"></i></a>
                 </div>
@@ -289,11 +288,11 @@
                         </select>
                     </div>
                     <ul class="cd-bar-list">
-                        <li class="cd-bar-row"><span class="cd-bar-label">Incomplete Docs</span><div class="cd-bar-track"><span class="cd-bar-fill danger" style="width:100%;"></span></div><span class="cd-bar-amount">12 <span class="pct">(30.0%)</span></span></li>
-                        <li class="cd-bar-row"><span class="cd-bar-label">Not Covered Benefit</span><div class="cd-bar-track"><span class="cd-bar-fill danger" style="width:75%;"></span></div><span class="cd-bar-amount">9 <span class="pct">(22.5%)</span></span></li>
-                        <li class="cd-bar-row"><span class="cd-bar-label">Exceeds Benefit Limit</span><div class="cd-bar-track"><span class="cd-bar-fill danger" style="width:58%;"></span></div><span class="cd-bar-amount">7 <span class="pct">(17.5%)</span></span></li>
-                        <li class="cd-bar-row"><span class="cd-bar-label">Wrong Patient Info</span><div class="cd-bar-track"><span class="cd-bar-fill danger" style="width:42%;"></span></div><span class="cd-bar-amount">5 <span class="pct">(12.5%)</span></span></li>
-                        <li class="cd-bar-row"><span class="cd-bar-label">Late Filing</span><div class="cd-bar-track"><span class="cd-bar-fill danger" style="width:33%;"></span></div><span class="cd-bar-amount">4 <span class="pct">(10.0%)</span></span></li>
+                        @forelse($rejectionReasons ?? [] as $rej)
+                            <li class="cd-bar-row"><span class="cd-bar-label">{{ $rej['label'] }}</span><div class="cd-bar-track"><span class="cd-bar-fill danger" style="width:{{ $rejectionMax > 0 ? ($rej['count'] / $rejectionMax) * 100 : 0 }}%;"></span></div><span class="cd-bar-amount">{{ $rej['count'] }} <span class="pct">({{ $rej['pct'] }}%)</span></span></li>
+                        @empty
+                            <li class="cd-bar-row"><span class="cd-bar-label">No rejections</span><div class="cd-bar-track"><span class="cd-bar-fill danger" style="width:0%;"></span></div><span class="cd-bar-amount">0 <span class="pct">(0%)</span></span></li>
+                        @endforelse
                     </ul>
                     <a href="{{ route('claims.rejected') }}" class="cd-view-report-link">View Rejection Report <i class="fa-solid fa-arrow-right"></i></a>
                 </div>
@@ -306,13 +305,13 @@
                         </select>
                     </div>
                     <ul class="cd-bar-list">
-                        <li class="cd-bar-row"><span class="cd-bar-label">0 - 7 Days</span><div class="cd-bar-track"><span class="cd-bar-fill" style="width:100%;"></span></div><span class="cd-bar-amount">28 <span class="pct">(45.2%)</span></span></li>
-                        <li class="cd-bar-row"><span class="cd-bar-label">8 - 15 Days</span><div class="cd-bar-track"><span class="cd-bar-fill" style="width:53%;"></span></div><span class="cd-bar-amount">15 <span class="pct">(24.2%)</span></span></li>
-                        <li class="cd-bar-row"><span class="cd-bar-label">16 - 30 Days</span><div class="cd-bar-track"><span class="cd-bar-fill" style="width:32%;"></span></div><span class="cd-bar-amount">9 <span class="pct">(14.5%)</span></span></li>
-                        <li class="cd-bar-row"><span class="cd-bar-label">31 - 60 Days</span><div class="cd-bar-track"><span class="cd-bar-fill" style="width:21%;"></span></div><span class="cd-bar-amount">6 <span class="pct">(9.7%)</span></span></li>
-                        <li class="cd-bar-row"><span class="cd-bar-label">Over 60 Days</span><div class="cd-bar-track"><span class="cd-bar-fill danger" style="width:14%;"></span></div><span class="cd-bar-amount">4 <span class="pct">(6.4%)</span></span></li>
+                        @forelse($agingData ?? [] as $aging)
+                            <li class="cd-bar-row"><span class="cd-bar-label">{{ $aging['label'] }}</span><div class="cd-bar-track"><span class="cd-bar-fill {{ $aging['label'] === 'Over 60 Days' ? 'danger' : '' }}" style="width:{{ $agingMax > 0 ? ($aging['count'] / $agingMax) * 100 : 0 }}%;"></span></div><span class="cd-bar-amount">{{ $aging['count'] }} <span class="pct">({{ $aging['pct'] }}%)</span></span></li>
+                        @empty
+                            <li class="cd-bar-row"><span class="cd-bar-label">No pending</span><div class="cd-bar-track"><span class="cd-bar-fill" style="width:0%;"></span></div><span class="cd-bar-amount">0 <span class="pct">(0%)</span></span></li>
+                        @endforelse
                     </ul>
-                    <p class="cd-avg-days">Average Days Pending: <strong>12.4 days</strong></p>
+                    <p class="cd-avg-days">Average Days Pending: <strong>{{ $avgDaysPending ?? 0 }} days</strong></p>
                 </div>
 
             </div>
@@ -346,7 +345,7 @@
                         <span class="cd-pipeline-icon purple"><i class="fa-solid fa-shield-halved"></i></span>
                         <div class="cd-pipeline-text">
                             <h6>For Approval</h6>
-                            <p>48 &bull; 17.9% of claims</p>
+                            <p>{{ number_format($forApprovalCount ?? 0) }} &bull; {{ $inlinePct($forApprovalCount ?? 0, $stats['total']) }}% of claims</p>
                         </div>
                     </li>
 

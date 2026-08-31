@@ -117,7 +117,7 @@ class ClaimsController extends Controller
             })->count();
         }
 
-        // HMO Provider Distribution
+        // HMO Provider Distribution (already dynamic, kept)
         $providerTotals = Claim::select('insurance_provider', DB::raw('count(*) as cnt'))
             ->groupBy('insurance_provider')
             ->orderByDesc('cnt')
@@ -125,6 +125,85 @@ class ClaimsController extends Controller
         $totalClaims = $providerTotals->sum('cnt') ?: 1;
         $hmoLabels = $providerTotals->pluck('insurance_provider')->toArray();
         $hmoData = $providerTotals->map(fn ($p) => round(($p->cnt / $totalClaims) * 100, 1))->toArray();
+
+        // Department breakdown (was hardcoded 86/64/40... in blade)
+        $departmentRaw = Claim::leftJoin('admissions', 'claims.admission_id', '=', 'admissions.id')
+            ->select(DB::raw("COALESCE(admissions.department, 'Unknown') as dept"), DB::raw('count(*) as cnt'))
+            ->groupBy('dept')
+            ->orderByDesc('cnt')
+            ->get();
+        $deptTotal = $departmentRaw->sum('cnt') ?: 1;
+        $topDepts = $departmentRaw->take(5);
+        $othersCnt = $departmentRaw->skip(5)->sum('cnt');
+        $departmentBreakdown = $topDepts->map(fn ($d) => [
+            'label' => $d->dept ?: 'Unknown',
+            'count' => (int) $d->cnt,
+            'pct' => round(($d->cnt / $deptTotal) * 100, 1),
+        ])->values()->all();
+        if ($othersCnt > 0) {
+            $departmentBreakdown[] = [
+                'label' => 'Others',
+                'count' => (int) $othersCnt,
+                'pct' => round(($othersCnt / $deptTotal) * 100, 1),
+            ];
+        }
+        // For bar width relative to max
+        $deptMax = $departmentRaw->max('cnt') ?: 1;
+
+        // Rejection reasons (was hardcoded Incomplete Docs etc)
+        $rejectionRaw = Claim::where('status', 'Rejected')
+            ->whereNotNull('rejection_reason')
+            ->select('rejection_reason', DB::raw('count(*) as cnt'))
+            ->groupBy('rejection_reason')
+            ->orderByDesc('cnt')
+            ->get();
+        $rejectionTotal = $rejectionRaw->sum('cnt') ?: 1;
+        $rejectionReasons = $rejectionRaw->take(5)->map(fn ($r) => [
+            'label' => $r->rejection_reason,
+            'count' => (int) $r->cnt,
+            'pct' => round(($r->cnt / $rejectionTotal) * 100, 1),
+        ])->values()->all();
+        $rejectionMax = $rejectionRaw->max('cnt') ?: 1;
+
+        // Aging of pending claims (was hardcoded 28/15/9/6/4)
+        $pendingClaims = Claim::whereIn('status', ['Pending', 'For Review', 'Awaiting Requirements', 'Document Verification', 'Pending Authorization'])
+            ->get(['date_filed', 'days_pending']);
+        $agingBuckets = [
+            '0 - 7 Days' => 0,
+            '8 - 15 Days' => 0,
+            '16 - 30 Days' => 0,
+            '31 - 60 Days' => 0,
+            'Over 60 Days' => 0,
+        ];
+        $pendingTotal = $pendingClaims->count();
+        $totalDays = 0;
+        foreach ($pendingClaims as $c) {
+            // Prefer stored days_pending if present, otherwise compute from date_filed
+            $days = $c->days_pending ?? ($c->date_filed ? Carbon::now()->diffInDays(Carbon::parse($c->date_filed)) : 0);
+            $totalDays += $days;
+            if ($days <= 7) $agingBuckets['0 - 7 Days']++;
+            elseif ($days <= 15) $agingBuckets['8 - 15 Days']++;
+            elseif ($days <= 30) $agingBuckets['16 - 30 Days']++;
+            elseif ($days <= 60) $agingBuckets['31 - 60 Days']++;
+            else $agingBuckets['Over 60 Days']++;
+        }
+        $agingData = [];
+        $agingMax = max($agingBuckets) ?: 1;
+        foreach ($agingBuckets as $label => $cnt) {
+            $agingData[] = [
+                'label' => $label,
+                'count' => $cnt,
+                'pct' => $pendingTotal > 0 ? round(($cnt / $pendingTotal) * 100, 1) : 0,
+            ];
+        }
+        $avgDaysPending = $pendingTotal > 0 ? round($totalDays / $pendingTotal, 1) : 0;
+
+        // Pipeline "For Approval" was hardcoded 48 — make dynamic as Approved with payment_status pending
+        $forApprovalCount = Claim::where('status', 'Approved')->whereIn('payment_status', ['Pending', 'Partially Paid'])->count();
+        // Fallback if no such granularity, use For Review count
+        if ($forApprovalCount === 0) {
+            $forApprovalCount = Claim::where('status', 'For Review')->count();
+        }
 
         // Approval rate gauge
         $approvalRate = $stats['approval_rate'];
@@ -141,7 +220,7 @@ class ClaimsController extends Controller
             'approval_rate' => $approvalRate,
         ];
 
-        return view('pages.claims.dashboard', compact('claims', 'stats', 'chartData', 'deltas', 'recentActivity', 'insights'));
+        return view('pages.claims.dashboard', compact('claims', 'stats', 'chartData', 'deltas', 'recentActivity', 'insights', 'departmentBreakdown', 'rejectionReasons', 'agingData', 'avgDaysPending', 'forApprovalCount', 'deptMax', 'rejectionMax', 'agingMax'));
     }
 
     public function pending()
