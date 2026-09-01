@@ -50,8 +50,12 @@
         </thead>
         <tbody>
             @forelse ($requests as $labRequest)
-                <tr>
-                    <td><a href="{{ route('emr.laboratory-results.show', $labRequest) }}" class="lab-req-link">{{ $labRequest->request_no }}</a></td>
+                @php
+                    $lp = $labRequest->patient;
+                    $lpInit = $lp ? collect(explode(' ', $lp->full_name))->take(2)->map(fn($w)=>strtoupper(mb_substr($w,0,1)))->implode('') : 'P';
+                @endphp
+                <tr class="lab-row" data-request-id="{{ $labRequest->id }}" data-request-no="{{ $labRequest->request_no }}" data-patient-id="{{ $lp->id ?? '' }}" data-patient-name="{{ $lp->full_name ?? '' }}" data-patient-no="{{ $lp->patient_no ?? '' }}" data-gender="{{ $lp->gender ?? '' }}" data-age="{{ $lp->age ?? '' }}" data-blood-type="{{ $lp->blood_type ?? '' }}" data-test-type="{{ $labRequest->test_type }}" data-department="{{ $labRequest->department }}" data-requested-by="{{ $labRequest->requested_by }}" data-priority="{{ $labRequest->priority }}" data-status="{{ $labRequest->status }}" data-date="{{ $labRequest->date_requested ? $labRequest->date_requested->format('M d, Y h:i A') : '-' }}">
+                    <td><a href="{{ route('emr.laboratory-results.show', $labRequest) }}" class="lab-req-link" onclick="try{localStorage.setItem('emr_last_patient_id','{{ $lp->id ?? '' }}');}catch(e){}">{{ $labRequest->request_no }}</a></td>
                     <td>{{ $labRequest->patient->full_name }}</td>
                     <td>{{ $labRequest->test_type }}</td>
                     <td>{{ $labRequest->department }}</td>

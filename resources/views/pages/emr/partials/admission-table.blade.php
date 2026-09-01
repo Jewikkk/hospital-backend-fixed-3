@@ -42,7 +42,11 @@
         <tbody>
 
             @forelse ($admissions as $admission)
-                <tr>
+                @php
+                    $p = $admission->patient;
+                    $init = $p ? collect(explode(' ', $p->full_name))->take(2)->map(fn($w)=>strtoupper(mb_substr($w,0,1)))->implode('') : '--';
+                @endphp
+                <tr class="admission-row" data-admission-no="{{ $admission->admission_no }}" data-patient-id="{{ $admission->patient_id }}" data-patient-name="{{ $p->full_name ?? '' }}" data-patient-no="{{ $p->patient_no ?? '' }}" data-age="{{ $p->age ?? '' }}" data-gender="{{ $p->gender ?? '' }}" data-status="{{ $admission->status }}" data-admission-date="{{ $admission->admission_date ? $admission->admission_date->format('F d, Y') : '-' }}" data-discharge-date="{{ $admission->discharge_date ? $admission->discharge_date->format('F d, Y') : '-' }}" data-admission-type="{{ $admission->admission_type }}" data-diagnosis="{{ $admission->diagnosis }}" data-room="{{ $admission->room }}" data-bed="{{ $admission->bed }}" data-physician="{{ $admission->attending_physician }}" data-initials="{{ $init }}">
                     <td>{{ $admission->admission_no }}</td>
                     <td>{{ $admission->patient->full_name }}</td>
                     <td>{{ $admission->admission_date ? $admission->admission_date->format('M d, Y') : '-' }}</td>

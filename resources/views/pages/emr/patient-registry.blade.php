@@ -197,32 +197,32 @@
                 </div>
 
                 <div class="patient-summary-head">
-                    <div class="patient-avatar">{{ $summaryPatient ? $initialsName($summaryPatient->full_name) : '--' }}</div>
+                    <div class="patient-avatar" id="pr-summary-avatar">{{ $summaryPatient ? $initialsName($summaryPatient->full_name) : '--' }}</div>
                     <div>
-                        <div class="patient-summary-name">
-                            {{ $summaryPatient->full_name ?? 'No patient selected' }}
+                        <div class="patient-summary-name" id="pr-summary-name">
+                            <span id="pr-summary-fullname">{{ $summaryPatient->full_name ?? 'No patient selected' }}</span>
                             @if ($summaryPatient)
-                                <span class="status {{ Str::lower($summaryPatient->status) }}">{{ $summaryPatient->status }}</span>
+                                <span class="status {{ Str::lower($summaryPatient->status) }}" id="pr-summary-status">{{ $summaryPatient->status }}</span>
+                            @else
+                                <span id="pr-summary-status" style="display:none;"></span>
                             @endif
                         </div>
-                        <p class="patient-summary-sub">@if ($summaryPatient) Age {{ $summaryPatient->age }} &bull; {{ $summaryPatient->gender }} @endif</p>
+                        <p class="patient-summary-sub" id="pr-summary-sub">@if ($summaryPatient) Age {{ $summaryPatient->age }} &bull; {{ $summaryPatient->gender }} @endif</p>
                     </div>
                 </div>
 
                 <ul class="patient-summary-list">
-                    <li><div class="ps-label">Patient ID</div><div class="ps-value">{{ $summaryPatient->patient_no ?? '-' }}</div></li>
-                    <li><div class="ps-label">Contact Number</div><div class="ps-value">{{ $summaryPatient->contact_number ?? '-' }}</div></li>
-                    <li><div class="ps-label">Email Address</div><div class="ps-value">{{ $summaryPatient->email ?? '-' }}</div></li>
-                    <li><div class="ps-label">Address</div><div class="ps-value">{{ $summaryPatient->address ?? '-' }}</div></li>
-                    <li><div class="ps-label">Last Visit</div><div class="ps-value">{{ $summaryPatient && $summaryPatient->last_visit_at ? $summaryPatient->last_visit_at->format('M d, Y') : '-' }}</div></li>
+                    <li><div class="ps-label">Patient ID</div><div class="ps-value" id="pr-summary-patient-no">{{ $summaryPatient->patient_no ?? '-' }}</div></li>
+                    <li><div class="ps-label">Contact Number</div><div class="ps-value" id="pr-summary-contact">{{ $summaryPatient->contact_number ?? '-' }}</div></li>
+                    <li><div class="ps-label">Email Address</div><div class="ps-value" id="pr-summary-email">{{ $summaryPatient->email ?? '-' }}</div></li>
+                    <li><div class="ps-label">Address</div><div class="ps-value" id="pr-summary-address">{{ $summaryPatient->address ?? '-' }}</div></li>
+                    <li><div class="ps-label">Last Visit</div><div class="ps-value" id="pr-summary-lastvisit">{{ $summaryPatient && $summaryPatient->last_visit_at ? $summaryPatient->last_visit_at->format('M d, Y') : '-' }}</div></li>
                 </ul>
 
-                @if ($summaryPatient)
-                    <button class="btn-readmission-intel" data-no-global-action onclick="try{localStorage.setItem('emr_last_patient_id','{{ $summaryPatient->id }}');sessionStorage.setItem('emr_last_patient_id','{{ $summaryPatient->id }}');}catch(e){} window.location.href='{{ route('emr.patient-records', ['patient' => $summaryPatient->id]) }}'">
-                        View Full Record
-                        <i class="fa-solid fa-arrow-right"></i>
-                    </button>
-                @endif
+                <button class="btn-readmission-intel" id="pr-view-full-btn" data-no-global-action onclick="try{localStorage.setItem('emr_last_patient_id','{{ $summaryPatient->id ?? '' }}');sessionStorage.setItem('emr_last_patient_id','{{ $summaryPatient->id ?? '' }}');}catch(e){} if(this.dataset.patientId) window.location.href='{{ url('emr/patient-records') }}?patient=' + this.dataset.patientId;" data-patient-id="{{ $summaryPatient->id ?? '' }}" style="{{ $summaryPatient ? '' : 'display:none;' }}">
+                    View Full Record
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
 
             </div>
         </div>

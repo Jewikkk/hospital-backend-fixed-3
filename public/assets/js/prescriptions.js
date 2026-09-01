@@ -148,6 +148,40 @@ document.addEventListener("DOMContentLoaded", function () {
 
     });
 
+    function updateRxPreview(row){
+        if(!row || !row.dataset) return;
+        var d = row.dataset;
+        var card = document.getElementById("rx-preview-card");
+        if(!card) return;
+        var setText = function(id, val){ var el=document.getElementById(id); if(el) el.textContent = val || '-'; };
+        setText("rx-preview-patient-name", d.patientName);
+        var genderEl = document.getElementById("rx-preview-gender");
+        if(genderEl){ genderEl.textContent = d.gender || '-'; genderEl.className = "badge-gender " + (d.gender||'').toLowerCase(); }
+        setText("rx-preview-patient-no", d.patientNo);
+        setText("rx-preview-age", d.age);
+        setText("rx-preview-rx-no", d.rxNo);
+        setText("rx-preview-priority", d.priority);
+        var statusEl = document.getElementById("rx-preview-status");
+        if(statusEl){ statusEl.textContent = d.status || '-'; statusEl.className = "badge-status " + (d.status||'').toLowerCase().replace(' ','-'); }
+        setText("rx-preview-date", d.date);
+        setText("rx-preview-prescribed-by", d.prescribedBy);
+        setText("rx-preview-items-count", d.itemsCount || '0');
+        // Avatar
+        var avatar = document.getElementById("rx-preview-avatar");
+        if(avatar && d.patientName){ avatar.src = "https://ui-avatars.com/api/?name=" + encodeURIComponent(d.patientName) + "&background=0AA66A&color=fff"; }
+        var viewFull = document.getElementById("rx-preview-view-full");
+        if(viewFull && d.prescriptionId){
+            viewFull.href = "/emr/prescriptions/" + d.prescriptionId;
+            viewFull.style.display = "";
+        }
+        // Show card if was empty
+        var emptyEl = card.querySelector('div[style*="padding:32px"]');
+        if(emptyEl) emptyEl.style.display="none";
+        var patientBlock = document.getElementById("rx-preview-patient-block");
+        if(patientBlock) patientBlock.style.display="";
+        try{ if(d.patientId){ localStorage.setItem('emr_last_patient_id', d.patientId); sessionStorage.setItem('emr_last_patient_id', d.patientId); } }catch(e){}
+    }
+
     // Prescription row selection (delegated for AJAX-rendered rows)
     document.addEventListener("click", function (e) {
 
@@ -160,6 +194,7 @@ document.addEventListener("DOMContentLoaded", function () {
         });
 
         row.classList.add("active");
+        updateRxPreview(row);
 
     });
 

@@ -183,13 +183,11 @@
 
         <div class="col-xl-4">
 
-            <div class="analytics-card h-100 lab-preview-card">
+            <div class="analytics-card h-100 lab-preview-card" id="rx-preview-card">
 
                 <div class="analytics-header">
                     <h4><i class="fa-regular fa-clipboard rx-header-icon"></i> Prescription Details</h4>
-                    @if($previewPrescription)
-                        <a href="{{ route('emr.prescriptions.show', $previewPrescription) }}" class="card-link-more small-link">View Full</a>
-                    @endif
+                    <a href="{{ $previewPrescription ? route('emr.prescriptions.show', $previewPrescription) : '#' }}" class="card-link-more small-link" id="rx-preview-view-full" style="{{ $previewPrescription ? '' : 'display:none;' }}">View Full</a>
                 </div>
 
                 @if($previewPrescription)
@@ -197,30 +195,30 @@
                         $previewPatient = $previewPrescription->patient;
                         $previewAdmission = $previewPatient ? \App\Models\Admission::where('patient_id', $previewPatient->id)->orderByDesc('admission_date')->first() : null;
                     @endphp
-                    <div class="lab-preview-patient">
-                        <img src="https://ui-avatars.com/api/?name={{ urlencode($previewPatient->full_name ?? 'Patient') }}&background=0AA66A&color=fff" alt="Patient">
+                    <div class="lab-preview-patient" id="rx-preview-patient-block">
+                        <img id="rx-preview-avatar" src="https://ui-avatars.com/api/?name={{ urlencode($previewPatient->full_name ?? 'Patient') }}&background=0AA66A&color=fff" alt="Patient">
                         <div>
-                            <h5>{{ $previewPatient->full_name ?? '—' }} <span class="badge-gender {{ Str::lower($previewPatient->gender ?? '') }}">{{ $previewPatient->gender ?? '—' }}</span></h5>
-                            <p>ID: {{ $previewPatient->patient_no ?? '—' }} &nbsp; Age: {{ $previewPatient->age ?? '—' }} years</p>
-                            <p>Admission No.: {{ $previewAdmission->admission_no ?? '—' }}</p>
-                            <p>Attending Physician: {{ $previewAdmission->attending_physician ?? $previewPrescription->prescribed_by ?? '—' }}</p>
+                            <h5 id="rx-preview-patient-name">{{ $previewPatient->full_name ?? '—' }} <span class="badge-gender {{ Str::lower($previewPatient->gender ?? '') }}" id="rx-preview-gender">{{ $previewPatient->gender ?? '—' }}</span></h5>
+                            <p>ID: <span id="rx-preview-patient-no">{{ $previewPatient->patient_no ?? '—' }}</span> &nbsp; Age: <span id="rx-preview-age">{{ $previewPatient->age ?? '—' }}</span> years</p>
+                            <p>Admission No.: <span id="rx-preview-admission-no">{{ $previewAdmission->admission_no ?? '—' }}</span></p>
+                            <p>Attending Physician: <span id="rx-preview-physician">{{ $previewAdmission->attending_physician ?? $previewPrescription->prescribed_by ?? '—' }}</span></p>
                         </div>
                     </div>
 
                     <div class="lab-preview-test-header">
                         <div>
-                            <h6>{{ $previewPrescription->rx_no }} <small style="font-weight:400;color:var(--text-light);">{{ $previewPrescription->priority }}</small></h6>
+                            <h6><span id="rx-preview-rx-no">{{ $previewPrescription->rx_no }}</span> <small style="font-weight:400;color:var(--text-light);" id="rx-preview-priority">{{ $previewPrescription->priority }}</small></h6>
                         </div>
-                        <span class="badge-status {{ $rxStatusClass($previewPrescription->status) }}">{{ $previewPrescription->status }}</span>
+                        <span class="badge-status {{ $rxStatusClass($previewPrescription->status) }}" id="rx-preview-status">{{ $previewPrescription->status }}</span>
                     </div>
 
                     <div class="lab-preview-meta rx-meta-grid">
-                        <span>Date: {{ $previewPrescription->date_prescribed ? $previewPrescription->date_prescribed->format('M d, Y') : '-' }}</span>
-                        <span>Prescribed By: {{ $previewPrescription->prescribed_by ?? '—' }}</span>
+                        <span>Date: <span id="rx-preview-date">{{ $previewPrescription->date_prescribed ? $previewPrescription->date_prescribed->format('M d, Y') : '-' }}</span></span>
+                        <span>Prescribed By: <span id="rx-preview-prescribed-by">{{ $previewPrescription->prescribed_by ?? '—' }}</span></span>
                         <span>Pharmacy: Main Pharmacy</span>
                     </div>
 
-                    <p class="lab-section-label">Medications ({{ $previewPrescription->items->count() }})</p>
+                    <p class="lab-section-label">Medications (<span id="rx-preview-items-count">{{ $previewPrescription->items->count() }}</span>)</p>
 
                     <div class="table-responsive lab-result-table-wrap">
                         <table class="table lab-result-table rx-med-table">

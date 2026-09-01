@@ -140,7 +140,68 @@ document.addEventListener("DOMContentLoaded", function () {
 
     });
 
-    // ---- Patient row selection -> highlights selected row (delegated) ----
+    // ---- Patient row selection -> highlights + updates summary card (active) ----
+
+    function initialsFromName(name) {
+        if (!name) return '--';
+        return name.split(' ').filter(Boolean).slice(0,2).map(function(w){ return w.charAt(0).toUpperCase(); }).join('');
+    }
+
+    function updatePatientSummary(row) {
+        if (!row || !row.dataset) return;
+        var fullName = row.dataset.fullName || row.dataset.fullName === "" ? row.dataset.fullName : row.querySelector("td:nth-child(2)")?.textContent?.trim() || "";
+        var patientNo = row.dataset.patientNo || "";
+        var status = row.dataset.status || "";
+        var age = row.dataset.age || "";
+        var gender = row.dataset.gender || "";
+        var contact = row.dataset.contact || "";
+        var email = row.dataset.email || "";
+        var address = row.dataset.address || "";
+        var lastVisit = row.dataset.lastVisit || "";
+        var initials = row.dataset.initials || initialsFromName(fullName);
+        var patientId = row.dataset.patientId || "";
+
+        var avatarEl = document.getElementById("pr-summary-avatar");
+        var nameEl = document.getElementById("pr-summary-fullname");
+        var statusEl = document.getElementById("pr-summary-status");
+        var subEl = document.getElementById("pr-summary-sub");
+        var noEl = document.getElementById("pr-summary-patient-no");
+        var contactEl = document.getElementById("pr-summary-contact");
+        var emailEl = document.getElementById("pr-summary-email");
+        var addressEl = document.getElementById("pr-summary-address");
+        var lastVisitEl = document.getElementById("pr-summary-lastvisit");
+        var viewBtn = document.getElementById("pr-view-full-btn");
+
+        if (avatarEl) avatarEl.textContent = initials || '--';
+        if (nameEl) nameEl.textContent = fullName || 'No patient selected';
+        if (statusEl) {
+            if (status) {
+                statusEl.textContent = status;
+                statusEl.className = "status " + status.toLowerCase();
+                statusEl.style.display = "";
+            } else {
+                statusEl.textContent = "";
+                statusEl.style.display = "none";
+            }
+        }
+        if (subEl) subEl.textContent = (age || gender) ? ("Age " + (age||"-") + " \u2022 " + (gender||"-")) : "";
+        if (noEl) noEl.textContent = patientNo || '-';
+        if (contactEl) contactEl.textContent = contact || '-';
+        if (emailEl) emailEl.textContent = email || '-';
+        if (addressEl) addressEl.textContent = address || '-';
+        if (lastVisitEl) lastVisitEl.textContent = lastVisit || '-';
+        if (viewBtn) {
+            if (patientId) {
+                viewBtn.dataset.patientId = patientId;
+                viewBtn.style.display = "";
+                viewBtn.onclick = function(){ try{localStorage.setItem('emr_last_patient_id', patientId); sessionStorage.setItem('emr_last_patient_id', patientId);}catch(e){} window.location.href='/emr/patient-records?patient=' + encodeURIComponent(patientId); };
+            } else {
+                viewBtn.style.display = "none";
+            }
+        }
+        // persist for sidebar return
+        try { if(patientId){ localStorage.setItem('emr_last_patient_id', patientId); sessionStorage.setItem('emr_last_patient_id', patientId); } }catch(e){}
+    }
 
     document.addEventListener("click", function (e) {
 
@@ -155,6 +216,7 @@ document.addEventListener("DOMContentLoaded", function () {
         });
 
         row.classList.add("row-selected");
+        updatePatientSummary(row);
 
     });
 

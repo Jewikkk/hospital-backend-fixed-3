@@ -288,7 +288,56 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    // ---- Admission row selection -> highlights selected row (delegated) ----
+    // ---- Admission row selection -> highlights + updates Admission Details (active) ----
+
+    function updateAdmissionSummary(row) {
+        if (!row || !row.dataset) return;
+        var d = row.dataset;
+        var avatar = document.getElementById("ad-summary-avatar");
+        var nameEl = document.getElementById("ad-summary-fullname");
+        var statusEl = document.getElementById("ad-summary-status");
+        var subEl = document.getElementById("ad-summary-sub");
+        var noEl = document.getElementById("ad-summary-admission-no");
+        var adDateEl = document.getElementById("ad-summary-admission-date");
+        var disDateEl = document.getElementById("ad-summary-discharge-date");
+        var typeEl = document.getElementById("ad-summary-type");
+        var diagEl = document.getElementById("ad-summary-diagnosis");
+        var roomEl = document.getElementById("ad-summary-room-bed");
+        var physEl = document.getElementById("ad-summary-physician");
+        var viewBtn = document.getElementById("ad-view-full-btn");
+
+        function initials(name){ if(!name) return '--'; return name.split(' ').filter(Boolean).slice(0,2).map(function(w){return w.charAt(0).toUpperCase();}).join(''); }
+
+        if (avatar) avatar.textContent = d.initials || initials(d.patientName) || '--';
+        if (nameEl) nameEl.textContent = d.patientName || 'No admission selected';
+        if (statusEl) {
+            if (d.status) { statusEl.textContent = d.status; statusEl.className = "status " + d.status.toLowerCase(); statusEl.style.display=""; }
+            else { statusEl.textContent=""; statusEl.style.display="none"; }
+        }
+        if (subEl) {
+            var sub = "";
+            if (d.patientNo) sub += "Patient ID: " + d.patientNo;
+            if (d.age) sub += (sub ? " \u2022 " : "") + "Age " + d.age;
+            if (d.gender) sub += (sub ? " \u2022 " : "") + d.gender;
+            subEl.textContent = sub;
+        }
+        if (noEl) noEl.textContent = d.admissionNo || '-';
+        if (adDateEl) adDateEl.textContent = d.admissionDate || '-';
+        if (disDateEl) disDateEl.textContent = d.dischargeDate || '-';
+        if (typeEl) typeEl.textContent = d.admissionType || '-';
+        if (diagEl) diagEl.textContent = d.diagnosis || '-';
+        if (roomEl) {
+            var rb = (d.room || '-') + " / " + (d.bed || '-');
+            if (!d.room && !d.bed) rb = "--";
+            roomEl.textContent = rb;
+        }
+        if (physEl) physEl.textContent = d.physician || '-';
+        if (viewBtn) {
+            if (d.patientId) { viewBtn.dataset.patientId = d.patientId; viewBtn.style.display=""; }
+            else viewBtn.style.display="none";
+        }
+        try{ if(d.patientId){ localStorage.setItem('emr_last_patient_id', d.patientId); sessionStorage.setItem('emr_last_patient_id', d.patientId); } }catch(e){}
+    }
 
     document.addEventListener("click", function (e) {
 
@@ -303,6 +352,7 @@ document.addEventListener("DOMContentLoaded", function () {
         });
 
         row.classList.add("row-selected");
+        updateAdmissionSummary(row);
 
     });
 

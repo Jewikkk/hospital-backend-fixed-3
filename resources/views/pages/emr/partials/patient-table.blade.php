@@ -41,7 +41,7 @@
         <tbody>
 
             @forelse ($patients as $patient)
-                <tr>
+                <tr class="patient-row" data-patient-id="{{ $patient->id }}" data-full-name="{{ $patient->full_name }}" data-patient-no="{{ $patient->patient_no }}" data-status="{{ $patient->status }}" data-age="{{ $patient->age }}" data-gender="{{ $patient->gender }}" data-contact="{{ $patient->contact_number }}" data-email="{{ $patient->email }}" data-address="{{ $patient->address }}" data-last-visit="{{ $patient->last_visit_at ? $patient->last_visit_at->format('M d, Y') : '-' }}" data-initials="{{ collect(explode(' ', $patient->full_name))->take(2)->map(fn($w)=>strtoupper(mb_substr($w,0,1)))->implode('') }}">
                     <td>{{ $patient->patient_no }}</td>
                     <td>{{ $patient->full_name }}</td>
                     <td>{{ $patient->age }}</td>
