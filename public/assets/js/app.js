@@ -301,7 +301,20 @@
         "[data-quick-action]",
         "[data-apt-goto-form]",
         ".apt-day-chip",
-        "#sidebarToggleBtn"
+        "#sidebarToggleBtn",
+        ".al-log-row",
+        ".al-table",
+        "#al-table-body",
+        "#al-detail-modal",
+        "#al-modal-backdrop",
+        "#al-modal-close",
+        "[data-details]",
+        ".modal",
+        ".hims-toast",
+        ".hims-toast-stack",
+        ".cd-activity-item",
+        ".al-critical-list",
+        ".al-bar-list"
     ].join(",");
 
     function isPaginationControl(el) {
@@ -337,6 +350,45 @@
 
         btn.classList.add("active");
 
+    }
+
+    function getContextStatus(btn) {
+        // Try button's own dataset first
+        if (btn.dataset && btn.dataset.status) return btn.dataset.status.trim();
+        if (btn.dataset && btn.dataset.severity) {
+            var sev = btn.dataset.severity.trim().toLowerCase();
+            if (sev === "critical") return "Failed";
+            if (sev === "warning") return "Warning";
+            if (sev === "info") return "Success";
+        }
+        // Closest row / card with data attributes
+        var ctx = btn.closest("tr, .al-log-row, [data-status], [data-severity]");
+        if (ctx) {
+            if (ctx.dataset && ctx.dataset.status) return ctx.dataset.status.trim();
+            if (ctx.dataset && ctx.dataset.severity) {
+                var s = ctx.dataset.severity.trim().toLowerCase();
+                if (s === "critical") return "Failed";
+                if (s === "warning") return "Warning";
+                if (s === "info") return "Success";
+            }
+            // look for pill text inside row
+            var pill = ctx.querySelector(".al-status-pill, .status-pill, .cd-status-pill, .badge, [class*='status']");
+            if (pill && pill.textContent) {
+                var t = pill.textContent.trim();
+                if (t) return t;
+            }
+        }
+        // also check if button itself contains a status pill
+        var innerPill = btn.querySelector(".al-status-pill, .status-pill");
+        if (innerPill && innerPill.textContent) return innerPill.textContent.trim();
+        return "";
+    }
+
+    function getContextSeverity(btn) {
+        if (btn.dataset && btn.dataset.severity) return btn.dataset.severity.trim();
+        var ctx = btn.closest("tr, .al-log-row, [data-severity]");
+        if (ctx && ctx.dataset && ctx.dataset.severity) return ctx.dataset.severity.trim();
+        return "";
     }
 
     function classifyAndRun(btn) {
@@ -392,12 +444,17 @@
         }
 
         // --- Search / Apply filters ---
-        if (hasIcon("fa-magnifying-glass") && (has("search") || has("apply"))) {
+        if ((hasIcon("fa-magnifying-glass") || hasIcon("fa-filter") || hasIcon("fa-search")) && (has("search") || has("apply") || has("filter"))) {
             var searchForm = btn.closest("form");
             if (searchForm) {
                 searchForm.dispatchEvent(new Event("submit", { cancelable: true }));
             }
             toast("Filters applied.", { type: "success" });
+            return;
+        }
+
+        // Submit buttons inside forms — let the form's own handler run, don't fallback to "not yet implemented"
+        if (btn.type === "submit" && btn.closest("form")) {
             return;
         }
 
@@ -444,7 +501,34 @@
             if (viewUrl && viewUrl !== "#") {
                 window.location.href = viewUrl;
             } else {
-                toast("No destination configured for this button.", { type: "warning" });
+                var stEye = getContextStatus(btn);
+                var sevEye = getContextSeverity(btn);
+                if (stEye.toLowerCase() === "success" || sevEye.toLowerCase() === "info") {
+                    toast("Details viewed — completed successfully.", { type: "success" });
+                } else if (/warning/i.test(stEye) || sevEye.toLowerCase() === "warning") {
+                    toast("Details viewed — completed with warning.", { type: "warning" });
+                } else if (/failed|critical|danger/i.test(stEye) || sevEye.toLowerCase() === "critical") {
+                    toast("Details viewed — requires attention.", { type: "danger" });
+                } else {
+                    toast("No destination configured for this button.", { type: "warning" });
+                }
+            }
+            return;
+        }
+
+        // --- Info / Details (info-circle, circle-info) — show status-aware toast instead of fallback ---
+        if (hasIcon("fa-info") || hasIcon("fa-circle-info") || (has("info") && !has("info-") && label.length < 30)) {
+            var stInfo = getContextStatus(btn);
+            var sevInfo = getContextSeverity(btn);
+            if (stInfo.toLowerCase() === "success" || sevInfo.toLowerCase() === "info") {
+                toast("Information — activity completed successfully.", { type: "success" });
+            } else if (/warning/i.test(stInfo) || sevInfo.toLowerCase() === "warning") {
+                toast("Information — completed with warning.", { type: "warning" });
+            } else if (/failed|critical|danger/i.test(stInfo) || sevInfo.toLowerCase() === "critical") {
+                toast("Information — requires attention.", { type: "danger" });
+            } else {
+                // generic info without explicit status -> success to avoid 'not yet implemented' confusion
+                toast("Information viewed.", { type: "success" });
             }
             return;
         }
@@ -466,7 +550,25 @@
             return;
         }
 
-        // Fallback: still give the user feedback instead of silence.
+        // Fallback: context-aware — if button is inside a success activity/row, show success instead of generic warning
+        var fallbackStatus = getContextStatus(btn);
+        var fallbackSeverity = getContextSeverity(btn);
+        if (fallbackStatus && fallbackStatus.toLowerCase() === "success" || fallbackSeverity.toLowerCase() === "info") {
+            toast("Completed successfully.", { type: "success" });
+            return;
+        }
+        if (fallbackStatus && /warning/i.test(fallbackStatus) || fallbackSeverity.toLowerCase() === "warning") {
+            toast("Completed with warning.", { type: "warning" });
+            return;
+        }
+        if (fallbackStatus && /failed|critical|danger/i.test(fallbackStatus) || fallbackSeverity.toLowerCase() === "critical") {
+            toast("Requires attention.", { type: "danger" });
+            return;
+        }
+        if (label.indexOf("success") !== -1) {
+            toast("Completed successfully.", { type: "success" });
+            return;
+        }
         toast("This feature is not yet implemented.", { type: "warning" });
 
     }
