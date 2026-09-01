@@ -353,7 +353,29 @@ document.addEventListener("DOMContentLoaded", function () {
 
         row.classList.add("row-selected");
         updateAdmissionSummary(row);
+        try { localStorage.setItem('ad_last_selected', JSON.stringify(Object.assign({}, row.dataset))); sessionStorage.setItem('ad_last_selected', JSON.stringify(Object.assign({}, row.dataset))); } catch(e){}
 
     });
+
+    // Restore last selected admission when returning (persist across leave)
+    try {
+        var storedAd = localStorage.getItem('ad_last_selected') || sessionStorage.getItem('ad_last_selected');
+        if (storedAd) {
+            var dataAd = JSON.parse(storedAd);
+            if (dataAd && (dataAd.admissionNo || dataAd.patientId)) {
+                var selRow = null;
+                if (dataAd.admissionNo) selRow = document.querySelector('.admission-table tbody tr[data-admission-no="' + dataAd.admissionNo + '"]');
+                if (!selRow && dataAd.patientId) selRow = document.querySelector('.admission-table tbody tr[data-patient-id="' + dataAd.patientId + '"]');
+                if (selRow) {
+                    document.querySelectorAll(".admission-table tbody tr.row-selected").forEach(function(r){ r.classList.remove("row-selected"); });
+                    selRow.classList.add("row-selected");
+                    updateAdmissionSummary(selRow);
+                } else {
+                    var fakeAd = { dataset: dataAd };
+                    updateAdmissionSummary(fakeAd);
+                }
+            }
+        }
+    } catch(e){}
 
 });

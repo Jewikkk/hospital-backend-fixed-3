@@ -281,4 +281,24 @@ document.addEventListener("DOMContentLoaded", function () {
         document.querySelectorAll(".lab-row.row-selected").forEach(function(r){ r.classList.remove("row-selected"); });
         row.classList.add("row-selected");
         updateLabPreview(row);
+        try { localStorage.setItem('lab_last_selected', JSON.stringify(Object.assign({}, row.dataset))); sessionStorage.setItem('lab_last_selected', JSON.stringify(Object.assign({}, row.dataset))); } catch(ex){}
     });
+
+    // Restore last lab preview when returning
+    try {
+        var storedLab = localStorage.getItem('lab_last_selected') || sessionStorage.getItem('lab_last_selected');
+        if(storedLab){
+            var dataLab = JSON.parse(storedLab);
+            if(dataLab && dataLab.requestId){
+                var labRow = document.querySelector('.lab-row[data-request-id="' + dataLab.requestId + '"]');
+                if(labRow){
+                    document.querySelectorAll(".lab-row.row-selected").forEach(function(r){ r.classList.remove("row-selected"); });
+                    labRow.classList.add("row-selected");
+                    updateLabPreview(labRow);
+                } else {
+                    var fakeLab = { dataset: dataLab };
+                    updateLabPreview(fakeLab);
+                }
+            }
+        }
+    } catch(e){}

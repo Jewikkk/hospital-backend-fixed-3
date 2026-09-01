@@ -195,7 +195,27 @@ document.addEventListener("DOMContentLoaded", function () {
 
         row.classList.add("active");
         updateRxPreview(row);
+        try { localStorage.setItem('rx_last_selected', JSON.stringify(Object.assign({}, row.dataset))); sessionStorage.setItem('rx_last_selected', JSON.stringify(Object.assign({}, row.dataset))); } catch(ex){}
 
     });
+
+    // Restore last prescription preview when returning
+    try {
+        var storedRx = localStorage.getItem('rx_last_selected') || sessionStorage.getItem('rx_last_selected');
+        if(storedRx){
+            var dataRx = JSON.parse(storedRx);
+            if(dataRx && dataRx.prescriptionId){
+                var rxRow = document.querySelector('.rx-row[data-prescription-id="' + dataRx.prescriptionId + '"]');
+                if(rxRow){
+                    document.querySelectorAll(".rx-row").forEach(function(r){ r.classList.remove("active"); });
+                    rxRow.classList.add("active");
+                    updateRxPreview(rxRow);
+                } else {
+                    var fakeRx = { dataset: dataRx };
+                    updateRxPreview(fakeRx);
+                }
+            }
+        }
+    } catch(e){}
 
 });

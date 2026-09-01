@@ -217,8 +217,29 @@ document.addEventListener("DOMContentLoaded", function () {
 
         row.classList.add("row-selected");
         updatePatientSummary(row);
+        try { localStorage.setItem('pr_last_selected', JSON.stringify(Object.assign({}, row.dataset))); sessionStorage.setItem('pr_last_selected', JSON.stringify(Object.assign({}, row.dataset))); } catch(e){}
 
     });
+
+    // Restore last selected summary when returning to page (even after leave)
+    try {
+        var storedPr = localStorage.getItem('pr_last_selected') || sessionStorage.getItem('pr_last_selected');
+        if (storedPr) {
+            var dataPr = JSON.parse(storedPr);
+            if (dataPr && dataPr.patientId) {
+                var existingRow = document.querySelector('.patient-table tbody tr[data-patient-id="' + dataPr.patientId + '"]');
+                if (existingRow) {
+                    document.querySelectorAll(".patient-table tbody tr.row-selected").forEach(function(r){ r.classList.remove("row-selected"); });
+                    existingRow.classList.add("row-selected");
+                    updatePatientSummary(existingRow);
+                } else {
+                    // Row not on current page (filtered/paginated) — still update summary from stored data
+                    var fakePr = { dataset: dataPr };
+                    updatePatientSummary(fakePr);
+                }
+            }
+        }
+    } catch(e){}
 
     // ---- Quick action buttons (toasts for actions without a dedicated page) ----
 
