@@ -219,13 +219,11 @@
 
         <div class="col-xl-4">
 
-            <div class="analytics-card h-100 lab-preview-card">
+            <div class="analytics-card h-100 lab-preview-card" id="lab-preview-card">
 
                 <div class="analytics-header">
                     <h4>Laboratory Result Preview</h4>
-                    @if($previewLabRequest)
-                        <a href="{{ route('emr.laboratory-results.show', $previewLabRequest) }}" class="card-link-more small-link">View Full</a>
-                    @endif
+                    <a href="{{ $previewLabRequest ? route('emr.laboratory-results.show', $previewLabRequest) : '#' }}" class="card-link-more small-link" id="lab-preview-view-full" style="{{ $previewLabRequest ? '' : 'display:none;' }}">View Full</a>
                 </div>
 
                 @if($previewLabRequest)
@@ -236,25 +234,25 @@
                         $hasAbnormal = $previewLabRequest->results->contains(fn($r) => in_array(Str::lower($r->interpretation), ['high','low','abnormal']));
                         $overall = $hasCritical ? 'critical' : ($hasAbnormal ? 'abnormal' : 'normal');
                     @endphp
-                    <div class="lab-preview-patient">
-                        <img src="https://ui-avatars.com/api/?name={{ urlencode($previewPatient->full_name ?? 'Patient') }}&background=0AA66A&color=fff" alt="Patient">
+                    <div class="lab-preview-patient" id="lab-preview-patient-block">
+                        <img id="lab-preview-avatar" src="https://ui-avatars.com/api/?name={{ urlencode($previewPatient->full_name ?? 'Patient') }}&background=0AA66A&color=fff" alt="Patient">
                         <div>
-                            <h5>{{ $previewPatient->full_name ?? '—' }}</h5>
-                            <p>ID: {{ $previewPatient->patient_no ?? '—' }} <span class="badge-gender {{ Str::lower($previewPatient->gender ?? '') }}">{{ $previewPatient->gender ?? '—' }}</span> {{ $previewPatient->age ?? '—' }} years</p>
-                            <p>Blood Type: {{ $previewPatient->blood_type ?? '—' }} &nbsp; Admission No.: {{ $previewAdmission->admission_no ?? '—' }}</p>
-                            <p>Attending Physician: {{ $previewAdmission->attending_physician ?? $previewLabRequest->requested_by ?? '—' }}</p>
+                            <h5 id="lab-preview-patient-name">{{ $previewPatient->full_name ?? '—' }}</h5>
+                            <p>ID: <span id="lab-preview-patient-no">{{ $previewPatient->patient_no ?? '—' }}</span> <span class="badge-gender {{ Str::lower($previewPatient->gender ?? '') }}" id="lab-preview-gender">{{ $previewPatient->gender ?? '—' }}</span> <span id="lab-preview-age">{{ $previewPatient->age ?? '—' }}</span> years</p>
+                            <p>Blood Type: <span id="lab-preview-blood-type">{{ $previewPatient->blood_type ?? '—' }}</span> &nbsp; Admission No.: <span id="lab-preview-admission-no">{{ $previewAdmission->admission_no ?? '—' }}</span></p>
+                            <p>Attending Physician: <span id="lab-preview-physician">{{ $previewAdmission->attending_physician ?? $previewLabRequest->requested_by ?? '—' }}</span></p>
                         </div>
                     </div>
 
                     <div class="lab-preview-test-header">
                         <div>
-                            <h6>{{ $previewLabRequest->test_type }} <small style="font-weight:400;color:var(--text-light);">({{ $previewLabRequest->request_no }})</small></h6>
+                            <h6><span id="lab-preview-test-type">{{ $previewLabRequest->test_type }}</span> <small style="font-weight:400;color:var(--text-light);">(<span id="lab-preview-request-no">{{ $previewLabRequest->request_no }}</span>)</small></h6>
                         </div>
-                        <span class="badge-status {{ Str::lower($previewLabRequest->status) }}">{{ $previewLabRequest->status }}</span>
+                        <span class="badge-status {{ Str::lower($previewLabRequest->status) }}" id="lab-preview-status">{{ $previewLabRequest->status }}</span>
                     </div>
 
                     <div class="lab-preview-meta">
-                        <span>Specimen Date: {{ $previewLabRequest->date_requested ? $previewLabRequest->date_requested->format('M d, Y h:i A') : '—' }}</span>
+                        <span>Specimen Date: <span id="lab-preview-date">{{ $previewLabRequest->date_requested ? $previewLabRequest->date_requested->format('M d, Y h:i A') : '—' }}</span></span>
                         @if($previewLabRequest->status === 'Released')
                             <span>Released: {{ $previewLabRequest->updated_at ? $previewLabRequest->updated_at->format('M d, Y h:i A') : $previewLabRequest->date_requested->format('M d, Y h:i A') }}</span>
                         @endif

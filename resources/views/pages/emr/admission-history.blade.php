@@ -172,35 +172,35 @@
                 </div>
 
                 <div class="patient-summary-head">
-                    <div class="patient-avatar">{{ $detailsAdmission ? $initials($detailsAdmission->patient->full_name) : '--' }}</div>
+                    <div class="patient-avatar" id="ad-summary-avatar">{{ $detailsAdmission ? $initials($detailsAdmission->patient->full_name) : '--' }}</div>
                     <div>
-                        <div class="patient-summary-name">
-                            {{ $detailsAdmission->patient->full_name ?? 'No admission selected' }}
+                        <div class="patient-summary-name" id="ad-summary-name">
+                            <span id="ad-summary-fullname">{{ $detailsAdmission->patient->full_name ?? 'No admission selected' }}</span>
                             @if ($detailsAdmission)
-                                <span class="status {{ Str::lower($detailsAdmission->status) }}">{{ $detailsAdmission->status }}</span>
+                                <span class="status {{ Str::lower($detailsAdmission->status) }}" id="ad-summary-status">{{ $detailsAdmission->status }}</span>
+                            @else
+                                <span id="ad-summary-status" style="display:none;"></span>
                             @endif
                         </div>
-                        <p class="patient-summary-sub">@if ($detailsAdmission) Patient ID: {{ $detailsAdmission->patient->patient_no }} &bull; Age {{ $detailsAdmission->patient->age }} &bull; {{ $detailsAdmission->patient->gender }} @endif</p>
+                        <p class="patient-summary-sub" id="ad-summary-sub">@if ($detailsAdmission) Patient ID: {{ $detailsAdmission->patient->patient_no }} &bull; Age {{ $detailsAdmission->patient->age }} &bull; {{ $detailsAdmission->patient->gender }} @endif</p>
                     </div>
                 </div>
 
                 <ul class="patient-summary-list">
-                    <li><div class="ps-label">Admission ID</div><div class="ps-value">{{ $detailsAdmission->admission_no ?? '-' }}</div></li>
-                    <li><div class="ps-label">Admission Date</div><div class="ps-value">{{ $detailsAdmission && $detailsAdmission->admission_date ? $detailsAdmission->admission_date->format('F d, Y') : '-' }}</div></li>
-                    <li><div class="ps-label">Discharge Date</div><div class="ps-value">{{ $detailsAdmission && $detailsAdmission->discharge_date ? $detailsAdmission->discharge_date->format('F d, Y') : '-' }}</div></li>
-                    <li><div class="ps-label">Admission Type</div><div class="ps-value">{{ $detailsAdmission->admission_type ?? '-' }}</div></li>
-                    <li><div class="ps-label">Diagnosis</div><div class="ps-value">{{ $detailsAdmission->diagnosis ?? '-' }}</div></li>
-                    <li><div class="ps-label">Room / Bed</div><div class="ps-value">{{ $detailsAdmission ? ($detailsAdmission->room . ' / ' . $detailsAdmission->bed) : '--' }}</div></li>
-                    <li><div class="ps-label">Attending Physician</div><div class="ps-value">{{ $detailsAdmission->attending_physician ?? '-' }}</div></li>
+                    <li><div class="ps-label">Admission ID</div><div class="ps-value" id="ad-summary-admission-no">{{ $detailsAdmission->admission_no ?? '-' }}</div></li>
+                    <li><div class="ps-label">Admission Date</div><div class="ps-value" id="ad-summary-admission-date">{{ $detailsAdmission && $detailsAdmission->admission_date ? $detailsAdmission->admission_date->format('F d, Y') : '-' }}</div></li>
+                    <li><div class="ps-label">Discharge Date</div><div class="ps-value" id="ad-summary-discharge-date">{{ $detailsAdmission && $detailsAdmission->discharge_date ? $detailsAdmission->discharge_date->format('F d, Y') : '-' }}</div></li>
+                    <li><div class="ps-label">Admission Type</div><div class="ps-value" id="ad-summary-type">{{ $detailsAdmission->admission_type ?? '-' }}</div></li>
+                    <li><div class="ps-label">Diagnosis</div><div class="ps-value" id="ad-summary-diagnosis">{{ $detailsAdmission->diagnosis ?? '-' }}</div></li>
+                    <li><div class="ps-label">Room / Bed</div><div class="ps-value" id="ad-summary-room-bed">{{ $detailsAdmission ? ($detailsAdmission->room . ' / ' . $detailsAdmission->bed) : '--' }}</div></li>
+                    <li><div class="ps-label">Attending Physician</div><div class="ps-value" id="ad-summary-physician">{{ $detailsAdmission->attending_physician ?? '-' }}</div></li>
                     <li><div class="ps-label">Bill Status</div><div class="ps-value"><span class="pill pill-green">Paid</span></div></li>
                 </ul>
 
-                @if ($detailsAdmission)
-                    <button class="btn-readmission-intel" data-no-global-action onclick="window.location.href='{{ route('emr.patient-records', ['patient' => $detailsAdmission->patient_id]) }}'">
-                        View Full Record
-                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
-                    </button>
-                @endif
+                <button class="btn-readmission-intel" id="ad-view-full-btn" data-no-global-action onclick="if(this.dataset.patientId) window.location.href='{{ url('emr/patient-records') }}?patient=' + this.dataset.patientId;" data-patient-id="{{ $detailsAdmission->patient_id ?? '' }}" style="{{ $detailsAdmission ? '' : 'display:none;' }}">
+                    View Full Record
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                </button>
 
             </div>
         </div>

@@ -47,8 +47,11 @@
         </thead>
         <tbody>
             @forelse ($prescriptions as $prescription)
-                <tr class="rx-row {{ $loop->first ? 'active' : '' }}">
-                    <td><a href="{{ route('emr.prescriptions.show', $prescription) }}" class="lab-req-link">{{ $prescription->rx_no }}</a></td>
+                @php
+                    $pp = $prescription->patient;
+                @endphp
+                <tr class="rx-row {{ $loop->first ? 'active' : '' }}" data-prescription-id="{{ $prescription->id }}" data-rx-no="{{ $prescription->rx_no }}" data-patient-id="{{ $pp->id ?? '' }}" data-patient-name="{{ $pp->full_name ?? '' }}" data-patient-no="{{ $pp->patient_no ?? '' }}" data-gender="{{ $pp->gender ?? '' }}" data-age="{{ $pp->age ?? '' }}" data-prescribed-by="{{ $prescription->prescribed_by }}" data-date="{{ $prescription->date_prescribed ? $prescription->date_prescribed->format('M d, Y') : '-' }}" data-status="{{ $prescription->status }}" data-priority="{{ $prescription->priority }}" data-items-count="{{ $prescription->items->count() }}">
+                    <td><a href="{{ route('emr.prescriptions.show', $prescription) }}" class="lab-req-link" onclick="try{localStorage.setItem('emr_last_patient_id','{{ $pp->id ?? '' }}');}catch(e){}">{{ $prescription->rx_no }}</a></td>
                     <td>{{ $prescription->patient->full_name }}</td>
                     <td>{{ $prescription->patient->age }} / {{ $prescription->patient->gender }}</td>
                     <td>{{ $prescription->prescribed_by }}</td>
