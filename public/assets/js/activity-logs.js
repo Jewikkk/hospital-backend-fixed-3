@@ -349,6 +349,21 @@ document.addEventListener("DOMContentLoaded", function () {
                     loggedAt: row.dataset.loggedAt,
                     loggedAtFull: row.dataset.loggedAtFull
                 });
+                // Status-aware toast — replaces generic "not yet implemented" from global handler
+                if (window.HIMS && window.HIMS.toast) {
+                    var st = (row.dataset.status || "").toLowerCase();
+                    var sev = (row.dataset.severity || "").toLowerCase();
+                    if (st === "success") {
+                        window.HIMS.toast("Activity completed successfully.", { type: "success" });
+                    } else if (st === "failed" || sev === "critical") {
+                        var act = row.dataset.action || "Activity";
+                        window.HIMS.toast(act + " — requires attention.", { type: "danger" });
+                    } else if (sev === "warning" || st === "warning") {
+                        window.HIMS.toast("Activity completed with warning.", { type: "warning" });
+                    } else {
+                        window.HIMS.toast("Details opened.", { type: "success" });
+                    }
+                }
             });
         });
     }
