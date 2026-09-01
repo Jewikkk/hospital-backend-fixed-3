@@ -226,6 +226,51 @@ class AdminController extends Controller
     }
 
     /**
+     * Quick availability check for Add User modal (live validation).
+     * Called via AJAX: GET /admin/users/check-availability?field=email&value=foo@bar.com
+     * Returns JSON { available, message, valid } without creating anything.
+     */
+    public function checkAvailability(Request $request)
+    {
+        $field = $request->input('field');
+        $value = trim((string) $request->input('value', ''));
+        $excludeId = $request->input('exclude_id');
+
+        if (!in_array($field, ['email', 'emp_id'], true)) {
+            return response()->json(['available' => false, 'message' => 'Invalid field.', 'valid' => false], 422);
+        }
+        if ($value === '') {
+            return response()->json(['available' => false, 'message' => ucfirst(str_replace('_', ' ', $field)) . ' is required.', 'valid' => false]);
+        }
+        if ($field === 'email' && !filter_var($value, FILTER_VALIDATE_EMAIL)) {
+            return response()->json(['available' => false, 'message' => 'Invalid email format.', 'valid' => false]);
+        }
+        if ($field === 'emp_id' && strlen($value) < 3) {
+            return response()->json(['available' => false, 'message' => 'Employee ID too short.', 'valid' => false]);
+        }
+
+        $query = User::where($field, $value);
+        if ($excludeId) {
+            $query->where('id', '!=', $excludeId);
+        }
+        $exists = $query->exists();
+
+        if ($exists) {
+            return response()->json([
+                'available' => false,
+                'valid' => false,
+                'message' => ucfirst(str_replace('_', ' ', $field)) . ' already taken.',
+            ]);
+        }
+
+        return response()->json([
+            'available' => true,
+            'valid' => true,
+            'message' => ucfirst(str_replace('_', ' ', $field)) . ' is available.',
+        ]);
+    }
+
+    /**
      * Real account creation. Admin-created accounts are pre-approved
      * (status Active, email pre-verified) since a System Administrator
      * is vouching for them directly — unlike public self-registration,
