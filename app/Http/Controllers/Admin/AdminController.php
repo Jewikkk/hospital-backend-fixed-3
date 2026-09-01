@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\BackupHistory;
 use App\Models\BackupSchedule;
+use App\Models\Department;
 use App\Models\Report;
 use App\Models\Setting;
 use App\Models\User;
@@ -118,8 +119,10 @@ class AdminController extends Controller
         $roleLabels = $roleCounts->keys()->toArray();
         $rolePercentages = $roleCounts->map(fn ($c) => $totalUsers > 0 ? round(($c / $totalUsers) * 100, 1) : 0)->values()->toArray();
 
-        // Departments for filter dropdown
-        $departments = User::distinct()->orderBy('department')->pluck('department')->toArray();
+        // Departments for filter dropdown + Add User datalist (based on all departments in system)
+        $deptFromUsers = User::distinct()->orderBy('department')->pluck('department')->filter()->toArray();
+        $deptFromTable = Department::orderBy('name')->pluck('name')->toArray();
+        $departments = collect(array_merge($deptFromUsers, $deptFromTable))->filter()->unique()->sort()->values()->toArray();
 
         // Compute deltas for users stats
         $now = Carbon::now();
@@ -219,10 +222,59 @@ class AdminController extends Controller
             'Department Head' => 'depthead',
         ];
 
-        $html = view('pages.admin.partials.users-table', compact('users', 'roles', 'roleClasses'))->render();
+        $deptFromUsers = User::distinct()->orderBy('department')->pluck('department')->filter()->toArray();
+        $deptFromTable = Department::orderBy('name')->pluck('name')->toArray();
+        $departments = collect(array_merge($deptFromUsers, $deptFromTable))->filter()->unique()->sort()->values()->toArray();
+
+        $html = view('pages.admin.partials.users-table', compact('users', 'roles', 'roleClasses', 'departments'))->render();
         $pagination = view('pages.admin.partials.users-pagination', compact('users'))->render();
 
         return response()->json(['html' => $html, 'pagination' => $pagination]);
+    }
+
+    /**
+     * Quick availability check for Add User modal (live validation).
+     * Called via AJAX: GET /admin/users/check-availability?field=email&value=foo@bar.com
+     * Returns JSON { available, message, valid } without creating anything.
+     */
+    public function checkAvailability(Request $request)
+    {
+        $field = $request->input('field');
+        $value = trim((string) $request->input('value', ''));
+        $excludeId = $request->input('exclude_id');
+
+        if (!in_array($field, ['email', 'emp_id'], true)) {
+            return response()->json(['available' => false, 'message' => 'Invalid field.', 'valid' => false], 422);
+        }
+        if ($value === '') {
+            return response()->json(['available' => false, 'message' => ucfirst(str_replace('_', ' ', $field)) . ' is required.', 'valid' => false]);
+        }
+        if ($field === 'email' && !filter_var($value, FILTER_VALIDATE_EMAIL)) {
+            return response()->json(['available' => false, 'message' => 'Invalid email format.', 'valid' => false]);
+        }
+        if ($field === 'emp_id' && strlen($value) < 3) {
+            return response()->json(['available' => false, 'message' => 'Employee ID too short.', 'valid' => false]);
+        }
+
+        $query = User::where($field, $value);
+        if ($excludeId) {
+            $query->where('id', '!=', $excludeId);
+        }
+        $exists = $query->exists();
+
+        if ($exists) {
+            return response()->json([
+                'available' => false,
+                'valid' => false,
+                'message' => ucfirst(str_replace('_', ' ', $field)) . ' already taken.',
+            ]);
+        }
+
+        return response()->json([
+            'available' => true,
+            'valid' => true,
+            'message' => ucfirst(str_replace('_', ' ', $field)) . ' is available.',
+        ]);
     }
 
     /**

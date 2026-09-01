@@ -71,7 +71,23 @@
                                     <div class="mb-3"><label class="form-label">Full Name</label><input type="text" name="name" class="form-control" value="{{ $user->name }}" required></div>
                                     <div class="mb-3"><label class="form-label">Email</label><input type="email" name="email" class="form-control" value="{{ $user->email }}" required></div>
                                     <div class="mb-3"><label class="form-label">Employee ID</label><input type="text" name="emp_id" class="form-control" value="{{ $user->emp_id }}" required></div>
-                                    <div class="mb-3"><label class="form-label">Department</label><input type="text" name="department" class="form-control" value="{{ $user->department }}" required></div>
+                                    <div class="mb-3">
+                                        <label class="form-label">Department</label>
+                                        <select name="department" class="form-select" required>
+                                            <option value="" disabled>Select department</option>
+                                            @php
+                                                $deptOptions = isset($departments) ? $departments : [];
+                                                // ensure current value is in list even if not in system list
+                                                if ($user->department && !in_array($user->department, $deptOptions, true)) {
+                                                    $deptOptions[] = $user->department;
+                                                    sort($deptOptions);
+                                                }
+                                            @endphp
+                                            @foreach($deptOptions as $dept)
+                                                <option value="{{ $dept }}" @selected($user->department === $dept)>{{ $dept }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
                                     <div class="mb-3">
                                         <label class="form-label">Role</label>
                                         <select name="role" class="form-select" required>

@@ -112,6 +112,7 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
     Route::prefix('admin')->name('admin.')->middleware('module:admin')->group(function () {
         Route::get('/users-roles', [AdminController::class, 'usersRoles'])->name('users-roles');
         Route::get('/users-roles/data', [AdminController::class, 'usersRolesData'])->name('users-roles.data');
+        Route::get('/users/check-availability', [AdminController::class, 'checkAvailability'])->name('users.check-availability');
         Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
         Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('users.update');
         Route::patch('/users/{user}/toggle-lock', [AdminController::class, 'toggleLock'])->name('users.toggle-lock');
