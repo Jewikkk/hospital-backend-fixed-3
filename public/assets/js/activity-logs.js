@@ -177,22 +177,47 @@ document.addEventListener("DOMContentLoaded", function () {
         var detailsEl = document.getElementById("al-modal-details");
         detailsEl.innerHTML = "";
         detailsEl.style.cssText = "background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;min-height:40px;font-size:13.5px;color:#334155;line-height:1.7;white-space:pre-wrap;word-break:break-word;";
+        function decodeHTMLEntities(str) {
+            if (!str || typeof str !== "string") return str;
+            var txt = document.createElement("textarea");
+            txt.innerHTML = str;
+            return txt.value;
+        }
         function cleanValue(v) {
             if (Array.isArray(v)) return v.join(', ');
-            if (v === null || v === undefined) return '—';
-            var s = String(v).replace(/</g,"&lt;").replace(/>/g,"&gt;");
+            if (v === null || v === undefined) return '';
+            var s = String(v);
+            s = decodeHTMLEntities(s);
+            s = s.replace(/</g,"&lt;").replace(/>/g,"&gt;");
+            // strip surrounding quotes and brackets if stray
+            s = s.replace(/^["'\s]+|["'\s]+$/g, '').trim();
             s = s.replace(/^\s*\{|\}\s*$/g, '').replace(/^\s*\[|\]\s*$/g, '').trim();
+            s = s.replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&amp;/g, '&');
+            s = s.replace(/^["']|["']$/g, '').trim();
             return s;
         }
         function tryParseDetails(raw) {
             if (!raw || raw === "null" || raw === "") return null;
-            try { var d = JSON.parse(raw); if (typeof d === "string" && (d.trim().startsWith("{") || d.trim().startsWith("["))) { try { return JSON.parse(d); } catch(e){ return d; } } return d; } catch(e){ return null; }
+            var decodedRaw = decodeHTMLEntities(String(raw)).trim();
+            // also unescape typical JSON entity leftovers
+            decodedRaw = decodedRaw.replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&amp;/g, '&');
+            try {
+                var d = JSON.parse(decodedRaw);
+                if (typeof d === "string" && d.trim() && (d.trim().startsWith("{") || d.trim().startsWith("["))) {
+                    try { var inner = decodeHTMLEntities(d); inner = inner.replace(/&quot;/g,'"'); return JSON.parse(inner); } catch(e2){ return d; }
+                }
+                return d;
+            } catch(e){ return null; }
         }
         function formatLabel(k) {
             return k.replace(/[_-]/g, " ").replace(/\b\w/g, function(l){ return l.toUpperCase(); });
         }
+        // normalize raw details once (decode entities, trim)
+        var rawDetails = data.details == null ? "" : String(data.details);
+        rawDetails = decodeHTMLEntities(rawDetails);
         try {
-            var decoded = tryParseDetails(data.details);
+            var decoded = tryParseDetails(rawDetails);
+            // double-encoded string case
             if (typeof decoded === "string" && decoded && (decoded.trim().startsWith("{") || decoded.trim().startsWith("["))) {
                 var second = tryParseDetails(decoded);
                 if (second && typeof second === "object") decoded = second;
@@ -203,39 +228,94 @@ document.addEventListener("DOMContentLoaded", function () {
                     detailsEl.textContent = "No additional details.";
                     detailsEl.style.color = "#64748b";
                     detailsEl.style.fontStyle = "italic";
+                } else if (keys.length === 1) {
+                    // single field -> show only its value as plain text (e.g. {"error":"Invalid credentials attempt"} => "Invalid credentials attempt")
+                    var soleKey = keys[0];
+                    var soleVal = cleanValue(decoded[soleKey]);
+                    if (!soleVal || soleVal === "—") soleVal = "No additional details.";
+                    detailsEl.textContent = soleVal;
+                    if (soleVal === "No additional details.") { detailsEl.style.color = "#64748b"; detailsEl.style.fontStyle = "italic"; }
+                    else { detailsEl.style.color = "#0f172a"; detailsEl.style.fontStyle = "normal"; }
                 } else {
+                    // multiple fields -> readable list "Label: value" but no JSON symbols
+                    // join as plain text lines, still without brackets/quotes
                     var html = "";
                     keys.forEach(function(k, idx){
                         var v = decoded[k];
                         var label = formatLabel(k);
+                        var val = cleanValue(v);
+                        if (!val) return;
                         var isLast = idx === keys.length - 1;
-                        html += '<div style="padding:6px 0;' + (isLast ? '' : 'border-bottom:1px dashed #e2e8f0;') + '"><span style="font-weight:600;color:#475569;">' + label + ':</span> <span style="color:#0f172a;">' + cleanValue(v) + '</span></div>';
+                        html += '<div style="padding:6px 0;' + (isLast ? '' : 'border-bottom:1px dashed #e2e8f0;') + '"><span style="font-weight:600;color:#475569;">' + label + ':</span> <span style="color:#0f172a;">' + val + '</span></div>';
                     });
-                    detailsEl.innerHTML = html;
+                    if (!html) {
+                        detailsEl.textContent = "No additional details.";
+                        detailsEl.style.color = "#64748b";
+                        detailsEl.style.fontStyle = "italic";
+                    } else {
+                        detailsEl.innerHTML = html;
+                    }
                 }
             } else if (decoded && Array.isArray(decoded)) {
-                var arrText = decoded.map(cleanValue).filter(function(x){ return x && x!=="—"; }).join(", ");
+                var arrVals = decoded.map(cleanValue).filter(function(x){ return x && x!==""; });
+                var arrText = arrVals.join("  •  ");
                 detailsEl.textContent = arrText || "No additional details.";
                 if (!arrText) { detailsEl.style.color = "#64748b"; detailsEl.style.fontStyle = "italic"; }
+                else { detailsEl.style.color = "#0f172a"; }
             } else if (typeof decoded === "string" && decoded.trim() !== "") {
-                detailsEl.textContent = cleanValue(decoded);
+                var sVal = cleanValue(decoded);
+                detailsEl.textContent = sVal || "No additional details.";
+                if (!sVal) { detailsEl.style.color = "#64748b"; detailsEl.style.fontStyle = "italic"; }
             } else {
-                var raw = data.details && data.details !== "null" ? String(data.details).trim() : "";
+                var raw = rawDetails.trim();
                 if (!raw || raw === "null" || raw === "{}" || raw === "[]") {
                     detailsEl.textContent = "No additional details.";
                     detailsEl.style.color = "#64748b";
                     detailsEl.style.fontStyle = "italic";
                 } else {
+                    var decodedRawFallback = decodeHTMLEntities(raw);
                     var cleaned = cleanValue(raw);
-                    if (raw.trim().startsWith("{") || raw.trim().startsWith("[")) {
-                        try { var tmp = raw.replace(/[{}"\[\]]/g, ' ').replace(/,/g, ' • ').replace(/\s+/g, ' ').trim(); cleaned = tmp || cleaned; } catch(e){}
+                    // if raw looks like JSON fragment (contains colon and quotes), extract only the value(s) without keys/symbols
+                    if (decodedRawFallback.indexOf(":") !== -1 && (decodedRawFallback.indexOf('"') !== -1 || decodedRawFallback.indexOf("'") !== -1)) {
+                        try {
+                            var m = decodedRawFallback.match(/:\s*["']([^"']+)["']/);
+                            if (m && m[1]) {
+                                cleaned = cleanValue(m[1]);
+                            } else {
+                                // collect all quoted values and join (e.g. "a":"1", "b":"2" => "1 • 2")
+                                var vals = [];
+                                var re = /:\s*["']([^"']+)["']/g;
+                                var mm;
+                                while ((mm = re.exec(decodedRawFallback)) !== null) {
+                                    var vv = cleanValue(mm[1]);
+                                    if (vv) vals.push(vv);
+                                }
+                                if (vals.length) cleaned = vals.join("  •  ");
+                                else {
+                                    var tmp2 = decodedRawFallback.replace(/[{}]/g, ' ').replace(/"/g, ' ').replace(/:/g, ' ').replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+                                    if (tmp2) cleaned = cleanValue(tmp2);
+                                }
+                            }
+                        } catch(e){}
                     }
+                    // final strip of stray symbols
+                    cleaned = cleaned.replace(/^["'\s:;,\-]+|["'\s:;,\-]+$/g, '').trim();
+                    // if still contains JSON key pattern like 'error":', strip key
+                    cleaned = cleaned.replace(/^[^:]*["']\s*:\s*/, '').trim();
+                    cleaned = cleaned.replace(/^["']|["']$/g, '').trim();
                     detailsEl.textContent = cleaned || "No additional details.";
+                    if (detailsEl.textContent === "No additional details.") { detailsEl.style.color = "#64748b"; detailsEl.style.fontStyle = "italic"; }
+                    else { detailsEl.style.color = "#0f172a"; detailsEl.style.fontStyle = "normal"; }
                 }
             }
         } catch (e) {
-            var raw2 = data.details || "";
+            var raw2 = decodeHTMLEntities(data.details || "");
             var cleaned2 = cleanValue(raw2);
+            // if still contains JSON-like symbols, extract first quoted value
+            if (raw2 && raw2.indexOf("&quot;") !== -1) {
+                var m2 = raw2.match(/&quot;[^&]*&quot;\s*:\s*&quot;([^&]+)&quot;/);
+                if (m2 && m2[1]) cleaned2 = cleanValue(m2[1]);
+            }
             detailsEl.textContent = cleaned2 && cleaned2 !== "null" && cleaned2.trim() !== "" ? cleaned2 : "No additional details.";
             if (detailsEl.textContent === "No additional details.") { detailsEl.style.color = "#64748b"; detailsEl.style.fontStyle = "italic"; }
         }
