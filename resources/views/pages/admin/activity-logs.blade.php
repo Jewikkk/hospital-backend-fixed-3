@@ -176,7 +176,7 @@
 
             <div class="table-responsive">
                 <table class="al-table">
-                    <thead><tr><th>Time &amp; Date <i class="fa-solid fa-sort"></i></th><th>User</th><th>Action</th><th>Module</th><th>Details</th><th>IP Address</th><th>Device / Browser</th><th>Severity</th><th>Status</th></tr></thead>
+                    <thead><tr><th class="al-col-time">Time &amp; Date <i class="fa-solid fa-sort"></i></th><th class="al-col-user">User</th><th class="al-col-action">Action</th><th class="al-col-module">Module</th></tr></thead>
                     <tbody id="al-table-body">
                         @include('pages.admin.activity-logs-table', ['logs' => $logs])
                     </tbody>
@@ -296,6 +296,7 @@
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
                     <div><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">User</p><strong id="al-modal-user" style="font-size:14px;color:#0f172a;"></strong></div>
                     <div><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">Module</p><span id="al-modal-module"></span></div>
+                    <div style="grid-column:1/-1;"><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">Action</p><span id="al-modal-action-detail" style="font-size:14px;color:#0f172a;font-weight:600;line-height:1.4;word-break:break-word;"></span></div>
                     <div><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">IP Address</p><code id="al-modal-ip" style="background:#f1f5f9;padding:6px 8px;border-radius:8px;font-size:13px;display:inline-block;"></code></div>
                     <div><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">Device / Browser</p><span id="al-modal-device" style="font-size:13px;color:#0f172a;"></span></div>
                     <div><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">Severity</p><span id="al-modal-severity"></span></div>
