@@ -177,7 +177,7 @@
 
     align-items:center;
 
-    flex-wrap:wrap;
+    flex-wrap:nowrap;
 
     gap:20px;
 
@@ -193,7 +193,9 @@
 
     gap:20px;
 
-    flex-wrap:wrap;
+    flex:1 1 auto;
+
+    min-width:280px;
 
 }
 
@@ -249,29 +251,42 @@
 
 .patient-status-badge{
 
-    padding:5px 14px;
+    padding:6px 14px;
 
     border-radius:30px;
 
-    font-size:12px;
+    font-size:13px;
 
     font-weight:600;
+
+    line-height:1.2;
+
+    white-space:nowrap;
+
+}
+
+.patient-status-badge.inpatient,
+.patient-status-badge.admitted{
+
+    background:var(--warning-bg);
+
+    color:var(--warning-dark);
+
+}
+
+.patient-status-badge.outpatient{
+
+    background:var(--primary-light);
+
+    color:var(--primary);
 
 }
 
 .patient-status-badge.discharged{
 
-    background:var(--border-input);
+    background:var(--info-bg);
 
-    color:var(--text-muted);
-
-}
-
-.patient-status-badge.admitted{
-
-    background:var(--success-bg);
-
-    color:var(--primary);
+    color:var(--info);
 
 }
 
@@ -303,11 +318,17 @@
 
     flex-wrap:wrap;
 
-    gap:22px;
+    gap:8px 22px;
 
     color:var(--text-secondary);
 
     font-size:14px;
+
+}
+
+.patient-contact-row span:last-child{
+
+    flex-basis:100%;
 
 }
 
@@ -335,7 +356,13 @@
 
     gap:36px;
 
-    flex-wrap:wrap;
+    flex-wrap:nowrap;
+
+    margin-left:auto;
+
+    flex:0 0 auto;
+
+    justify-content:flex-end;
 
 }
 
@@ -455,25 +482,15 @@
 
     border-radius:16px;
 
-    padding:20px;
-
-    height:100%;
+    padding:22px 24px;
 
     display:flex;
 
     flex-direction:column;
 
-    gap:14px;
+    gap:12px;
 
     transition:.25s;
-
-}
-
-.mh-summary-tile:hover{
-
-    transform:translateY(-3px);
-
-    box-shadow:0 10px 25px rgba(0,0,0,.06);
 
 }
 
@@ -511,11 +528,13 @@
 
 .mh-summary-value{
 
-    font-size:30px;
+    font-size:26px;
 
     font-weight:700;
 
     color:var(--text-dark);
+
+    line-height:1;
 
 }
 
