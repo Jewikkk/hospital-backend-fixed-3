@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\BackupHistory;
 use App\Models\BackupSchedule;
+use App\Models\Department;
 use App\Models\Report;
 use App\Models\Setting;
 use App\Models\User;
@@ -118,8 +119,10 @@ class AdminController extends Controller
         $roleLabels = $roleCounts->keys()->toArray();
         $rolePercentages = $roleCounts->map(fn ($c) => $totalUsers > 0 ? round(($c / $totalUsers) * 100, 1) : 0)->values()->toArray();
 
-        // Departments for filter dropdown
-        $departments = User::distinct()->orderBy('department')->pluck('department')->toArray();
+        // Departments for filter dropdown + Add User datalist (based on all departments in system)
+        $deptFromUsers = User::distinct()->orderBy('department')->pluck('department')->filter()->toArray();
+        $deptFromTable = Department::orderBy('name')->pluck('name')->toArray();
+        $departments = collect(array_merge($deptFromUsers, $deptFromTable))->filter()->unique()->sort()->values()->toArray();
 
         // Compute deltas for users stats
         $now = Carbon::now();
@@ -219,7 +222,11 @@ class AdminController extends Controller
             'Department Head' => 'depthead',
         ];
 
-        $html = view('pages.admin.partials.users-table', compact('users', 'roles', 'roleClasses'))->render();
+        $deptFromUsers = User::distinct()->orderBy('department')->pluck('department')->filter()->toArray();
+        $deptFromTable = Department::orderBy('name')->pluck('name')->toArray();
+        $departments = collect(array_merge($deptFromUsers, $deptFromTable))->filter()->unique()->sort()->values()->toArray();
+
+        $html = view('pages.admin.partials.users-table', compact('users', 'roles', 'roleClasses', 'departments'))->render();
         $pagination = view('pages.admin.partials.users-pagination', compact('users'))->render();
 
         return response()->json(['html' => $html, 'pagination' => $pagination]);

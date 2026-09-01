@@ -87,8 +87,14 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Department <span style="color:var(--danger-red);">*</span></label>
-                                <input type="text" name="department" id="ur-add-department" class="form-control" value="{{ old('department') }}" required placeholder="e.g. Emergency, Billing">
+                                <select name="department" id="ur-add-department" class="form-select" required>
+                                    <option value="" disabled {{ old('department') ? '' : 'selected' }}>Select department</option>
+                                    @foreach($departments as $dept)
+                                        <option value="{{ $dept }}" @selected(old('department') === $dept)>{{ $dept }}</option>
+                                    @endforeach
+                                </select>
                                 <div class="ur-validation-feedback" id="ur-feedback-department" data-field="department"></div>
+                                <small style="font-size:11px;color:var(--text-light);">{{ count($departments) }} departments in system — pick for quick input.</small>
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Role <span style="color:var(--danger-red);">*</span></label>

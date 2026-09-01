@@ -273,6 +273,7 @@ document.addEventListener("DOMContentLoaded", function () {
             nameInput.addEventListener("blur", function(){ validateName(); updateCreateState(); });
         }
         if (deptInput) {
+            deptInput.addEventListener("change", function(){ validateDepartment(); updateCreateState(); });
             deptInput.addEventListener("input", function(){ validateDepartment(); updateCreateState(); });
             deptInput.addEventListener("blur", function(){ validateDepartment(); updateCreateState(); });
         }
