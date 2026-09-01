@@ -59,7 +59,7 @@
 
     <!-- Add User Modal -->
     <div class="modal fade" id="addUserModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content">
                 <form id="addUserForm" action="{{ route('admin.users.store') }}" method="POST" data-check-url="{{ route('admin.users.check-availability') }}" novalidate>
                     @csrf
@@ -67,56 +67,62 @@
                         <h5 class="modal-title">Add User</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
-                    <div class="modal-body">
-                        <div class="mb-3">
-                            <label class="form-label">Full Name <span style="color:var(--danger-red);">*</span></label>
-                            <input type="text" name="name" id="ur-add-name" class="form-control" value="{{ old('name') }}" required autocomplete="name" placeholder="e.g. Juan Dela Cruz">
-                            <div class="ur-validation-feedback" id="ur-feedback-name" data-field="name"></div>
+                    <div class="modal-body" style="padding:20px 24px;">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Full Name <span style="color:var(--danger-red);">*</span></label>
+                                <input type="text" name="name" id="ur-add-name" class="form-control" value="{{ old('name') }}" required autocomplete="name" placeholder="e.g. Juan Dela Cruz">
+                                <div class="ur-validation-feedback" id="ur-feedback-name" data-field="name"></div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Email <span style="color:var(--danger-red);">*</span></label>
+                                <input type="email" name="email" id="ur-add-email" class="form-control" value="{{ old('email') }}" required autocomplete="email" placeholder="e.g. juan@hospital.local">
+                                <div class="ur-validation-feedback" id="ur-feedback-email" data-field="email"></div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Employee ID <span style="color:var(--danger-red);">*</span></label>
+                                <input type="text" name="emp_id" id="ur-add-emp-id" class="form-control" value="{{ old('emp_id') }}" placeholder="e.g. EMP-0013" required autocomplete="off">
+                                <div class="ur-validation-feedback" id="ur-feedback-emp-id" data-field="emp_id"></div>
+                                <small style="font-size:11px;color:var(--text-light);">Must be unique — we’ll check instantly as you type.</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Department <span style="color:var(--danger-red);">*</span></label>
+                                <input type="text" name="department" id="ur-add-department" class="form-control" value="{{ old('department') }}" required placeholder="e.g. Emergency, Billing">
+                                <div class="ur-validation-feedback" id="ur-feedback-department" data-field="department"></div>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Role <span style="color:var(--danger-red);">*</span></label>
+                                <select name="role" id="ur-add-role" class="form-select" required>
+                                    <option value="" disabled selected>Select a role</option>
+                                    @foreach ($roles as $roleOption)
+                                        <option value="{{ $roleOption }}" @selected(old('role') === $roleOption)>{{ $roleOption }}</option>
+                                    @endforeach
+                                </select>
+                                <div class="ur-validation-feedback" id="ur-feedback-role" data-field="role"></div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Initial Password <span style="color:var(--danger-red);">*</span></label>
+                                <input type="password" name="password" id="ur-add-password" class="form-control" minlength="8" required autocomplete="new-password" placeholder="Min. 8 characters">
+                                <div class="ur-validation-feedback" id="ur-feedback-password" data-field="password"></div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Confirm Password <span style="color:var(--danger-red);">*</span></label>
+                                <input type="password" name="password_confirmation" id="ur-add-password-confirm" class="form-control" minlength="8" required autocomplete="new-password" placeholder="Repeat password">
+                                <div class="ur-validation-feedback" id="ur-feedback-password-confirm" data-field="password_confirmation"></div>
+                            </div>
+                            <div class="col-12">
+                                <ul id="ur-password-checklist" class="ur-password-checklist" aria-live="polite">
+                                    <li data-rule="length"><i class="fa-regular fa-circle"></i> At least 8 characters</li>
+                                    <li data-rule="upper"><i class="fa-regular fa-circle"></i> Uppercase letter (A-Z)</li>
+                                    <li data-rule="lower"><i class="fa-regular fa-circle"></i> Lowercase letter (a-z)</li>
+                                    <li data-rule="number"><i class="fa-regular fa-circle"></i> Number (0-9)</li>
+                                    <li data-rule="symbol"><i class="fa-regular fa-circle"></i> Special character (!@#$…)</li>
+                                </ul>
+                            </div>
+                            <div class="col-12">
+                                <p style="font-size:12px;color:var(--text-secondary);margin:0;">Account is created as Active and ready to log in immediately — share the initial password with the user securely and have them change it after first login.</p>
+                            </div>
                         </div>
-                        <div class="mb-3">
-                            <label class="form-label">Email <span style="color:var(--danger-red);">*</span></label>
-                            <input type="email" name="email" id="ur-add-email" class="form-control" value="{{ old('email') }}" required autocomplete="email" placeholder="e.g. juan@hospital.local">
-                            <div class="ur-validation-feedback" id="ur-feedback-email" data-field="email"></div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Employee ID <span style="color:var(--danger-red);">*</span></label>
-                            <input type="text" name="emp_id" id="ur-add-emp-id" class="form-control" value="{{ old('emp_id') }}" placeholder="e.g. EMP-0013" required autocomplete="off">
-                            <div class="ur-validation-feedback" id="ur-feedback-emp-id" data-field="emp_id"></div>
-                            <small style="font-size:11px;color:var(--text-light);">Must be unique — we’ll check instantly as you type.</small>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Department <span style="color:var(--danger-red);">*</span></label>
-                            <input type="text" name="department" id="ur-add-department" class="form-control" value="{{ old('department') }}" required placeholder="e.g. Emergency, Billing">
-                            <div class="ur-validation-feedback" id="ur-feedback-department" data-field="department"></div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Role <span style="color:var(--danger-red);">*</span></label>
-                            <select name="role" id="ur-add-role" class="form-select" required>
-                                <option value="" disabled selected>Select a role</option>
-                                @foreach ($roles as $roleOption)
-                                    <option value="{{ $roleOption }}" @selected(old('role') === $roleOption)>{{ $roleOption }}</option>
-                                @endforeach
-                            </select>
-                            <div class="ur-validation-feedback" id="ur-feedback-role" data-field="role"></div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Initial Password <span style="color:var(--danger-red);">*</span></label>
-                            <input type="password" name="password" id="ur-add-password" class="form-control" minlength="8" required autocomplete="new-password" placeholder="Min. 8 characters">
-                            <ul id="ur-password-checklist" class="ur-password-checklist" aria-live="polite">
-                                <li data-rule="length"><i class="fa-regular fa-circle"></i> At least 8 characters</li>
-                                <li data-rule="upper"><i class="fa-regular fa-circle"></i> Uppercase letter (A-Z)</li>
-                                <li data-rule="lower"><i class="fa-regular fa-circle"></i> Lowercase letter (a-z)</li>
-                                <li data-rule="number"><i class="fa-regular fa-circle"></i> Number (0-9)</li>
-                                <li data-rule="symbol"><i class="fa-regular fa-circle"></i> Special character (!@#$…)</li>
-                            </ul>
-                            <div class="ur-validation-feedback" id="ur-feedback-password" data-field="password"></div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Confirm Password <span style="color:var(--danger-red);">*</span></label>
-                            <input type="password" name="password_confirmation" id="ur-add-password-confirm" class="form-control" minlength="8" required autocomplete="new-password" placeholder="Repeat password">
-                            <div class="ur-validation-feedback" id="ur-feedback-password-confirm" data-field="password_confirmation"></div>
-                        </div>
-                        <p style="font-size:12px;color:var(--text-secondary);margin:0;">Account is created as Active and ready to log in immediately — share the initial password with the user securely and have them change it after first login.</p>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
