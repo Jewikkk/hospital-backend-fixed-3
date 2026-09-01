@@ -177,7 +177,7 @@
 
     align-items:center;
 
-    flex-wrap:wrap;
+    flex-wrap:nowrap;
 
     gap:20px;
 
@@ -193,7 +193,9 @@
 
     gap:20px;
 
-    flex-wrap:wrap;
+    flex:1 1 auto;
+
+    min-width:280px;
 
 }
 
@@ -348,7 +350,13 @@
 
     gap:36px;
 
-    flex-wrap:wrap;
+    flex-wrap:nowrap;
+
+    margin-left:auto;
+
+    flex:0 0 auto;
+
+    justify-content:flex-end;
 
 }
 
