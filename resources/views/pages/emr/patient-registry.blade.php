@@ -218,7 +218,7 @@
                 </ul>
 
                 @if ($summaryPatient)
-                    <button class="btn-readmission-intel" data-no-global-action onclick="window.location.href='{{ route('emr.patient-records', ['patient' => $summaryPatient->id]) }}'">
+                    <button class="btn-readmission-intel" data-no-global-action onclick="try{localStorage.setItem('emr_last_patient_id','{{ $summaryPatient->id }}');sessionStorage.setItem('emr_last_patient_id','{{ $summaryPatient->id }}');}catch(e){} window.location.href='{{ route('emr.patient-records', ['patient' => $summaryPatient->id]) }}'">
                         View Full Record
                         <i class="fa-solid fa-arrow-right"></i>
                     </button>

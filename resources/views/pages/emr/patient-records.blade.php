@@ -885,4 +885,8 @@
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/patient-records.js') }}"></script>
+    <script>
+        // Persist last viewed patient for seamless return via sidebar
+        try { localStorage.setItem('emr_last_patient_id', '{{ $patient->id }}'); sessionStorage.setItem('emr_last_patient_id', '{{ $patient->id }}'); } catch(e){}
+    </script>
 @endpush

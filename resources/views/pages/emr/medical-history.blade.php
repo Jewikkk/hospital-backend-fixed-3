@@ -1242,5 +1242,7 @@
                 window.scrollTo({ top: 0, behavior: "smooth" });
             }
         }
+        // Persist last viewed patient for seamless return via sidebar
+        try { localStorage.setItem('emr_last_patient_id', '{{ $patient->id }}'); sessionStorage.setItem('emr_last_patient_id', '{{ $patient->id }}'); } catch(e){}
     </script>
 @endpush

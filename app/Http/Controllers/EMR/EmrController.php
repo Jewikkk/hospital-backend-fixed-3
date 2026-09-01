@@ -345,16 +345,27 @@ class EmrController extends Controller
 
     public function patientRecords(Request $request)
     {
-        // SECURITY: a patient must be explicitly selected. Previously this
-        // defaulted to patient ID 1 when no `patient` query param was supplied,
-        // so simply visiting the page exposed a specific patient's chart. Now a
-        // missing/invalid patient renders an empty state instead of disclosing
-        // a record.
-        $patient = Patient::find($request->input('patient'));
+        // Persist last viewed patient so revisiting via sidebar without ?patient= still shows data
+        $requestedId = $request->input('patient');
+        $patient = null;
+        if ($requestedId) {
+            $patient = Patient::find($requestedId);
+            if ($patient) {
+                session(['last_patient_id' => $patient->id, 'emr_last_patient_id' => $patient->id]);
+            }
+        }
+        if (! $patient) {
+            $fallbackId = session('last_patient_id') ?? session('emr_last_patient_id');
+            if ($fallbackId) {
+                $patient = Patient::find($fallbackId);
+            }
+        }
 
         if (! $patient) {
             return view('pages.emr.patient-records-no-patient');
         }
+        // Ensure session is refreshed for next visit
+        session(['last_patient_id' => $patient->id, 'emr_last_patient_id' => $patient->id]);
 
         // Defense-in-depth: verify the user has at least read access to the
         // EMR module (the route middleware already enforces this, but an
@@ -609,13 +620,26 @@ class EmrController extends Controller
 
     public function medicalHistory(Request $request)
     {
-        // A patient must be explicitly selected — missing/invalid one shows
-        // an empty state instead of disclosing a specific patient's history.
-        $patient = Patient::find($request->input('patient'));
+        // Persist last viewed patient for seamless back-navigation
+        $requestedId = $request->input('patient');
+        $patient = null;
+        if ($requestedId) {
+            $patient = Patient::find($requestedId);
+            if ($patient) {
+                session(['last_patient_id' => $patient->id, 'emr_last_patient_id' => $patient->id]);
+            }
+        }
+        if (! $patient) {
+            $fallbackId = session('last_patient_id') ?? session('emr_last_patient_id');
+            if ($fallbackId) {
+                $patient = Patient::find($fallbackId);
+            }
+        }
 
         if (! $patient) {
             return view('pages.emr.medical-history-no-patient');
         }
+        session(['last_patient_id' => $patient->id, 'emr_last_patient_id' => $patient->id]);
 
         // Defense-in-depth: verify EMR module access.
         abort_unless(
