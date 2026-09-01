@@ -246,7 +246,7 @@ document.addEventListener("DOMContentLoaded", function () {
                         var val = cleanValue(v);
                         if (!val) return;
                         var isLast = idx === keys.length - 1;
-                        html += '<div style="padding:6px 0;' + (isLast ? '' : 'border-bottom:1px dashed #e2e8f0;') + '"><span style="font-weight:600;color:#475569;">' + label + ':</span> <span style="color:#0f172a;">' + val + '</span></div>';
+                        html += '<div style="padding:6px 0;' + (isLast ? '' : 'border-bottom:1px dashed #e2e8f0;') + '"><span style="font-weight:500;color:#475569;">' + label + ':</span> <span style="color:#0f172a;font-weight:400;">' + val + '</span></div>';
                     });
                     if (!html) {
                         detailsEl.textContent = "No additional details.";
