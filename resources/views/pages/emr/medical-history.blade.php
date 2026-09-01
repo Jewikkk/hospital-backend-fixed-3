@@ -203,10 +203,10 @@
 
             <h5 class="mb-3" style="font-weight:700;color:var(--text-dark);">Medical History Summary</h5>
 
-            <div class="row g-4 mb-4">
+            <div class="row g-4 mb-4 align-items-stretch">
 
-                <div class="col-xl-4 col-lg-4 col-md-6">
-                    <div class="mh-summary-tile">
+                <div class="col-xl-4 col-lg-4 col-md-6 d-flex">
+                    <div class="mh-summary-tile w-100">
                         <div class="mh-summary-icon teal"><i class="fa-solid fa-heart-pulse"></i></div>
                         <div>
                             <p class="mh-summary-label">Chronic Conditions</p>
@@ -216,8 +216,8 @@
                     </div>
                 </div>
 
-                <div class="col-xl-4 col-lg-4 col-md-6">
-                    <div class="mh-summary-tile">
+                <div class="col-xl-4 col-lg-4 col-md-6 d-flex">
+                    <div class="mh-summary-tile w-100">
                         <div class="mh-summary-icon orange"><i class="fa-solid fa-user-doctor"></i></div>
                         <div>
                             <p class="mh-summary-label">Past Surgeries</p>
@@ -227,8 +227,8 @@
                     </div>
                 </div>
 
-                <div class="col-xl-4 col-lg-4 col-md-6">
-                    <div class="mh-summary-tile">
+                <div class="col-xl-4 col-lg-4 col-md-6 d-flex">
+                    <div class="mh-summary-tile w-100">
                         <div class="mh-summary-icon purple"><i class="fa-solid fa-triangle-exclamation"></i></div>
                         <div>
                             <p class="mh-summary-label">Allergies</p>
@@ -238,8 +238,8 @@
                     </div>
                 </div>
 
-                <div class="col-xl-4 col-lg-4 col-md-6">
-                    <div class="mh-summary-tile">
+                <div class="col-xl-4 col-lg-4 col-md-6 d-flex">
+                    <div class="mh-summary-tile w-100">
                         <div class="mh-summary-icon gold"><i class="fa-solid fa-pills"></i></div>
                         <div>
                             <p class="mh-summary-label">Current Medications</p>
@@ -249,8 +249,8 @@
                     </div>
                 </div>
 
-                <div class="col-xl-4 col-lg-4 col-md-6">
-                    <div class="mh-summary-tile">
+                <div class="col-xl-4 col-lg-4 col-md-6 d-flex">
+                    <div class="mh-summary-tile w-100">
                         <div class="mh-summary-icon blue"><i class="fa-regular fa-calendar-check"></i></div>
                         <div>
                             <p class="mh-summary-label">Total Admissions</p>
