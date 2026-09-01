@@ -268,10 +268,16 @@
     display:flex;
     align-items:center;
     gap:6px;
-    flex-wrap:wrap;
+    flex-wrap:nowrap;
+    overflow-x:auto;
+    overflow-y:hidden;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:none;
+    -ms-overflow-style:none;
     border-bottom:1px solid var(--border-navbar);
     padding-bottom:0;
 }
+.record-tabs::-webkit-scrollbar{ display:none; height:0; }
 
 .record-tab{
     display:flex;
