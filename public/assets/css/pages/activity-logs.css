@@ -1682,38 +1682,57 @@
 }
 .al-refresh-btn:hover{ border-color:var(--primary); color:var(--primary); }
 
-.al-table{ width:100%; border-collapse:collapse; }
+.al-table{ width:100%; border-collapse:collapse; table-layout:auto; }
 .al-table thead th{
-    text-align:left; color:var(--text-light); font-size:10.5px; text-transform:uppercase;
-    letter-spacing:.03em; font-weight:600; padding:0 8px 12px 8px;
+    text-align:left; color:var(--text-light); font-size:11px; text-transform:uppercase;
+    letter-spacing:.05em; font-weight:700; padding:14px 20px 14px 20px;
     border-bottom:1px solid var(--border-lighter); white-space:nowrap;
 }
+.al-table thead th.al-col-time{ min-width:185px; width:22%; }
+.al-table thead th.al-col-user{ min-width:210px; width:26%; }
+.al-table thead th.al-col-action{ min-width:280px; width:34%; }
+.al-table thead th.al-col-module{ min-width:170px; width:18%; }
 .al-table tbody td{
-    padding:11px 8px; font-size:12px; color:var(--text-primary);
-    border-bottom:1px solid var(--border-subtle); white-space:nowrap; vertical-align:middle;
+    padding:18px 20px; font-size:13px; color:var(--text-primary);
+    border-bottom:1px solid var(--border-subtle); vertical-align:middle; line-height:1.5;
 }
+.al-table tbody td.al-td-time,
+.al-table tbody td.al-td-user,
+.al-table tbody td.al-td-module{ white-space:nowrap; }
+.al-table tbody td.al-td-action{ white-space:normal; word-break:break-word; }
 .al-table tbody tr:last-child td{ border-bottom:none; }
 .al-table tbody tr{ cursor:pointer; transition:.15s; }
 .al-table tbody tr:hover{ background:var(--bg-soft); }
 .al-table tbody tr.selected{ background:var(--success-bg-tint); }
 .al-table small{ color:var(--text-light); font-size:10.5px; }
 
+.al-time-cell{
+    display:flex; align-items:center; gap:12px;
+}
+.al-time-text{
+    font-size:13.5px; font-weight:500; color:var(--text-primary); white-space:nowrap; letter-spacing:-0.01em;
+}
 .al-log-icon{
     display:inline-flex; align-items:center; justify-content:center;
-    width:26px; height:26px; border-radius:8px; font-size:11px; margin-right:8px;
+    width:32px; height:32px; border-radius:9px; font-size:12px; flex-shrink:0;
 }
 .al-log-icon.info{ background:var(--info-bg-alt); color:var(--info); }
 .al-log-icon.warning{ background:var(--warning-bg-soft); color:var(--warning-dark); }
 .al-log-icon.critical{ background:var(--danger-bg); color:var(--danger-red); }
 
-.al-user-cell{ display:flex; align-items:center; gap:8px; }
-.al-user-cell img{ width:28px; height:28px; border-radius:50%; object-fit:cover; }
-.al-user-cell strong{ display:block; font-size:12px; font-weight:600; color:var(--text-dark); }
-.al-user-cell span{ font-size:10.5px; color:var(--text-light); }
+.al-user-cell{ display:flex; align-items:center; gap:12px; }
+.al-user-cell img{ width:34px; height:34px; border-radius:50%; object-fit:cover; flex-shrink:0; border:1px solid var(--border-lighter); }
+.al-user-info{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+.al-user-cell strong{ display:block; font-size:13.5px; font-weight:700; color:var(--text-dark); line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.al-user-cell span{ font-size:11.5px; color:var(--text-light); font-weight:500; line-height:1; }
+
+.al-action-text{
+    display:inline-block; font-size:13.5px; font-weight:600; color:var(--text-dark); line-height:1.45; letter-spacing:-0.01em;
+}
 
 .al-module-tag{
-    display:inline-block; padding:4px 10px; border-radius:8px;
-    font-size:10.5px; font-weight:600; white-space:nowrap;
+    display:inline-block; padding:6px 12px; border-radius:8px;
+    font-size:12px; font-weight:600; white-space:nowrap; line-height:1;
 }
 .al-module-tag.emr{ background:var(--success-bg); color:var(--primary); }
 .al-module-tag.billing{ background:var(--warning-bg-soft); color:var(--warning-dark); }
@@ -1832,6 +1851,9 @@
 }
 .al-footer-bar .right{ margin-left:auto; }
 
+.table-responsive{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.al-table-card .table-responsive{ margin:0 -22px; padding:0 22px; }
+
 /* ==========================================
    RESPONSIVE (Activity Logs specific)
 ========================================== */
@@ -1842,10 +1864,20 @@
 @media (max-width:1440px){
     .al-filters-grid{ grid-template-columns:repeat(3, 1fr); }
 }
+@media (max-width:992px){
+    .al-table thead th,
+    .al-table tbody td{ padding:14px 16px; }
+    .al-table thead th.al-col-time{ min-width:160px; }
+    .al-table thead th.al-col-user{ min-width:180px; }
+    .al-table thead th.al-col-action{ min-width:220px; }
+}
 @media (max-width:768px){
     .al-details-grid{ grid-template-columns:1fr 1fr; }
     .al-footer-bar{ flex-direction:column; align-items:flex-start; gap:6px; }
     .al-footer-bar .right{ margin-left:0; }
+    .al-user-cell img{ width:30px; height:30px; }
+    .al-time-text{ font-size:12.5px; }
+    .al-action-text{ font-size:12.5px; }
 }
 @media (max-width:576px){
     .al-filters-grid{ grid-template-columns:1fr; }

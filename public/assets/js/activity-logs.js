@@ -92,7 +92,11 @@ document.addEventListener("DOMContentLoaded", function () {
         document.getElementById("al-modal-action").textContent = data.action || "Activity Details";
         document.getElementById("al-modal-time").textContent = data.loggedAt || "";
         document.getElementById("al-modal-user").textContent = data.user || "—";
-        document.getElementById("al-modal-module").innerHTML = '<span class="al-module-tag auth">' + (data.module || "—") + '</span>';
+        var moduleClassMap = { "Electronic Medical Records":"emr", "Billing & Discharge":"billing", "Insurance Claims":"insurance", "Healthcare Analytics":"analytics", "Authentication":"auth", "Administration":"admin" };
+        var modClass = moduleClassMap[data.module] || "auth";
+        document.getElementById("al-modal-module").innerHTML = '<span class="al-module-tag ' + modClass + '">' + (data.module || "—") + '</span>';
+        var actDetail = document.getElementById("al-modal-action-detail");
+        if (actDetail) actDetail.textContent = data.action || "—";
         document.getElementById("al-modal-ip").textContent = data.ip || "—";
         document.getElementById("al-modal-device").textContent = data.device || "Unknown device";
         document.getElementById("al-modal-severity").innerHTML = '<span class="al-severity-pill ' + (data.severity ? data.severity.toLowerCase() : 'info') + '">' + (data.severity || "—") + '</span>';
