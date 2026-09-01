@@ -45,7 +45,7 @@ if (activityDonutCtx) {
     });
 }
 
-// ---- AJAX filtering & pagination ----
+// ---- AJAX filtering & pagination (enhanced) ----
 
 document.addEventListener("DOMContentLoaded", function () {
 
@@ -55,30 +55,102 @@ document.addEventListener("DOMContentLoaded", function () {
     var perPageSelect = document.getElementById("al-per-page");
     var refreshBtn = document.getElementById("al-refresh");
     var ajaxUrl = filterForm ? filterForm.dataset.ajaxUrl : null;
+    var isFetching = false;
+
+    function buildParams(page) {
+        var params = new URLSearchParams();
+        if (filterForm) {
+            var fd = new FormData(filterForm);
+            fd.forEach(function (value, key) {
+                var v = String(value).trim();
+                if (v !== "" && v !== null) params.append(key, v);
+            });
+        }
+        if (perPageSelect && perPageSelect.value) params.set("per_page", perPageSelect.value);
+        if (page) params.set("page", String(page));
+        return params;
+    }
+
+    function setLoading(loading) {
+        isFetching = loading;
+        if (tableBody) tableBody.style.opacity = loading ? "0.55" : "";
+        if (perPageSelect) perPageSelect.disabled = loading;
+        if (refreshBtn) {
+            refreshBtn.disabled = loading;
+            var icon = refreshBtn.querySelector("i");
+            if (icon) {
+                if (loading) icon.classList.add("fa-spin");
+                else icon.classList.remove("fa-spin");
+            }
+            refreshBtn.style.opacity = loading ? "0.7" : "";
+            refreshBtn.style.cursor = loading ? "wait" : "";
+        }
+        if (paginationFooter) {
+            paginationFooter.querySelectorAll(".al-pagination button").forEach(function (b) {
+                b.disabled = loading ? true : b.hasAttribute("data-disabled-original");
+                if (loading) b.style.cursor = "wait";
+                else b.style.cursor = "";
+            });
+        }
+    }
+
+    function pushState(params) {
+        try {
+            var newUrl = window.location.pathname + "?" + params.toString();
+            history.replaceState(null, "", newUrl);
+        } catch (e) {}
+    }
+
+    function scrollToTable() {
+        var card = document.querySelector(".al-table-card");
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
 
     function fetchLogs(page) {
-        if (!ajaxUrl) return;
-        var params = new URLSearchParams(filterForm.serialize());
-        if (page) params.set("page", page);
-        if (perPageSelect) params.set("per_page", perPageSelect.value);
+        if (!ajaxUrl || isFetching) return;
+        var params = buildParams(page);
+        pushState(params);
+        setLoading(true);
 
         fetch(ajaxUrl + "?" + params.toString(), {
             headers: { "X-Requested-With": "XMLHttpRequest", "Accept": "application/json" }
         })
-        .then(function (res) { return res.json(); })
+        .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+        })
         .then(function (data) {
-            if (tableBody) tableBody.innerHTML = data.html;
-            if (paginationFooter) paginationFooter.innerHTML = data.pagination;
+            if (tableBody) tableBody.innerHTML = data.html || '<tr><td colspan="4" class="text-center">No activity logs found.</td></tr>';
+            if (paginationFooter) paginationFooter.innerHTML = data.pagination || "";
+            // re-mark disabled state store
+            if (paginationFooter) {
+                paginationFooter.querySelectorAll(".al-pagination button[disabled]").forEach(function (b) { b.setAttribute("data-disabled-original","1"); });
+            }
             bindPagination();
             bindRowSelection();
+            if (page && Number(page) > 1) scrollToTable();
+        })
+        .catch(function (err) {
+            console.error("[ActivityLogs] fetch failed:", err);
+            if (tableBody) {
+                // keep existing rows but could show toast
+                console.warn("Failed to load logs. Please retry.");
+            }
+        })
+        .finally(function () {
+            setLoading(false);
         });
     }
 
     function bindPagination() {
         if (!paginationFooter) return;
+        // store original disabled for setLoading restore
+        paginationFooter.querySelectorAll(".al-pagination button[disabled]").forEach(function (b) { b.setAttribute("data-disabled-original","1"); });
         paginationFooter.querySelectorAll(".al-pagination button[data-page]:not([disabled])").forEach(function (btn) {
+            if (btn.dataset.bound === "1") return;
+            btn.dataset.bound = "1";
             btn.addEventListener("click", function () {
-                fetchLogs(btn.dataset.page);
+                handlePaginationClick(btn.dataset.page);
             });
         });
     }
@@ -209,27 +281,61 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    // Filter form submit via AJAX
-    if (filterForm) {
-        filterForm.addEventListener("submit", function (e) {
-            e.preventDefault();
-            fetchLogs(1);
-        });
+    // ---- Named handlers for Show dropdown & Pagination ----
+
+    function handlePerPageChange() {
+        if (isFetching) return;
+        // persist choice in localStorage for next visit
+        try { localStorage.setItem("al_per_page", perPageSelect ? perPageSelect.value : "15"); } catch (e) {}
+        fetchLogs(1);
     }
 
-    // Per-page change
+    function handlePaginationClick(page) {
+        if (!page || isFetching) return;
+        fetchLogs(page);
+    }
+
+    function handleRefresh() {
+        if (isFetching) return;
+        fetchLogs(1);
+    }
+
+    function handleFilterSubmit(e) {
+        if (e) e.preventDefault();
+        fetchLogs(1);
+    }
+
+    // Filter form submit via AJAX
+    if (filterForm) {
+        filterForm.addEventListener("submit", handleFilterSubmit);
+    }
+
+    // Per-page change (Show dropdown)
     if (perPageSelect) {
-        perPageSelect.addEventListener("change", function () {
-            fetchLogs(1);
-        });
+        // restore from localStorage if no per_page in URL
+        try {
+            var urlParams = new URLSearchParams(window.location.search);
+            if (!urlParams.has("per_page")) {
+                var saved = localStorage.getItem("al_per_page");
+                if (saved && ["10","15","25","50","100"].indexOf(saved) !== -1) {
+                    perPageSelect.value = saved;
+                }
+            }
+        } catch (e) {}
+        perPageSelect.addEventListener("change", handlePerPageChange);
     }
 
     // Refresh button
     if (refreshBtn) {
-        refreshBtn.addEventListener("click", function () {
-            fetchLogs(1);
-        });
+        refreshBtn.addEventListener("click", handleRefresh);
     }
+
+    // Expose helpers for inline handlers / debugging
+    window.alFetchLogs = fetchLogs;
+    window.alBuildParams = buildParams;
+    window.alHandlePerPageChange = handlePerPageChange;
+    window.alHandlePaginationClick = handlePaginationClick;
+    window.alHandleRefresh = handleRefresh;
 
     bindPagination();
     bindRowSelection();

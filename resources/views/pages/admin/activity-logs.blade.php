@@ -163,14 +163,15 @@
                 <h4>Activity Log Records</h4>
                 <div class="al-show-entries">
                     <span>Show</span>
-                    <select class="al-select small" id="al-per-page">
+                    <select class="al-select small" id="al-per-page" aria-label="Rows per page" title="Rows per page">
                         <option value="10" {{ request('per_page', 15) == 10 ? 'selected' : '' }}>10</option>
                         <option value="15" {{ request('per_page', 15) == 15 ? 'selected' : '' }}>15</option>
                         <option value="25" {{ request('per_page', 15) == 25 ? 'selected' : '' }}>25</option>
                         <option value="50" {{ request('per_page', 15) == 50 ? 'selected' : '' }}>50</option>
+                        <option value="100" {{ request('per_page', 15) == 100 ? 'selected' : '' }}>100</option>
                     </select>
                     <span>entries</span>
-                    <button class="al-refresh-btn" id="al-refresh"><i class="fa-solid fa-rotate"></i></button>
+                    <button class="al-refresh-btn" id="al-refresh" aria-label="Refresh logs" title="Refresh"><i class="fa-solid fa-rotate"></i></button>
                 </div>
             </div>
 
