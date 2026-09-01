@@ -50,14 +50,14 @@
                     <td><span class="status {{ Str::lower($patient->status) }}">{{ $patient->status }}</span></td>
                     <td>{{ $patient->last_visit_at ? $patient->last_visit_at->format('M d, Y') : '-' }}</td>
                     <td class="row-actions">
-                        <button type="button" title="View Records" onclick="window.location.href='{{ route('emr.patient-records', ['patient' => $patient->id]) }}'"><i class="fa-regular fa-eye"></i></button>
+                        <button type="button" title="View Records" onclick="try{localStorage.setItem('emr_last_patient_id','{{ $patient->id }}');sessionStorage.setItem('emr_last_patient_id','{{ $patient->id }}');}catch(e){} window.location.href='{{ route('emr.patient-records', ['patient' => $patient->id]) }}'"><i class="fa-regular fa-eye"></i></button>
                         <button type="button" title="Edit" data-bs-toggle="modal" data-bs-target="#editPatientModal-{{ $patient->id }}"><i class="fa-regular fa-pen-to-square"></i></button>
                         <div class="dropdown">
                             <button type="button" class="row-more-btn" data-bs-toggle="dropdown" aria-expanded="false" title="More actions"><i class="fa-solid fa-ellipsis"></i></button>
                             <ul class="dropdown-menu dropdown-menu-end">
-                                <li><button type="button" class="dropdown-item" onclick="window.location.href='{{ route('emr.patient-records', ['patient' => $patient->id]) }}'"><i class="fa-regular fa-eye"></i> View Patient Records</button></li>
+                                <li><button type="button" class="dropdown-item" onclick="try{localStorage.setItem('emr_last_patient_id','{{ $patient->id }}');sessionStorage.setItem('emr_last_patient_id','{{ $patient->id }}');}catch(e){} window.location.href='{{ route('emr.patient-records', ['patient' => $patient->id]) }}'"><i class="fa-regular fa-eye"></i> View Patient Records</button></li>
                                 <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#editPatientModal-{{ $patient->id }}"><i class="fa-regular fa-pen-to-square"></i> Edit Patient</button></li>
-                                <li><button type="button" class="dropdown-item" data-no-global-action onclick="window.location.href='{{ route('emr.medical-history', ['patient' => $patient->id]) }}'"><i class="fa-solid fa-notes-medical"></i> Medical History</button></li>
+                                <li><button type="button" class="dropdown-item" data-no-global-action onclick="try{localStorage.setItem('emr_last_patient_id','{{ $patient->id }}');sessionStorage.setItem('emr_last_patient_id','{{ $patient->id }}');}catch(e){} window.location.href='{{ route('emr.medical-history', ['patient' => $patient->id]) }}'"><i class="fa-solid fa-notes-medical"></i> Medical History</button></li>
                                 <li><hr class="dropdown-divider"></li>
                                 <li>
                                     <form action="{{ route('emr.patients.destroy', $patient) }}" method="POST" onsubmit="return confirm('Permanently delete {{ $patient->full_name }} ({{ $patient->patient_no }})? This will remove all their records and cannot be undone.');">

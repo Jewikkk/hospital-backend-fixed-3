@@ -28,3 +28,14 @@
     @include('pages.emr.partials.no-patient-selected')
 
 @endsection
+
+@push('scripts')
+<script>
+    try {
+        var lastId = localStorage.getItem('emr_last_patient_id') || sessionStorage.getItem('emr_last_patient_id');
+        if (lastId && !new URLSearchParams(window.location.search).has('patient') && /^\d+$/.test(lastId)) {
+            window.location.href = window.location.pathname + '?patient=' + encodeURIComponent(lastId);
+        }
+    } catch(e){}
+</script>
+@endpush
