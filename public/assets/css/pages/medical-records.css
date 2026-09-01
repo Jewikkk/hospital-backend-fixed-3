@@ -470,27 +470,13 @@
 
     padding:22px 24px;
 
-    height:100%;
-
-    min-height:152px;
-
     display:flex;
 
     flex-direction:column;
 
-    justify-content:space-between;
-
     gap:12px;
 
     transition:.25s;
-
-}
-
-.mh-summary-tile:hover{
-
-    transform:translateY(-3px);
-
-    box-shadow:0 10px 25px rgba(0,0,0,.06);
 
 }
 
@@ -924,11 +910,6 @@
     background:var(--primary-hover-alt);
 
 }
-
-/* ---- Fix summary / chronic alignment ---- */
-.row.g-4:has(.mh-summary-tile){ align-items:stretch; }
-.row.g-4:has(.mh-summary-tile) > [class*="col-"]{ display:flex; }
-.row.g-4:has(.mh-summary-tile) .mh-summary-tile{ flex:1; width:100%; }
 
 /* ==========================================
    RESPONSIVE
