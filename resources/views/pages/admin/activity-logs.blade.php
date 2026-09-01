@@ -94,8 +94,9 @@
         </div>
         <div class="al-filters-actions" style="margin-top:12px; display:flex; gap:8px;">
             <button type="submit" class="btn-al-outline"><i class="fa-solid fa-filter"></i> Apply Filters</button>
-            <a href="{{ route('admin.activity-logs') }}" class="btn-al-outline"><i class="fa-solid fa-xmark"></i> Clear</a>
+            <a href="{{ route('admin.activity-logs') }}" class="btn-al-outline" id="al-clear-filters"><i class="fa-solid fa-xmark"></i> Clear</a>
         </div>
+        <div id="al-filter-error" style="display:none;margin-top:10px;background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:10px 12px;border-radius:8px;font-size:13px;"></div>
     </form>
 
     <div class="al-kpi-strip">
@@ -163,14 +164,15 @@
                 <h4>Activity Log Records</h4>
                 <div class="al-show-entries">
                     <span>Show</span>
-                    <select class="al-select small" id="al-per-page">
+                    <select class="al-select small" id="al-per-page" aria-label="Rows per page" title="Rows per page">
                         <option value="10" {{ request('per_page', 15) == 10 ? 'selected' : '' }}>10</option>
                         <option value="15" {{ request('per_page', 15) == 15 ? 'selected' : '' }}>15</option>
                         <option value="25" {{ request('per_page', 15) == 25 ? 'selected' : '' }}>25</option>
                         <option value="50" {{ request('per_page', 15) == 50 ? 'selected' : '' }}>50</option>
+                        <option value="100" {{ request('per_page', 15) == 100 ? 'selected' : '' }}>100</option>
                     </select>
                     <span>entries</span>
-                    <button class="al-refresh-btn" id="al-refresh"><i class="fa-solid fa-rotate"></i></button>
+                    <button class="al-refresh-btn" id="al-refresh" aria-label="Refresh logs" title="Refresh"><i class="fa-solid fa-rotate"></i></button>
                 </div>
             </div>
 
@@ -304,9 +306,8 @@
                     <div style="grid-column:1/-1;"><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">Date & Time</p><span id="al-modal-datetime" style="font-size:13px;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;padding:8px 10px;border-radius:8px;display:inline-block;"></span></div>
                 </div>
                 <div>
-                    <p style="margin:0 0 8px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">Details <span style="font-weight:400;text-transform:none;letter-spacing:0;">— main info highlighted in blue with <span style="background:#2563EB;color:#fff;font-size:9px;padding:2px 6px;border-radius:999px;">MAIN</span></span></p>
-                    <div id="al-modal-details" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;min-height:40px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;"></div>
-                    <p style="margin:8px 0 0;font-size:11px;color:#94a3b8;">Main info = Email, Role, Emp ID, System/Hospital names, Department. Secondary = timestamps, prefixes. Time shown in Asia/Manila (your laptop time).</p>
+                    <p style="margin:0 0 8px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">Details</p>
+                    <div id="al-modal-details" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;min-height:40px;font-size:13.5px;color:#334155;line-height:1.7;white-space:pre-wrap;word-break:break-word;"></div>
                 </div>
             </div>
         </div>

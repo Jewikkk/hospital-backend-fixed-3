@@ -45,7 +45,7 @@ if (activityDonutCtx) {
     });
 }
 
-// ---- AJAX filtering & pagination ----
+// ---- AJAX filtering & pagination (enhanced) ----
 
 document.addEventListener("DOMContentLoaded", function () {
 
@@ -55,30 +55,102 @@ document.addEventListener("DOMContentLoaded", function () {
     var perPageSelect = document.getElementById("al-per-page");
     var refreshBtn = document.getElementById("al-refresh");
     var ajaxUrl = filterForm ? filterForm.dataset.ajaxUrl : null;
+    var isFetching = false;
+
+    function buildParams(page) {
+        var params = new URLSearchParams();
+        if (filterForm) {
+            var fd = new FormData(filterForm);
+            fd.forEach(function (value, key) {
+                var v = String(value).trim();
+                if (v !== "" && v !== null) params.append(key, v);
+            });
+        }
+        if (perPageSelect && perPageSelect.value) params.set("per_page", perPageSelect.value);
+        if (page) params.set("page", String(page));
+        return params;
+    }
+
+    function setLoading(loading) {
+        isFetching = loading;
+        if (tableBody) tableBody.style.opacity = loading ? "0.55" : "";
+        if (perPageSelect) perPageSelect.disabled = loading;
+        if (refreshBtn) {
+            refreshBtn.disabled = loading;
+            var icon = refreshBtn.querySelector("i");
+            if (icon) {
+                if (loading) icon.classList.add("fa-spin");
+                else icon.classList.remove("fa-spin");
+            }
+            refreshBtn.style.opacity = loading ? "0.7" : "";
+            refreshBtn.style.cursor = loading ? "wait" : "";
+        }
+        if (paginationFooter) {
+            paginationFooter.querySelectorAll(".al-pagination button").forEach(function (b) {
+                b.disabled = loading ? true : b.hasAttribute("data-disabled-original");
+                if (loading) b.style.cursor = "wait";
+                else b.style.cursor = "";
+            });
+        }
+    }
+
+    function pushState(params) {
+        try {
+            var newUrl = window.location.pathname + "?" + params.toString();
+            history.replaceState(null, "", newUrl);
+        } catch (e) {}
+    }
+
+    function scrollToTable() {
+        var card = document.querySelector(".al-table-card");
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
 
     function fetchLogs(page) {
-        if (!ajaxUrl) return;
-        var params = new URLSearchParams(filterForm.serialize());
-        if (page) params.set("page", page);
-        if (perPageSelect) params.set("per_page", perPageSelect.value);
+        if (!ajaxUrl || isFetching) return;
+        var params = buildParams(page);
+        pushState(params);
+        setLoading(true);
 
         fetch(ajaxUrl + "?" + params.toString(), {
             headers: { "X-Requested-With": "XMLHttpRequest", "Accept": "application/json" }
         })
-        .then(function (res) { return res.json(); })
+        .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+        })
         .then(function (data) {
-            if (tableBody) tableBody.innerHTML = data.html;
-            if (paginationFooter) paginationFooter.innerHTML = data.pagination;
+            if (tableBody) tableBody.innerHTML = data.html || '<tr><td colspan="4" class="text-center">No activity logs found.</td></tr>';
+            if (paginationFooter) paginationFooter.innerHTML = data.pagination || "";
+            // re-mark disabled state store
+            if (paginationFooter) {
+                paginationFooter.querySelectorAll(".al-pagination button[disabled]").forEach(function (b) { b.setAttribute("data-disabled-original","1"); });
+            }
             bindPagination();
             bindRowSelection();
+            if (page && Number(page) > 1) scrollToTable();
+        })
+        .catch(function (err) {
+            console.error("[ActivityLogs] fetch failed:", err);
+            if (tableBody) {
+                // keep existing rows but could show toast
+                console.warn("Failed to load logs. Please retry.");
+            }
+        })
+        .finally(function () {
+            setLoading(false);
         });
     }
 
     function bindPagination() {
         if (!paginationFooter) return;
+        // store original disabled for setLoading restore
+        paginationFooter.querySelectorAll(".al-pagination button[disabled]").forEach(function (b) { b.setAttribute("data-disabled-original","1"); });
         paginationFooter.querySelectorAll(".al-pagination button[data-page]:not([disabled])").forEach(function (btn) {
+            if (btn.dataset.bound === "1") return;
+            btn.dataset.bound = "1";
             btn.addEventListener("click", function () {
-                fetchLogs(btn.dataset.page);
+                handlePaginationClick(btn.dataset.page);
             });
         });
     }
@@ -104,76 +176,148 @@ document.addEventListener("DOMContentLoaded", function () {
         document.getElementById("al-modal-datetime").textContent = data.loggedAtFull || data.loggedAt || "—";
         var detailsEl = document.getElementById("al-modal-details");
         detailsEl.innerHTML = "";
-        // Make modal details a clear grid with highlighted main info
-        detailsEl.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;min-height:40px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;";
-        var iconMap = { email:"fa-envelope", role:"fa-shield-halved", emp_id:"fa-id-badge", department:"fa-building", system_name:"fa-hospital", system_short_name:"fa-tag", hospital_name:"fa-hospital", target_email:"fa-envelope", deleted_user:"fa-user-xmark", new_role:"fa-user-gear", new_status:"fa-toggle-on", login_at:"fa-clock", attempted_at:"fa-clock", logout_at:"fa-right-from-bracket", default_dashboard:"fa-table-columns", items_per_page:"fa-list-ol" };
-        var mainKeys = ["email","role","emp_id","emp id","system_name","system_short_name","hospital_name","target_email","deleted_user","new_role","new_status","department","login_at","attempted_at","logout_at"];
+        detailsEl.style.cssText = "background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;min-height:40px;font-size:13.5px;color:#334155;line-height:1.7;white-space:pre-wrap;word-break:break-word;";
+        function decodeHTMLEntities(str) {
+            if (!str || typeof str !== "string") return str;
+            var txt = document.createElement("textarea");
+            txt.innerHTML = str;
+            return txt.value;
+        }
         function cleanValue(v) {
             if (Array.isArray(v)) return v.join(', ');
-            if (v === null || v === undefined) return '—';
-            var s = String(v).replace(/</g,"&lt;");
-            // Strip surrounding JSON brackets/quotes if somehow still present (never show code)
+            if (v === null || v === undefined) return '';
+            var s = String(v);
+            s = decodeHTMLEntities(s);
+            s = s.replace(/</g,"&lt;").replace(/>/g,"&gt;");
+            // strip surrounding quotes and brackets if stray
+            s = s.replace(/^["'\s]+|["'\s]+$/g, '').trim();
             s = s.replace(/^\s*\{|\}\s*$/g, '').replace(/^\s*\[|\]\s*$/g, '').trim();
+            s = s.replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&amp;/g, '&');
+            s = s.replace(/^["']|["']$/g, '').trim();
             return s;
         }
         function tryParseDetails(raw) {
             if (!raw || raw === "null" || raw === "") return null;
-            try { var d = JSON.parse(raw); if (typeof d === "string" && (d.trim().startsWith("{") || d.trim().startsWith("["))) { try { return JSON.parse(d); } catch(e){ return d; } } return d; } catch(e){ return null; }
+            var decodedRaw = decodeHTMLEntities(String(raw)).trim();
+            // also unescape typical JSON entity leftovers
+            decodedRaw = decodedRaw.replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&amp;/g, '&');
+            try {
+                var d = JSON.parse(decodedRaw);
+                if (typeof d === "string" && d.trim() && (d.trim().startsWith("{") || d.trim().startsWith("["))) {
+                    try { var inner = decodeHTMLEntities(d); inner = inner.replace(/&quot;/g,'"'); return JSON.parse(inner); } catch(e2){ return d; }
+                }
+                return d;
+            } catch(e){ return null; }
         }
+        function formatLabel(k) {
+            return k.replace(/[_-]/g, " ").replace(/\b\w/g, function(l){ return l.toUpperCase(); });
+        }
+        // normalize raw details once (decode entities, trim)
+        var rawDetails = data.details == null ? "" : String(data.details);
+        rawDetails = decodeHTMLEntities(rawDetails);
         try {
-            var decoded = tryParseDetails(data.details);
-            // If still string after parse (double-encoded), try once more
-            if (typeof decoded === "string" && (decoded.trim().startsWith("{") || decoded.trim().startsWith("["))) {
+            var decoded = tryParseDetails(rawDetails);
+            // double-encoded string case
+            if (typeof decoded === "string" && decoded && (decoded.trim().startsWith("{") || decoded.trim().startsWith("["))) {
                 var second = tryParseDetails(decoded);
                 if (second && typeof second === "object") decoded = second;
             }
             if (decoded && typeof decoded === "object" && !Array.isArray(decoded)) {
-                var keys = Object.keys(decoded);
-                if (!keys.length) { detailsEl.innerHTML = '<span style="color:#64748b;font-size:13px;grid-column:1/-1;">No additional details</span>'; }
-                else {
-                    keys.forEach(function (k) {
-                        var v = decoded[k]; if (v === null || v === undefined || String(v).trim() === "") return;
-                        var label = k.replace(/[_-]/g, " ").replace(/\b\w/g, function (l) { return l.toUpperCase(); });
-                        var isHighlight = mainKeys.indexOf(k.toLowerCase()) !== -1;
-                        var icon = iconMap[k.toLowerCase()] || (isHighlight ? "fa-star" : "fa-circle-info");
-                        var card = document.createElement("div");
-                        card.style.cssText = isHighlight
-                            ? "background:#eff6ff;border:1px solid #2563EB;border-radius:10px;padding:12px;box-shadow:0 1px 3px rgba(37,99,235,0.08);"
-                            : "background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;";
-                        var labelColor = isHighlight ? "#1e40af" : "#64748b";
-                        var valueColor = isHighlight ? "#0f172a" : "#334155";
-                        var valueWeight = isHighlight ? "700" : "600";
-                        var valueSize = isHighlight ? "14px" : "13px";
-                        card.innerHTML = '<p style="margin:0 0 6px;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:' + labelColor + ';font-weight:700;display:flex;align-items:center;gap:6px;"><i class="fa-solid ' + icon + '" style="color:' + (isHighlight ? '#2563EB' : '#64748b') + ';"></i> ' + label + (isHighlight ? ' <span style="background:#2563EB;color:#fff;font-size:9px;padding:2px 6px;border-radius:999px;margin-left:4px;">MAIN</span>' : '') + '</p><div style="font-size:' + valueSize + ';color:' + valueColor + ';font-weight:' + valueWeight + ';word-break:break-word;line-height:1.4;">' + cleanValue(v) + '</div>';
-                        detailsEl.appendChild(card);
+                var keys = Object.keys(decoded).filter(function(k){ var v=decoded[k]; return v!==null && v!==undefined && String(v).trim()!==""; });
+                if (!keys.length) {
+                    detailsEl.textContent = "No additional details.";
+                    detailsEl.style.color = "#64748b";
+                    detailsEl.style.fontStyle = "italic";
+                } else if (keys.length === 1) {
+                    // single field -> show only its value as plain text (e.g. {"error":"Invalid credentials attempt"} => "Invalid credentials attempt")
+                    var soleKey = keys[0];
+                    var soleVal = cleanValue(decoded[soleKey]);
+                    if (!soleVal || soleVal === "—") soleVal = "No additional details.";
+                    detailsEl.textContent = soleVal;
+                    if (soleVal === "No additional details.") { detailsEl.style.color = "#64748b"; detailsEl.style.fontStyle = "italic"; }
+                    else { detailsEl.style.color = "#0f172a"; detailsEl.style.fontStyle = "normal"; }
+                } else {
+                    // multiple fields -> readable list "Label: value" but no JSON symbols
+                    // join as plain text lines, still without brackets/quotes
+                    var html = "";
+                    keys.forEach(function(k, idx){
+                        var v = decoded[k];
+                        var label = formatLabel(k);
+                        var val = cleanValue(v);
+                        if (!val) return;
+                        var isLast = idx === keys.length - 1;
+                        html += '<div style="padding:6px 0;' + (isLast ? '' : 'border-bottom:1px dashed #e2e8f0;') + '"><span style="font-weight:500;color:#475569;">' + label + ':</span> <span style="color:#0f172a;font-weight:400;">' + val + '</span></div>';
                     });
-                    if (!detailsEl.hasChildNodes()) detailsEl.innerHTML = '<span style="color:#64748b;font-size:13px;grid-column:1/-1;">No details to display</span>';
+                    if (!html) {
+                        detailsEl.textContent = "No additional details.";
+                        detailsEl.style.color = "#64748b";
+                        detailsEl.style.fontStyle = "italic";
+                    } else {
+                        detailsEl.innerHTML = html;
+                    }
                 }
             } else if (decoded && Array.isArray(decoded)) {
-                detailsEl.style.display = "block";
-                detailsEl.innerHTML = '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;font-size:13px;color:#334155;">' + decoded.map(cleanValue).join(', ') + '</div>';
-            } else if (decoded && typeof decoded === "string") {
-                detailsEl.style.display = "block";
-                detailsEl.innerHTML = '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;font-size:13px;color:#334155;">' + cleanValue(decoded) + '</div>';
+                var arrVals = decoded.map(cleanValue).filter(function(x){ return x && x!==""; });
+                var arrText = arrVals.join("  •  ");
+                detailsEl.textContent = arrText || "No additional details.";
+                if (!arrText) { detailsEl.style.color = "#64748b"; detailsEl.style.fontStyle = "italic"; }
+                else { detailsEl.style.color = "#0f172a"; }
+            } else if (typeof decoded === "string" && decoded.trim() !== "") {
+                var sVal = cleanValue(decoded);
+                detailsEl.textContent = sVal || "No additional details.";
+                if (!sVal) { detailsEl.style.color = "#64748b"; detailsEl.style.fontStyle = "italic"; }
             } else {
-                var raw = data.details && data.details !== "null" ? data.details : "";
-                // Never show raw JSON brackets/code — clean it
-                var cleaned = cleanValue(raw);
-                // If raw was JSON object string that failed parse, try to extract values
-                if (!cleaned || cleaned === "null" || cleaned === "") cleaned = "No details";
-                else if (raw.trim().startsWith("{") || raw.trim().startsWith("[")) {
-                    // Fallback: strip JSON syntax and show only values
-                    try { var tmp = raw.replace(/[{}"\[\]]/g, ' ').replace(/,/g, ' • ').replace(/\s+/g, ' ').trim(); cleaned = tmp || cleaned; } catch(e){}
+                var raw = rawDetails.trim();
+                if (!raw || raw === "null" || raw === "{}" || raw === "[]") {
+                    detailsEl.textContent = "No additional details.";
+                    detailsEl.style.color = "#64748b";
+                    detailsEl.style.fontStyle = "italic";
+                } else {
+                    var decodedRawFallback = decodeHTMLEntities(raw);
+                    var cleaned = cleanValue(raw);
+                    // if raw looks like JSON fragment (contains colon and quotes), extract only the value(s) without keys/symbols
+                    if (decodedRawFallback.indexOf(":") !== -1 && (decodedRawFallback.indexOf('"') !== -1 || decodedRawFallback.indexOf("'") !== -1)) {
+                        try {
+                            var m = decodedRawFallback.match(/:\s*["']([^"']+)["']/);
+                            if (m && m[1]) {
+                                cleaned = cleanValue(m[1]);
+                            } else {
+                                // collect all quoted values and join (e.g. "a":"1", "b":"2" => "1 • 2")
+                                var vals = [];
+                                var re = /:\s*["']([^"']+)["']/g;
+                                var mm;
+                                while ((mm = re.exec(decodedRawFallback)) !== null) {
+                                    var vv = cleanValue(mm[1]);
+                                    if (vv) vals.push(vv);
+                                }
+                                if (vals.length) cleaned = vals.join("  •  ");
+                                else {
+                                    var tmp2 = decodedRawFallback.replace(/[{}]/g, ' ').replace(/"/g, ' ').replace(/:/g, ' ').replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+                                    if (tmp2) cleaned = cleanValue(tmp2);
+                                }
+                            }
+                        } catch(e){}
+                    }
+                    // final strip of stray symbols
+                    cleaned = cleaned.replace(/^["'\s:;,\-]+|["'\s:;,\-]+$/g, '').trim();
+                    // if still contains JSON key pattern like 'error":', strip key
+                    cleaned = cleaned.replace(/^[^:]*["']\s*:\s*/, '').trim();
+                    cleaned = cleaned.replace(/^["']|["']$/g, '').trim();
+                    detailsEl.textContent = cleaned || "No additional details.";
+                    if (detailsEl.textContent === "No additional details.") { detailsEl.style.color = "#64748b"; detailsEl.style.fontStyle = "italic"; }
+                    else { detailsEl.style.color = "#0f172a"; detailsEl.style.fontStyle = "normal"; }
                 }
-                detailsEl.style.display = "block";
-                detailsEl.innerHTML = '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;font-size:13px;color:#334155;">' + cleaned + '</div>';
-                if (!raw || raw === "null" || raw.trim() === "" || raw === "{}" || raw === "[]") detailsEl.innerHTML = '<span style="color:#64748b;font-size:13px;">No details</span>';
             }
         } catch (e) {
-            var raw2 = data.details || "";
+            var raw2 = decodeHTMLEntities(data.details || "");
             var cleaned2 = cleanValue(raw2);
-            detailsEl.style.display = "block";
-            detailsEl.innerHTML = cleaned2 && cleaned2 !== "null" ? '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;font-size:13px;color:#334155;">' + cleaned2 + '</div>' : '<span style="color:#64748b;">No details</span>';
+            // if still contains JSON-like symbols, extract first quoted value
+            if (raw2 && raw2.indexOf("&quot;") !== -1) {
+                var m2 = raw2.match(/&quot;[^&]*&quot;\s*:\s*&quot;([^&]+)&quot;/);
+                if (m2 && m2[1]) cleaned2 = cleanValue(m2[1]);
+            }
+            detailsEl.textContent = cleaned2 && cleaned2 !== "null" && cleaned2.trim() !== "" ? cleaned2 : "No additional details.";
+            if (detailsEl.textContent === "No additional details.") { detailsEl.style.color = "#64748b"; detailsEl.style.fontStyle = "italic"; }
         }
         modal.style.display = "flex";
         document.body.style.overflow = "hidden";
@@ -209,27 +353,116 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
+    // ---- Named handlers for Show dropdown & Pagination ----
+
+    function handlePerPageChange() {
+        if (isFetching) return;
+        // persist choice in localStorage for next visit
+        try { localStorage.setItem("al_per_page", perPageSelect ? perPageSelect.value : "15"); } catch (e) {}
+        fetchLogs(1);
+    }
+
+    function handlePaginationClick(page) {
+        if (!page || isFetching) return;
+        fetchLogs(page);
+    }
+
+    function handleRefresh() {
+        if (isFetching) return;
+        fetchLogs(1);
+    }
+
+    function validateDateFilters() {
+        if (!filterForm) return true;
+        var fromInput = filterForm.querySelector('input[name="date_from"]');
+        var toInput = filterForm.querySelector('input[name="date_to"]');
+        var errorEl = document.getElementById("al-filter-error");
+        var from = fromInput ? fromInput.value : "";
+        var to = toInput ? toInput.value : "";
+        if (from && to && from > to) {
+            if (errorEl) {
+                errorEl.textContent = 'Invalid date range: "From" date cannot be after "To" date.';
+                errorEl.style.display = "block";
+            }
+            if (fromInput) fromInput.style.borderColor = "#f87171";
+            if (toInput) toInput.style.borderColor = "#f87171";
+            return false;
+        }
+        if (errorEl) { errorEl.textContent = ""; errorEl.style.display = "none"; }
+        if (fromInput) fromInput.style.borderColor = "";
+        if (toInput) toInput.style.borderColor = "";
+        return true;
+    }
+
+    function handleFilterSubmit(e) {
+        if (e) e.preventDefault();
+        if (!validateDateFilters()) return;
+        fetchLogs(1);
+    }
+
     // Filter form submit via AJAX
     if (filterForm) {
-        filterForm.addEventListener("submit", function (e) {
+        filterForm.addEventListener("submit", handleFilterSubmit);
+        // live clear date error on change
+        var dateFromInput = filterForm.querySelector('input[name="date_from"]');
+        var dateToInput = filterForm.querySelector('input[name="date_to"]');
+        if (dateFromInput) dateFromInput.addEventListener("change", validateDateFilters);
+        if (dateToInput) dateToInput.addEventListener("change", validateDateFilters);
+        // also clear on input for manual typing
+        if (dateFromInput) dateFromInput.addEventListener("input", function(){ if (dateFromInput.style.borderColor) validateDateFilters(); });
+        if (dateToInput) dateToInput.addEventListener("input", function(){ if (dateToInput.style.borderColor) validateDateFilters(); });
+    }
+
+    // Clear filters (AJAX reset)
+    var clearBtn = document.getElementById("al-clear-filters");
+    if (clearBtn) {
+        clearBtn.addEventListener("click", function(e){
             e.preventDefault();
+            if (filterForm) filterForm.reset();
+            var errEl = document.getElementById("al-filter-error");
+            if (errEl) { errEl.textContent=""; errEl.style.display="none"; }
+            if (filterForm) {
+                filterForm.querySelectorAll('input, select').forEach(function(el){ el.style.borderColor=""; });
+            }
+            // push clean URL (keep per_page)
+            var keepPerPage = perPageSelect ? perPageSelect.value : "";
+            try {
+                var p = new URLSearchParams();
+                if (keepPerPage) p.set("per_page", keepPerPage);
+                history.replaceState(null,"", window.location.pathname + (p.toString() ? "?" + p.toString() : ""));
+            } catch(e){}
             fetchLogs(1);
         });
     }
 
-    // Per-page change
+    // Per-page change (Show dropdown)
     if (perPageSelect) {
-        perPageSelect.addEventListener("change", function () {
-            fetchLogs(1);
-        });
+        // restore from localStorage if no per_page in URL
+        try {
+            var urlParams = new URLSearchParams(window.location.search);
+            if (!urlParams.has("per_page")) {
+                var saved = localStorage.getItem("al_per_page");
+                if (saved && ["10","15","25","50","100"].indexOf(saved) !== -1) {
+                    perPageSelect.value = saved;
+                }
+            }
+        } catch (e) {}
+        perPageSelect.addEventListener("change", handlePerPageChange);
     }
 
     // Refresh button
     if (refreshBtn) {
-        refreshBtn.addEventListener("click", function () {
-            fetchLogs(1);
-        });
+        refreshBtn.addEventListener("click", handleRefresh);
     }
+
+    // Expose helpers for inline handlers / debugging
+    window.alFetchLogs = fetchLogs;
+    window.alBuildParams = buildParams;
+    window.alValidateDateFilters = validateDateFilters;
+    window.alHandlePerPageChange = handlePerPageChange;
+    window.alHandlePaginationClick = handlePaginationClick;
+    window.alHandleRefresh = handleRefresh;
+    window.alHandleFilterSubmit = handleFilterSubmit;
 
     bindPagination();
     bindRowSelection();
