@@ -272,7 +272,7 @@
 
                     <div class="lab-preview-actions no-print">
                         <a href="{{ route('emr.prescriptions.show', $previewPrescription) }}" class="btn-lab-secondary"><i class="fa-regular fa-eye"></i> View Detail</a>
-                        <button class="btn-lab-secondary" data-print-target="#rx-preview-card"><i class="fa-solid fa-print"></i> Print</button>
+                        <button class="btn-lab-secondary" data-print-target="#rx-preview-card" data-print-title="PRESCRIPTION ORDER"><i class="fa-solid fa-print"></i> Print</button>
                     </div>
                 @else
                     <div style="padding:32px;text-align:center;color:var(--text-light);">

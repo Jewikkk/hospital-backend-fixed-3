@@ -50,7 +50,7 @@
                 Back to Patient Records
             </button>
 
-            <button class="btn-mh" data-print-target="#mh-printable">
+            <button class="btn-mh" data-print-target="#mh-printable" data-print-title="MEDICAL HISTORY SUMMARY">
                 <i class="fa-solid fa-print"></i>
                 Print History
             </button>

@@ -40,7 +40,7 @@
         </div>
 
         <div class="rc-header-actions">
-            <button class="btn-rc-outline" data-print-target="#rc-details-printable"><i class="fa-solid fa-print"></i> Print Receipt</button>
+            <button class="btn-rc-outline" data-print-target="#rc-details-printable" data-print-title="OFFICIAL RECEIPT"><i class="fa-solid fa-print"></i> Print Receipt</button>
             @canEdit('billing')
             <button class="btn-rc-primary" data-bs-toggle="modal" data-bs-target="#recordPaymentModalReceipts"><i class="fa-solid fa-plus"></i> Record Payment</button>
             @else
@@ -290,7 +290,7 @@
             @endif
 
             <div class="rc-details-btn-row">
-                <button class="btn-rc-detail" data-print-target="#rc-details-printable"><i class="fa-solid fa-print"></i> Print Receipt</button>
+                <button class="btn-rc-detail" data-print-target="#rc-details-printable" data-print-title="OFFICIAL RECEIPT"><i class="fa-solid fa-print"></i> Print Receipt</button>
                 @if($summaryReceipt)
                     <button class="btn-rc-download" data-export-url="{{ route('billing.receipts.export') }}?search={{ $summaryReceipt->receipt_no }}" data-no-global-action><i class="fa-solid fa-download"></i> Download PDF</button>
                 @else

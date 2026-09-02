@@ -41,7 +41,7 @@
                 <i class="fa-solid fa-arrow-left"></i>
                 Back to Patient List
             </button>
-            <button class="btn-outline-pill" data-print-target="#pr-printable">
+            <button class="btn-outline-pill" data-print-target="#pr-printable" data-print-title="PATIENT MEDICAL RECORD">
                 <i class="fa-solid fa-print"></i>
                 Print Record
             </button>

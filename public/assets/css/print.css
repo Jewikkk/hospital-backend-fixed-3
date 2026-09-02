@@ -1,9 +1,78 @@
 /* ======================================================
-   PRINT.CSS — Scoped printable areas
-   Fixes whole-page print on every module. Buttons set
-   data-print-target="#id" and call HIMS.printSection().
-   Fallback @media print via .no-print / .printable.
+   PRINT.CSS — Scoped printable areas + Hospital Letterhead
+   Buttons set data-print-target="#id" and call
+   HIMS.printSection(). Letterhead uses system_logo + full
+   TIN/DOH, typed signatures, official titles, color-exact.
    ====================================================== */
+
+/* Force exact colors for letterhead rule/badges on print */
+* { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+
+/* — Letterhead / Footer shared (both @media and iframe) — */
+.print-letterhead {
+  display: flex; align-items: center; gap: 14px;
+  padding: 10px 0 8px; margin-bottom: 10px;
+  border-bottom: 2.5px solid #0AA66A;
+}
+.print-letterhead img {
+  width: 52px; height: 52px; object-fit: contain;
+  border-radius: 8px; background: #ECFDF5; padding: 4px;
+  border: 1px solid #D1FAE5;
+}
+.print-letterhead .lh-text { flex: 1; }
+.print-letterhead .lh-hospital {
+  font-weight: 800; font-size: 15px; color: #0f172a;
+  letter-spacing: 0.02em; text-transform: uppercase;
+  margin: 0; line-height: 1.1;
+}
+.print-letterhead .lh-sub {
+  font-size: 11px; color: #475569; margin: 2px 0 0; line-height: 1.35;
+}
+.print-letterhead .lh-legal {
+  font-size: 9.5px; color: #64748b; margin: 3px 0 0;
+  letter-spacing: 0.01em;
+}
+.print-doc-title {
+  text-align: center; margin: 12px 0 10px;
+  font-weight: 800; font-size: 13px; letter-spacing: 0.08em;
+  text-transform: uppercase; color: #0f172a;
+  border: 1.5px solid #0f172a; display: inline-block;
+  padding: 6px 16px; border-radius: 6px;
+}
+.print-doc-title-wrap { text-align: center; margin: 4px 0 14px; }
+.print-meta-bar {
+  display: flex; justify-content: space-between; flex-wrap: wrap;
+  gap: 8px 16px; font-size: 10.5px; color: #334155;
+  background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;
+  padding: 8px 10px; margin-bottom: 14px;
+}
+.print-footer {
+  margin-top: 18px; padding-top: 12px;
+  border-top: 1px solid #E2E8F0;
+  display: flex; justify-content: space-between; gap: 16px;
+  font-size: 11px; color: #334155;
+}
+.print-footer .pf-col { flex: 1; }
+.print-footer .pf-label {
+  font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase;
+  color: #64748b; font-weight: 700; margin-bottom: 22px;
+}
+.print-footer .pf-line {
+  border-top: 1px solid #0f172a; margin-top: 6px; padding-top: 4px;
+  font-size: 11px; font-weight: 600; color: #0f172a;
+}
+.print-footer .pf-sub { font-size: 9.5px; color: #64748b; margin-top: 2px; }
+.print-footer-note {
+  margin-top: 14px; text-align: center;
+  font-size: 9px; color: #64748b; line-height: 1.5;
+  border-top: 1px dashed #E2E8F0; padding-top: 8px;
+}
+.print-watermark {
+  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+  opacity: 0.035; pointer-events: none; z-index: 0;
+  font-weight: 800; font-size: 72px; color: #0AA66A; transform: rotate(-24deg);
+  letter-spacing: 0.12em; text-transform: uppercase;
+}
 
 @media print {
   @page { margin: 12mm; size: A4; }
@@ -17,7 +86,7 @@
 
   .main-content { margin-left: 0 !important; padding-top: 0 !important; }
 
-  /* Default: hide everything, show only printable + children.
+  /* Fallback: hide everything, show only printable + children.
      This is overridden when HIMS.printSection uses an iframe,
      but serves as fallback for direct window.print() (Ctrl+P). */
   body.print-mode-active * { visibility: hidden !important; }
@@ -48,8 +117,9 @@
     display: none !important;
   }
 
-  /* Plain card: remove shadows/rounded that waste ink */
-  .printable {
-    background: #fff !important;
-  }
+  /* Letterhead preserved on print */
+  .print-letterhead, .print-meta-bar, .print-doc-title-wrap, .print-footer { visibility: visible !important; }
 }
+
+/* Screen preview helpers */
+.print-letterhead, .print-footer { font-family: Poppins, system-ui, sans-serif; }

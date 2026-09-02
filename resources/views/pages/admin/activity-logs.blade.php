@@ -26,7 +26,7 @@
         <div class="al-header-actions">
             <span class="al-date-range"><i class="fa-regular fa-calendar"></i> {{ now()->startOfMonth()->format('M d, Y') }} &ndash; {{ now()->endOfMonth()->format('M d, Y') }}</span>
             <span class="al-live-badge"><span class="dot"></span> Real-time</span>
-            <button class="btn-al-outline" data-no-global-action onclick="window.print()"><i class="fa-solid fa-download"></i> Export Logs</button>
+            <button class="btn-al-outline" data-print-target="#al-table-printable" data-print-title="ACTIVITY LOG REPORT"><i class="fa-solid fa-download"></i> Export Logs</button>
         </div>
     </div>
 
@@ -242,7 +242,7 @@
             <div class="al-side-card">
                 <h4>Export &amp; Archive</h4>
                 <div class="al-export-grid">
-                    <button class="al-export-btn" data-no-global-action onclick="window.print()"><i class="fa-solid fa-download"></i><strong>Export Logs</strong><span>Export filtered logs in CSV, Excel or PDF</span></button>
+                    <button class="al-export-btn" data-print-target="#al-table-printable" data-print-title="ACTIVITY LOG REPORT"><i class="fa-solid fa-download"></i><strong>Export Logs</strong><span>Export filtered logs in CSV, Excel or PDF</span></button>
                 </div>
             </div>
 

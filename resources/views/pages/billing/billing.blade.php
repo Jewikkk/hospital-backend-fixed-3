@@ -274,7 +274,7 @@
                         Download Invoice
                     </button>
                 @endif
-                <button class="btn-bill-outline full-width" data-print-target="#bill-summary-printable">
+                <button class="btn-bill-outline full-width" data-print-target="#bill-summary-printable" data-print-title="BILLING INVOICE SUMMARY">
                     <i class="fa-solid fa-print"></i>
                     Print Invoice
                 </button>

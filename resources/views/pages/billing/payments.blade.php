@@ -280,7 +280,7 @@
             @endif
 
             <div class="pay-details-btn-row">
-                <button class="btn-pay-detail" data-print-target="#pay-details-printable"><i class="fa-solid fa-print"></i> Print Receipt</button>
+                <button class="btn-pay-detail" data-print-target="#pay-details-printable" data-print-title="PAYMENT RECEIPT"><i class="fa-solid fa-print"></i> Print Receipt</button>
                 @if($summaryPayment)
                     <button class="btn-pay-detail" data-export-url="{{ route('billing.receipts.export') }}?search={{ $summaryPayment->receipt_no }}" data-no-global-action><i class="fa-solid fa-download"></i> Download Receipt</button>
                 @else

@@ -41,7 +41,7 @@
             </p>
         </div>
         <div class="cd-header-actions">
-            <button data-print-target="#soa-printable" class="btn-cdoc-outline"><i class="fa-solid fa-print"></i> Print</button>
+            <button data-print-target="#soa-printable" data-print-title="STATEMENT OF ACCOUNT" class="btn-cdoc-outline"><i class="fa-solid fa-print"></i> Print</button>
             <a href="{{ route('billing.patient-ledger', $patient) }}" class="btn-cdoc-outline"><i class="fa-solid fa-book"></i> Patient Ledger</a>
             <a href="{{ route('billing.billing') }}" class="btn-cdoc-outline"><i class="fa-solid fa-arrow-left"></i> Back</a>
         </div>
