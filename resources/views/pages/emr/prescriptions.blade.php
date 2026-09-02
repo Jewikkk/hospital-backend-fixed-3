@@ -20,7 +20,7 @@
         };
     @endphp
 
-    <div class="page-header-row">
+    <div class="page-header-row no-print">
         <div>
             <h1 class="page-title">Electronic Medical Records <span class="page-title-sep">/</span> Prescriptions</h1>
             <p class="breadcrumb">
@@ -40,7 +40,7 @@
         </div>
     </div>
 
-    <div class="row g-4 mb-4">
+    <div class="row g-4 mb-4 no-print">
 
         <div class="col-xl-4 col-lg-4 col-md-6">
             <div class="stat-card lab-kpi-card">
@@ -116,7 +116,7 @@
 
     </div>
 
-    <form class="lab-filter-card mb-4" method="GET" action="{{ route('emr.prescriptions') }}" id="rxListFilters">
+    <form class="lab-filter-card mb-4 no-print" method="GET" action="{{ route('emr.prescriptions') }}" id="rxListFilters">
 
         <div class="row g-3">
 
@@ -159,7 +159,7 @@
 
     <div class="row g-4 mb-4 align-items-stretch">
 
-        <div class="col-xl-8">
+        <div class="col-xl-8 no-print">
 
             <div class="analytics-card h-100">
                 <div class="analytics-header">
@@ -183,7 +183,7 @@
 
         <div class="col-xl-4">
 
-            <div class="analytics-card h-100 lab-preview-card" id="rx-preview-card">
+            <div class="analytics-card h-100 lab-preview-card printable" id="rx-preview-card">
 
                 <div class="analytics-header">
                     <h4><i class="fa-regular fa-clipboard rx-header-icon"></i> Prescription Details</h4>
@@ -270,9 +270,9 @@
                         @endif
                     </div>
 
-                    <div class="lab-preview-actions">
+                    <div class="lab-preview-actions no-print">
                         <a href="{{ route('emr.prescriptions.show', $previewPrescription) }}" class="btn-lab-secondary"><i class="fa-regular fa-eye"></i> View Detail</a>
-                        <button class="btn-lab-secondary" onclick="window.print()"><i class="fa-solid fa-print"></i> Print</button>
+                        <button class="btn-lab-secondary" data-print-target="#rx-preview-card" data-print-title="PRESCRIPTION ORDER"><i class="fa-solid fa-print"></i> Print</button>
                     </div>
                 @else
                     <div style="padding:32px;text-align:center;color:var(--text-light);">
@@ -288,7 +288,7 @@
 
     </div>
 
-    <div class="analytics-card mb-4">
+    <div class="analytics-card mb-4 no-print">
         <div class="analytics-header">
             <h4>Recent Prescription Activities</h4>
             <a href="{{ route('admin.activity-logs') }}" class="card-link-more small-link">View All Activities</a>

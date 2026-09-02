@@ -6,6 +6,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>HIMS | @yield('title', 'Dashboard')</title>
+    @php
+        // Hospital letterhead config for print — system_logo + full TIN/DOH (used by print.js)
+        $printSettings = \Illuminate\Support\Facades\DB::table('settings')->pluck('setting_value', 'setting_key');
+        $printLogoPath = $printSettings['system_logo'] ?? null;
+        $printLogoUrl = $printLogoPath ? \Illuminate\Support\Facades\Storage::url($printLogoPath) : asset('assets/img/hims-logo.png');
+        // Fallback to ui-avatars if logo file missing — JS will hide on error
+        $printConfig = [
+            'hospital_name' => $printSettings['hospital_name'] ?? 'CITY CARE HOSPITAL',
+            'hospital_address' => $printSettings['hospital_address'] ?? '123 Healthcare Ave., Medical City, PH 1000',
+            'hospital_phone' => $printSettings['hospital_phone'] ?? '(02) 8123-4567',
+            'hospital_email' => $printSettings['hospital_email'] ?? 'info@citycare.ph',
+            'hospital_tin' => $printSettings['hospital_tin'] ?? '000-123-456-000',
+            'hospital_philhealth_no' => $printSettings['hospital_philhealth_no'] ?? '',
+            'hospital_doh_license_no' => $printSettings['hospital_doh_license_no'] ?? '',
+            'logoUrl' => $printLogoUrl,
+            'app_version' => config('app.version', 'v2.3.1'),
+            'printedBy' => auth()->check() ? auth()->user()->name : '',
+            'printedByRole' => auth()->check() ? (auth()->user()->role ?? '') : '',
+        ];
+    @endphp
+    <script>
+        window.HIMS_PRINT_CONFIG = @json($printConfig);
+    </script>
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,6 +43,7 @@
 
     <!-- Main CSS -->
     <link rel="stylesheet" href="{{ asset('assets/css/app.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/print.css') }}">
 
     @stack('styles')
 </head>
@@ -51,6 +75,8 @@
 
     @stack('scripts')
 
+    <!-- Print helper (scoped preview-card) -->
+    <script src="{{ asset('assets/js/print.js') }}"></script>
     <!-- Main JS -->
     <script src="{{ asset('assets/js/app.js') }}"></script>
 

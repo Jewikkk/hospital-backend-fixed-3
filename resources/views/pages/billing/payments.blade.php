@@ -24,7 +24,7 @@
         };
     @endphp
 
-    <div class="pay-header-row">
+    <div class="pay-header-row no-print">
         <div>
             <div class="pay-title-row">
                 <h1 class="pay-title">Payments</h1>
@@ -77,7 +77,7 @@
     <div class="alert alert-warning" role="alert" style="margin:12px 0;"><i class="fa-solid fa-lock"></i> You have read-only access to billing. Payment recording is disabled for your role.</div>
     @endcanEdit
 
-    <div class="pay-kpi-strip">
+    <div class="pay-kpi-strip no-print">
 
         <div class="pay-kpi-card">
             <div class="pay-kpi-icon green"><i class="fa-solid fa-money-bill-wave"></i></div>
@@ -134,7 +134,7 @@
 
     </div>
 
-    <form class="pay-filters" method="GET" action="{{ route('billing.payments') }}" id="paymentsFilters">
+    <form class="pay-filters no-print" method="GET" action="{{ route('billing.payments') }}" id="paymentsFilters">
 
         <div class="pay-filters-grid">
 
@@ -232,7 +232,7 @@
 
         </div>
 
-        <div class="pay-details-panel">
+        <div class="pay-details-panel printable" id="pay-details-printable">
 
             <div class="pay-details-header">
                 <h4>Payment Details</h4>
@@ -280,7 +280,7 @@
             @endif
 
             <div class="pay-details-btn-row">
-                <button class="btn-pay-detail" data-no-global-action onclick="window.print()"><i class="fa-solid fa-print"></i> Print Receipt</button>
+                <button class="btn-pay-detail" data-print-target="#pay-details-printable" data-print-title="PAYMENT RECEIPT"><i class="fa-solid fa-print"></i> Print Receipt</button>
                 @if($summaryPayment)
                     <button class="btn-pay-detail" data-export-url="{{ route('billing.receipts.export') }}?search={{ $summaryPayment->receipt_no }}" data-no-global-action><i class="fa-solid fa-download"></i> Download Receipt</button>
                 @else
@@ -409,7 +409,7 @@
             <a href="{{ route('admin.activity-logs') }}" class="pay-view-all-link">View All Activities</a>
         </div>
 
-        <div class="pay-activity-strip">
+        <div class="pay-activity-strip no-print">
 
             @forelse ($recentPayments as $activity)
                 <div class="pay-activity-item">

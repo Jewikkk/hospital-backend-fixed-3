@@ -8,7 +8,7 @@
 
 @section('content')
 
-    <div class="page-header-row">
+    <div class="page-header-row no-print">
         <div>
             <h1 class="page-title">Electronic Medical Records <span class="page-title-sep">/</span> Laboratory Results</h1>
             <p class="breadcrumb">
@@ -28,7 +28,7 @@
         </div>
     </div>
 
-    <div class="row g-4 mb-4">
+    <div class="row g-4 mb-4 no-print">
 
         <div class="col-xl-4 col-lg-4 col-md-6">
             <div class="stat-card lab-kpi-card">
@@ -87,7 +87,7 @@
 
     </div>
 
-    <div class="lab-filter-card mb-4">
+    <div class="lab-filter-card mb-4 no-print">
 
         <form id="labListFilters" action="{{ route('emr.laboratory-results') }}" method="GET">
         <div class="row g-3">
@@ -142,7 +142,7 @@
 
     <div class="row g-4 mb-4 align-items-stretch">
 
-        <div class="col-xl-8">
+        <div class="col-xl-8 no-print">
 
             <div class="row g-4 h-100">
 
@@ -219,7 +219,7 @@
 
         <div class="col-xl-4">
 
-            <div class="analytics-card h-100 lab-preview-card" id="lab-preview-card">
+            <div class="analytics-card h-100 lab-preview-card printable" id="lab-preview-card">
 
                 <div class="analytics-header">
                     <h4>Laboratory Result Preview</h4>
@@ -330,9 +330,9 @@
                         </div>
                     </div>
 
-                    <div class="lab-preview-actions">
+                    <div class="lab-preview-actions no-print">
                         <a href="{{ route('emr.laboratory-results.show', $previewLabRequest) }}" class="btn-lab-secondary"><i class="fa-solid fa-eye"></i> View Detail</a>
-                        <button class="btn-lab-secondary" onclick="window.print()"><i class="fa-solid fa-print"></i> Print Report</button>
+                        <button class="btn-lab-secondary" data-print-target="#lab-preview-card" data-print-title="LABORATORY RESULT REPORT"><i class="fa-solid fa-print"></i> Print Report</button>
                     </div>
                 @else
                     <div style="padding:32px;text-align:center;color:var(--text-light);">
@@ -348,7 +348,7 @@
 
     </div>
 
-    <div class="analytics-card mb-4">
+    <div class="analytics-card mb-4 no-print">
         <div class="analytics-header">
             <h4>Recent Laboratory Activities</h4>
             <a href="{{ route('admin.activity-logs') }}" class="card-link-more small-link">View All Activities</a>

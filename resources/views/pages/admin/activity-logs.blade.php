@@ -8,7 +8,7 @@
 
 @section('content')
 
-    <div class="al-header-row">
+    <div class="al-header-row no-print">
         <div>
             <div class="al-title-row">
                 <h1 class="al-title">Activity Logs</h1>
@@ -26,13 +26,13 @@
         <div class="al-header-actions">
             <span class="al-date-range"><i class="fa-regular fa-calendar"></i> {{ now()->startOfMonth()->format('M d, Y') }} &ndash; {{ now()->endOfMonth()->format('M d, Y') }}</span>
             <span class="al-live-badge"><span class="dot"></span> Real-time</span>
-            <button class="btn-al-outline" data-no-global-action onclick="window.print()"><i class="fa-solid fa-download"></i> Export Logs</button>
+            <button class="btn-al-outline" data-print-target="#al-table-printable" data-print-title="ACTIVITY LOG REPORT"><i class="fa-solid fa-download"></i> Export Logs</button>
         </div>
     </div>
 
     <p class="al-subtitle">Monitor and review all system activities, changes, and security events across the HIMS.</p>
 
-    <form id="al-filter-form" class="al-filters" method="GET" action="{{ route('admin.activity-logs') }}" data-ajax-url="{{ route('admin.activity-logs.data') }}">
+    <form id="al-filter-form" class="al-filters no-print" method="GET" action="{{ route('admin.activity-logs') }}" data-ajax-url="{{ route('admin.activity-logs.data') }}">
         <div class="al-filters-grid">
             <div class="al-field">
                 <label>Keyword</label>
@@ -99,7 +99,7 @@
         <div id="al-filter-error" style="display:none;margin-top:10px;background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:10px 12px;border-radius:8px;font-size:13px;"></div>
     </form>
 
-    <div class="al-kpi-strip">
+    <div class="al-kpi-strip no-print">
 
         <div class="al-kpi-card">
             <div class="al-kpi-icon green"><i class="fa-regular fa-pen-to-square"></i></div>
@@ -242,7 +242,7 @@
             <div class="al-side-card">
                 <h4>Export &amp; Archive</h4>
                 <div class="al-export-grid">
-                    <button class="al-export-btn" data-no-global-action onclick="window.print()"><i class="fa-solid fa-download"></i><strong>Export Logs</strong><span>Export filtered logs in CSV, Excel or PDF</span></button>
+                    <button class="al-export-btn" data-print-target="#al-table-printable" data-print-title="ACTIVITY LOG REPORT"><i class="fa-solid fa-download"></i><strong>Export Logs</strong><span>Export filtered logs in CSV, Excel or PDF</span></button>
                 </div>
             </div>
 
@@ -250,7 +250,7 @@
 
     </div>
 
-    <div class="al-details-card">
+    <div class="al-details-card no-print">
         <div class="al-details-header">
             <span class="al-log-icon info"><i class="fa-regular fa-pen-to-square"></i></span>
             <div><strong>Updated Patient Record</strong><span class="al-severity-pill info">Info</span></div>
@@ -277,7 +277,7 @@
         </div>
     </div>
 
-    <div class="al-footer-bar">
+    <div class="al-footer-bar no-print">
         <span>Last Updated: {{ now()->timezone('Asia/Manila')->format('M d, Y h:i A') }}</span>
         <span>All times are in Asia/Manila (GMT+8)</span>
         <span class="right">Logs are retained for 365 days as per hospital policy.</span>
