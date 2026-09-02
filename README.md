@@ -1,60 +1,210 @@
-# hospital-backend-fixed-3
+# HIMS — Administration, Finance & Healthcare Intelligence
 
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+> **Capstone Project — Hospital Information Management System (IHIMS) — Domain 7 of 8**
+> Individual system for defense; domain-API cross-team integration deferred to **Post-Defense** via real domains (not localhost) — see [Milestone 1: Post-Defense - Integration Phase 2](https://github.com/Jewikkk/hospital-backend-fixed-3/milestone/1)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
+<p>
+  <a href="https://laravel.com"><img src="https://img.shields.io/badge/Laravel-13.8-FF2D20?logo=laravel" alt="Laravel 13.8"></a>
+  <a href="https://php.net"><img src="https://img.shields.io/badge/PHP-8.3-777BB4?logo=php" alt="PHP 8.3"></a>
+  <a href="https://github.com/Jewikkk/hospital-backend-fixed-3"><img src="https://img.shields.io/badge/Repo-hospital--backend--fixed--3-0AA66A?logo=github" alt="Repo"></a>
+  <a href="https://github.com/Jewikkk/hospital-backend-fixed-3/milestone/1"><img src="https://img.shields.io/badge/Milestone-Post--Defense--Phase--2-2563EB" alt="Milestone"></a>
+  <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-94A3B8" alt="MIT"></a>
 </p>
 
-## About Laravel
+## 1. About the System
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+This repository implements **ADMINISTRATION, FINANCE & HEALTHCARE INTELLIGENCE** — the administration and revenue-intelligence hub of the **Hospital Information Management System (IHIMS)**. It is **one of 8 domains** in the whole IHIMS map assigned across capstone teams.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+As the hub, it **consumes** clinical and access events (patient registration, admissions, lab/pharmacy) and **produces** financial and governance artifacts (billed invoices, cleared discharges, adjudicated claims, executive analytics, audited access) — then posts to the enterprise Transaction Core (General Ledger) when integration is enabled.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Per prof advice (2026-09-02), **each team defends an individual system**; cross-team integration via **domain API** (e.g. `https://admin.hims.local/api/...` ↔ `https://sprs.hims.local/api/...`) is tracked for after defense.
 
-## Learning Laravel
+## 2. Whole IHIMS Context — Where This Repo Fits
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+The IHIMS comprises 8 top-level domains (from the capstone map in Image 1). Teams own complementary domains; we own the last one.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+| # | Domain (black header in map) | Sub-systems | Owner |
+|---|---|---|---|
+| 1 | **Human Resource Management System (HRMS / HCM)** | Recruitment & Onboarding (Applicant, Recruitment, Onboarding) · Core HR (HCM, ESS, Employee Records) · Workforce Management (Time & Attendance, Shift/Schedule, Timesheet, Leave, Workforce Analytics) · Performance & Development (Performance, Competency, Learning, Training, Succession, Social Recognition) · Payroll & Benefits | Other team |
+| 2 | **Financial Management System (TRANSACTION CORE)** | General Ledger, AP, AR, Disbursement, Collection, Budget, Cash Management, Financial Reporting & Analytics, Tax Management | Team 2 (we **POST** journal entries to their GL) |
+| 3 | **Supply Chain & Inventory Management** | SWS, Inventory Management, Procurement & Sourcing (PSM), Supplier/Vendor, Purchase Order, DTRS | Other team |
+| 4 | **Fleet & Transportation Management** | FVM, VRDS, Driver/Trip Monitoring, Fuel, TCAO, Route Planning, Mobile Fleet Command App | Other team |
+| 5 | **Patient Access & Care Coordination** | SPRS, ASS, TOCS, EERTS, **IBMS** | Team 5 — **SPRS → our EMRS**, **IBMS → our BDMS** |
+| 6 | **Diagnostics, Treatment & Clinical Services** | LIS, RIS, **PMS**, SORS, DNMS | Team 6 — **LIS→EMRS**, **PMS→EMRS+BDMS** |
+| 7 | **ADMINISTRATION, FINANCE & HEALTHCARE INTELLIGENCE** | **EMRS, BDMS, HICS, HADS, SAS** | **This repo (you)** |
+| 8 | — | — | — |
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+## 3. What We Build — 5 Modules
 
-## Agentic Development
+| Module | Acronym | Purpose | Key Routes | Key Tables | Status |
+|---|---|---|---|---|---|
+| **Electronic Medical Records System** | **EMRS** | Master longitudinal patient record | `GET/POST /emr/*` 18 routes `routes/web.php:28` · `GET /api/emr/patients` `routes/api.php:18` | `patients`, `patients_conditions/allergies/surgeries/family_history/immunizations/medications`, `vital_signs`, `admissions`, `patient_notes` `database/migrations/2026_08_09_000002_create_patients_tables.php:11` · `laboratory_requests/results`, `prescriptions` `2026_08_09_000005_create_labs_prescriptions_tables.php:11` | ✅ Done |
+| **Billing and Discharge Management System** | **BDMS** | Revenue cycle + discharge | ` /billing/*` 16 routes `routes/web.php:60` · `GET /api/billing/invoices` `routes/api.php:23` | `invoices`, `invoice_items`, `payments`, `discharge_clearances`, `financials` `2026_08_09_000003_create_admissions_billing_tables.php:11` | ✅ Done |
+| **HMO and Insurance Claims System** | **HICS** | Claims lifecycle vs PhilHealth/HMO | ` /claims/*` 13 routes `routes/web.php:80` · `GET /api/claims/claims` `routes/api.php:28` | `claims`, `claim_documents` `2026_08_09_000004_create_claims_tables.php:11` | ✅ Done |
+| **Healthcare Analytics and Dashboard System** | **HADS** | Executive / Financial / Operational / Readmission + reports | ` /analytics/*` 9 routes `routes/web.php:96` · `GET /api/analytics/executive` `routes/api.php:33` | `reports`, `scheduled_reports`, aggregates over above `2026_08_09_000006_create_administration_tables.php:46` | ✅ Done |
+| **Security and Administration System** | **SAS** | RBAC, audit, backup, settings | ` /admin/*` 8 routes `routes/web.php:112` | `users`, `activity_logs`, `settings`, `backup_history/schedules`, `departments` `2026_08_09_000006_create_administration_tables.php:11` | ✅ Done |
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+Views: `resources/views/pages/{emr,billing,claims,analytics,admin}` + `resources/views/pages/dashboard/index.blade.php`.
 
-```bash
-composer require laravel/boost --dev
+Detailed controller map: `app/Http/Controllers/EMR/EmrController.php:30` · `Billing/BillingController.php:19` · `Claims/ClaimsController.php` · `Analytics/AnalyticsController.php:21` · `Admin/AdminController.php:24` · `Api/EMR/PatientController.php` · `Api/Billing/InvoiceController.php` · `Api/Claims/ClaimController.php` · `Api/Analytics/SummaryController.php`.
 
-php artisan boost:install
+## 4. Tech Stack
+
+| Layer | Choice | Source |
+|---|---|---|
+| Framework | **Laravel 13.8** | `composer.json:10` `laravel/framework` |
+| Language | **PHP 8.3** | `composer.json:9` |
+| Auth | **Laravel Sanctum 4** `HasApiTokens` + Breeze 2.4 (session + token) | `composer.json:11` `laravel/sanctum`, `app/Models/User.php:26` |
+| DB (dev) | **SQLite** `database/database.sqlite` · (prod: MySQL) | `composer.json:64`, `config/database.php` |
+| Frontend | **Blade + Tailwind CSS + Vite** | `package.json`, `tailwind.config.js`, `vite.config.js` |
+| Tooling | Pint, Pail, PaO, PHPUnit 12, Faker, Mockery | `composer.json:14` |
+
+## 5. Architecture
+
+```
+Browser / kiosk ──HTTPS──>  Laravel (Blade + Vite)
+                              ├─ routes/web.php:19  auth, verified, active, session.timeout
+                              ├─ routes/api.php:14  auth:sanctum, active, module:emr|billing|claims|analytics|admin
+                              ├─ Middleware: EnsureUserIsActive, EnsureUserCanAccessModule, EnsureSessionTimeout
+                              ├─ Controllers: EMR / Billing / Claims / Analytics / Admin / Api/*
+                              ├─ Services: PasswordPolicy, (Post-Defense: SprsPatientSyncService, IbmsAdmissionSyncService, GlPostingService)
+                              └─ Models → 16 migrations → SQLite/MySQL
+
+Peer domain (Post-Defense):
+  SPRS https://sprs.hims.local/api  ──POST /api/emr/patients/sync──> admin.hims.local (this repo, server)
+  IBMS https://ibms.hims.local/api  ──POST /api/billing/admissions/sync──> admin (server) ──POST /api/beds/release──> IBMS (client)
+  admin ──POST https://finance.hims.local/api/gl/journal-entries──> FIN-CORE GL (client)
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+**RBAC Matrix** — 10 roles × 5 modules (`app/Models/User.php:46` `PERMISSIONS`):
 
-## Contributing
+| Role | emr | billing | claims | analytics | admin |
+|---|---|---|---|---|---|
+| System Administrator | FULL | FULL | FULL | FULL | FULL |
+| Hospital Administrator | FULL | FULL | FULL | FULL | NONE |
+| Medical Records Officer | FULL | READ | READ | READ | NONE |
+| Billing Officer | READ | FULL | READ | READ | NONE |
+| Cashier / Finance Officer | READ | FULL | READ | READ | NONE |
+| Claims Officer | READ | READ | FULL | READ | NONE |
+| Department Head | READ | READ | NONE | FULL | NONE |
+| Physician | FULL | NONE | READ | READ | NONE |
+| Nurse | FULL | READ | NONE | NONE | NONE |
+| Data Analyst | READ | READ | NONE | FULL | NONE |
+| Unassigned (self-reg) | NONE | NONE | NONE | NONE | NONE |
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Checked via `User::moduleAccess()` `app/Models/User.php:122` → `canAccessModule()` `User.php:131` → `middleware('module:...')`.
 
-## Code of Conduct
+## 6. Database — 16 Migrations
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+| Migration | Tables |
+|---|---|
+| `0001_01_01_000000_create_users_table.php` | `users`, `sessions` |
+| `0001_01_01_000001_create_cache_table.php` | `cache` |
+| `0001_01_01_000002_create_jobs_table.php` | `jobs` |
+| `2026_08_09_000001_add_profile_fields_to_users_table.php` | `users.emp_id`, `department`, `role`, `status`, `mfa`, `last_login_at` |
+| `2026_08_09_000002_create_patients_tables.php:11` | `patients`, `patients_conditions`, `patients_allergies`, `patients_surgeries`, `patients_family_history`, `patients_immunizations`, `patients_medications`, `vital_signs` |
+| `2026_08_09_000003_create_admissions_billing_tables.php:11` | `admissions`, `financials`, `invoices`, `invoice_items`, `payments`, `discharge_clearances` |
+| `2026_08_09_000004_create_claims_tables.php:11` | `claims`, `claim_documents` |
+| `2026_08_09_000005_create_labs_prescriptions_tables.php:11` | `laboratory_requests`, `laboratory_results`, `prescriptions`, `prescription_items` |
+| `2026_08_09_000006_create_administration_tables.php:11` | `activity_logs`, `backup_schedules`, `backup_history`, `reports`, `scheduled_reports`, `settings` |
+| `2026_08_10_000000_rename_method_to_payment_method_in_payments_table.php` | `payments.method → payment_method` |
+| `2026_08_12_000000_create_personal_access_tokens_table.php` | `personal_access_tokens` |
+| `2026_08_12_000001_fix_unsafe_user_role_status_defaults.php` | guard `role`/`status` defaults |
+| `2026_08_19_000000_create_appointments_table.php` | `appointments` |
+| `2026_08_19_000001_create_patients_notes_table.php` | `patient_notes` |
+| `2026_08_26_000001_add_file_path_to_claim_documents_table.php` | `claim_documents.file_path` |
+| `2026_08_31_000001_create_patient_social_histories_and_lifestyles_tables.php` | `patient_social_histories`, `patient_lifestyles` |
 
-## Security Vulnerabilities
+Cross-team FKs remain local lookups by `patient_no` / `admission_no` while integration is deferred; no direct cross-DB FKs.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## 7. Progress — Where We Are (Live)
 
-## License
+### ✅ Done (defense-ready, individual system)
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- Full CRUD + search/filter/pagination for Patient Registry, Medical History, Lab Requests, Prescriptions, Admissions, Invoices/Payments/Receipts, Discharge Clearances, Claims (pending/approved/rejected + documents), Analytics (executive/patient/financial/operational/readmission + report scheduling), Admin (Users & Roles, Activity Logs, System Settings, Backup/Restore)
+- RBAC + `active` + `session.timeout` guards `routes/web.php:19` + `app/Http/Middleware/` + `PasswordPolicy` `app/Services/PasswordPolicy.php`
+- Audit trail `activity_logs` on every mutation (`logPatientActivity` `EmrController.php:165`, `logBillingActivity` `BillingController.php:911`)
+- Financial ledger `patientLedger()` `BillingController.php:21` + `statementOfAccount()` `BillingController.php:76` + `avgCollectionDays` proxy `BillingController.php:212`
+- Chart data wired to real aggregates (not hardcoded) — `AnalyticsController.php:89,180,238,320,389` + `BillingController.php:233,248` etc.
+- ~71 routes, 16 tables, 30+ Blade pages (`resources/views/pages/`)
+
+### ⏳ Deferred to Post-Defense (domain-API integration, tracked)
+
+> Per prof: cross-team integration uses **real domains, not localhost** — prepared but not required for defense. All contracts spec'd, issues opened, milestone created.
+
+**Milestone:** [Post-Defense - Integration Phase 2](https://github.com/Jewikkk/hospital-backend-fixed-3/milestone/1) — **Epic [#43](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/43)**
+
+| Issue | Contract | Status |
+|---|---|---|
+| [#44](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/44) | Domain config & HTTPS — `APP_URL`, Sanctum, CORS, TrustProxies | 🔲 OPEN |
+| [#45](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/45) | `SPRS → EMRS` `POST https://admin.hims.local/api/emr/patients/sync` (idempotent `source_patient_no`) | 🔲 OPEN |
+| [#46](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/46) | `IBMS → BDMS` `POST https://admin.hims.local/api/billing/admissions/sync` + `POST https://ibms.hims.local/api/beds/release` callback | 🔲 OPEN |
+| [#47](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/47) | `BDMS → FIN-CORE GL` `POST https://finance.hims.local/api/gl/journal-entries` (outbox + `PostGlEntryJob` retry) | 🔲 OPEN |
+| [#48](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/48) | Cross-cutting: idempotency, machine auth (`personal_access_tokens`), audit, retry, health | 🔲 OPEN |
+| [#49](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/49) | Docs: OpenAPI-lite + Postman `hims.local` env + contract tests | 🔲 OPEN |
+
+Replace `hims.local` placeholders with real FQDNs (e.g. `*.onrender.com` / tunnel) when teams publish domains. See Epic #43 bodies for full request/response payloads and file change inventories.
+
+Recent merges: `739fcca` summary active sync, `bd0001f` lab graphs DOM fix, `7fbcc09` persist active across leave/return.
+
+## 8. Quick Start
+
+```bash
+# 1. Clone & install
+git clone https://github.com/Jewikkk/hospital-backend-fixed-3.git
+cd hospital-backend-fixed-3
+composer install
+npm install
+
+# 2. Env & key
+copy .env.example .env   # or: php -r "file_exists('.env') || copy('.env.example','.env');"
+php artisan key:generate
+
+# 3. DB & build (SQLite dev)
+php artisan migrate --force   # creates database/database.sqlite if missing
+npm run build
+
+# 4. Run (dev — four panes: server + queue + pail + vite)
+composer dev
+# -> php artisan serve        (http://127.0.0.1:8000)
+# -> php artisan queue:listen --tries=1
+# -> php artisan pail
+# -> npm run dev
+
+# or manual
+php artisan serve
+php artisan queue:listen
+
+# 5. Tests
+composer test   # php artisan test
+php artisan config:clear
+
+# 6. Seeded login (after seeder)
+# System Administrator / Hospital Administrator / Physician etc. — see DatabaseSeeder
+```
+
+`.env` essentials for defense (single-DB mode): `APP_URL=http://127.0.0.1:8000`, `DB_CONNECTION=sqlite`, `SESSION_DRIVER=database`. For post-defense domain phase, add `SPRS_API_URL`, `IBMS_API_URL`, `GL_API_URL`, `SANCTUM_STATEFUL_DOMAINS` — see [#44](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/44).
+
+## 9. Roles & Access — Quick Reference
+
+Unassigned users land as `role=Unassigned, status=Pending` via `RegisteredUserController` and cannot access any module until a System Administrator promotes them in `Admin → Users & Roles` `AdminController.php:57`. Last System Administrator guard `AdminController.php:342,378,403` prevents lockout.
+
+Middleware stack order matters: `auth` → `verified` → `active` (`EnsureUserIsActive`) → `session.timeout` → `module:...` (`EnsureUserCanAccessModule`).
+
+## 10. Roadmap
+
+- [x] **Pre-defense:** 5 modules, 71 routes, RBAC, audit, ledger, analytics — done.
+- [ ] **Post-defense Phase 1:** Domain config ([#44](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/44)) + `SPRS → EMRS` ([#45](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/45)).
+- [ ] **Phase 2:** `IBMS → BDMS` admission + bed-release ([#46](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/46)) + `BDMS → GL` ([#47](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/47)).
+- [ ] **Phase 3:** Cross-cutting + docs ([#48](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/48), [#49](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/49)) + swap `hims.local` for real domains.
+
+## 11. Links
+
+- Repo: `https://github.com/Jewikkk/hospital-backend-fixed-3`
+- Milestone (integration tracker): `https://github.com/Jewikkk/hospital-backend-fixed-3/milestone/1`
+- Epic: `https://github.com/Jewikkk/hospital-backend-fixed-3/issues/43`
+- Laravel docs: `https://laravel.com/docs` · Laracasts: `https://laracasts.com` · Laravel Boost: `https://laravel.com/docs/ai`
+
+## 12. License
+
+MIT — see `https://opensource.org/licenses/MIT`. Upstream Laravel framework is © Taylor Otwell and contributors.
