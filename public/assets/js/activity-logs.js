@@ -373,7 +373,7 @@ document.addEventListener("DOMContentLoaded", function () {
     function handlePerPageChange() {
         if (isFetching) return;
         // persist choice in localStorage for next visit
-        try { localStorage.setItem("al_per_page", perPageSelect ? perPageSelect.value : "15"); } catch (e) {}
+        try { localStorage.setItem("al_per_page", perPageSelect ? perPageSelect.value : "10"); } catch (e) {}
         fetchLogs(1);
     }
 

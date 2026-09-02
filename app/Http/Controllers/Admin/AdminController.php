@@ -424,7 +424,7 @@ class AdminController extends Controller
 
     public function activityLogs(Request $request)
     {
-        $perPage = min((int) $request->input('per_page', 15), 100);
+        $perPage = min((int) $request->input('per_page', 10), 100);
         $query = ActivityLog::query();
 
         if ($request->filled('search')) {
@@ -573,7 +573,7 @@ class AdminController extends Controller
      */
     public function activityLogsData(Request $request)
     {
-        $perPage = min((int) $request->input('per_page', 15), 100);
+        $perPage = min((int) $request->input('per_page', 10), 100);
         $query = ActivityLog::query();
 
         if ($request->filled('search')) {
