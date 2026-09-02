@@ -24,7 +24,7 @@
         };
     @endphp
 
-    <div class="rc-header-row">
+    <div class="rc-header-row no-print">
         <div>
             <div class="rc-title-row">
                 <h1 class="rc-title">Receipts</h1>
@@ -40,7 +40,7 @@
         </div>
 
         <div class="rc-header-actions">
-            <button class="btn-rc-outline" data-no-global-action onclick="window.print()"><i class="fa-solid fa-print"></i> Print Receipt</button>
+            <button class="btn-rc-outline" data-print-target="#rc-details-printable"><i class="fa-solid fa-print"></i> Print Receipt</button>
             @canEdit('billing')
             <button class="btn-rc-primary" data-bs-toggle="modal" data-bs-target="#recordPaymentModalReceipts"><i class="fa-solid fa-plus"></i> Record Payment</button>
             @else
@@ -64,7 +64,7 @@
         </div>
     @endif
 
-    <div class="rc-kpi-strip">
+    <div class="rc-kpi-strip no-print">
 
         <div class="rc-kpi-card">
             <div class="rc-kpi-top">
@@ -134,7 +134,7 @@
 
     </div>
 
-    <form class="rc-filters" method="GET" action="{{ route('billing.receipts') }}" id="receiptsFilters">
+    <form class="rc-filters no-print" method="GET" action="{{ route('billing.receipts') }}" id="receiptsFilters">
 
         <div class="rc-filters-grid">
 
@@ -236,7 +236,7 @@
 
         </div>
 
-        <div class="rc-details-panel">
+        <div class="rc-details-panel printable" id="rc-details-printable">
 
             <div class="rc-details-header">
                 <h4><i class="fa-regular fa-file-lines"></i> Receipt Details</h4>
@@ -290,7 +290,7 @@
             @endif
 
             <div class="rc-details-btn-row">
-                <button class="btn-rc-detail" data-no-global-action onclick="window.print()"><i class="fa-solid fa-print"></i> Print Receipt</button>
+                <button class="btn-rc-detail" data-print-target="#rc-details-printable"><i class="fa-solid fa-print"></i> Print Receipt</button>
                 @if($summaryReceipt)
                     <button class="btn-rc-download" data-export-url="{{ route('billing.receipts.export') }}?search={{ $summaryReceipt->receipt_no }}" data-no-global-action><i class="fa-solid fa-download"></i> Download PDF</button>
                 @else

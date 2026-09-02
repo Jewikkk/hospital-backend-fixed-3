@@ -23,7 +23,7 @@
         };
     @endphp
 
-    <div class="mh-page-header">
+    <div class="mh-page-header no-print">
 
         <div>
             <h1 class="mh-title">
@@ -50,7 +50,7 @@
                 Back to Patient Records
             </button>
 
-            <button class="btn-mh" onclick="window.print()">
+            <button class="btn-mh" data-print-target="#mh-printable">
                 <i class="fa-solid fa-print"></i>
                 Print History
             </button>
@@ -133,7 +133,7 @@
         </div>
     @endif
 
-    <ul class="nav mh-tabs" id="mhTabs" role="tablist">
+    <ul class="nav mh-tabs no-print" id="mhTabs" role="tablist">
 
         <li class="nav-item" role="presentation">
             <button class="mh-tab-btn active" data-bs-toggle="tab" data-bs-target="#tab-summary" type="button" role="tab">
@@ -197,7 +197,7 @@
 
     </ul>
 
-    <div class="tab-content">
+    <div class="tab-content printable" id="mh-printable">
 
         <div class="tab-pane fade show active" id="tab-summary" role="tabpanel">
 

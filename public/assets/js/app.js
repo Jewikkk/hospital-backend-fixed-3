@@ -400,8 +400,19 @@
         function has(text) { return label.indexOf(text) !== -1; }
         function hasIcon(text) { return iconClass.indexOf(text) !== -1; }
 
-        // --- Print ---
+        // --- Print — scoped preview-card if data-print-target exists, else fallback plain
         if (hasIcon("fa-print") || has("print")) {
+            var pt = btn.getAttribute("data-print-target");
+            if (pt && window.HIMS && typeof window.HIMS.printSection === "function") {
+                window.HIMS.printSection(pt);
+                return;
+            }
+            // If inside a printable area, prefer that container
+            var printable = btn.closest(".printable");
+            if (printable && printable.id && window.HIMS && typeof window.HIMS.printSection === "function") {
+                window.HIMS.printSection("#" + printable.id);
+                return;
+            }
             window.print();
             return;
         }

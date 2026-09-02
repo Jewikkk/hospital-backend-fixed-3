@@ -22,7 +22,7 @@
         };
     @endphp
 
-    <div class="page-header-row">
+    <div class="page-header-row no-print">
         <div>
             <h1 class="page-title">Electronic Medical Records <span class="page-title-sep">/</span> Patient Records</h1>
             <p class="breadcrumb">
@@ -41,7 +41,7 @@
                 <i class="fa-solid fa-arrow-left"></i>
                 Back to Patient List
             </button>
-            <button class="btn-outline-pill">
+            <button class="btn-outline-pill" data-print-target="#pr-printable">
                 <i class="fa-solid fa-print"></i>
                 Print Record
             </button>
@@ -61,7 +61,7 @@
         </div>
     @endif
 
-    <div class="profile-banner mb-4">
+    <div class="profile-banner mb-4 printable" id="pr-printable">
 
         <div class="profile-banner-avatar">{{ $initials($patient->full_name) }}</div>
 

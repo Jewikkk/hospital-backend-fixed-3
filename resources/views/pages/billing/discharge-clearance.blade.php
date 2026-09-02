@@ -18,7 +18,7 @@
         };
     @endphp
 
-    <div class="dc-header-row">
+    <div class="dc-header-row no-print">
         <div>
             <div class="dc-title-row">
                 <h1 class="dc-title">Discharge Clearance</h1>
@@ -72,7 +72,7 @@
         </div>
     @endif
 
-    <div class="dc-kpi-strip">
+    <div class="dc-kpi-strip no-print">
 
         <div class="dc-kpi-card">
             <div class="dc-kpi-icon purple"><i class="fa-solid fa-users"></i></div>
@@ -128,7 +128,7 @@
 
     </div>
 
-    <form class="dc-filters" method="GET" action="{{ route('billing.discharge-clearance') }}" id="dischargeFilters">
+    <form class="dc-filters no-print" method="GET" action="{{ route('billing.discharge-clearance') }}" id="dischargeFilters">
 
         <div class="dc-filters-grid">
 
@@ -206,7 +206,7 @@
 
         </div>
 
-        <div class="dc-details-panel">
+        <div class="dc-details-panel printable" id="dc-details-printable">
 
             <div class="dc-details-header">
                 <h4><i class="fa-solid fa-circle-info"></i> Patient Clearance Details</h4>

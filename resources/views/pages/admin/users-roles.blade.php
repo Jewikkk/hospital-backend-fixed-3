@@ -23,7 +23,7 @@
         ];
     @endphp
 
-    <div class="ur-header-row">
+    <div class="ur-header-row no-print">
         <div>
             <div class="ur-title-row">
                 <h1 class="ur-title">Users &amp; Roles</h1>
@@ -141,7 +141,7 @@
 
     <p class="ur-subtitle">Manage user accounts, access permissions, and security across the Hospital Information Management System.</p>
 
-    <div class="ur-filters">
+    <div class="ur-filters no-print">
         <div class="ur-filters-grid ur-filters-grid-2x2">
             <div class="ur-field">
                 <label>Search User</label>
@@ -157,7 +157,7 @@
         </div>
     </div>
 
-    <div class="ur-kpi-strip">
+    <div class="ur-kpi-strip no-print">
 
         <div class="ur-kpi-card">
             <div class="ur-kpi-icon violet"><i class="fa-solid fa-users"></i></div>

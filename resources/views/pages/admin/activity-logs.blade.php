@@ -8,7 +8,7 @@
 
 @section('content')
 
-    <div class="al-header-row">
+    <div class="al-header-row no-print">
         <div>
             <div class="al-title-row">
                 <h1 class="al-title">Activity Logs</h1>
@@ -32,7 +32,7 @@
 
     <p class="al-subtitle">Monitor and review all system activities, changes, and security events across the HIMS.</p>
 
-    <form id="al-filter-form" class="al-filters" method="GET" action="{{ route('admin.activity-logs') }}" data-ajax-url="{{ route('admin.activity-logs.data') }}">
+    <form id="al-filter-form" class="al-filters no-print" method="GET" action="{{ route('admin.activity-logs') }}" data-ajax-url="{{ route('admin.activity-logs.data') }}">
         <div class="al-filters-grid">
             <div class="al-field">
                 <label>Keyword</label>
@@ -99,7 +99,7 @@
         <div id="al-filter-error" style="display:none;margin-top:10px;background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:10px 12px;border-radius:8px;font-size:13px;"></div>
     </form>
 
-    <div class="al-kpi-strip">
+    <div class="al-kpi-strip no-print">
 
         <div class="al-kpi-card">
             <div class="al-kpi-icon green"><i class="fa-regular fa-pen-to-square"></i></div>
@@ -250,7 +250,7 @@
 
     </div>
 
-    <div class="al-details-card">
+    <div class="al-details-card no-print">
         <div class="al-details-header">
             <span class="al-log-icon info"><i class="fa-regular fa-pen-to-square"></i></span>
             <div><strong>Updated Patient Record</strong><span class="al-severity-pill info">Info</span></div>
@@ -277,7 +277,7 @@
         </div>
     </div>
 
-    <div class="al-footer-bar">
+    <div class="al-footer-bar no-print">
         <span>Last Updated: {{ now()->timezone('Asia/Manila')->format('M d, Y h:i A') }}</span>
         <span>All times are in Asia/Manila (GMT+8)</span>
         <span class="right">Logs are retained for 365 days as per hospital policy.</span>

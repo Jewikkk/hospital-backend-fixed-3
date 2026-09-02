@@ -12,7 +12,7 @@
         $summaryInvoice = $invoices->first();
     @endphp
 
-    <div class="bill-header-row">
+    <div class="bill-header-row no-print">
         <div>
             <div class="bill-title-row">
                 <h1 class="bill-title">Billing</h1>
@@ -28,7 +28,7 @@
         </div>
     </div>
 
-    <p class="bill-subtitle">Create, manage, and track patient invoices with secure billing workflow.</p>
+    <p class="bill-subtitle no-print">Create, manage, and track patient invoices with secure billing workflow.</p>
 
     @if (session('status'))
         <div class="alert alert-success" role="alert" style="margin:12px 0;">{{ session('status') }}</div>
@@ -43,7 +43,7 @@
         </div>
     @endif
 
-    <div class="bill-kpi-strip">
+    <div class="bill-kpi-strip no-print">
 
         <div class="bill-kpi-card">
             <div class="bill-kpi-icon green"><i class="fa-solid fa-sack-dollar"></i></div>
@@ -95,7 +95,7 @@
 
     </div>
 
-    <form class="bill-filters" method="GET" action="{{ route('billing.billing') }}" id="billingFilters">
+    <form class="bill-filters no-print" method="GET" action="{{ route('billing.billing') }}" id="billingFilters">
 
         <div class="bill-filters-grid">
 
@@ -160,7 +160,7 @@
 
     </form>
 
-    <div class="bill-main-grid">
+    <div class="bill-main-grid" id="bill-main-grid">
 
         <div class="bill-table-card">
 
@@ -191,7 +191,7 @@
 
         </div>
 
-        <div class="bill-summary-panel">
+        <div class="bill-summary-panel printable" id="bill-summary-printable">
 
             <div class="bill-summary-header">
                 <h4><i class="fa-regular fa-file-lines"></i> Invoice Summary</h4>
@@ -274,7 +274,7 @@
                         Download Invoice
                     </button>
                 @endif
-                <button class="btn-bill-outline full-width" data-no-global-action onclick="window.print()">
+                <button class="btn-bill-outline full-width" data-print-target="#bill-summary-printable">
                     <i class="fa-solid fa-print"></i>
                     Print Invoice
                 </button>
@@ -297,7 +297,7 @@
 
     </div>
 
-    <div class="bill-analytics-row">
+    <div class="bill-analytics-row no-print">
 
         <div class="bill-analytics-card">
             <div class="bill-analytics-header">
@@ -369,7 +369,7 @@
 
     </div>
 
-    <div class="bill-activity-card">
+    <div class="bill-activity-card no-print">
         <div class="bill-analytics-header">
             <h4>Recent Billing Activities</h4>
             <a href="{{ route('admin.activity-logs') }}" class="bill-link-more">View All Activities</a>

@@ -1,0 +1,55 @@
+/* ======================================================
+   PRINT.CSS — Scoped printable areas
+   Fixes whole-page print on every module. Buttons set
+   data-print-target="#id" and call HIMS.printSection().
+   Fallback @media print via .no-print / .printable.
+   ====================================================== */
+
+@media print {
+  @page { margin: 12mm; size: A4; }
+
+  /* Shell never prints */
+  .sidebar, .top-navbar, .fab-button,
+  .breadcrumb, .al-header-actions .btn-al-outline,
+  .no-print {
+    display: none !important;
+  }
+
+  .main-content { margin-left: 0 !important; padding-top: 0 !important; }
+
+  /* Default: hide everything, show only printable + children.
+     This is overridden when HIMS.printSection uses an iframe,
+     but serves as fallback for direct window.print() (Ctrl+P). */
+  body.print-mode-active * { visibility: hidden !important; }
+  body.print-mode-active .printable,
+  body.print-mode-active .printable * { visibility: visible !important; }
+  body.print-mode-active .printable {
+    position: absolute !important;
+    left: 0 !important; top: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  /* Keep canvas/charts visible as raster when printed via CSS fallback */
+  canvas { max-width: 100% !important; }
+
+  /* Pagination / filter / KPI strips are never printable */
+  .lab-filter-card.no-print,
+  .al-filters.no-print,
+  .al-kpi-strip.no-print,
+  .ur-kpi-strip.no-print,
+  .page-header-actions.no-print,
+  .al-table-header .al-show-entries,
+  .lab-table-footer .lab-pagination,
+  .al-pagination,
+  .bill-kpi-strip, .pay-kpi-strip, .rc-kpi-strip, .dc-kpi-strip {
+    display: none !important;
+  }
+
+  /* Plain card: remove shadows/rounded that waste ink */
+  .printable {
+    background: #fff !important;
+  }
+}

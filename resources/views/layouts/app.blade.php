@@ -20,6 +20,7 @@
 
     <!-- Main CSS -->
     <link rel="stylesheet" href="{{ asset('assets/css/app.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/print.css') }}">
 
     @stack('styles')
 </head>
@@ -51,6 +52,8 @@
 
     @stack('scripts')
 
+    <!-- Print helper (scoped preview-card) -->
+    <script src="{{ asset('assets/js/print.js') }}"></script>
     <!-- Main JS -->
     <script src="{{ asset('assets/js/app.js') }}"></script>
 
