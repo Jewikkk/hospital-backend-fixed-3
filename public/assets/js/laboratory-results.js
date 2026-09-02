@@ -258,17 +258,26 @@ document.addEventListener("DOMContentLoaded", function () {
             viewFull.href = "/emr/laboratory-results/" + d.requestId;
             viewFull.style.display="";
         }
-        // Update result table placeholder
+        // Update result table placeholder — single reusable note (fix duplicate stacking)
         var resultWrap = card.querySelector(".lab-result-table-wrap");
         if(resultWrap){
             // Keep existing table but show note that full results require View Detail
-            var note = resultWrap.querySelector(".lab-preview-note");
+            // NOTE: previously used resultWrap.querySelector which never found the sibling note,
+            // causing a new <p> to be appended on every click. Query the card instead so we reuse one.
+            var note = card.querySelector(".lab-preview-note");
             if(!note){
                 note = document.createElement("p");
                 note.className = "lab-preview-note";
+                note.id = "lab-preview-note";
                 note.style.cssText = "font-size:12px;color:var(--text-light);margin:8px 0 0;text-align:center;";
                 resultWrap.parentNode.insertBefore(note, resultWrap.nextSibling);
+            } else if(note.previousElementSibling !== resultWrap){
+                // Re-anchor if DOM was rearranged
+                resultWrap.parentNode.insertBefore(note, resultWrap.nextSibling);
             }
+            // Cleanup duplicates left from the pre-fix bug (multiple siblings inserted before)
+            var dupes = card.querySelectorAll(".lab-preview-note");
+            for(var i = 1; i < dupes.length; i++){ dupes[i].remove(); }
             note.textContent = "Preview updated for " + (d.testType||'test') + " — click View Detail for full results.";
         }
         try{ if(d.patientId){ localStorage.setItem('emr_last_patient_id', d.patientId); sessionStorage.setItem('emr_last_patient_id', d.patientId); } }catch(e){}
