@@ -70,7 +70,7 @@
                                 @if ($clearance->status !== 'Ready for Discharge')
                                     <form action="{{ route('billing.discharge-clearance.finalize', $clearance) }}" method="POST" style="display:inline;">
                                         @csrf
-                                        <button type="submit" title="Finalize Discharge" class="btn btn-sm btn-outline-success" data-no-global-action onclick="return confirm('Finalize discharge for {{ $clearance->patient->full_name }}?')"><i class="fa-solid fa-circle-check"></i></button>
+                                        <button type="submit" title="Finalize Discharge" class="btn btn-sm btn-outline-success" data-no-global-action onclick="return confirm(@js('Finalize discharge for '.$clearance->patient->full_name.'?'))"><i class="fa-solid fa-circle-check"></i></button>
                                     </form>
                                 @endif
                             @endcanEdit

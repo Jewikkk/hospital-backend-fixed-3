@@ -14,10 +14,12 @@ class DischargeClearance extends Model
         'bed',
         'attending_physician',
         'discharge_date',
-        'progress',
-        'status',
-        'last_updated',
     ];
+
+    // SECURITY: status/progress/last_updated are NOT fillable — they control discharge workflow
+    // and must only be set via trusted controller logic (forceFill/update inside transaction),
+    // preventing privilege escalation via mass assignment.
+    protected $guarded = ['id', 'status', 'progress', 'last_updated'];
 
     protected $casts = [
         'discharge_date' => 'date',

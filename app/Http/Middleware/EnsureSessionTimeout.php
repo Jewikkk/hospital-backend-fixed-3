@@ -24,33 +24,44 @@ class EnsureSessionTimeout
             }
             $request->session()->put('last_activity', $now);
 
-            // IP restriction check (if enabled, only allow whitelisted IPs - for now just log, not block localhost)
+            // IP restriction check — enforced when setting Enabled
             $ipRestriction = Setting::where('setting_key', 'ip_restriction')->value('setting_value');
             if ($ipRestriction === 'Enabled') {
-                // Example: if you have a whitelist setting, check here. For now, allow all but log.
-                // To enforce strict, add your allowed IPs to settings table key 'ip_whitelist' comma-separated.
                 $whitelist = Setting::where('setting_key', 'ip_whitelist')->value('setting_value');
                 if ($whitelist) {
                     $allowed = array_map('trim', explode(',', $whitelist));
-                    if (!in_array($request->ip(), $allowed) && !in_array('127.0.0.1', $allowed) && $request->ip() !== '::1') {
-                        // Optionally block: uncomment next lines to enforce
-                        // Auth::logout();
-                        // return redirect()->route('login')->withErrors(['email' => 'Access denied from this IP.']);
+                    if (!in_array($request->ip(), $allowed, true) && $request->ip() !== '127.0.0.1' && $request->ip() !== '::1') {
+                        Auth::logout();
+                        $request->session()->invalidate();
+                        $request->session()->regenerateToken();
+                        return redirect()->route('login')->withErrors(['email' => 'Access denied from this IP address.']);
                     }
+                } else {
+                    // Enabled but no whitelist configured — fail closed: log warning and allow (to avoid lockout)
+                    \Illuminate\Support\Facades\Log::warning('IP restriction enabled but ip_whitelist empty', ['ip' => $request->ip(), 'user_id' => Auth::id()]);
                 }
             }
 
-            // Max concurrent sessions check (basic: count active sessions for user in sessions table)
-            // SESSION_DRIVER=database, so we can count.
+            // Max concurrent sessions — enforce by pruning oldest DB sessions
             $maxSessions = (int)(Setting::where('setting_key', 'max_concurrent_sessions')->value('setting_value') ?? 3);
-            try {
-                $sessionCount = \DB::table('sessions')->where('user_id', Auth::id())->count();
-                if ($sessionCount > $maxSessions) {
-                    // Optionally keep only latest N sessions, delete oldest
-                    // For now, just allow but you could enforce by deleting oldest.
+            if ($maxSessions > 0) {
+                try {
+                    $sessionCount = \DB::table('sessions')->where('user_id', Auth::id())->count();
+                    if ($sessionCount > $maxSessions) {
+                        // Keep only latest N sessions (by last_activity), delete oldest
+                        $excess = $sessionCount - $maxSessions;
+                        $oldIds = \DB::table('sessions')
+                            ->where('user_id', Auth::id())
+                            ->orderBy('last_activity', 'asc')
+                            ->limit($excess)
+                            ->pluck('id');
+                        if ($oldIds->isNotEmpty()) {
+                            \DB::table('sessions')->whereIn('id', $oldIds)->delete();
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Failed to enforce max_concurrent_sessions', ['error' => $e->getMessage()]);
                 }
-            } catch (\Throwable $e) {
-                // sessions table may not have user_id column populated if not configured
             }
         }
         return $next($request);

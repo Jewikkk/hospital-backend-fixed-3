@@ -11,6 +11,12 @@ class InvoiceController extends Controller
 {
     public function index(Request $request)
     {
+        abort_unless(
+            $request->user()->canAccessModule('billing'),
+            403,
+            'You do not have access to billing.'
+        );
+
         $invoices = Invoice::with('patient')
             ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
             ->when($request->query('patient_id'), fn ($q, $id) => $q->where('patient_id', $id))

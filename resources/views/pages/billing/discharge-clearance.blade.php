@@ -37,7 +37,7 @@
             @if ($summaryClearance)
                 <form action="{{ route('billing.discharge-clearance.finalize', $summaryClearance) }}" method="POST" style="display:inline;">
                     @csrf
-                    <button type="submit" class="btn-dc-primary" data-no-global-action onclick="return confirm('Finalize discharge for {{ $summaryClearance->patient->full_name ?? 'this patient' }}? This will mark the clearance as Ready for Discharge and close the admission.')">
+                    <button type="submit" class="btn-dc-primary" data-no-global-action onclick="return confirm(@js('Finalize discharge for '.($summaryClearance->patient->full_name ?? 'this patient').'? This will mark the clearance as Ready for Discharge and close the admission.'))">
                         <i class="fa-solid fa-file-export"></i>
                         Finalize Discharge
                         <i class="fa-solid fa-arrow-right" style="font-size:12px;"></i>
@@ -350,14 +350,14 @@
             <div class="dc-details-btn-row" style="margin-top:18px;">
                 <button class="btn-dc-detail" data-no-global-action onclick="window.print()"><i class="fa-solid fa-print"></i> Print Clearance</button>
                 <button class="btn-dc-detail" data-no-global-action onclick="window.print()"><i class="fa-solid fa-download"></i> Download PDF</button>
-                <button class="btn-dc-detail" data-no-global-action onclick="HIMS.toast('Notification sent to {{ $summaryClearance->patient->full_name ?? 'patient' }}.', {type:'success'})"><i class="fa-regular fa-comment-dots"></i> Notify Patient</button>
+                <button class="btn-dc-detail" data-no-global-action onclick="HIMS.toast(@js('Notification sent to '.($summaryClearance->patient->full_name ?? 'patient').'.'), {type:'success'})"><i class="fa-regular fa-comment-dots"></i> Notify Patient</button>
             </div>
 
             @canEdit('billing')
                 @if ($summaryClearance)
                     <form action="{{ route('billing.discharge-clearance.finalize', $summaryClearance) }}" method="POST">
                         @csrf
-                        <button type="submit" class="btn-dc-finalize" data-no-global-action onclick="return confirm('Finalize discharge for {{ $summaryClearance->patient->full_name ?? 'this patient' }}?')">
+                        <button type="submit" class="btn-dc-finalize" data-no-global-action onclick="return confirm(@js('Finalize discharge for '.($summaryClearance->patient->full_name ?? 'this patient').'?'))">
                             <i class="fa-solid fa-circle-check"></i> Finalize Discharge
                         </button>
                     </form>
