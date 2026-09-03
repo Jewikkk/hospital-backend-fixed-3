@@ -13,6 +13,7 @@ use App\Models\Patient;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -155,15 +156,17 @@ class BillingController extends Controller
         return view('pages.billing.receipt-detail', compact('payment'));
     }
 
-    public function billing()
+    public function billing(Request $request)
     {
-        $search = trim((string) request('search'));
-        $status = request('status');
-        $department = request('department');
-        $dateFrom = request('date_from');
-        $dateTo = request('date_to');
-        $minAmount = request('min_amount');
-        $maxAmount = request('max_amount');
+        abort_unless($request->user()->canAccessModule('billing'), 403, 'You do not have access to billing.');
+
+        $search = trim((string) $request->input('search'));
+        $status = $request->input('status');
+        $department = $request->input('department');
+        $dateFrom = $request->input('date_from');
+        $dateTo = $request->input('date_to');
+        $minAmount = $request->input('min_amount');
+        $maxAmount = $request->input('max_amount');
 
         $query = Invoice::with(['patient', 'admission']);
 
@@ -205,7 +208,7 @@ class BillingController extends Controller
 
         $invoices = $query->orderByDesc('invoice_date')->paginate(10)->withQueryString();
 
-        if (request()->ajax()) {
+        if ($request->ajax()) {
             return view('pages.billing.partials.invoice-table', compact('invoices'))->render();
         }
 
@@ -280,15 +283,17 @@ class BillingController extends Controller
         ));
     }
 
-    public function payments()
+    public function payments(Request $request)
     {
+        abort_unless($request->user()->canAccessModule('billing'), 403, 'You do not have access to billing.');
+
         $query = Payment::with(['patient', 'invoice']);
 
         $this->applyPaymentFilters($query);
 
         $payments = $query->orderByDesc('payment_date')->paginate(10)->withQueryString();
 
-        if (request()->ajax()) {
+        if ($request->ajax()) {
             return view('pages.billing.partials.payment-table', compact('payments'))->render();
         }
 
@@ -507,14 +512,16 @@ class BillingController extends Controller
         }
     }
 
-    public function dischargeClearance()
+    public function dischargeClearance(Request $request)
     {
-        $search = trim((string) request('search'));
-        $status = request('status');
-        $physician = request('physician');
-        $department = request('department');
-        $dateFrom = request('date_from');
-        $dateTo = request('date_to');
+        abort_unless($request->user()->canAccessModule('billing'), 403, 'You do not have access to billing.');
+
+        $search = trim((string) $request->input('search'));
+        $status = $request->input('status');
+        $physician = $request->input('physician');
+        $department = $request->input('department');
+        $dateFrom = $request->input('date_from');
+        $dateTo = $request->input('date_to');
 
         $query = DischargeClearance::with(['patient', 'admission']);
 
@@ -558,7 +565,7 @@ class BillingController extends Controller
 
         $clearances = $query->orderByDesc('last_updated')->paginate(10)->withQueryString();
 
-        if (request()->ajax()) {
+        if ($request->ajax()) {
             return view('pages.billing.partials.discharge-clearance-table', compact('clearances'))->render();
         }
 
@@ -637,15 +644,17 @@ class BillingController extends Controller
         ));
     }
 
-    public function receipts()
+    public function receipts(Request $request)
     {
+        abort_unless($request->user()->canAccessModule('billing'), 403, 'You do not have access to billing.');
+
         $query = Payment::with(['patient', 'invoice']);
 
         $this->applyPaymentFilters($query);
 
         $receipts = $query->orderByDesc('payment_date')->paginate(10)->withQueryString();
 
-        if (request()->ajax()) {
+        if ($request->ajax()) {
             return view('pages.billing.partials.receipt-table', compact('receipts'))->render();
         }
 
@@ -789,8 +798,10 @@ class BillingController extends Controller
         return response()->stream($callback, 200, $headers);
     }
 
-    public function billingReports()
+    public function billingReports(Request $request)
     {
+        abort_unless($request->user()->canAccessModule('billing'), 403, 'You do not have access to billing.');
+
         $invoices = Invoice::with('patient')->orderByDesc('invoice_date')->get();
 
         $byDept = $invoices->groupBy('department')->map(fn ($g) => [
@@ -887,26 +898,32 @@ class BillingController extends Controller
         }
 
         $total = collect($validated['items'])->sum(fn ($item) => (float) $item['amount']);
-        $invoiceNo = $this->nextInvoiceNo();
         $status = $validated['status'] ?? 'Unpaid';
 
-        $invoice = Invoice::create([
-            'invoice_no' => $invoiceNo,
-            'patient_id' => $validated['patient_id'],
-            'admission_id' => $validated['admission_id'] ?? null,
-            'department' => $validated['department'],
-            'invoice_date' => $validated['invoice_date'],
-            'total_amount' => $total,
-            'paid_amount' => 0,
-            'status' => $status,
-        ]);
+        $invoice = DB::transaction(function () use ($validated, $total, $status) {
+            // Lock sequence generation inside transaction to prevent duplicate invoice_no under concurrency
+            $invoiceNo = $this->nextInvoiceNo();
 
-        foreach ($validated['items'] as $item) {
-            $invoice->items()->create([
-                'description' => $item['description'],
-                'amount' => (float) $item['amount'],
+            $inv = Invoice::create([
+                'invoice_no' => $invoiceNo,
+                'patient_id' => $validated['patient_id'],
+                'admission_id' => $validated['admission_id'] ?? null,
+                'department' => $validated['department'],
+                'invoice_date' => $validated['invoice_date'],
+                'total_amount' => $total,
+                'paid_amount' => 0,
+                'status' => $status,
             ]);
-        }
+
+            foreach ($validated['items'] as $item) {
+                $inv->items()->create([
+                    'description' => $item['description'],
+                    'amount' => (float) $item['amount'],
+                ]);
+            }
+
+            return $inv;
+        });
 
         $this->logBillingActivity($request, "Created invoice {$invoice->invoice_no} for patient #{$invoice->patient_id} (PHP " . number_format($total, 2) . ')', 'Info', json_encode(['invoice_id' => $invoice->id, 'invoice_no' => $invoice->invoice_no, 'patient_id' => $invoice->patient_id, 'total' => $total]));
 
@@ -940,35 +957,45 @@ class BillingController extends Controller
 
         $total = collect($validated['items'])->sum(fn ($item) => (float) $item['amount']);
 
-        // Preserve paid_amount: do not allow total to go below already-paid amount without explicit correction
-        if ($total < (float) $invoice->paid_amount) {
-            return back()->withErrors(['items' => 'Total amount cannot be less than already-paid amount (PHP ' . number_format($invoice->paid_amount, 2) . '). Record a refund/adjustment instead.'])->withInput();
-        }
+        try {
+            DB::transaction(function () use ($invoice, $validated, $total) {
+                // Pessimistic lock — prevents concurrent payment bumping paid_amount between check and update
+                $locked = Invoice::where('id', $invoice->id)->lockForUpdate()->firstOrFail();
 
-        // Auto-correct status if paid_amount mismatches
-        $status = $validated['status'];
-        if ((float) $invoice->paid_amount >= $total && $total > 0) {
-            $status = 'Paid';
-        } elseif ((float) $invoice->paid_amount > 0 && (float) $invoice->paid_amount < $total) {
-            $status = 'Partially Paid';
-        }
+                if ($total < (float) $locked->paid_amount) {
+                    throw new \RuntimeException('Total amount cannot be less than already-paid amount (PHP ' . number_format($locked->paid_amount, 2) . '). Record a refund/adjustment instead.');
+                }
 
-        $invoice->update([
-            'patient_id' => $validated['patient_id'],
-            'admission_id' => $validated['admission_id'] ?? null,
-            'department' => $validated['department'],
-            'invoice_date' => $validated['invoice_date'],
-            'total_amount' => $total,
-            'status' => $status,
-        ]);
+                $status = $validated['status'];
+                if ((float) $locked->paid_amount >= $total && $total > 0) {
+                    $status = 'Paid';
+                } elseif ((float) $locked->paid_amount > 0 && (float) $locked->paid_amount < $total) {
+                    $status = 'Partially Paid';
+                }
 
-        // Replace line items
-        $invoice->items()->delete();
-        foreach ($validated['items'] as $item) {
-            $invoice->items()->create([
-                'description' => $item['description'],
-                'amount' => (float) $item['amount'],
-            ]);
+                $locked->update([
+                    'patient_id' => $validated['patient_id'],
+                    'admission_id' => $validated['admission_id'] ?? null,
+                    'department' => $validated['department'],
+                    'invoice_date' => $validated['invoice_date'],
+                    'total_amount' => $total,
+                    'status' => $status,
+                ]);
+
+                // Replace line items atomically
+                $locked->items()->delete();
+                foreach ($validated['items'] as $item) {
+                    $locked->items()->create([
+                        'description' => $item['description'],
+                        'amount' => (float) $item['amount'],
+                    ]);
+                }
+
+                // Refresh outer model for logging/response
+                $invoice->refresh();
+            });
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['items' => $e->getMessage()])->withInput();
         }
 
         $this->logBillingActivity($request, "Updated invoice {$invoice->invoice_no}", 'Info', json_encode(['invoice_id' => $invoice->id, 'invoice_no' => $invoice->invoice_no]));
@@ -993,50 +1020,55 @@ class BillingController extends Controller
             'status' => ['nullable', Rule::in(['Completed', 'Pending', 'Refunded'])],
         ]);
 
-        $invoice = null;
         if (!empty($validated['invoice_id'])) {
-            $invoice = Invoice::find($validated['invoice_id']);
-            if ($invoice && (int) $invoice->patient_id !== (int) $validated['patient_id']) {
+            $tmpInvoice = Invoice::find($validated['invoice_id']);
+            if ($tmpInvoice && (int) $tmpInvoice->patient_id !== (int) $validated['patient_id']) {
                 return back()->withErrors(['invoice_id' => 'The selected invoice does not belong to the chosen patient.'])->withInput();
             }
-            // Prevent overpayment beyond outstanding balance (allow exact)
-            $outstanding = (float) $invoice->total_amount - (float) $invoice->paid_amount;
-            if (($validated['status'] ?? 'Completed') === 'Completed' && (float) $validated['amount_paid'] > $outstanding + 0.01) {
-                return back()->withErrors(['amount_paid' => 'Payment exceeds outstanding balance (PHP ' . number_format($outstanding, 2) . ').'])->withInput();
-            }
         }
 
-        $receiptNo = $this->nextReceiptNo();
-        $status = $validated['status'] ?? 'Completed';
+        $payment = null;
+        try {
+            $payment = DB::transaction(function () use ($validated) {
+                $invoiceLocked = null;
+                if (!empty($validated['invoice_id'])) {
+                    $invoiceLocked = Invoice::where('id', $validated['invoice_id'])->lockForUpdate()->firstOrFail();
+                    $outstanding = round((float) $invoiceLocked->total_amount - (float) $invoiceLocked->paid_amount, 2);
+                    if (($validated['status'] ?? 'Completed') === 'Completed' && (float) $validated['amount_paid'] > $outstanding + 0.01) {
+                        throw new \RuntimeException('Payment exceeds outstanding balance (PHP ' . number_format($outstanding, 2) . ').');
+                    }
+                }
 
-        $payment = Payment::create([
-            'receipt_no' => $receiptNo,
-            'invoice_id' => $validated['invoice_id'] ?? null,
-            'patient_id' => $validated['patient_id'],
-            'payment_date' => $validated['payment_date'],
-            'payment_method' => $validated['payment_method'],
-            'payer' => $validated['payer'] ?? 'Patient',
-            'amount_paid' => (float) $validated['amount_paid'],
-            'status' => $status,
-        ]);
+                $receiptNo = $this->nextReceiptNo();
+                $status = $validated['status'] ?? 'Completed';
 
-        // If linked to invoice and payment is Completed, bump invoice paid_amount and recompute status
-        if ($invoice && $status === 'Completed') {
-            $invoice->paid_amount = round((float) $invoice->paid_amount + (float) $payment->amount_paid, 2);
-            $balance = round((float) $invoice->total_amount - (float) $invoice->paid_amount, 2);
-            if ($balance <= 0.01) {
-                $invoice->status = 'Paid';
-                $invoice->paid_amount = (float) $invoice->total_amount; // clamp
-            } elseif ((float) $invoice->paid_amount > 0) {
-                $invoice->status = 'Partially Paid';
-            }
-            $invoice->save();
-        }
+                $pay = Payment::create([
+                    'receipt_no' => $receiptNo,
+                    'invoice_id' => $validated['invoice_id'] ?? null,
+                    'patient_id' => $validated['patient_id'],
+                    'payment_date' => $validated['payment_date'],
+                    'payment_method' => $validated['payment_method'],
+                    'payer' => $validated['payer'] ?? 'Patient',
+                    'amount_paid' => (float) $validated['amount_paid'],
+                    'status' => $status,
+                ]);
 
-        // Handle refund: if Refunded, optionally reduce paid_amount (if previously completed payment being refunded)
-        if ($status === 'Refunded' && $invoice) {
-            // Do not auto-adjust invoice paid_amount on refund entry — refunds are recorded as negative flows in reports,
-            // but we keep invoice paid_amount as sum of Completed payments only (refund is a separate refund record).
+                if ($invoiceLocked && $status === 'Completed') {
+                    $invoiceLocked->paid_amount = round((float) $invoiceLocked->paid_amount + (float) $pay->amount_paid, 2);
+                    $balance = round((float) $invoiceLocked->total_amount - (float) $invoiceLocked->paid_amount, 2);
+                    if ($balance <= 0.01) {
+                        $invoiceLocked->status = 'Paid';
+                        $invoiceLocked->paid_amount = (float) $invoiceLocked->total_amount;
+                    } elseif ((float) $invoiceLocked->paid_amount > 0) {
+                        $invoiceLocked->status = 'Partially Paid';
+                    }
+                    $invoiceLocked->save();
+                }
+
+                return $pay;
+            });
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['amount_paid' => $e->getMessage()])->withInput();
         }
 
         $this->logBillingActivity($request, "Recorded payment {$payment->receipt_no} (PHP " . number_format($payment->amount_paid, 2) . ") via {$payment->payment_method}", 'Info', json_encode(['payment_id' => $payment->id, 'receipt_no' => $payment->receipt_no, 'invoice_id' => $payment->invoice_id, 'patient_id' => $payment->patient_id, 'amount' => $payment->amount_paid]));
@@ -1058,38 +1090,52 @@ class BillingController extends Controller
             return back()->with('status', 'Discharge is already finalized.');
         }
 
-        // Check outstanding balance for linked patient invoices — warn but do not block
+        // Checklist validation — Billing must not be pending; Insurance/Pharmacy/Lab must not be pending
+        $nonReadyStatuses = ['Waiting Billing', 'Pending Insurance', 'Pending Pharmacy', 'Pending Laboratory'];
+        if (in_array($clearance->status, $nonReadyStatuses, true)) {
+            return back()->withErrors(['status' => 'Discharge cannot be finalized while status is "' . $clearance->status . '". Clear all department clearances first.']);
+        }
+
+        // Outstanding balance — BLOCK when > 0 (owner requirement)
         $outstanding = 0;
         if ($clearance->patient_id) {
             $outstanding = (float) Invoice::where('patient_id', $clearance->patient_id)->sum('total_amount')
                 - (float) Invoice::where('patient_id', $clearance->patient_id)->sum('paid_amount');
+            if ($outstanding > 0.01) {
+                return back()->withErrors(['outstanding' => 'Cannot finalize discharge with outstanding balance PHP ' . number_format($outstanding, 2) . '. Settle all invoices before discharge.']);
+            }
         }
 
-        $clearance->update([
-            'status' => 'Ready for Discharge',
-            'progress' => 100,
-            'last_updated' => now(),
-            'discharge_date' => $clearance->discharge_date ?? now()->toDateString(),
-        ]);
+        DB::transaction(function () use ($clearance) {
+            // Pessimistic lock to prevent double finalize
+            $locked = DischargeClearance::where('id', $clearance->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status === 'Ready for Discharge' && (int) $locked->progress === 100) {
+                return;
+            }
+            // Use forceFill for guarded status/progress fields (not mass-assignable from request)
+            $locked->forceFill([
+                'status' => 'Ready for Discharge',
+                'progress' => 100,
+                'last_updated' => now(),
+                'discharge_date' => $locked->discharge_date ?? now()->toDateString(),
+            ])->save();
 
-        if ($clearance->admission) {
-            $clearance->admission->update([
-                'discharge_date' => $clearance->admission->discharge_date ?? now(),
-                'status' => 'Discharged',
-            ]);
-        }
-
-        // Optionally discharge patient record if all admissions discharged? Keep conservative: mark Outpatient if currently Inpatient
-        // We do not auto-change Patient status here to avoid side effects.
+            if ($locked->admission) {
+                $admissionLocked = Admission::where('id', $locked->admission->id)->lockForUpdate()->first();
+                if ($admissionLocked) {
+                    $admissionLocked->update([
+                        'discharge_date' => $admissionLocked->discharge_date ?? now(),
+                        'status' => 'Discharged',
+                    ]);
+                }
+            }
+            $clearance->refresh();
+            $clearance->load(['patient', 'admission']);
+        });
 
         $this->logBillingActivity($request, "Finalized discharge for {$clearance->patient->full_name} ({$clearance->patient->patient_no}) — {$clearance->admission->admission_no}", 'Info', json_encode(['clearance_id' => $clearance->id, 'patient_id' => $clearance->patient_id, 'admission_id' => $clearance->admission_id, 'outstanding_balance' => $outstanding]));
 
-        $msg = 'Discharge finalized for ' . $clearance->patient->full_name . '.';
-        if ($outstanding > 0.01) {
-            $msg .= ' Note: outstanding balance PHP ' . number_format($outstanding, 2) . ' remains.';
-        }
-
-        return back()->with('status', $msg);
+        return back()->with('status', 'Discharge finalized for ' . $clearance->patient->full_name . '.');
     }
 
     /**
@@ -1173,8 +1219,9 @@ class BillingController extends Controller
     private function nextInvoiceNo(): string
     {
         // Format: INV-YYYY-MMDD-#### (e.g. INV-2026-0811-0007) — matches seeder's INV-2026-0711-0156 pattern
+        // Called inside DB::transaction; use lockForUpdate to reduce race window
         $prefix = 'INV-' . now()->format('Y') . '-' . now()->format('md') . '-';
-        $seq = Invoice::where('invoice_no', 'like', $prefix . '%')->count() + 1;
+        $seq = Invoice::where('invoice_no', 'like', $prefix . '%')->lockForUpdate()->count() + 1;
         do {
             $candidate = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
             $seq++;
@@ -1187,14 +1234,13 @@ class BillingController extends Controller
     {
         // Format: RCPT-YYYY-#### (e.g. RCPT-2026-0459) — matches seeder's RCPT-2026-0458 pattern
         $prefix = 'RCPT-' . now()->format('Y') . '-';
-        $maxSeq = Invoice::where('invoice_no', 'like', 'INV%')->count(); // fallback
         // Find max numeric suffix among existing receipt_nos with this year prefix
         $max = Payment::where('receipt_no', 'like', $prefix . '%')
+            ->lockForUpdate()
             ->get(['receipt_no'])
             ->map(fn ($p) => (int) substr($p->receipt_no, strlen($prefix)))
             ->max();
         $seq = $max ? $max + 1 : 1;
-        // Ensure at least count+1 if table is empty for this year but has older year data
         if ($seq < 1) $seq = Payment::count() + 1;
         do {
             $candidate = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
@@ -1253,6 +1299,11 @@ class BillingController extends Controller
      */
     private function paymentSlices(string $column, int $take = 5): array
     {
+        // SECURITY: whitelist column to prevent raw SQL injection via interpolated identifier
+        if (!in_array($column, ['payment_method', 'payer'], true)) {
+            throw new \InvalidArgumentException('Invalid payment slice column.');
+        }
+
         $palette = ['#0AA66A', '#2563EB', '#F59E0B', '#7C5CFC', '#0AA6C9'];
 
         $groups = Payment::query()
