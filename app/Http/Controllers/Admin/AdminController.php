@@ -8,17 +8,19 @@ use App\Models\ActivityLog;
 use App\Models\BackupHistory;
 use App\Models\BackupSchedule;
 use App\Models\Department;
-use App\Models\Report;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\PasswordPolicy;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use ZipArchive;
 
 class AdminController extends Controller
@@ -54,7 +56,7 @@ class AdminController extends Controller
         return array_diff(array_keys(User::PERMISSIONS), ['Unassigned']);
     }
 
-    public function usersRoles(Request $request)
+    public function usersRoles(Request $request): View
     {
         $perPage = min((int) $request->input('per_page', 10), 100);
         $query = User::query();
@@ -180,7 +182,7 @@ class AdminController extends Controller
      * AJAX endpoint — returns only the table rows + pagination for
      * a filtered/sorted users query.
      */
-    public function usersRolesData(Request $request)
+    public function usersRolesData(Request $request): JsonResponse
     {
         $perPage = min((int) $request->input('per_page', 10), 100);
         $query = User::query();
@@ -237,7 +239,7 @@ class AdminController extends Controller
      * Called via AJAX: GET /admin/users/check-availability?field=email&value=foo@bar.com
      * Returns JSON { available, message, valid } without creating anything.
      */
-    public function checkAvailability(Request $request)
+    public function checkAvailability(Request $request): JsonResponse
     {
         $field = $request->input('field');
         $value = trim((string) $request->input('value', ''));
@@ -284,7 +286,7 @@ class AdminController extends Controller
      * which lands as Unassigned/Pending and needs this same screen to
      * approve it.
      */
-    public function storeUser(Request $request)
+    public function storeUser(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -327,7 +329,7 @@ class AdminController extends Controller
         return back()->with('status', "Account created for {$user->name}.");
     }
 
-    public function updateUser(Request $request, User $user)
+    public function updateUser(Request $request, User $user): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -368,7 +370,7 @@ class AdminController extends Controller
         return back()->with('status', "Account updated for {$user->name}.");
     }
 
-    public function toggleLock(Request $request, User $user)
+    public function toggleLock(Request $request, User $user): RedirectResponse
     {
         abort_if($user->id === $request->user()->id, 403, 'You cannot lock your own account.');
 
@@ -396,7 +398,7 @@ class AdminController extends Controller
         return back()->with('status', "{$user->name} is now {$newStatus}.");
     }
 
-    public function destroyUser(Request $request, User $user)
+    public function destroyUser(Request $request, User $user): RedirectResponse
     {
         abort_if($user->id === $request->user()->id, 403, 'You cannot delete your own account.');
 
@@ -422,7 +424,7 @@ class AdminController extends Controller
         return back()->with('status', "Account for {$name} deleted.");
     }
 
-    public function activityLogs(Request $request)
+    public function activityLogs(Request $request): View
     {
         $perPage = min((int) $request->input('per_page', 10), 100);
         $query = ActivityLog::query();
@@ -571,7 +573,7 @@ class AdminController extends Controller
      * filtered/sorted activity-log query so the page can refresh
      * without a full reload.
      */
-    public function activityLogsData(Request $request)
+    public function activityLogsData(Request $request): JsonResponse
     {
         $perPage = min((int) $request->input('per_page', 10), 100);
         $query = ActivityLog::query();
@@ -630,13 +632,13 @@ class AdminController extends Controller
         return response()->json(['html' => $html, 'pagination' => $pagination]);
     }
 
-    public function systemSettings()
+    public function systemSettings(): View
     {
         $settings = Setting::pluck('setting_value', 'setting_key')->toArray();
 
         $isMaintenance = app()->isDownForMaintenance();
         try {
-            $dbVersion = \DB::selectOne('SELECT VERSION() as v')->v ?? 'Unknown';
+            $dbVersion = DB::selectOne('SELECT VERSION() as v')->v ?? 'Unknown';
             $dbStatus = 'Connected';
         } catch (\Throwable $e) {
             $dbVersion = 'Unavailable';
@@ -661,7 +663,7 @@ class AdminController extends Controller
         return view('pages.admin.system-settings', compact('settings', 'statusInfo'));
     }
 
-    public function storeSystemSettings(Request $request)
+    public function storeSystemSettings(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'system_name' => ['required', 'string', 'max:255'],
@@ -849,26 +851,24 @@ class AdminController extends Controller
         return $map[$key] ?? 'general';
     }
 
-    public function backupRestore()
+    public function backupRestore(): View
     {
         $schedules = BackupSchedule::get();
         $history = BackupHistory::orderByDesc('run_at')->paginate(10);
-        $used = round(collect(\File::allFiles(storage_path('app')))->sum(fn ($f) => $f->getSize()) / 1048576, 2);
+        $used = round(collect(File::allFiles(storage_path('app')))->sum(fn ($f) => $f->getSize()) / 1048576, 2);
 
         // Storage breakdown donut
         $backupDir = storage_path('backups');
-        $backupSize = \File::isDirectory($backupDir)
-            ? round(collect(\File::allFiles($backupDir))->sum(fn ($f) => $f->getSize()) / 1048576, 2)
+        $backupSize = File::isDirectory($backupDir)
+            ? round(collect(File::allFiles($backupDir))->sum(fn ($f) => $f->getSize()) / 1048576, 2)
             : 0;
         $publicDir = storage_path('app/public');
-        $filesSize = \File::isDirectory($publicDir)
-            ? round(collect(\File::allFiles($publicDir))->sum(fn ($f) => $f->getSize()) / 1048576, 2)
+        $filesSize = File::isDirectory($publicDir)
+            ? round(collect(File::allFiles($publicDir))->sum(fn ($f) => $f->getSize()) / 1048576, 2)
             : 0;
-        $dbSize = $backupSize;
-        $tempDir = storage_path('app/tmp_restore_*');
         $logsDir = storage_path('logs');
-        $logsSize = \File::isDirectory($logsDir)
-            ? round(collect(\File::allFiles($logsDir))->sum(fn ($f) => $f->getSize()) / 1048576, 2)
+        $logsSize = File::isDirectory($logsDir)
+            ? round(collect(File::allFiles($logsDir))->sum(fn ($f) => $f->getSize()) / 1048576, 2)
             : 0;
         $otherSize = max(0, round($used - $backupSize - $filesSize - $logsSize, 2));
 
@@ -904,7 +904,7 @@ class AdminController extends Controller
      * storage/app/public directory. The resulting file is stored under
      * storage/backups/ and a record is written to backup_history.
      */
-    public function runBackup(Request $request)
+    public function runBackup(Request $request): RedirectResponse
     {
         if (!auth()->check() || !auth()->user()->canEditModule('admin')) {
             abort(403, 'You do not have permission to create backups.');
@@ -913,7 +913,7 @@ class AdminController extends Controller
         $timestamp = now()->format('Y-m-d_His');
         $backupName = "hims_backup_{$timestamp}";
         $backupDir = storage_path('backups');
-        \File::ensureDirectoryExists($backupDir);
+        File::ensureDirectoryExists($backupDir);
 
         $sqlFile = $backupDir . "/{$backupName}.sql";
         $zipFile = $backupDir . "/{$backupName}.zip";
@@ -931,13 +931,13 @@ class AdminController extends Controller
             // prevent the DB password from appearing in the process list.
             $defaultsFile = tempnam(sys_get_temp_dir(), 'hims_db_');
             $defaultsContent = "[mysqldump]\nuser={$username}\npassword={$password}\n";
-            \File::put($defaultsFile, $defaultsContent);
+            File::put($defaultsFile, $defaultsContent);
 
             $cmd = "mysqldump --defaults-extra-file=\"{$defaultsFile}\" --host={$host} --port={$port} --single-transaction --routines --triggers {$database} > \"{$sqlFile}\" 2>&1";
             $result = Process::run($cmd);
 
             // Clean up the credentials file immediately.
-            \File::delete($defaultsFile);
+            File::delete($defaultsFile);
 
             if (!$result->successful()) {
                 throw new \RuntimeException("mysqldump failed.");
@@ -952,8 +952,8 @@ class AdminController extends Controller
             $zip->addFile($sqlFile, "{$backupName}/database.sql");
 
             $publicPath = storage_path('app/public');
-            if (\File::isDirectory($publicPath)) {
-                $files = \File::allFiles($publicPath);
+            if (File::isDirectory($publicPath)) {
+                $files = File::allFiles($publicPath);
                 foreach ($files as $file) {
                     $relative = ltrim(str_replace($publicPath, '', $file->getPathname()), '\\/');
                     $zip->addFile($file->getPathname(), "{$backupName}/storage/{$relative}");
@@ -963,10 +963,10 @@ class AdminController extends Controller
             $zip->close();
 
             // 3. Remove the raw SQL file (zip contains it)
-            \File::delete($sqlFile);
+            File::delete($sqlFile);
 
             // 4. Record in backup_history
-            $fileSize = round(\File::size($zipFile) / 1048576, 2) . ' MB';
+            $fileSize = round(File::size($zipFile) / 1048576, 2) . ' MB';
             $backup = BackupHistory::create([
                 'backup_name' => $backupName,
                 'backup_type' => 'Full Backup',
@@ -1020,14 +1020,19 @@ class AdminController extends Controller
      * Restore the system from a backup. The zip must contain a .sql file
      * and optionally a storage/ directory.
      */
-    public function restoreBackup(Request $request, BackupHistory $backup)
+    public function restoreBackup(Request $request, BackupHistory $backup): RedirectResponse
     {
         if (!auth()->check() || !auth()->user()->canEditModule('admin')) {
             abort(403, 'You do not have permission to restore backups.');
         }
 
+        // Validate backup name to prevent path traversal via tampered DB value
+        if (str_contains($backup->backup_name, '..') || str_contains($backup->backup_name, '/') || str_contains($backup->backup_name, '\\')) {
+            abort(400, 'Invalid backup name.');
+        }
+
         $zipPath = storage_path("backups/{$backup->backup_name}.zip");
-        if (!\File::exists($zipPath)) {
+        if (!File::exists($zipPath)) {
             return back()->with('error', "Backup file not found on disk.");
         }
 
@@ -1038,24 +1043,24 @@ class AdminController extends Controller
             }
 
             $tmpDir = storage_path("app/tmp_restore_{$backup->id}");
-            \File::ensureDirectoryExists($tmpDir);
+            File::ensureDirectoryExists($tmpDir);
             $zip->extractTo($tmpDir);
             $zip->close();
 
             // SECURITY: Validate extracted filenames for path traversal
             // sequences (e.g. "..") that could write files outside the
             // intended restore directory.
-            $allFiles = \File::allFiles($tmpDir);
+            $allFiles = File::allFiles($tmpDir);
             foreach ($allFiles as $file) {
                 $relative = ltrim(str_replace($tmpDir, '', $file->getPathname()), '\\/');
                 if (str_contains($relative, '..')) {
-                    \File::deleteDirectory($tmpDir);
+                    File::deleteDirectory($tmpDir);
                     throw new \RuntimeException("Backup archive contains unsafe file paths — restore aborted.");
                 }
             }
 
             // Find and import the SQL dump
-            $sqlFiles = \File::glob($tmpDir . '/*/*.sql');
+            $sqlFiles = File::glob($tmpDir . '/*/*.sql');
             if (empty($sqlFiles)) {
                 throw new \RuntimeException("No .sql file found in backup.");
             }
@@ -1071,35 +1076,35 @@ class AdminController extends Controller
             // SECURITY: Use --defaults-extra-file instead of --password.
             $defaultsFile = tempnam(sys_get_temp_dir(), 'hims_db_');
             $defaultsContent = "[mysql]\nuser={$username}\npassword={$password}\n";
-            \File::put($defaultsFile, $defaultsContent);
+            File::put($defaultsFile, $defaultsContent);
 
             $cmd = "mysql --defaults-extra-file=\"{$defaultsFile}\" --host={$host} --port={$port} {$database} < \"{$sqlFile}\" 2>&1";
             $result = Process::run($cmd);
 
             // Clean up the credentials file immediately.
-            \File::delete($defaultsFile);
+            File::delete($defaultsFile);
 
             if (!$result->successful()) {
                 throw new \RuntimeException("MySQL restore failed.");
             }
 
             // Restore storage files (skip the backups directory itself)
-            $storageDirs = \File::glob($tmpDir . '/*/storage/*');
+            $storageDirs = File::glob($tmpDir . '/*/storage/*');
             $publicPath = storage_path('app/public');
             foreach ($storageDirs as $item) {
-                if (\File::isDirectory($item)) {
+                if (File::isDirectory($item)) {
                     $dirName = basename($item);
                     if ($dirName === 'backups') {
                         continue;
                     }
-                    \File::copyDirectory($item, $publicPath . '/' . $dirName);
-                } elseif (\File::isFile($item)) {
-                    \File::copy($item, $publicPath . '/' . basename($item));
+                    File::copyDirectory($item, $publicPath . '/' . $dirName);
+                } elseif (File::isFile($item)) {
+                    File::copy($item, $publicPath . '/' . basename($item));
                 }
             }
 
             // Cleanup temp directory
-            \File::deleteDirectory($tmpDir);
+            File::deleteDirectory($tmpDir);
 
             ActivityLog::create([
                 'user' => $request->user()->name,
@@ -1116,7 +1121,7 @@ class AdminController extends Controller
             return back()->with('success', "System restored from backup: {$backup->backup_name}.");
 
         } catch (\Throwable $e) {
-            \File::deleteDirectory(storage_path("app/tmp_restore_{$backup->id}"));
+            File::deleteDirectory(storage_path("app/tmp_restore_{$backup->id}"));
 
             ActivityLog::create([
                 'user' => $request->user()->name,
@@ -1137,10 +1142,19 @@ class AdminController extends Controller
     /**
      * Download a backup file.
      */
-    public function downloadBackup(BackupHistory $backup)
+    public function downloadBackup(BackupHistory $backup): BinaryFileResponse|RedirectResponse
     {
+        if (!auth()->check() || !auth()->user()->canEditModule('admin')) {
+            abort(403, 'You do not have permission to download backups.');
+        }
+
+        // Validate backup name to prevent path traversal
+        if (str_contains($backup->backup_name, '..') || str_contains($backup->backup_name, '/') || str_contains($backup->backup_name, '\\')) {
+            abort(400, 'Invalid backup name.');
+        }
+
         $zipPath = storage_path("backups/{$backup->backup_name}.zip");
-        if (!\File::exists($zipPath)) {
+        if (!File::exists($zipPath)) {
             return back()->with('error', "Backup file not found on disk.");
         }
 
