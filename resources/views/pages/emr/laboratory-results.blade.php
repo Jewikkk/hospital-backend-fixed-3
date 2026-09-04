@@ -21,10 +21,12 @@
         </div>
 
         <div class="page-header-actions">
-            <button class="btn-primary-pill" data-bs-toggle="modal" data-bs-target="#addLabRequestModal">
-                <i class="fa-solid fa-plus"></i>
-                New Lab Request
-            </button>
+            @canEdit('emr')
+                <button class="btn-primary-pill" data-bs-toggle="modal" data-bs-target="#addLabRequestModal">
+                    <i class="fa-solid fa-plus"></i>
+                    New Lab Request
+                </button>
+            @endcanEdit
         </div>
     </div>
 
@@ -338,7 +340,9 @@
                     <div style="padding:32px;text-align:center;color:var(--text-light);">
                         <i class="fa-solid fa-flask" style="font-size:28px;margin-bottom:12px;display:block;"></i>
                         <p>No laboratory request to preview. Create a request or adjust filters.</p>
-                        <button class="btn-primary-pill mt-3" data-bs-toggle="modal" data-bs-target="#addLabRequestModal"><i class="fa-solid fa-plus"></i> New Lab Request</button>
+                        @canEdit('emr')
+                            <button class="btn-primary-pill mt-3" data-bs-toggle="modal" data-bs-target="#addLabRequestModal"><i class="fa-solid fa-plus"></i> New Lab Request</button>
+                        @endcanEdit
                     </div>
                 @endif
 
@@ -413,7 +417,8 @@
         </div>
     </div>
 
-    <div class="modal fade" id="addLabRequestModal" tabindex="-1" aria-hidden="true">
+    @canEdit('emr')
+        <div class="modal fade" id="addLabRequestModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content" style="border-radius:16px;border:none;">
                 <form action="{{ route('emr.laboratory-results.store') }}" method="POST">
@@ -474,6 +479,7 @@
                 </form>
             </div>
         </div>
+    @endcanEdit
     </div>
 
 @endsection

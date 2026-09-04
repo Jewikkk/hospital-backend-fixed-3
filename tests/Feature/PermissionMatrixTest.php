@@ -167,4 +167,60 @@ class PermissionMatrixTest extends TestCase
         $response->assertSessionHasNoErrors();
         $this->assertDatabaseHas('patients', ['first_name' => 'Allowed']);
     }
+
+    public function test_read_only_users_do_not_see_mutating_ui(): void
+    {
+        // UI reflects permissions: mutating buttons/forms are hidden from
+        // read-only users instead of failing only after submit.
+        $officer = $this->makeUser('Billing Officer'); // emr=READ, billing=FULL
+        $nurse = $this->makeUser('Nurse'); // emr=FULL, billing=READ
+        $mro = $this->makeUser('Medical Records Officer'); // claims=READ
+        $analyst = $this->makeUser('Data Analyst'); // analytics=FULL
+
+        $emrHtml = $this->actingAs($officer)->get(route('emr.patient-registry'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('Register New Patient', $emrHtml);
+        $this->assertStringNotContainsString('Import Patients', $emrHtml);
+        $this->assertStringNotContainsString('emr/patients', $emrHtml);
+
+        $billingHtml = $this->actingAs($nurse)->get(route('billing.billing'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('Create Invoice', $billingHtml);
+        $this->assertStringNotContainsString('Receive Payment', $billingHtml);
+
+        $claimsHtml = $this->actingAs($mro)->get(route('claims.documents'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('Upload Document', $claimsHtml);
+
+        $reportsHtml = $this->actingAs($officer)->get(route('analytics.reports'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('rpAddScheduleBtn', $reportsHtml);
+        $this->assertStringNotContainsString('rpScheduleModal', $reportsHtml);
+    }
+
+    public function test_full_access_users_see_mutating_ui(): void
+    {
+        $physician = $this->makeUser('Physician'); // emr=FULL
+        $officer = $this->makeUser('Billing Officer'); // billing=FULL
+        $claimsOfficer = $this->makeUser('Claims Officer'); // claims=FULL
+        $analyst = $this->makeUser('Data Analyst'); // analytics=FULL
+        $admin = $this->makeUser('System Administrator'); // admin=FULL
+
+        $this->assertStringContainsString(
+            'Register New Patient',
+            $this->actingAs($physician)->get(route('emr.patient-registry'))->assertOk()->getContent()
+        );
+        $this->assertStringContainsString(
+            'Create Invoice',
+            $this->actingAs($officer)->get(route('billing.billing'))->assertOk()->getContent()
+        );
+        $this->assertStringContainsString(
+            'Upload Document',
+            $this->actingAs($claimsOfficer)->get(route('claims.documents'))->assertOk()->getContent()
+        );
+        $this->assertStringContainsString(
+            'rpAddScheduleBtn',
+            $this->actingAs($analyst)->get(route('analytics.reports'))->assertOk()->getContent()
+        );
+        $this->assertStringContainsString(
+            'Add User',
+            $this->actingAs($admin)->get(route('admin.users-roles'))->assertOk()->getContent()
+        );
+    }
 }

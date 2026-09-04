@@ -38,14 +38,16 @@
         </div>
 
         <div class="page-header-actions">
-            <button class="btn-primary-pill" data-bs-toggle="modal" data-bs-target="#addPatientModal">
-                <i class="fa-solid fa-plus"></i>
-                Register New Patient
-            </button>
-            <button class="btn-outline-pill" data-bs-toggle="modal" data-bs-target="#importPatientsModal">
-                <i class="fa-solid fa-arrow-up-from-bracket"></i>
-                Import Patients
-            </button>
+            @canEdit('emr')
+                <button class="btn-primary-pill" data-bs-toggle="modal" data-bs-target="#addPatientModal">
+                    <i class="fa-solid fa-plus"></i>
+                    Register New Patient
+                </button>
+                <button class="btn-outline-pill" data-bs-toggle="modal" data-bs-target="#importPatientsModal">
+                    <i class="fa-solid fa-arrow-up-from-bracket"></i>
+                    Import Patients
+                </button>
+            @endcanEdit
             <button class="btn-icon-square" data-no-global-action>
                 <i class="fa-solid fa-sliders"></i>
             </button>
@@ -239,10 +241,12 @@
 
                 <div class="quick-actions-grid quick-actions-grid-5">
 
-                    <button class="quick-action-btn" data-bs-toggle="modal" data-bs-target="#addPatientModal">
-                        <span class="quick-action-icon green-soft"><i class="fa-solid fa-user-plus"></i></span>
-                        Register New Patient
-                    </button>
+                    @canEdit('emr')
+                        <button class="quick-action-btn" data-bs-toggle="modal" data-bs-target="#addPatientModal">
+                            <span class="quick-action-icon green-soft"><i class="fa-solid fa-user-plus"></i></span>
+                            Register New Patient
+                        </button>
+                    @endcanEdit
 
                     <button class="quick-action-btn" data-quick-action="view-records">
                         <span class="quick-action-icon blue-soft"><i class="fa-regular fa-folder-open"></i></span>
@@ -254,15 +258,17 @@
                         Print Patient ID
                     </button>
 
-                    <button class="quick-action-btn" data-quick-action="schedule" data-schedule-url="{{ route('emr.appointments') }}">
-                        <span class="quick-action-icon orange-soft"><i class="fa-regular fa-calendar-check"></i></span>
-                        Schedule Appointment
-                    </button>
+                    @canEdit('emr')
+                        <button class="quick-action-btn" data-quick-action="schedule" data-schedule-url="{{ route('emr.appointments') }}">
+                            <span class="quick-action-icon orange-soft"><i class="fa-regular fa-calendar-check"></i></span>
+                            Schedule Appointment
+                        </button>
 
-                    <button class="quick-action-btn" data-bs-toggle="modal" data-bs-target="#importPatientsModal">
-                        <span class="quick-action-icon teal-soft"><i class="fa-solid fa-arrow-up-from-bracket"></i></span>
-                        Import Patient Data
-                    </button>
+                        <button class="quick-action-btn" data-bs-toggle="modal" data-bs-target="#importPatientsModal">
+                            <span class="quick-action-icon teal-soft"><i class="fa-solid fa-arrow-up-from-bracket"></i></span>
+                            Import Patient Data
+                        </button>
+                    @endcanEdit
 
                 </div>
             </div>
@@ -302,7 +308,8 @@
     </div>
 
     <!-- Add Patient Modal -->
-    <div class="modal fade" id="addPatientModal" tabindex="-1" aria-hidden="true">
+    @canEdit('emr')
+        <div class="modal fade" id="addPatientModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
                 <form action="{{ route('emr.patients.store') }}" method="POST">
@@ -359,10 +366,12 @@
                 </form>
             </div>
         </div>
+    @endcanEdit
     </div>
 
-    <!-- Import Patients Modal -->
-    <div class="modal fade" id="importPatientsModal" tabindex="-1" aria-hidden="true">
+    @canEdit('emr')
+        <!-- Import Patients Modal -->
+        <div class="modal fade" id="importPatientsModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
                 <form action="{{ route('emr.patients.import') }}" method="POST" enctype="multipart/form-data">
@@ -389,6 +398,7 @@
                 </form>
             </div>
         </div>
+    @endcanEdit
     </div>
 
 @endsection

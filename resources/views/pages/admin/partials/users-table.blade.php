@@ -40,24 +40,27 @@
                     <td>@if ($user->mfa)<span class="ur-mfa-pill enabled"><i class="fa-solid fa-circle-check"></i> Enabled</span>@else<span class="ur-mfa-pill disabled"><i class="fa-regular fa-circle"></i> Disabled</span>@endif</td>
                     <td><span class="ur-status-pill {{ Str::lower($user->status) }}">{{ $user->status }}</span></td>
                     <td>
-                        <div class="ur-row-actions">
-                            <button type="button" title="Edit" data-bs-toggle="modal" data-bs-target="#editUserModal-{{ $user->id }}"><i class="fa-regular fa-pen-to-square"></i></button>
-                            <form action="{{ route('admin.users.toggle-lock', $user) }}" method="POST" style="display:inline;" onsubmit="return confirm('{{ $user->status === 'Locked' ? 'Unlock' : 'Lock' }} {{ $user->name }}\'s account?');">
-                                @csrf
-                                @method('PATCH')
-                                <button type="submit" title="{{ $user->status === 'Locked' ? 'Unlock' : 'Lock' }}" data-no-global-action><i class="fa-solid {{ $user->status === 'Locked' ? 'fa-lock-open' : 'fa-lock' }}"></i></button>
-                            </form>
-                            <form action="{{ route('admin.users.destroy', $user) }}" method="POST" style="display:inline;" onsubmit="return confirm('Permanently delete {{ $user->name }}\'s account? This cannot be undone.');">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" title="Delete" data-no-global-action><i class="fa-regular fa-trash-can"></i></button>
-                            </form>
-                        </div>
+                        @canEdit('admin')
+                            <div class="ur-row-actions">
+                                <button type="button" title="Edit" data-bs-toggle="modal" data-bs-target="#editUserModal-{{ $user->id }}"><i class="fa-regular fa-pen-to-square"></i></button>
+                                <form action="{{ route('admin.users.toggle-lock', $user) }}" method="POST" style="display:inline;" onsubmit="return confirm(@js(($user->status === 'Locked' ? 'Unlock ' : 'Lock ').$user->name.'\'s account?'));">
+                                    @csrf
+                                    @method('PATCH')
+                                    <button type="submit" title="{{ $user->status === 'Locked' ? 'Unlock' : 'Lock' }}" data-no-global-action><i class="fa-solid {{ $user->status === 'Locked' ? 'fa-lock-open' : 'fa-lock' }}"></i></button>
+                                </form>
+                                <form action="{{ route('admin.users.destroy', $user) }}" method="POST" style="display:inline;" onsubmit="return confirm(@js('Permanently delete '.$user->name.'\'s account? This cannot be undone.'));">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" title="Delete" data-no-global-action><i class="fa-regular fa-trash-can"></i></button>
+                                </form>
+                            </div>
+                        @endcanEdit
                     </td>
                 </tr>
 
                 <!-- Edit User Modal (one per row, pre-filled) -->
-                <div class="modal fade" id="editUserModal-{{ $user->id }}" tabindex="-1" aria-hidden="true">
+                @canEdit('admin')
+                    <div class="modal fade" id="editUserModal-{{ $user->id }}" tabindex="-1" aria-hidden="true">
                     <div class="modal-dialog">
                         <div class="modal-content">
                             <form action="{{ route('admin.users.update', $user) }}" method="POST">
@@ -104,6 +107,7 @@
                             </form>
                         </div>
                     </div>
+                @endcanEdit
                 </div>
             @empty
                 <tr>

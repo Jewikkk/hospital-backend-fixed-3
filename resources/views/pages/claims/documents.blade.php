@@ -47,13 +47,9 @@
 
         <div class="cdoc-header-actions">
             @canEdit('claims')
-            <button type="button" class="btn-cdoc-primary" data-bs-toggle="modal" data-bs-target="#uploadDocumentModal">
-                <i class="fa-solid fa-cloud-arrow-up"></i> Upload Document
-            </button>
-            @else
-            <button type="button" class="btn-cdoc-primary" disabled title="Read-only access — your role can view claim documents but not upload them">
-                <i class="fa-solid fa-cloud-arrow-up"></i> Upload Document
-            </button>
+                <button type="button" class="btn-cdoc-primary" data-bs-toggle="modal" data-bs-target="#uploadDocumentModal">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> Upload Document
+                </button>
             @endcanEdit
             <button class="btn-cdoc-outline"><i class="fa-solid fa-download"></i> Export Report</button>
         </div>
@@ -265,7 +261,8 @@
 @endsection
 
 {{-- Upload Document modal --}}
-<div class="modal fade" id="uploadDocumentModal" tabindex="-1" aria-hidden="true">
+@canEdit('claims')
+    <div class="modal fade" id="uploadDocumentModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content cdoc-modal-content">
             <form method="POST" action="{{ route('claims.documents.store') }}" enctype="multipart/form-data">
@@ -320,6 +317,7 @@
         </div>
     </div>
 </div>
+@endcanEdit
 
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>

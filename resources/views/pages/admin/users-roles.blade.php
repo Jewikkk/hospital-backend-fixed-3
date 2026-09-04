@@ -39,7 +39,9 @@
         </div>
 
         <div class="ur-header-actions">
-            <button class="btn-ur-primary" data-bs-toggle="modal" data-bs-target="#addUserModal"><i class="fa-solid fa-plus"></i> Add User</button>
+            @canEdit('admin')
+                <button class="btn-ur-primary" data-bs-toggle="modal" data-bs-target="#addUserModal"><i class="fa-solid fa-plus"></i> Add User</button>
+            @endcanEdit
             <button class="btn-ur-outline" data-no-global-action onclick="window.print()"><i class="fa-solid fa-download"></i> Export Users</button>
         </div>
     </div>
@@ -57,8 +59,9 @@
         </div>
     @endif
 
-    <!-- Add User Modal -->
-    <div class="modal fade" id="addUserModal" tabindex="-1" aria-hidden="true">
+    @canEdit('admin')
+        <!-- Add User Modal -->
+        <div class="modal fade" id="addUserModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content">
                 <form id="addUserForm" action="{{ route('admin.users.store') }}" method="POST" data-check-url="{{ route('admin.users.check-availability') }}" novalidate>
@@ -137,6 +140,7 @@
                 </form>
             </div>
         </div>
+    @endcanEdit
     </div>
 
     <p class="ur-subtitle">Manage user accounts, access permissions, and security across the Hospital Information Management System.</p>

@@ -90,7 +90,8 @@
         <h4>Quick Reports <span class="rp-section-sub"><i class="fa-solid fa-thumbtack"></i> Most used reports</span></h4>
     </div>
 
-    <div class="rp-quick-reports-grid">
+    @canEdit('analytics')
+        <div class="rp-quick-reports-grid">
         <div class="rp-quick-report-card pinned" data-report-name="Readmission Intelligence Report" data-category="Analytics">
             <span class="rp-pinned-tag"><i class="fa-solid fa-thumbtack"></i> PINNED</span>
             <div class="rp-quick-report-icon"><i class="fa-solid fa-brain"></i></div>
@@ -123,6 +124,7 @@
             <p>Operational KPIs and performance metrics by department.</p>
         </div>
     </div>
+    @endcanEdit
 
     <div class="rp-main-grid">
         <div class="rp-left-col">
@@ -181,7 +183,9 @@
                 <div class="rp-side-card" style="flex:1;">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
                         <h4 style="margin:0;">Scheduled Reports</h4>
-                        <button class="btn-rp-outline small" id="rpAddScheduleBtn"><i class="fa-solid fa-plus"></i> Schedule</button>
+                        @canEdit('analytics')
+                            <button class="btn-rp-outline small" id="rpAddScheduleBtn"><i class="fa-solid fa-plus"></i> Schedule</button>
+                        @endcanEdit
                     </div>
                     <div class="table-responsive">
                         <table class="rp-schedule-table">
@@ -195,14 +199,16 @@
                                         <td>{{ $schedule->next_run ? $schedule->next_run->format('M d, Y') : '--' }}</td>
                                         <td><span class="rp-status-pill {{ Str::lower($schedule->status) }}">{{ $schedule->status }}</span></td>
                                         <td>
-                                            <div class="rp-schedule-actions">
-                                                <button class="rp-schedule-toggle" data-id="{{ $schedule->id }}" title="{{ $schedule->status === 'Active' ? 'Pause' : 'Resume' }}">
-                                                    <i class="fa-solid {{ $schedule->status === 'Active' ? 'fa-pause' : 'fa-play' }}"></i>
-                                                </button>
-                                                <button class="rp-schedule-delete danger" data-id="{{ $schedule->id }}" title="Delete">
-                                                    <i class="fa-solid fa-trash"></i>
-                                                </button>
-                                            </div>
+                                            @canEdit('analytics')
+                                                <div class="rp-schedule-actions">
+                                                    <button class="rp-schedule-toggle" data-id="{{ $schedule->id }}" title="{{ $schedule->status === 'Active' ? 'Pause' : 'Resume' }}">
+                                                        <i class="fa-solid {{ $schedule->status === 'Active' ? 'fa-pause' : 'fa-play' }}"></i>
+                                                    </button>
+                                                    <button class="rp-schedule-delete danger" data-id="{{ $schedule->id }}" title="Delete">
+                                                        <i class="fa-solid fa-trash"></i>
+                                                    </button>
+                                                </div>
+                                            @endcanEdit
                                         </td>
                                     </tr>
                                 @empty
@@ -228,14 +234,17 @@
                             <li><span class="dot"></span><div><p>No recent activity.</p></div></li>
                         @endforelse
                     </ul>
-                    <a href="{{ route('admin.activity-logs') }}" class="rp-link-more">View All Activity Logs <i class="fa-solid fa-arrow-right"></i></a>
+                    @if (auth()->user()->canAccessModule('admin'))
+                        <a href="{{ route('admin.activity-logs') }}" class="rp-link-more">View All Activity Logs <i class="fa-solid fa-arrow-right"></i></a>
+                    @endif
                 </div>
             </div>
         </div>
     </div>
 
     <!-- Schedule Report Modal -->
-    <div class="modal-overlay" id="rpScheduleModal">
+    @canEdit('analytics')
+        <div class="modal-overlay" id="rpScheduleModal">
         <div class="modal-box">
             <h3>Schedule Report</h3>
             <form id="rpScheduleForm">
@@ -254,6 +263,7 @@
                 </div>
             </form>
         </div>
+    @endcanEdit
     </div>
 
 @endsection
