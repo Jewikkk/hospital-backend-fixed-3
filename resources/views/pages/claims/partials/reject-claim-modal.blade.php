@@ -1,5 +1,6 @@
 {{-- Reject Claim modal (one per page); buttons in claim-actions partial set the form target --}}
-<div class="modal fade" id="rejectClaimModal" tabindex="-1" aria-hidden="true">
+@canEdit('claims')
+    <div class="modal fade" id="rejectClaimModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <form method="POST" action="" id="rejectClaimForm">
@@ -27,3 +28,4 @@
         </div>
     </div>
 </div>
+@endcanEdit

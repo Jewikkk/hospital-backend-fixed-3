@@ -42,9 +42,7 @@
         <div class="rc-header-actions">
             <button class="btn-rc-outline" data-print-target="#rc-details-printable" data-print-title="OFFICIAL RECEIPT"><i class="fa-solid fa-print"></i> Print Receipt</button>
             @canEdit('billing')
-            <button class="btn-rc-primary" data-bs-toggle="modal" data-bs-target="#recordPaymentModalReceipts"><i class="fa-solid fa-plus"></i> Record Payment</button>
-            @else
-            <button class="btn-rc-primary" disabled title="Read-only access — your role can view receipts but not record payments"><i class="fa-solid fa-plus"></i> Record Payment</button>
+                <button class="btn-rc-primary" data-bs-toggle="modal" data-bs-target="#recordPaymentModalReceipts"><i class="fa-solid fa-plus"></i> Record Payment</button>
             @endcanEdit
         </div>
     </div>
@@ -436,8 +434,9 @@
         </div>
     </div>
 
-    <!-- Record Payment Modal (Receipts page) -->
-    <div class="modal fade" id="recordPaymentModalReceipts" tabindex="-1" aria-hidden="true">
+    @canEdit('billing')
+        <!-- Record Payment Modal (Receipts page) -->
+        <div class="modal fade" id="recordPaymentModalReceipts" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
                 <form action="{{ route('billing.payments.store') }}" method="POST">
@@ -507,6 +506,7 @@
                 </form>
             </div>
         </div>
+    @endcanEdit
     </div>
 
 @endsection

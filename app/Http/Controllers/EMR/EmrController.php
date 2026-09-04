@@ -179,6 +179,8 @@ class EmrController extends Controller
 
     public function storePatient(Request $request)
     {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
         $data = $this->validatedPatientData($request);
 
         $patient = Patient::create(array_merge($data, ['patient_no' => $this->nextPatientNo()]));
@@ -195,6 +197,8 @@ class EmrController extends Controller
 
     public function updatePatient(Request $request, Patient $patient)
     {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
         $data = $this->validatedPatientData($request);
         $old = $patient->only(array_keys($data));
 
@@ -216,6 +220,8 @@ class EmrController extends Controller
 
     public function destroyPatient(Request $request, Patient $patient)
     {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
         $name = $patient->full_name;
         $patientNo = $patient->patient_no;
         $patientId = $patient->id;
@@ -234,6 +240,8 @@ class EmrController extends Controller
 
     public function importPatients(Request $request)
     {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
         $request->validate([
             'patients_csv' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
         ]);
@@ -396,6 +404,8 @@ class EmrController extends Controller
 
     public function storeNote(Request $request)
     {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
         $validated = $request->validate([
             'patient_id' => 'required|exists:patients,id',
             'note' => 'required|string',
@@ -671,6 +681,8 @@ class EmrController extends Controller
 
     public function storeCondition(Request $request)
     {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
         $validated = $request->validate([
             'patient_id' => 'required|exists:patients,id',
             'condition' => 'required|string|max:255',
@@ -688,6 +700,8 @@ class EmrController extends Controller
 
     public function storeSurgery(Request $request)
     {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
         $validated = $request->validate([
             'patient_id' => 'required|exists:patients,id',
             'procedure' => 'required|string|max:255',
@@ -705,6 +719,8 @@ class EmrController extends Controller
 
     public function storeAllergy(Request $request)
     {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
         $validated = $request->validate([
             'patient_id' => 'required|exists:patients,id',
             'allergen' => 'required|string|max:255',
@@ -721,6 +737,8 @@ class EmrController extends Controller
 
     public function storeMedication(Request $request)
     {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
         $validated = $request->validate([
             'patient_id' => 'required|exists:patients,id',
             'medication' => 'required|string|max:255',
@@ -740,6 +758,8 @@ class EmrController extends Controller
 
     public function storeImmunization(Request $request)
     {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
         $validated = $request->validate([
             'patient_id' => 'required|exists:patients,id',
             'vaccine' => 'required|string|max:255',
@@ -756,6 +776,8 @@ class EmrController extends Controller
 
     public function storeFamilyHistory(Request $request)
     {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
         $validated = $request->validate([
             'patient_id' => 'required|exists:patients,id',
             'condition' => 'required|string|max:255',
@@ -772,6 +794,8 @@ class EmrController extends Controller
 
     public function storeSocialHistory(Request $request)
     {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
         $validated = $request->validate([
             'patient_id' => 'required|exists:patients,id',
             'marital_status' => 'nullable|string|max:50',
@@ -791,6 +815,8 @@ class EmrController extends Controller
 
     public function storeLifestyle(Request $request)
     {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
         $validated = $request->validate([
             'patient_id' => 'required|exists:patients,id',
             'smoking_status' => 'nullable|string|max:255',
@@ -810,6 +836,8 @@ class EmrController extends Controller
 
     public function storeMedicalHistoryNote(Request $request)
     {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
         $validated = $request->validate([
             'patient_id' => 'required|exists:patients,id',
             'note' => 'required|string',
@@ -967,6 +995,8 @@ class EmrController extends Controller
 
     public function storeLabRequest(Request $request)
     {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
         $validated = $request->validate([
             'patient_id' => 'required|exists:patients,id',
             'test_type' => 'required|string|max:255',
@@ -987,6 +1017,8 @@ class EmrController extends Controller
 
     public function storePrescription(Request $request)
     {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
         $validated = $request->validate([
             'patient_id' => 'required|exists:patients,id',
             'prescribed_by' => 'nullable|string|max:255',
@@ -1103,6 +1135,8 @@ class EmrController extends Controller
 
     public function storeAppointment(Request $request)
     {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
         $validated = $request->validate([
             'patient_id' => ['required', 'exists:patients,id'],
             'physician' => ['required', 'string', 'max:255'],

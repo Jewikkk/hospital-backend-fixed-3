@@ -33,10 +33,12 @@
         </div>
 
         <div class="page-header-actions">
-            <button class="btn-primary-pill" data-bs-toggle="modal" data-bs-target="#addPrescriptionModal">
-                <i class="fa-solid fa-plus"></i>
-                New Prescription
-            </button>
+            @canEdit('emr')
+                <button class="btn-primary-pill" data-bs-toggle="modal" data-bs-target="#addPrescriptionModal">
+                    <i class="fa-solid fa-plus"></i>
+                    New Prescription
+                </button>
+            @endcanEdit
         </div>
     </div>
 
@@ -278,7 +280,9 @@
                     <div style="padding:32px;text-align:center;color:var(--text-light);">
                         <i class="fa-solid fa-prescription-bottle-medical" style="font-size:28px;margin-bottom:12px;display:block;"></i>
                         <p>No prescription to preview. Create a prescription or adjust filters.</p>
-                        <button class="btn-primary-pill mt-3" data-bs-toggle="modal" data-bs-target="#addPrescriptionModal"><i class="fa-solid fa-plus"></i> New Prescription</button>
+                        @canEdit('emr')
+                            <button class="btn-primary-pill mt-3" data-bs-toggle="modal" data-bs-target="#addPrescriptionModal"><i class="fa-solid fa-plus"></i> New Prescription</button>
+                        @endcanEdit
                     </div>
                 @endif
 
@@ -290,8 +294,10 @@
 
     <div class="analytics-card mb-4 no-print">
         <div class="analytics-header">
-            <h4>Recent Prescription Activities</h4>
-            <a href="{{ route('admin.activity-logs') }}" class="card-link-more small-link">View All Activities</a>
+                    <h4>Recent Prescription Activities</h4>
+                    @if (auth()->user()->canAccessModule('admin'))
+                        <a href="{{ route('admin.activity-logs') }}" class="card-link-more small-link">View All Activities</a>
+                    @endif
         </div>
 
         <div class="lab-activity-strip">
@@ -353,7 +359,8 @@
         </div>
     </div>
 
-    <div class="modal fade" id="addPrescriptionModal" tabindex="-1" aria-hidden="true">
+    @canEdit('emr')
+        <div class="modal fade" id="addPrescriptionModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content" style="border-radius:16px;border:none;">
                 <form action="{{ route('emr.prescriptions.store') }}" method="POST" id="prescriptionForm">
@@ -426,6 +433,7 @@
                 </form>
             </div>
         </div>
+    @endcanEdit
     </div>
 
 @endsection

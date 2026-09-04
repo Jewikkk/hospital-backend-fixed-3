@@ -172,15 +172,10 @@
                         Export
                     </button>
                     @canEdit('billing')
-                    <button class="btn-bill-primary" data-bs-toggle="modal" data-bs-target="#createInvoiceModal">
-                        <i class="fa-solid fa-plus"></i>
-                        Create Invoice
-                    </button>
-                    @else
-                    <button class="btn-bill-primary" disabled title="Read-only access — your role can view billing but not create invoices">
-                        <i class="fa-solid fa-plus"></i>
-                        Create Invoice
-                    </button>
+                        <button class="btn-bill-primary" data-bs-toggle="modal" data-bs-target="#createInvoiceModal">
+                            <i class="fa-solid fa-plus"></i>
+                            Create Invoice
+                        </button>
                     @endcanEdit
                 </div>
             </div>
@@ -251,15 +246,10 @@
             @endif
 
             @canEdit('billing')
-            <button class="btn-bill-receive" data-bs-toggle="modal" data-bs-target="#receivePaymentModal">
-                <i class="fa-regular fa-credit-card"></i>
-                Receive Payment
-            </button>
-            @else
-            <button class="btn-bill-receive" disabled title="Read-only access — your role can view billing but not record payments">
-                <i class="fa-regular fa-credit-card"></i>
-                Receive Payment
-            </button>
+                <button class="btn-bill-receive" data-bs-toggle="modal" data-bs-target="#receivePaymentModal">
+                    <i class="fa-regular fa-credit-card"></i>
+                    Receive Payment
+                </button>
             @endcanEdit
 
             <div class="bill-summary-btn-row">
@@ -402,8 +392,9 @@
         </div>
     </div>
 
-    <!-- Create Invoice Modal -->
-    <div class="modal fade" id="createInvoiceModal" tabindex="-1" aria-hidden="true">
+    @canEdit('billing')
+        <!-- Create Invoice Modal -->
+        <div class="modal fade" id="createInvoiceModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <form action="{{ route('billing.invoices.store') }}" method="POST" id="createInvoiceForm">
@@ -489,10 +480,12 @@
                 </form>
             </div>
         </div>
+    @endcanEdit
     </div>
 
-    <!-- Receive Payment Modal (from Billing page) -->
-    <div class="modal fade" id="receivePaymentModal" tabindex="-1" aria-hidden="true">
+    @canEdit('billing')
+        <!-- Receive Payment Modal (from Billing page) -->
+        <div class="modal fade" id="receivePaymentModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
                 <form action="{{ route('billing.payments.store') }}" method="POST">
@@ -562,6 +555,7 @@
                 </form>
             </div>
         </div>
+    @endcanEdit
     </div>
 
 @endsection

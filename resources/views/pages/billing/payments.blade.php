@@ -40,19 +40,12 @@
         </div>
 
         @canEdit('billing')
-        <button class="btn-record-payment" data-bs-toggle="modal" data-bs-target="#recordPaymentModal">
-            <i class="fa-solid fa-plus"></i>
-            Record Payment
-            <span class="divider"></span>
-            <i class="fa-solid fa-chevron-down" style="font-size:11px;"></i>
-        </button>
-        @else
-        <button class="btn-record-payment" disabled title="Read-only access — your role can view payments but not record them">
-            <i class="fa-solid fa-plus"></i>
-            Record Payment
-            <span class="divider"></span>
-            <i class="fa-solid fa-chevron-down" style="font-size:11px;"></i>
-        </button>
+            <button class="btn-record-payment" data-bs-toggle="modal" data-bs-target="#recordPaymentModal">
+                <i class="fa-solid fa-plus"></i>
+                Record Payment
+                <span class="divider"></span>
+                <i class="fa-solid fa-chevron-down" style="font-size:11px;"></i>
+            </button>
         @endcanEdit
     </div>
 
@@ -436,8 +429,9 @@
         </div>
     </div>
 
-    <!-- Record Payment Modal -->
-    <div class="modal fade" id="recordPaymentModal" tabindex="-1" aria-hidden="true">
+    @canEdit('billing')
+        <!-- Record Payment Modal -->
+        <div class="modal fade" id="recordPaymentModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
                 <form action="{{ route('billing.payments.store') }}" method="POST">
@@ -507,6 +501,7 @@
                 </form>
             </div>
         </div>
+    @endcanEdit
     </div>
 
 @endsection

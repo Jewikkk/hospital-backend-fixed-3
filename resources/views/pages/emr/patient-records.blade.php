@@ -329,7 +329,9 @@
                         <div class="analytics-card flex-grow-1">
                             <div class="analytics-header">
                                 <h4>Important Notes</h4>
-                                <a href="#" class="card-link-more small-link" data-bs-toggle="modal" data-bs-target="#addNoteModal">Add Note</a>
+                                @canEdit('emr')
+                                    <a href="#" class="card-link-more small-link" data-bs-toggle="modal" data-bs-target="#addNoteModal">Add Note</a>
+                                @endcanEdit
                             </div>
                             @forelse ($notes->take(1) as $note)
                                 <div class="important-note-box">
@@ -789,7 +791,9 @@
             <div class="analytics-card mb-4">
                 <div class="analytics-header">
                     <h4>Clinical Notes</h4>
-                    <a href="#" class="card-link-more small-link" data-bs-toggle="modal" data-bs-target="#addNoteModal">Add Note</a>
+                    @canEdit('emr')
+                        <a href="#" class="card-link-more small-link" data-bs-toggle="modal" data-bs-target="#addNoteModal">Add Note</a>
+                    @endcanEdit
                 </div>
                 @forelse ($notes as $note)
                     <div class="important-note-box {{ !$loop->last ? 'mb-3' : '' }}">
@@ -851,7 +855,8 @@
 
     </div>
 
-    <div class="modal fade" id="addNoteModal" tabindex="-1" aria-hidden="true">
+    @canEdit('emr')
+        <div class="modal fade" id="addNoteModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content" style="border-radius:16px;border:none;">
                 <form action="{{ route('emr.patient-records.notes.store') }}" method="POST">
@@ -878,6 +883,7 @@
                 </form>
             </div>
         </div>
+    @endcanEdit
     </div>
 
 @endsection

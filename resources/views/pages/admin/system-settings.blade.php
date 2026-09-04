@@ -27,8 +27,10 @@
         </div>
 
         <div class="ss-header-actions">
-            <button type="button" class="btn-ss-outline" id="ss-reset-btn"><i class="fa-solid fa-arrows-rotate"></i> Reset to Default</button>
-            <button type="submit" class="btn-ss-primary"><i class="fa-solid fa-check"></i> Save Changes</button>
+            @canEdit('admin')
+                <button type="button" class="btn-ss-outline" id="ss-reset-btn"><i class="fa-solid fa-arrows-rotate"></i> Reset to Default</button>
+                <button type="submit" class="btn-ss-primary"><i class="fa-solid fa-check"></i> Save Changes</button>
+            @endcanEdit
         </div>
     </div>
 
@@ -378,6 +380,16 @@
                             <li><div><strong>Single Sign-On (SSO)</strong><span>Allow login via hospital SSO provider</span></div><label class="ss-switch"><input type="checkbox" name="sso_enabled" value="1" {{ old('sso_enabled', $settings['sso_enabled'] ?? '0') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
                             <li><div><strong>Remember Device (30 days)</strong><span>Skip MFA on trusted devices</span></div><label class="ss-switch"><input type="checkbox" name="remember_device" value="1" {{ old('remember_device', $settings['remember_device'] ?? '1') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
                         </ul>
+                    </div>
+                    <div class="ss-panel-card">
+                        <h4>Invoice Void PIN</h4>
+                        <p class="ss-panel-sub">Supervisor PIN required to void invoices. Stored as a hash — leave blank to keep the current PIN.</p>
+                        <div class="ss-form-grid one-col">
+                            <div class="ss-form-field">
+                                <label>New supervisor PIN (min. 4 characters)</label>
+                                <input type="password" class="ss-input" name="void_supervisor_pin" autocomplete="new-password" minlength="4" maxlength="72" placeholder="••••">
+                            </div>
+                        </div>
                     </div>
                     <div class="ss-panel-card">
                         <h4>Session &amp; Access</h4>

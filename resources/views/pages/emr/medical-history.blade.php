@@ -55,10 +55,12 @@
                 Print History
             </button>
 
-            <button class="btn-mh primary" data-bs-toggle="modal" data-bs-target="#addConditionModal">
-                <i class="fa-solid fa-plus"></i>
-                Add Medical History
-            </button>
+            @canEdit('emr')
+                <button class="btn-mh primary" data-bs-toggle="modal" data-bs-target="#addConditionModal">
+                    <i class="fa-solid fa-plus"></i>
+                    Add Medical History
+                </button>
+            @endcanEdit
 
         </div>
 
@@ -525,7 +527,7 @@
             <div class="mh-panel">
                 <div class="mh-panel-header">
                     <h5>Chronic Conditions</h5>
-                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addConditionModal"><i class="fa-solid fa-plus"></i> Add Condition</button>
+                    @canEdit('emr')<button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addConditionModal"><i class="fa-solid fa-plus"></i> Add Condition</button>@endcanEdit
                 </div>
                 <div class="table-responsive">
                     <table class="mh-table">
@@ -562,7 +564,7 @@
             <div class="mh-panel">
                 <div class="mh-panel-header">
                     <h5>Past Surgeries</h5>
-                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addSurgeryModal"><i class="fa-solid fa-plus"></i> Add Surgery</button>
+                    @canEdit('emr')<button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addSurgeryModal"><i class="fa-solid fa-plus"></i> Add Surgery</button>@endcanEdit
                 </div>
                 <div class="table-responsive">
                     <table class="mh-table">
@@ -599,7 +601,7 @@
             <div class="mh-panel">
                 <div class="mh-panel-header">
                     <h5>Allergies</h5>
-                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addAllergyModal"><i class="fa-solid fa-plus"></i> Add Allergy</button>
+                    @canEdit('emr')<button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addAllergyModal"><i class="fa-solid fa-plus"></i> Add Allergy</button>@endcanEdit
                 </div>
                 <div class="table-responsive">
                     <table class="mh-table">
@@ -634,7 +636,7 @@
             <div class="mh-panel">
                 <div class="mh-panel-header">
                     <h5>Medications History</h5>
-                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addMedicationModal"><i class="fa-solid fa-plus"></i> Add Medication</button>
+                    @canEdit('emr')<button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addMedicationModal"><i class="fa-solid fa-plus"></i> Add Medication</button>@endcanEdit
                 </div>
                 <div class="table-responsive">
                     <table class="mh-table">
@@ -675,7 +677,7 @@
             <div class="mh-panel">
                 <div class="mh-panel-header">
                     <h5>Family History</h5>
-                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addFamilyHistoryModal"><i class="fa-solid fa-plus"></i> Add Record</button>
+                    @canEdit('emr')<button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addFamilyHistoryModal"><i class="fa-solid fa-plus"></i> Add Record</button>@endcanEdit
                 </div>
                 <div class="table-responsive">
                     <table class="mh-table">
@@ -710,7 +712,7 @@
             <div class="mh-panel">
                 <div class="mh-panel-header">
                     <h5>Immunization History</h5>
-                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addImmunizationModal"><i class="fa-solid fa-plus"></i> Add Immunization</button>
+                    @canEdit('emr')<button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addImmunizationModal"><i class="fa-solid fa-plus"></i> Add Immunization</button>@endcanEdit
                 </div>
                 <div class="table-responsive">
                     <table class="mh-table">
@@ -745,7 +747,7 @@
             <div class="mh-panel">
                 <div class="mh-panel-header">
                     <h5>Social History</h5>
-                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#editSocialHistoryModal"><i class="fa-solid fa-pen"></i> {{ $socialHistory ? 'Edit' : 'Add' }} Social History</button>
+                    @canEdit('emr')<button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#editSocialHistoryModal"><i class="fa-solid fa-pen"></i> {{ $socialHistory ? 'Edit' : 'Add' }} Social History</button>@endcanEdit
                 </div>
                 @if(session('success'))
                     <div class="alert alert-success m-3" style="margin:12px;">{{ session('success') }}</div>
@@ -782,7 +784,7 @@
             <div class="mh-panel">
                 <div class="mh-panel-header">
                     <h5>Lifestyle</h5>
-                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#editLifestyleModal"><i class="fa-solid fa-pen"></i> {{ $lifestyle ? 'Edit' : 'Add' }} Lifestyle</button>
+                    @canEdit('emr')<button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#editLifestyleModal"><i class="fa-solid fa-pen"></i> {{ $lifestyle ? 'Edit' : 'Add' }} Lifestyle</button>@endcanEdit
                 </div>
                 <div class="table-responsive">
                     <table class="mh-table">
@@ -822,7 +824,7 @@
             <div class="mh-panel">
                 <div class="mh-panel-header">
                     <h5><i class="fa-regular fa-note-sticky"></i> Clinical Notes</h5>
-                    <button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addMedicalHistoryNoteModal"><i class="fa-solid fa-plus"></i> Add Note</button>
+                    @canEdit('emr')<button class="btn-mh primary" style="padding:8px 16px;font-size:13px;" data-bs-toggle="modal" data-bs-target="#addMedicalHistoryNoteModal"><i class="fa-solid fa-plus"></i> Add Note</button>@endcanEdit
                 </div>
                 @forelse($notes as $note)
                     <div class="mh-notes-card" style="width:100%;margin-bottom:12px;">
@@ -841,7 +843,8 @@
 
     </div>
 
-    <div class="modal fade" id="addConditionModal" tabindex="-1" aria-hidden="true">
+    @canEdit('emr')
+        <div class="modal fade" id="addConditionModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content" style="border-radius:16px;border:none;">
                 <form action="{{ route('emr.medical-history.conditions.store') }}" method="POST">
@@ -1228,6 +1231,7 @@
                 </form>
             </div>
         </div>
+    @endcanEdit
     </div>
 
 @endsection

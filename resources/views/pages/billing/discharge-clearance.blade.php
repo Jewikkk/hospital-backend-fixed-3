@@ -49,11 +49,6 @@
                     Finalize Discharge
                 </button>
             @endif
-        @else
-        <button class="btn-dc-primary" disabled title="Read-only access — your role can view discharge clearance but not finalize it">
-            <i class="fa-solid fa-file-export"></i>
-            Finalize Discharge
-        </button>
         @endcanEdit
     </div>
 
@@ -410,8 +405,6 @@
                 @else
                     <button class="btn-dc-finalize" disabled>No clearance to finalize</button>
                 @endif
-            @else
-                <button class="btn-dc-finalize" disabled title="Read-only access"> <i class="fa-solid fa-circle-check"></i> Finalize Discharge</button>
             @endcanEdit
 
         </div>

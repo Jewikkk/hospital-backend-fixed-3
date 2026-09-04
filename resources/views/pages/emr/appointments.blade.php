@@ -43,10 +43,12 @@
         </div>
 
         <div class="page-header-actions">
-            <button class="btn-primary-pill" type="button" data-apt-goto-form>
-                <i class="fa-regular fa-calendar-plus"></i>
-                Book Appointment
-            </button>
+            @canEdit('emr')
+                <button class="btn-primary-pill" type="button" data-apt-goto-form>
+                    <i class="fa-regular fa-calendar-plus"></i>
+                    Book Appointment
+                </button>
+            @endcanEdit
         </div>
     </div>
 
@@ -166,7 +168,8 @@
                     <h4>Book New Appointment</h4>
                 </div>
 
-                <form method="POST" action="{{ route('emr.appointments.store') }}" class="apt-booking-form">
+                @canEdit('emr')
+                    <form method="POST" action="{{ route('emr.appointments.store') }}" class="apt-booking-form">
                     @csrf
 
                     <div class="mb-3">
@@ -217,6 +220,7 @@
                         Schedule Appointment
                     </button>
                 </form>
+                @endcanEdit
 
             </div>
         </div>
