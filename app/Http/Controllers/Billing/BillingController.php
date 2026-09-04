@@ -14,6 +14,7 @@ use App\Models\Patient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -129,12 +130,10 @@ class BillingController extends Controller
 
     public function showInvoice(Request $request, Invoice $invoice)
     {
-        // IDOR defense: verify billing module access.
-        abort_unless(
-            $request->user()->canAccessModule('billing'),
-            403,
-            'You do not have access to this invoice.'
-        );
+        // Object-level authorization via InvoicePolicy (issue #50 Phase 1).
+        // Currently enforces billing module access; department/care-team
+        // scoping extends the policy without touching this controller.
+        Gate::authorize('view', $invoice);
 
         $invoice->load(['patient', 'admission', 'items']);
         $patients = Patient::orderBy('last_name')->orderBy('first_name')->get(['id', 'patient_no', 'first_name', 'middle_name', 'last_name']);
@@ -1093,49 +1092,97 @@ class BillingController extends Controller
         // Checklist validation — Billing must not be pending; Insurance/Pharmacy/Lab must not be pending
         $nonReadyStatuses = ['Waiting Billing', 'Pending Insurance', 'Pending Pharmacy', 'Pending Laboratory'];
         if (in_array($clearance->status, $nonReadyStatuses, true)) {
-            return back()->withErrors(['status' => 'Discharge cannot be finalized while status is "' . $clearance->status . '". Clear all department clearances first.']);
+            return $this->dischargeBlocked($request, 'status', 'Discharge cannot be finalized while status is "' . $clearance->status . '". Clear all department clearances first.');
         }
 
-        // Outstanding balance — BLOCK when > 0 (owner requirement)
-        $outstanding = 0;
-        if ($clearance->patient_id) {
-            $outstanding = (float) Invoice::where('patient_id', $clearance->patient_id)->sum('total_amount')
-                - (float) Invoice::where('patient_id', $clearance->patient_id)->sum('paid_amount');
-            if ($outstanding > 0.01) {
-                return back()->withErrors(['outstanding' => 'Cannot finalize discharge with outstanding balance PHP ' . number_format($outstanding, 2) . '. Settle all invoices before discharge.']);
-            }
+        // Outstanding balance — BLOCK when > 0 (owner requirement, issue #50).
+        // Fast-path pre-check; the authoritative check runs inside the
+        // transaction below under row locks to close the TOCTOU race where
+        // an invoice/payment lands between check and finalize.
+        $outstanding = $this->patientOutstanding($clearance->patient_id);
+        if ($outstanding > 0.01) {
+            return $this->dischargeBlocked($request, 'outstanding', 'Cannot finalize discharge with outstanding balance PHP ' . number_format($outstanding, 2) . '. Settle all invoices before discharge.');
         }
 
-        DB::transaction(function () use ($clearance) {
-            // Pessimistic lock to prevent double finalize
-            $locked = DischargeClearance::where('id', $clearance->id)->lockForUpdate()->firstOrFail();
-            if ($locked->status === 'Ready for Discharge' && (int) $locked->progress === 100) {
-                return;
-            }
-            // Use forceFill for guarded status/progress fields (not mass-assignable from request)
-            $locked->forceFill([
-                'status' => 'Ready for Discharge',
-                'progress' => 100,
-                'last_updated' => now(),
-                'discharge_date' => $locked->discharge_date ?? now()->toDateString(),
-            ])->save();
-
-            if ($locked->admission) {
-                $admissionLocked = Admission::where('id', $locked->admission->id)->lockForUpdate()->first();
-                if ($admissionLocked) {
-                    $admissionLocked->update([
-                        'discharge_date' => $admissionLocked->discharge_date ?? now(),
-                        'status' => 'Discharged',
-                    ]);
+        try {
+            DB::transaction(function () use ($clearance) {
+                // Pessimistic lock to prevent double finalize
+                $locked = DischargeClearance::where('id', $clearance->id)->lockForUpdate()->firstOrFail();
+                if ($locked->status === 'Ready for Discharge' && (int) $locked->progress === 100) {
+                    return;
                 }
-            }
-            $clearance->refresh();
-            $clearance->load(['patient', 'admission']);
-        });
+                if (in_array($locked->status, ['Waiting Billing', 'Pending Insurance', 'Pending Pharmacy', 'Pending Laboratory'], true)) {
+                    throw new \RuntimeException('Discharge cannot be finalized while status is "' . $locked->status . '". Clear all department clearances first.');
+                }
+                // Authoritative outstanding check under lock: locking the
+                // patient's invoice rows serializes against storePayment /
+                // updateInvoice row locks, so concurrent charges cannot slip
+                // through after the pre-check above.
+                $invoices = Invoice::where('patient_id', $locked->patient_id)->lockForUpdate()->get(['total_amount', 'paid_amount']);
+                $lockedOutstanding = round((float) $invoices->sum('total_amount') - (float) $invoices->sum('paid_amount'), 2);
+                if ($lockedOutstanding > 0.01) {
+                    throw new \RuntimeException('Cannot finalize discharge with outstanding balance PHP ' . number_format($lockedOutstanding, 2) . '. Settle all invoices before discharge.');
+                }
+                // Use forceFill for guarded status/progress fields (not mass-assignable from request)
+                $locked->forceFill([
+                    'status' => 'Ready for Discharge',
+                    'progress' => 100,
+                    'last_updated' => now(),
+                    'discharge_date' => $locked->discharge_date ?? now()->toDateString(),
+                ])->save();
 
-        $this->logBillingActivity($request, "Finalized discharge for {$clearance->patient->full_name} ({$clearance->patient->patient_no}) — {$clearance->admission->admission_no}", 'Info', json_encode(['clearance_id' => $clearance->id, 'patient_id' => $clearance->patient_id, 'admission_id' => $clearance->admission_id, 'outstanding_balance' => $outstanding]));
+                if ($locked->admission) {
+                    $admissionLocked = Admission::where('id', $locked->admission->id)->lockForUpdate()->first();
+                    if ($admissionLocked) {
+                        $admissionLocked->update([
+                            'discharge_date' => $admissionLocked->discharge_date ?? now(),
+                            'status' => 'Discharged',
+                        ]);
+                    }
+                }
+                $clearance->refresh();
+                $clearance->load(['patient', 'admission']);
+            });
+        } catch (\RuntimeException $e) {
+            return $this->dischargeBlocked($request, 'outstanding', $e->getMessage());
+        }
+
+        $this->logBillingActivity($request, "Finalized discharge for {$clearance->patient->full_name} ({$clearance->patient->patient_no}) — " . ($clearance->admission->admission_no ?? 'no admission'), 'Info', json_encode(['clearance_id' => $clearance->id, 'patient_id' => $clearance->patient_id, 'admission_id' => $clearance->admission_id, 'outstanding_balance' => $outstanding]));
 
         return back()->with('status', 'Discharge finalized for ' . $clearance->patient->full_name . '.');
+    }
+
+    /**
+     * Patient-level outstanding balance: sum(total) - sum(paid).
+     * Single source of truth shared by the finalize pre-check and tests
+     * (patientLedger uses the same definition over the same rows).
+     */
+    private function patientOutstanding(?int $patientId): float
+    {
+        if (! $patientId) {
+            return 0.0;
+        }
+
+        return round(
+            (float) Invoice::where('patient_id', $patientId)->sum('total_amount')
+            - (float) Invoice::where('patient_id', $patientId)->sum('paid_amount'),
+            2
+        );
+    }
+
+    /**
+     * Hard block response for finalizeDischarge denials (issue #50).
+     * JSON/API callers get a literal 422; web form posts redirect back
+     * with the message in the error bag. Either way the discharge is NOT
+     * finalized and a direct POST cannot bypass the check.
+     */
+    private function dischargeBlocked(Request $request, string $key, string $message)
+    {
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message, 'errors' => [$key => [$message]]], 422);
+        }
+
+        return back()->withErrors([$key => $message]);
     }
 
     /**
