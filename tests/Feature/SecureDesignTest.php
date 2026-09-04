@@ -1,0 +1,293 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\DischargeClearance;
+use App\Models\Invoice;
+use App\Models\Patient;
+use App\Models\Payment;
+use App\Models\Setting;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+/**
+ * Issue #50 Secure Design — regression guards.
+ *
+ * - Discharge checklist blocks finalize until all items Cleared.
+ * - Void workflow requires supervisor PIN, records reversal + audit diff.
+ * - Idempotency-Key replays without duplicating rows; sequences increment.
+ * - InvoicePolicy department scoping for read-only roles.
+ * - CSP report-only headers, PII encryption at rest, IP fail-closed.
+ */
+class SecureDesignTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function makeUser(string $role, ?string $department = null): User
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['role' => $role, 'status' => 'Active', 'department' => $department])->save();
+
+        return $user->refresh();
+    }
+
+    private function makePatient(): Patient
+    {
+        return Patient::create([
+            'patient_no' => 'P-SEC-'.uniqid(),
+            'first_name' => 'Secure',
+            'last_name' => 'Design',
+            'birth_date' => '1990-01-01',
+            'gender' => 'Female',
+        ]);
+    }
+
+    private function makeInvoice(Patient $patient, float $total, float $paid = 0.0, string $department = 'Cardiology'): Invoice
+    {
+        return Invoice::create([
+            'invoice_no' => 'INV-SEC-'.uniqid(),
+            'patient_id' => $patient->id,
+            'department' => $department,
+            'invoice_date' => now()->toDateString(),
+            'total_amount' => $total,
+            'paid_amount' => $paid,
+            'status' => 'Unpaid',
+        ]);
+    }
+
+    private function makeClearance(Patient $patient): DischargeClearance
+    {
+        $clearance = DischargeClearance::create(['patient_id' => $patient->id]);
+        $clearance->forceFill(['status' => 'Ready for Discharge', 'progress' => 50])->save();
+
+        return $clearance->refresh();
+    }
+
+    private function setSupervisorPin(string $pin = '2468'): void
+    {
+        Setting::updateOrCreate(
+            ['setting_key' => 'void_supervisor_pin_hash'],
+            ['setting_value' => Hash::make($pin), 'group' => 'security']
+        );
+    }
+
+    public function test_finalize_blocked_when_checklist_pending(): void
+    {
+        $officer = $this->makeUser('Billing Officer');
+        $clearance = $this->makeClearance($this->makePatient());
+
+        $response = $this->actingAs($officer)->postJson(
+            route('billing.discharge-clearance.finalize', $clearance)
+        );
+
+        $response->assertStatus(422);
+        $this->assertSame(50, (int) $clearance->refresh()->progress);
+    }
+
+    public function test_clear_items_then_finalize_succeeds(): void
+    {
+        $officer = $this->makeUser('Billing Officer');
+        $clearance = $this->makeClearance($this->makePatient());
+
+        foreach ($clearance->checklistItems as $item) {
+            $this->actingAs($officer)
+                ->post(route('billing.discharge-clearance.items.clear', $item))
+                ->assertSessionHasNoErrors();
+        }
+
+        $this->assertTrue($clearance->refresh()->checklistItems->every->isCleared());
+
+        $this->actingAs($officer)
+            ->post(route('billing.discharge-clearance.finalize', $clearance))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(100, (int) $clearance->refresh()->progress);
+    }
+
+    public function test_reopen_item_returns_to_pending(): void
+    {
+        $officer = $this->makeUser('Billing Officer');
+        $clearance = $this->makeClearance($this->makePatient());
+        $item = $clearance->checklistItems()->firstOrFail();
+
+        $this->actingAs($officer)->post(route('billing.discharge-clearance.items.clear', $item));
+        $this->assertTrue($item->refresh()->isCleared());
+
+        $this->actingAs($officer)->post(route('billing.discharge-clearance.items.reopen', $item));
+        $this->assertSame('Pending', $item->refresh()->status);
+    }
+
+    public function test_void_success_with_pin_records_reversal_and_audit(): void
+    {
+        $this->setSupervisorPin();
+        $officer = $this->makeUser('Billing Officer');
+        $patient = $this->makePatient();
+        $invoice = $this->makeInvoice($patient, 1000.00, 400.00);
+
+        $response = $this->actingAs($officer)->post(route('billing.invoices.void', $invoice), [
+            'supervisor_pin' => '2468',
+            'reason' => 'Duplicate entry',
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $this->assertSoftDeleted('invoices', ['id' => $invoice->id]);
+
+        $reversal = Payment::where('invoice_id', $invoice->id)->where('status', 'Refunded')->firstOrFail();
+        $this->assertSame(400.0, (float) $reversal->amount_paid);
+
+        // Voided invoice drops out of outstanding.
+        $outstanding = (float) Invoice::where('patient_id', $patient->id)->sum('total_amount')
+            - (float) Invoice::where('patient_id', $patient->id)->sum('paid_amount');
+        $this->assertSame(0.0, round($outstanding, 2));
+
+        $this->assertDatabaseHas('activity_logs', ['action' => "Voided invoice {$invoice->invoice_no} (reason: Duplicate entry)"]);
+    }
+
+    public function test_void_rejects_bad_pin(): void
+    {
+        $this->setSupervisorPin();
+        $officer = $this->makeUser('Billing Officer');
+        $invoice = $this->makeInvoice($this->makePatient(), 1000.00, 400.00);
+
+        $this->actingAs($officer)->post(route('billing.invoices.void', $invoice), [
+            'supervisor_pin' => '0000',
+            'reason' => 'Fraud attempt',
+        ])->assertSessionHasErrors('supervisor_pin');
+
+        $this->assertDatabaseHas('invoices', ['id' => $invoice->id, 'deleted_at' => null]);
+        $this->assertSame(0, Payment::where('invoice_id', $invoice->id)->count());
+    }
+
+    public function test_void_denied_when_pin_not_configured(): void
+    {
+        $officer = $this->makeUser('Billing Officer');
+        $invoice = $this->makeInvoice($this->makePatient(), 1000.00);
+
+        $this->actingAs($officer)->postJson(route('billing.invoices.void', $invoice), [
+            'supervisor_pin' => '2468',
+            'reason' => 'No PIN set',
+        ])->assertStatus(422);
+
+        $this->assertDatabaseHas('invoices', ['id' => $invoice->id, 'deleted_at' => null]);
+    }
+
+    public function test_idempotency_key_prevents_duplicate_payment(): void
+    {
+        $officer = $this->makeUser('Billing Officer');
+        $patient = $this->makePatient();
+        $invoice = $this->makeInvoice($patient, 1000.00);
+
+        $payload = [
+            'patient_id' => $patient->id,
+            'invoice_id' => $invoice->id,
+            'payment_date' => now()->toDateString(),
+            'payment_method' => 'Cash',
+            'amount_paid' => 100.00,
+        ];
+
+        $this->actingAs($officer)->post(route('billing.payments.store'), $payload, ['Idempotency-Key' => 'test-key-12345'])
+            ->assertSessionHasNoErrors();
+        // Replay with the same key — same response, no second row.
+        $this->actingAs($officer)->post(route('billing.payments.store'), $payload, ['Idempotency-Key' => 'test-key-12345'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(1, Payment::where('invoice_id', $invoice->id)->count());
+    }
+
+    public function test_sequences_increment_across_invoices(): void
+    {
+        $officer = $this->makeUser('Billing Officer');
+        $patient = $this->makePatient();
+
+        $payload = [
+            'patient_id' => $patient->id,
+            'department' => 'Cardiology',
+            'invoice_date' => now()->toDateString(),
+            'items' => [['description' => 'Service', 'amount' => 100.00]],
+        ];
+
+        $this->actingAs($officer)->post(route('billing.invoices.store'), $payload)->assertSessionHasNoErrors();
+        $this->actingAs($officer)->post(route('billing.invoices.store'), $payload)->assertSessionHasNoErrors();
+
+        $numbers = Invoice::orderBy('id')->pluck('invoice_no')->all();
+        $this->assertCount(2, $numbers);
+        $this->assertNotSame($numbers[0], $numbers[1]);
+        $this->assertSame(
+            (int) substr($numbers[0], -4) + 1,
+            (int) substr($numbers[1], -4)
+        );
+        $this->assertGreaterThanOrEqual(2, (int) DB::table('billing_sequences')->sum('last_number'));
+    }
+
+    public function test_read_only_role_scoped_to_own_department(): void
+    {
+        // Nurse (billing READ) in Surgery cannot view a Cardiology invoice.
+        $nurse = $this->makeUser('Nurse', 'Surgery');
+        $invoice = $this->makeInvoice($this->makePatient(), 500.00);
+
+        $this->actingAs($nurse)
+            ->get(route('billing.invoices.show', $invoice))
+            ->assertForbidden();
+
+        // Same-department read access passes the policy.
+        $nurse->forceFill(['department' => 'Cardiology'])->save();
+        $this->actingAs($nurse)
+            ->get(route('billing.invoices.show', $invoice))
+            ->assertOk();
+    }
+
+    public function test_admin_bypasses_department_scope(): void
+    {
+        $admin = $this->makeUser('System Administrator', 'Information Technology');
+        $invoice = $this->makeInvoice($this->makePatient(), 500.00);
+
+        $this->actingAs($admin)
+            ->get(route('billing.invoices.show', $invoice))
+            ->assertOk();
+    }
+
+    public function test_csp_report_only_headers_present(): void
+    {
+        $officer = $this->makeUser('Billing Officer');
+
+        $response = $this->actingAs($officer)->get(route('dashboard'));
+
+        $response->assertOk();
+        $csp = $response->headers->get('Content-Security-Policy-Report-Only', '');
+        $this->assertStringContainsString("object-src 'none'", $csp);
+        $this->assertStringContainsString('report-uri', $csp);
+        $this->assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
+    }
+
+    public function test_patient_pii_encrypted_at_rest(): void
+    {
+        $patient = $this->makePatient();
+        $patient->address = '123 Secret St';
+        $patient->emergency_contact = 'Jane Doe 09170000000';
+        $patient->save();
+
+        $raw = DB::table('patients')->where('id', $patient->id)->first();
+        $this->assertNotSame('123 Secret St', $raw->address);
+        $this->assertNotSame('Jane Doe 09170000000', $raw->emergency_contact);
+
+        $this->assertSame('123 Secret St', $patient->refresh()->address);
+        $this->assertSame('Jane Doe 09170000000', $patient->refresh()->emergency_contact);
+    }
+
+    public function test_ip_restriction_fail_closed_off_loopback(): void
+    {
+        Setting::updateOrCreate(['setting_key' => 'ip_restriction'], ['setting_value' => 'Enabled', 'group' => 'security']);
+        $officer = $this->makeUser('Billing Officer');
+
+        // Non-loopback with enabled-but-empty whitelist is denied.
+        $this->actingAs($officer)
+            ->call('GET', route('dashboard'), [], [], [], ['REMOTE_ADDR' => '10.0.0.5'])
+            ->assertRedirect(route('login'));
+
+        // Loopback recovery path still works.
+        $this->actingAs($officer)->get(route('dashboard'))->assertOk();
+    }
+}

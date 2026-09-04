@@ -5,9 +5,14 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Invoice extends Model
 {
+    // Issue #50 Secure Design — voiding soft-deletes instead of destroying
+    // financial history. All Invoice:: queries exclude trashed rows, so
+    // voided invoices drop out of ledger sums and listings automatically.
+    use SoftDeletes;
     protected $fillable = [
         'invoice_no',
         'patient_id',

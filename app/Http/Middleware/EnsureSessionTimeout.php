@@ -37,8 +37,18 @@ class EnsureSessionTimeout
                         return redirect()->route('login')->withErrors(['email' => 'Access denied from this IP address.']);
                     }
                 } else {
-                    // Enabled but no whitelist configured — fail closed: log warning and allow (to avoid lockout)
+                    // Issue #50 Secure Design — fail CLOSED when enabled
+                    // with an empty whitelist, except loopback (local admin
+                    // recovery path so a misconfiguration cannot lock out
+                    // the only session that can fix it).
                     \Illuminate\Support\Facades\Log::warning('IP restriction enabled but ip_whitelist empty', ['ip' => $request->ip(), 'user_id' => Auth::id()]);
+                    if (! in_array($request->ip(), ['127.0.0.1', '::1'], true)) {
+                        Auth::logout();
+                        $request->session()->invalidate();
+                        $request->session()->regenerateToken();
+
+                        return redirect()->route('login')->withErrors(['email' => 'Access denied: IP restriction is enabled but no whitelist is configured.']);
+                    }
                 }
             }
 

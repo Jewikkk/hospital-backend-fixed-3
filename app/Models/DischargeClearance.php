@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class DischargeClearance extends Model
 {
@@ -34,5 +35,27 @@ class DischargeClearance extends Model
     public function admission(): BelongsTo
     {
         return $this->belongsTo(Admission::class);
+    }
+
+    public function checklistItems(): HasMany
+    {
+        return $this->hasMany(DischargeChecklistItem::class, 'clearance_id');
+    }
+
+    /**
+     * Issue #50 Secure Design — every clearance carries one checklist row
+     * per tracked type. Historical rows are backfilled by migration
+     * 2026_09_05_000003; this hook covers clearances created afterwards.
+     */
+    protected static function booted(): void
+    {
+        static::created(function (DischargeClearance $clearance) {
+            foreach (DischargeChecklistItem::TYPES as $type) {
+                DischargeChecklistItem::firstOrCreate(
+                    ['clearance_id' => $clearance->id, 'type' => $type],
+                    ['status' => DischargeChecklistItem::STATUS_PENDING]
+                );
+            }
+        });
     }
 }

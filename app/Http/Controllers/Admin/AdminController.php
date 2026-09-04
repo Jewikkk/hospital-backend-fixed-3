@@ -17,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -691,6 +692,18 @@ class AdminController extends Controller
             'system_logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
             'favicon' => ['nullable', 'file', 'mimes:ico,png', 'max:1024'],
         ]);
+
+        // Issue #50 Secure Design — supervisor PIN for the invoice void
+        // workflow. Stored ONLY as a bcrypt hash (never plaintext); blank
+        // leaves the existing PIN unchanged. Handled here so the generic
+        // key loop below can never persist the raw PIN.
+        if ($request->filled('void_supervisor_pin')) {
+            $request->validate(['void_supervisor_pin' => ['string', 'min:4', 'max:72']]);
+            Setting::updateOrCreate(
+                ['setting_key' => 'void_supervisor_pin_hash'],
+                ['setting_value' => Hash::make($request->input('void_supervisor_pin')), 'group' => 'security']
+            );
+        }
 
         $toggleKeys = [
             'feature_emr', 'feature_billing', 'feature_insurance_claims', 'feature_analytics',

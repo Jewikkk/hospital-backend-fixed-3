@@ -106,6 +106,13 @@ class BillingTest extends TestCase
         ]);
         $clearance = $this->makeClearance($patient, $admission);
 
+        // Secure Design: tracked checklist must be Cleared before finalize.
+        foreach ($clearance->checklistItems as $item) {
+            $this->actingAs($officer)
+                ->post(route('billing.discharge-clearance.items.clear', $item))
+                ->assertSessionHasNoErrors();
+        }
+
         $response = $this->actingAs($officer)->post(
             route('billing.discharge-clearance.finalize', $clearance)
         );
