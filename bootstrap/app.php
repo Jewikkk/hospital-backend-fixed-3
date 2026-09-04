@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\ContentSecurityPolicy;
+use App\Http\Middleware\EnsureIdempotency;
 use App\Http\Middleware\EnsureUserCanAccessModule;
 use App\Http\Middleware\EnsureUserIsActive;
 use Illuminate\Foundation\Application;
@@ -24,6 +26,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureUserIsActive::class,
             'module' => EnsureUserCanAccessModule::class,
             'session.timeout' => \App\Http\Middleware\EnsureSessionTimeout::class,
+            // Issue #50 Secure Design.
+            'idempotency' => EnsureIdempotency::class,
+        ]);
+
+        // CSP report-only + hardening headers on every web (HTML) response.
+        $middleware->web(append: [
+            ContentSecurityPolicy::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

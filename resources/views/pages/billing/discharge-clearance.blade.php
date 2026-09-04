@@ -241,6 +241,52 @@
             </div>
 
             <div class="dc-detail-section">
+                <h6>Tracked Department Clearances <span class="dc-auto-badge" title="finalizeDischarge blocks while any item is Pending">enforced</span></h6>
+
+                @if ($summaryClearance && $summaryClearance->checklistItems->isNotEmpty())
+                    <ul class="dc-checklist">
+                        @foreach ($summaryClearance->checklistItems as $tracked)
+                            <li class="dc-checklist-item">
+                                <span class="dc-checklist-icon {{ $tracked->isCleared() ? 'green' : 'orange' }}"><i class="fa-solid fa-clipboard-check"></i></span>
+                                <div class="dc-checklist-body">
+                                    <div class="dc-checklist-top">
+                                        <strong>{{ $tracked->type }}</strong>
+                                        @if ($tracked->isCleared())
+                                            <span class="dc-check-status cleared"><i class="fa-solid fa-check"></i> Cleared</span>
+                                        @else
+                                            <span class="dc-check-status pending"><i class="fa-solid fa-triangle-exclamation"></i> Pending</span>
+                                        @endif
+                                    </div>
+                                    <p class="dc-checklist-detail">
+                                        @if ($tracked->isCleared())
+                                            Cleared by {{ $tracked->cleared_by ?? 'staff' }}{{ $tracked->cleared_at ? ' &bull; '.$tracked->cleared_at->format('M d, Y h:i A') : '' }}
+                                        @else
+                                            Awaiting department clearance
+                                        @endif
+                                        @canEdit('billing')
+                                            @if ($tracked->isCleared())
+                                                <form action="{{ route('billing.discharge-clearance.items.reopen', $tracked) }}" method="POST" style="display:inline;margin-left:8px;">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-sm btn-outline-warning" data-no-global-action>Reopen</button>
+                                                </form>
+                                            @else
+                                                <form action="{{ route('billing.discharge-clearance.items.clear', $tracked) }}" method="POST" style="display:inline;margin-left:8px;">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-sm btn-outline-success" data-no-global-action>Mark Cleared</button>
+                                                </form>
+                                            @endif
+                                        @endcanEdit
+                                    </p>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                @else
+                    <p class="dc-checklist-detail">No tracked checklist items for this clearance.</p>
+                @endif
+            </div>
+
+            <div class="dc-detail-section">
                 <h6>Clearance Checklist</h6>
 
                 <ul class="dc-checklist">

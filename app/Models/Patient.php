@@ -27,6 +27,13 @@ class Patient extends Model
     protected $casts = [
         'birth_date' => 'date',
         'last_visit_at' => 'datetime',
+        // Issue #50 Secure Design — PII at rest. contact_number and email
+        // stay plaintext: both are LIKE-searched by the EMR registry
+        // (EmrController) and encrypted columns cannot be searched
+        // (blind index is future work). Existing rows are encrypted by
+        // migration 2026_09_05_000005.
+        'address' => 'encrypted',
+        'emergency_contact' => 'encrypted',
     ];
 
     public function getFullNameAttribute(): string

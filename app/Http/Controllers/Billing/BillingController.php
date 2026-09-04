@@ -6,15 +6,18 @@ use App\Http\Controllers\Controller;
 
 use App\Models\ActivityLog;
 use App\Models\Admission;
+use App\Models\DischargeChecklistItem;
 use App\Models\DischargeClearance;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Patient;
+use App\Models\Setting;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -70,6 +73,9 @@ class BillingController extends Controller
         $totalPayments = (float) $payments->sum('credit');
         $outstandingBalance = round($totalCharges - $totalPayments, 2);
 
+        // Issue #50 Secure Design — audit ledger views (who looked at whose ledger).
+        $this->logBillingActivity($request, "Viewed patient ledger for patient #{$patient->id}", 'Info', json_encode(['patient_id' => $patient->id]));
+
         return view('pages.billing.patient-ledger', compact(
             'patient', 'transactions', 'totalCharges', 'totalPayments', 'outstandingBalance'
         ));
@@ -123,6 +129,9 @@ class BillingController extends Controller
         $totalPayments = (float) $payments->sum('credit');
         $outstandingBalance = round($totalCharges - $totalPayments, 2);
 
+        // Issue #50 Secure Design — audit statement views.
+        $this->logBillingActivity($request, "Viewed statement of account for patient #{$patient->id}", 'Info', json_encode(['patient_id' => $patient->id]));
+
         return view('pages.billing.statement-of-account', compact(
             'patient', 'transactions', 'totalCharges', 'totalPayments', 'outstandingBalance'
         ));
@@ -136,6 +145,8 @@ class BillingController extends Controller
         Gate::authorize('view', $invoice);
 
         $invoice->load(['patient', 'admission', 'items']);
+        // Issue #50 Secure Design — audit invoice views.
+        $this->logBillingActivity($request, "Viewed invoice {$invoice->invoice_no}", 'Info', json_encode(['invoice_id' => $invoice->id, 'invoice_no' => $invoice->invoice_no]));
         $patients = Patient::orderBy('last_name')->orderBy('first_name')->get(['id', 'patient_no', 'first_name', 'middle_name', 'last_name']);
         $admissions = Admission::with('patient:id,patient_no,first_name,last_name')->orderByDesc('admission_date')->limit(100)->get(['id', 'admission_no', 'patient_id', 'department']);
         $departments = Invoice::query()->select('department')->distinct()->orderBy('department')->pluck('department');
@@ -144,14 +155,23 @@ class BillingController extends Controller
 
     public function showReceipt(Request $request, Payment $payment)
     {
-        // IDOR defense: verify billing module access.
-        abort_unless(
-            $request->user()->canAccessModule('billing'),
-            403,
-            'You do not have access to this receipt.'
-        );
+        // Object-level authorization via InvoicePolicy when the receipt is
+        // linked to an invoice; otherwise module-level access + audit.
+        $payment->loadMissing('invoice');
+        if ($payment->invoice) {
+            Gate::authorize('view', $payment->invoice);
+        } else {
+            abort_unless(
+                $request->user()->canAccessModule('billing'),
+                403,
+                'You do not have access to this receipt.'
+            );
+        }
 
         $payment->load(['patient', 'invoice']);
+        // Issue #50 Secure Design — audit receipt views.
+        $this->logBillingActivity($request, "Viewed receipt {$payment->receipt_no}", 'Info', json_encode(['payment_id' => $payment->id, 'receipt_no' => $payment->receipt_no]));
+
         return view('pages.billing.receipt-detail', compact('payment'));
     }
 
@@ -522,7 +542,7 @@ class BillingController extends Controller
         $dateFrom = $request->input('date_from');
         $dateTo = $request->input('date_to');
 
-        $query = DischargeClearance::with(['patient', 'admission']);
+        $query = DischargeClearance::with(['patient', 'admission', 'checklistItems']);
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
@@ -1114,6 +1134,22 @@ class BillingController extends Controller
                 if (in_array($locked->status, ['Waiting Billing', 'Pending Insurance', 'Pending Pharmacy', 'Pending Laboratory'], true)) {
                     throw new \RuntimeException('Discharge cannot be finalized while status is "' . $locked->status . '". Clear all department clearances first.');
                 }
+                // Issue #50 Secure Design — tracked checklist must be all
+                // Cleared. Missing rows (legacy clearances) are created as
+                // Pending, which blocks until explicitly cleared.
+                foreach (DischargeChecklistItem::TYPES as $type) {
+                    DischargeChecklistItem::firstOrCreate(
+                        ['clearance_id' => $locked->id, 'type' => $type],
+                        ['status' => DischargeChecklistItem::STATUS_PENDING]
+                    );
+                }
+                $pendingItems = DischargeChecklistItem::where('clearance_id', $locked->id)
+                    ->where('status', '!=', DischargeChecklistItem::STATUS_CLEARED)
+                    ->pluck('type')
+                    ->all();
+                if ($pendingItems !== []) {
+                    throw new \RuntimeException('Cannot finalize discharge with pending clearances: ' . implode(', ', $pendingItems) . '. Clear all department checklists first.');
+                }
                 // Authoritative outstanding check under lock: locking the
                 // patient's invoice rows serializes against storePayment /
                 // updateInvoice row locks, so concurrent charges cannot slip
@@ -1183,6 +1219,119 @@ class BillingController extends Controller
         }
 
         return back()->withErrors([$key => $message]);
+    }
+
+    /**
+     * Mark one tracked checklist item Cleared (issue #50 Secure Design).
+     */
+    public function clearChecklistItem(Request $request, DischargeChecklistItem $item)
+    {
+        abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to clear checklist items.');
+
+        $item->load('clearance');
+        if ($item->clearance && $item->clearance->status === 'Ready for Discharge' && (int) $item->clearance->progress === 100) {
+            return back()->withErrors(['checklist' => 'Clearance is already finalized; the checklist is locked.']);
+        }
+
+        $item->update([
+            'status' => DischargeChecklistItem::STATUS_CLEARED,
+            'cleared_by' => $request->user()->name ?? $request->user()->email,
+            'cleared_at' => now(),
+        ]);
+        $item->clearance?->forceFill(['last_updated' => now()])->save();
+
+        $this->logBillingActivity($request, "Cleared {$item->type} checklist for clearance #{$item->clearance_id}", 'Info', json_encode(['item_id' => $item->id, 'clearance_id' => $item->clearance_id, 'type' => $item->type]));
+
+        return back()->with('status', "{$item->type} clearance marked Cleared.");
+    }
+
+    /**
+     * Reopen one tracked checklist item back to Pending.
+     */
+    public function reopenChecklistItem(Request $request, DischargeChecklistItem $item)
+    {
+        abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to reopen checklist items.');
+
+        $item->load('clearance');
+        if ($item->clearance && $item->clearance->status === 'Ready for Discharge' && (int) $item->clearance->progress === 100) {
+            return back()->withErrors(['checklist' => 'Clearance is already finalized; the checklist is locked.']);
+        }
+
+        $item->update([
+            'status' => DischargeChecklistItem::STATUS_PENDING,
+            'cleared_by' => null,
+            'cleared_at' => null,
+        ]);
+        $item->clearance?->forceFill(['last_updated' => now()])->save();
+
+        $this->logBillingActivity($request, "Reopened {$item->type} checklist for clearance #{$item->clearance_id}", 'Warning', json_encode(['item_id' => $item->id, 'clearance_id' => $item->clearance_id, 'type' => $item->type]));
+
+        return back()->with('status', "{$item->type} clearance reopened as Pending.");
+    }
+
+    /**
+     * Void an invoice (issue #50 Secure Design).
+     *
+     * Requires Full billing access plus the supervisor PIN (bcrypt hash in
+     * the void_supervisor_pin_hash setting, set via System Settings).
+     * Records a Refunded reversal payment and soft-deletes the invoice so
+     * it drops out of ledger sums while history is preserved. Full
+     * before/after diff goes to the audit log.
+     */
+    public function voidInvoice(Request $request, Invoice $invoice)
+    {
+        abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to void invoices.');
+
+        $validated = $request->validate([
+            'supervisor_pin' => ['required', 'string', 'max:72'],
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        $pinHash = Setting::where('setting_key', 'void_supervisor_pin_hash')->value('setting_value');
+        if (! $pinHash) {
+            return $this->voidDenied($request, 'Void workflow is not configured. Ask a System Administrator to set a supervisor PIN in System Settings.');
+        }
+        if (! Hash::check($validated['supervisor_pin'], $pinHash)) {
+            \Illuminate\Support\Facades\Log::warning('Rejected invoice void attempt (bad supervisor PIN)', ['invoice_id' => $invoice->id, 'user_id' => $request->user()->id, 'ip' => $request->ip()]);
+
+            return $this->voidDenied($request, 'Invalid supervisor PIN.');
+        }
+
+        $payment = null;
+        DB::transaction(function () use ($request, $invoice, $validated, &$payment) {
+            $locked = Invoice::where('id', $invoice->id)->lockForUpdate()->firstOrFail();
+            $before = $locked->only(['invoice_no', 'patient_id', 'total_amount', 'paid_amount', 'status']);
+
+            $payment = Payment::create([
+                'receipt_no' => $this->nextReceiptNo(),
+                'invoice_id' => $locked->id,
+                'patient_id' => $locked->patient_id,
+                'payment_date' => now()->toDateString(),
+                'payment_method' => 'Void',
+                'payer' => 'System',
+                'amount_paid' => (float) $locked->paid_amount,
+                'status' => 'Refunded',
+            ]);
+
+            $locked->delete();
+
+            $this->logBillingActivity($request, "Voided invoice {$locked->invoice_no} (reason: {$validated['reason']})", 'Warning', json_encode([
+                'invoice_id' => $locked->id,
+                'before' => $before,
+                'after' => ['deleted' => true, 'reversal_receipt' => $payment->receipt_no, 'reversed_amount' => $before['paid_amount'], 'reason' => $validated['reason']],
+            ]));
+        });
+
+        return back()->with('status', "Invoice {$invoice->invoice_no} voided. Reversal recorded as {$payment->receipt_no}.");
+    }
+
+    private function voidDenied(Request $request, string $message)
+    {
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message, 'errors' => ['supervisor_pin' => [$message]]], 422);
+        }
+
+        return back()->withErrors(['supervisor_pin' => $message]);
     }
 
     /**
@@ -1263,16 +1412,66 @@ class BillingController extends Controller
         return response()->stream($callback, 200, $headers);
     }
 
+    /**
+     * Issue #50 Secure Design — atomic counter from the locked
+     * billing_sequences row. Concurrent creators serialize on the row lock
+     * instead of racing on SELECT COUNT; the unique constraint plus the
+     * exists-loop below remain as a backstop.
+     */
+    private function nextSequence(string $name): int
+    {
+        return DB::transaction(function () use ($name) {
+            $row = DB::table('billing_sequences')->where('name', $name)->lockForUpdate()->first();
+            $next = $row ? ((int) $row->last_number + 1) : (1 + $this->maxExistingSequenceSuffix($name));
+
+            if ($row) {
+                DB::table('billing_sequences')->where('name', $name)->update([
+                    'last_number' => $next,
+                    'updated_at' => now(),
+                ]);
+            } else {
+                DB::table('billing_sequences')->insert([
+                    'name' => $name,
+                    'last_number' => $next,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+
+            return $next;
+        });
+    }
+
+    /**
+     * Highest numeric suffix already stored (including soft-deleted rows,
+     * whose numbers are never reused) for a sequence prefix, so a fresh
+     * counter starts above legacy data.
+     */
+    private function maxExistingSequenceSuffix(string $prefix): int
+    {
+        if (str_starts_with($prefix, 'INV-')) {
+            return (int) Invoice::withTrashed()->where('invoice_no', 'like', $prefix . '%')
+                ->get(['invoice_no'])
+                ->map(fn ($inv) => (int) substr($inv->invoice_no, strlen($prefix)))
+                ->max();
+        }
+
+        return (int) Payment::where('receipt_no', 'like', $prefix . '%')
+            ->get(['receipt_no'])
+            ->map(fn ($p) => (int) substr($p->receipt_no, strlen($prefix)))
+            ->max();
+    }
+
     private function nextInvoiceNo(): string
     {
         // Format: INV-YYYY-MMDD-#### (e.g. INV-2026-0811-0007) — matches seeder's INV-2026-0711-0156 pattern
-        // Called inside DB::transaction; use lockForUpdate to reduce race window
         $prefix = 'INV-' . now()->format('Y') . '-' . now()->format('md') . '-';
-        $seq = Invoice::where('invoice_no', 'like', $prefix . '%')->lockForUpdate()->count() + 1;
+        $seq = $this->nextSequence($prefix);
         do {
             $candidate = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
             $seq++;
-        } while (Invoice::where('invoice_no', $candidate)->exists());
+            // withTrashed: voided (soft-deleted) numbers are never reused.
+        } while (Invoice::withTrashed()->where('invoice_no', $candidate)->exists());
 
         return $candidate;
     }
@@ -1281,14 +1480,7 @@ class BillingController extends Controller
     {
         // Format: RCPT-YYYY-#### (e.g. RCPT-2026-0459) — matches seeder's RCPT-2026-0458 pattern
         $prefix = 'RCPT-' . now()->format('Y') . '-';
-        // Find max numeric suffix among existing receipt_nos with this year prefix
-        $max = Payment::where('receipt_no', 'like', $prefix . '%')
-            ->lockForUpdate()
-            ->get(['receipt_no'])
-            ->map(fn ($p) => (int) substr($p->receipt_no, strlen($prefix)))
-            ->max();
-        $seq = $max ? $max + 1 : 1;
-        if ($seq < 1) $seq = Payment::count() + 1;
+        $seq = $this->nextSequence($prefix);
         do {
             $candidate = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
             $seq++;

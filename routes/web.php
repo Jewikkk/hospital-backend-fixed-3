@@ -7,11 +7,21 @@ use App\Http\Controllers\Claims\ClaimsController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EMR\EmrController;
 use App\Http\Controllers\ProfileController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return redirect()->route('dashboard');
 });
+
+// Issue #50 Secure Design — CSP violation report endpoint (report-uri for
+// the report-only policy in ContentSecurityPolicy middleware).
+Route::post('/csp-report', function (Request $request) {
+    Log::warning('CSP violation report', ['report' => $request->getContent()]);
+
+    return response()->noContent();
+})->middleware('throttle:30,1')->name('csp.report');
 
 // 'active' rejects Pending/Locked accounts even though they can log in;
 // applied to every authenticated route below, before module-level RBAC.
@@ -60,14 +70,19 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
     Route::prefix('billing')->name('billing.')->middleware('module:billing')->group(function () {
         Route::get('/', [BillingController::class, 'billing'])->name('billing');
         Route::get('/invoices/export', [BillingController::class, 'exportInvoices'])->name('invoices.export');
-        Route::post('/invoices', [BillingController::class, 'storeInvoice'])->name('invoices.store');
-        Route::put('/invoices/{invoice}', [BillingController::class, 'updateInvoice'])->name('invoices.update');
+        Route::post('/invoices', [BillingController::class, 'storeInvoice'])->middleware('idempotency')->name('invoices.store');
+        Route::put('/invoices/{invoice}', [BillingController::class, 'updateInvoice'])->middleware('idempotency')->name('invoices.update');
         Route::get('/invoices/{invoice}', [BillingController::class, 'showInvoice'])->name('invoices.show');
+        // Issue #50 Secure Design — void requires supervisor PIN (throttled like login).
+        Route::post('/invoices/{invoice}/void', [BillingController::class, 'voidInvoice'])->middleware(['throttle:5,1', 'idempotency'])->name('invoices.void');
         Route::get('/payments', [BillingController::class, 'payments'])->name('payments');
-        Route::post('/payments', [BillingController::class, 'storePayment'])->name('payments.store');
+        Route::post('/payments', [BillingController::class, 'storePayment'])->middleware('idempotency')->name('payments.store');
         Route::get('/payments/export', [BillingController::class, 'exportPayments'])->name('payments.export');
         Route::get('/discharge-clearance', [BillingController::class, 'dischargeClearance'])->name('discharge-clearance');
-        Route::post('/discharge-clearance/{clearance}/finalize', [BillingController::class, 'finalizeDischarge'])->name('discharge-clearance.finalize');
+        Route::post('/discharge-clearance/{clearance}/finalize', [BillingController::class, 'finalizeDischarge'])->middleware('idempotency')->name('discharge-clearance.finalize');
+        // Issue #50 Secure Design — tracked checklist clear/reopen.
+        Route::post('/discharge-clearance/items/{item}/clear', [BillingController::class, 'clearChecklistItem'])->name('discharge-clearance.items.clear');
+        Route::post('/discharge-clearance/items/{item}/reopen', [BillingController::class, 'reopenChecklistItem'])->name('discharge-clearance.items.reopen');
         Route::get('/receipts', [BillingController::class, 'receipts'])->name('receipts');
         Route::get('/receipts/export', [BillingController::class, 'exportReceipts'])->name('receipts.export');
         Route::get('/receipts/{payment}', [BillingController::class, 'showReceipt'])->name('receipts.show');

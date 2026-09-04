@@ -24,9 +24,33 @@ class InvoicePolicy
         return $user->canAccessModule('billing');
     }
 
+    /**
+     * Issue #50 Secure Design — department scoping for single-invoice views.
+     *
+     * - No billing module access: deny.
+     * - Full billing access (Billing Officer, Cashier) or full admin
+     *   access (System Administrator): all invoices.
+     * - Read-only billing access (Nurse, Medical Records Officer, Data
+     *   Analyst, …): only invoices in the user's own department. Staff
+     *   with no department set keep module-level access (transitional —
+     *   assign departments to tighten).
+     */
     public function view(User $user, Invoice $invoice): bool
     {
-        return $user->canAccessModule('billing');
+        if (! $user->canAccessModule('billing')) {
+            return false;
+        }
+
+        if ($user->canEditModule('billing') || $user->canEditModule('admin')) {
+            return true;
+        }
+
+        $department = trim((string) $user->department);
+        if ($department === '') {
+            return true;
+        }
+
+        return strcasecmp(trim((string) $invoice->department), $department) === 0;
     }
 
     public function create(User $user): bool
