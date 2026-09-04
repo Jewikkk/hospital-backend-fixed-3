@@ -6,16 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\InvoiceResource;
 use App\Models\Invoice;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class InvoiceController extends Controller
 {
     public function index(Request $request)
     {
-        abort_unless(
-            $request->user()->canAccessModule('billing'),
-            403,
-            'You do not have access to billing.'
-        );
+        // Object-level authorization via InvoicePolicy (issue #50 Phase 1):
+        // explicit check survives route-middleware reordering.
+        Gate::authorize('viewAny', Invoice::class);
 
         $invoices = Invoice::with('patient')
             ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
@@ -28,15 +27,10 @@ class InvoiceController extends Controller
 
     public function show(Request $request, Invoice $invoice)
     {
-        // IDOR defense: verify the user has billing module access before
-        // returning a specific invoice.  The route middleware already
-        // enforces module access, but this explicit check prevents
-        // accidental data exposure if middleware order changes.
-        abort_unless(
-            $request->user()->canAccessModule('billing'),
-            403,
-            'You do not have access to this invoice.'
-        );
+        // Object-level authorization via InvoicePolicy (issue #50 Phase 1).
+        // The route middleware already enforces module access, but this
+        // explicit check prevents data exposure if middleware order changes.
+        Gate::authorize('view', $invoice);
 
         return new InvoiceResource($invoice->load('patient', 'items'));
     }
