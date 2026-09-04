@@ -289,6 +289,8 @@ class AdminController extends Controller
      */
     public function storeUser(Request $request): RedirectResponse
     {
+        abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
@@ -332,6 +334,8 @@ class AdminController extends Controller
 
     public function updateUser(Request $request, User $user): RedirectResponse
     {
+        abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
@@ -373,6 +377,7 @@ class AdminController extends Controller
 
     public function toggleLock(Request $request, User $user): RedirectResponse
     {
+        abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
         abort_if($user->id === $request->user()->id, 403, 'You cannot lock your own account.');
 
         $newStatus = $user->status === 'Locked' ? 'Active' : 'Locked';
@@ -401,6 +406,7 @@ class AdminController extends Controller
 
     public function destroyUser(Request $request, User $user): RedirectResponse
     {
+        abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
         abort_if($user->id === $request->user()->id, 403, 'You cannot delete your own account.');
 
         if ($user->role === 'System Administrator' && User::where('role', 'System Administrator')->count() <= 1) {
@@ -666,6 +672,8 @@ class AdminController extends Controller
 
     public function storeSystemSettings(Request $request): RedirectResponse
     {
+        abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage system settings.');
+
         $validated = $request->validate([
             'system_name' => ['required', 'string', 'max:255'],
             'system_short_name' => ['required', 'string', 'max:50'],

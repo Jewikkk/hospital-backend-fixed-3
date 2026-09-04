@@ -464,6 +464,8 @@ class AnalyticsController extends Controller
 
     public function generateReport(Request $request)
     {
+        abort_unless(auth()->user()->canEditModule('analytics'), 403, 'You do not have permission to manage reports.');
+
         $request->validate([
             'report_name' => 'required|string|max:255',
             'category' => 'required|string|max:255',
@@ -620,6 +622,8 @@ class AnalyticsController extends Controller
 
     public function storeSchedule(Request $request)
     {
+        abort_unless(auth()->user()->canEditModule('analytics'), 403, 'You do not have permission to manage reports.');
+
         $request->validate([
             'report_name' => 'required|string|max:255',
             'frequency' => 'required|string|max:255',
@@ -645,6 +649,8 @@ class AnalyticsController extends Controller
 
     public function updateSchedule(Request $request, ScheduledReport $schedule)
     {
+        abort_unless(auth()->user()->canEditModule('analytics'), 403, 'You do not have permission to manage reports.');
+
         $request->validate([
             'report_name' => 'required|string|max:255',
             'frequency' => 'required|string|max:255',
@@ -669,6 +675,8 @@ class AnalyticsController extends Controller
 
     public function destroySchedule(Request $request, ScheduledReport $schedule)
     {
+        abort_unless(auth()->user()->canEditModule('analytics'), 403, 'You do not have permission to manage reports.');
+
         $schedule->delete();
 
         if ($request->wantsJson()) {
@@ -680,6 +688,8 @@ class AnalyticsController extends Controller
 
     public function toggleScheduleStatus(Request $request, ScheduledReport $schedule)
     {
+        abort_unless(auth()->user()->canEditModule('analytics'), 403, 'You do not have permission to manage reports.');
+
         $schedule->status = $schedule->status === 'Active' ? 'Paused' : 'Active';
         $schedule->save();
 

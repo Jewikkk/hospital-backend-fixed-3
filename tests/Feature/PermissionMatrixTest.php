@@ -1,0 +1,170 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Claim;
+use App\Models\Patient;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Tests\TestCase;
+
+/**
+ * Role permission matrix enforcement: every role can only access what
+ * User::PERMISSIONS allows — reads need Full|Read, writes need Full.
+ *
+ * Expectations are derived from the matrix itself, so any matrix change
+ * automatically changes what this test enforces.
+ */
+class PermissionMatrixTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const READ_ROUTES = [
+        'emr' => 'emr.patient-registry',
+        'billing' => 'billing.billing',
+        'claims' => 'claims.dashboard',
+        'analytics' => 'analytics.executive',
+        'admin' => 'admin.users-roles',
+    ];
+
+    private function makeUser(string $role): User
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['role' => $role, 'status' => 'Active'])->save();
+
+        return $user->refresh();
+    }
+
+    private function makePatient(): Patient
+    {
+        return Patient::create([
+            'patient_no' => 'P-MTX-'.uniqid(),
+            'first_name' => 'Matrix',
+            'last_name' => 'Probe',
+            'birth_date' => '1990-01-01',
+            'gender' => 'Male',
+        ]);
+    }
+
+    /**
+     * @return array<string, array{string, string, bool, bool}>
+     */
+    private function writeProbes(): array
+    {
+        $patient = $this->makePatient();
+        $claim = Claim::create([
+            'claim_no' => 'CLM-MTX-'.uniqid(),
+            'patient_id' => $patient->id,
+            'date_filed' => now()->toDateString(),
+        ]);
+
+        return [
+            'emr' => ['post', route('emr.patients.store'), [
+                'first_name' => 'New',
+                'last_name' => 'Patient',
+                'birth_date' => '1995-05-05',
+                'gender' => 'Female',
+                'status' => 'Outpatient',
+            ]],
+            'billing' => ['post', route('billing.invoices.store'), [
+                'patient_id' => $patient->id,
+                'department' => 'Cardiology',
+                'invoice_date' => now()->toDateString(),
+                'items' => [['description' => 'Service', 'amount' => 100.00]],
+            ]],
+            'claims' => ['post', route('claims.documents.store'), [
+                'claim_id' => $claim->id,
+                'document' => UploadedFile::fake()->create('doc.pdf', 100, 'application/pdf'),
+            ]],
+            'analytics' => ['post', route('analytics.reports.schedule.store'), [
+                'report_name' => 'Weekly census',
+                'frequency' => 'weekly',
+            ]],
+            'admin' => ['post', route('admin.users.store'), [
+                'name' => 'Probe User',
+                'email' => 'probe-'.uniqid().'@example.com',
+                'emp_id' => 'EMP-MTX-'.uniqid(),
+                'department' => 'Finance',
+                'role' => 'Nurse',
+                'password' => 'x',
+            ]],
+        ];
+    }
+
+    public function test_read_access_matches_matrix(): void
+    {
+        foreach (array_keys(User::PERMISSIONS) as $role) {
+            $user = $this->makeUser($role);
+
+            foreach (self::READ_ROUTES as $module => $route) {
+                $allowed = User::PERMISSIONS[$role][$module] !== User::NONE;
+
+                $response = $this->actingAs($user)->get(route($route));
+
+                if ($allowed) {
+                    $response->assertOk("Role {$role} should read {$module}");
+                } else {
+                    $response->assertForbidden("Role {$role} must not read {$module}");
+                }
+            }
+        }
+    }
+
+    public function test_write_access_matches_matrix(): void
+    {
+        foreach (array_keys(User::PERMISSIONS) as $role) {
+            $user = $this->makeUser($role);
+
+            foreach ($this->writeProbes() as $module => [$method, $url, $payload]) {
+                $canWrite = User::PERMISSIONS[$role][$module] === User::FULL;
+
+                $response = $this->actingAs($user)->{$method}($url, $payload);
+
+                if ($canWrite) {
+                    // Full access: must not be rejected for authorization.
+                    // (Validation may still fail — e.g. the probe admin
+                    // password — which is fine and unrelated to permission.)
+                    $this->assertNotEquals(403, $response->status(), "Role {$role} should write {$module}");
+                } else {
+                    $response->assertForbidden("Role {$role} must not write {$module}");
+                }
+            }
+        }
+    }
+
+    public function test_billing_officer_cannot_create_patient_record(): void
+    {
+        // Exact reported bug: Billing Officer is emr=READ and must not add
+        // medical records.
+        $officer = $this->makeUser('Billing Officer');
+
+        $response = $this->actingAs($officer)->post(route('emr.patients.store'), [
+            'first_name' => 'Sneaky',
+            'last_name' => 'Insert',
+            'birth_date' => '1995-05-05',
+            'gender' => 'Female',
+            'status' => 'Outpatient',
+        ]);
+
+        $response->assertForbidden();
+        $this->assertDatabaseMissing('patients', ['first_name' => 'Sneaky']);
+    }
+
+    public function test_physician_can_create_patient_record(): void
+    {
+        // Positive control: emr=FULL role still works after the guards.
+        $physician = $this->makeUser('Physician');
+
+        $response = $this->actingAs($physician)->post(route('emr.patients.store'), [
+            'first_name' => 'Allowed',
+            'last_name' => 'Insert',
+            'birth_date' => '1995-05-05',
+            'gender' => 'Female',
+            'status' => 'Outpatient',
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('patients', ['first_name' => 'Allowed']);
+    }
+}
