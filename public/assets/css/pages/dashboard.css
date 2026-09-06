@@ -650,6 +650,146 @@
 .dash-quick-action-icon.red-soft{ background:var(--danger-bg); color:var(--danger-red); }
 .dash-quick-action-icon.purple-soft{ background:var(--purple-bg); color:var(--purple); }
 
+/* ---- Row 2 KPIs + occupancy + action center (Phase 2) ---- */
+
+.dash-kpi-strip-secondary{
+    grid-template-columns:repeat(4, 1fr);
+}
+
+.dash-kpi-sub{
+    font-size:12px;
+    color:var(--text-secondary);
+    margin:-4px 0 8px;
+}
+
+.dash-overview-sub{
+    font-size:11.5px;
+    color:var(--text-secondary);
+    margin:-2px 0 4px;
+}
+
+.dash-overview-value.dash-occupancy-ok{ color:var(--primary); }
+.dash-overview-value.dash-occupancy-warn{ color:var(--warning-dark); }
+.dash-overview-value.dash-occupancy-high{ color:var(--danger-red); }
+.dash-overview-value.small{ font-size:14px; }
+
+.dash-action-card,
+.dash-sys-health-card{
+    margin-bottom:22px;
+}
+
+.dash-action-grid{
+    display:grid;
+    grid-template-columns:repeat(4, 1fr);
+    gap:18px;
+}
+
+.dash-action-col{
+    background:var(--bg-soft);
+    border:1px solid var(--border-lighter-alt);
+    border-radius:12px;
+    padding:14px 16px;
+    min-width:0;
+}
+
+.dash-action-col-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    margin-bottom:10px;
+}
+
+.dash-action-col-header h5{
+    font-size:13px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+    display:flex;
+    align-items:center;
+    gap:6px;
+}
+
+.dash-link-more.small{ font-size:12px; }
+
+.dash-action-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:10px;
+    padding:8px 0;
+    border-bottom:1px solid var(--border-hairline);
+}
+
+.dash-action-row:last-child{ border-bottom:none; }
+
+.dash-action-row strong{
+    font-size:12.5px;
+    color:var(--text-dark);
+    display:block;
+}
+
+.dash-action-row p{
+    font-size:11.5px;
+    color:var(--text-secondary);
+}
+
+.dash-action-amt{
+    font-size:12px;
+    font-weight:700;
+    color:var(--text-dark);
+    white-space:nowrap;
+}
+
+.dash-action-amt.danger{ color:var(--danger-red); }
+
+.dash-action-empty{
+    font-size:12.5px;
+    color:var(--text-secondary);
+    padding:8px 0;
+}
+
+.dash-action-subheader{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    margin:12px 0 4px;
+    font-size:12px;
+    font-weight:700;
+    color:var(--text-secondary);
+    text-transform:uppercase;
+    letter-spacing:.03em;
+}
+
+.dash-status-pill{
+    display:inline-block;
+    font-size:10.5px;
+    font-weight:700;
+    background:var(--warning-bg-soft);
+    color:var(--warning-dark);
+    border-radius:20px;
+    padding:2px 8px;
+    white-space:nowrap;
+}
+
+.dash-status-pill.danger{
+    background:var(--danger-bg);
+    color:var(--danger-red);
+}
+
+.dash-sys-health-grid{
+    display:grid;
+    grid-template-columns:repeat(4, 1fr);
+    gap:18px;
+}
+
+.dash-sys-item{
+    display:flex;
+    align-items:flex-start;
+    gap:12px;
+}
+
 /* ==========================================
    RESPONSIVE
 ========================================== */
@@ -660,8 +800,21 @@
         grid-template-columns:repeat(3, 1fr);
     }
 
+    .dash-kpi-strip-secondary{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
     .dash-overview-strip{
         grid-template-columns:repeat(3, 1fr);
+        row-gap:22px;
+    }
+
+    .dash-action-grid{
+        grid-template-columns:repeat(2, 1fr);
+    }
+
+    .dash-sys-health-grid{
+        grid-template-columns:repeat(2, 1fr);
         row-gap:22px;
     }
 
@@ -681,6 +834,10 @@
         flex-direction:column;
     }
 
+    .dash-action-grid{
+        grid-template-columns:1fr;
+    }
+
 }
 
 @media (max-width:640px){
@@ -689,7 +846,15 @@
         grid-template-columns:1fr;
     }
 
+    .dash-kpi-strip-secondary{
+        grid-template-columns:1fr;
+    }
+
     .dash-overview-strip{
+        grid-template-columns:1fr;
+    }
+
+    .dash-sys-health-grid{
         grid-template-columns:1fr;
     }
 

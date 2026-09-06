@@ -349,6 +349,10 @@ buildSparkline("totalPatientsSparkline", sparks.patients || [0], "#0AA66A");
 buildSparkline("todayAdmissionsSparkline", sparks.admissions || [0], "#0AA66A");
 buildSparkline("todayDischargesSparkline", sparks.discharges || [0], "#0AA66A");
 buildSparkline("dailyRevenueSparkline", sparks.revenue || [0], "#0AA66A");
+buildSparkline("overdueSparkline", sparks.overdue || [0], "#D62828");
+buildSparkline("dischargeQueueSparkline", sparks.discharge_queue || [0], "#F59E0B");
+buildSparkline("labsPendingSparkline", sparks.labs_pending || [0], "#2563EB");
+buildSparkline("claimsAgingSparkline", sparks.claims_aging || [0], "#7C5CFC");
 
 // ---- Live date / time in header ----
 

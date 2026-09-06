@@ -94,6 +94,57 @@
 
     </div>
 
+    {{-- Row 2: module-gap KPIs (billing / discharge / labs / claims aging) --}}
+    <div class="dash-kpi-strip dash-kpi-strip-secondary">
+
+        @if(auth()->user()->canAccessModule('billing'))
+        <div class="dash-kpi-card">
+            <div class="dash-kpi-icon danger"><i class="fa-solid fa-file-circle-exclamation"></i></div>
+            <p class="dash-kpi-label">Overdue Invoices</p>
+            <h3 class="dash-kpi-value danger">{{ number_format($kpi2['overdue_count'] ?? 0) }}</h3>
+            <p class="dash-kpi-sub">&#8369;{{ number_format($kpi2['overdue_amount'] ?? 0) }} overdue</p>
+            @php($t = $trend($kpi2Deltas['overdue'] ?? 0, 'from last month'))
+            <div class="dash-kpi-trend {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</div>
+            <div class="dash-kpi-spark"><canvas id="overdueSparkline"></canvas></div>
+        </div>
+
+        <div class="dash-kpi-card">
+            <div class="dash-kpi-icon orange"><i class="fa-solid fa-bed-pulse"></i></div>
+            <p class="dash-kpi-label">Discharge Queue</p>
+            <h3 class="dash-kpi-value">{{ number_format($kpi2['discharge_queue'] ?? 0) }}</h3>
+            <p class="dash-kpi-sub">{{ number_format($kpi2['discharge_ready'] ?? 0) }} ready for discharge</p>
+            @php($t = $trend($kpi2Deltas['discharge_queue'] ?? 0, 'vs yesterday'))
+            <div class="dash-kpi-trend {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</div>
+            <div class="dash-kpi-spark"><canvas id="dischargeQueueSparkline"></canvas></div>
+        </div>
+        @endif
+
+        @if(auth()->user()->canAccessModule('emr'))
+        <div class="dash-kpi-card">
+            <div class="dash-kpi-icon teal"><i class="fa-solid fa-flask-vial"></i></div>
+            <p class="dash-kpi-label">Labs Pending</p>
+            <h3 class="dash-kpi-value">{{ number_format($kpi2['labs_pending'] ?? 0) }}</h3>
+            <p class="dash-kpi-sub">{{ number_format($kpi2['labs_critical'] ?? 0) }} critical (High, unreleased)</p>
+            @php($t = $trend($kpi2Deltas['labs_pending'] ?? 0, 'vs yesterday'))
+            <div class="dash-kpi-trend {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</div>
+            <div class="dash-kpi-spark"><canvas id="labsPendingSparkline"></canvas></div>
+        </div>
+        @endif
+
+        @if(auth()->user()->canAccessModule('claims'))
+        <div class="dash-kpi-card">
+            <div class="dash-kpi-icon purple"><i class="fa-solid fa-hourglass-half"></i></div>
+            <p class="dash-kpi-label">Claims Aging 30d+</p>
+            <h3 class="dash-kpi-value">{{ number_format($kpi2['claims_aging_30'] ?? 0) }}</h3>
+            <p class="dash-kpi-sub">Avg {{ $kpi2['avg_days_pending'] ?? 0 }} days pending</p>
+            @php($t = $trend($kpi2Deltas['claims_aging'] ?? 0, 'from last month'))
+            <div class="dash-kpi-trend {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</div>
+            <div class="dash-kpi-spark"><canvas id="claimsAgingSparkline"></canvas></div>
+        </div>
+        @endif
+
+    </div>
+
     <div class="row g-4 mb-4 align-items-stretch">
 
         <div class="col-lg-4">
@@ -255,8 +306,156 @@
                 </div>
             </div>
 
+            <div class="dash-overview-item">
+                <div class="dash-overview-icon blue"><i class="fa-solid fa-bed"></i></div>
+                <div>
+                    <p class="dash-overview-label">Bed Occupancy</p>
+                    <h3 class="dash-overview-value {{ ($overview['bed_occupancy_pct'] ?? 0) > 85 ? 'dash-occupancy-high' : ((($overview['bed_occupancy_pct'] ?? 0) > 70) ? 'dash-occupancy-warn' : 'dash-occupancy-ok') }}">{{ $overview['bed_occupancy_pct'] ?? 0 }}%</h3>
+                    <p class="dash-overview-sub">{{ number_format($overview['beds_occupied'] ?? $overview['current_inpatients']) }} / {{ number_format($overview['bed_capacity'] ?? 350) }} beds</p>
+                    @php($t = $trend($overviewDeltas['bed_occupancy'] ?? 0, 'vs yesterday', 'pts'))
+                    <p class="dash-overview-delta {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</p>
+                </div>
+            </div>
+
         </div>
     </div>
+
+    {{-- Action Center: what needs attention today (top 5 each) --}}
+    <div class="dash-analytics-card dash-action-card">
+        <div class="dash-analytics-header">
+            <h4>Action Center <span class="sub">(Needs Attention)</span></h4>
+        </div>
+
+        <div class="dash-action-grid">
+
+            @if(auth()->user()->canAccessModule('billing'))
+            <div class="dash-action-col">
+                <div class="dash-action-col-header">
+                    <h5><i class="fa-solid fa-file-circle-exclamation"></i> Overdue Invoices</h5>
+                    <a href="{{ route('billing.billing', ['status' => 'Overdue']) }}" class="dash-link-more">View all <i class="fa-solid fa-arrow-right"></i></a>
+                </div>
+                @forelse(($actionOverdue ?? []) as $inv)
+                    <div class="dash-action-row">
+                        <div>
+                            <strong>{{ $inv->invoice_no }}</strong>
+                            <p>{{ $inv->patient ? $inv->patient->first_name . ' ' . $inv->patient->last_name : '—' }} &bull; {{ $inv->invoice_date ? $inv->invoice_date->format('M d, Y') : '—' }}</p>
+                        </div>
+                        <span class="dash-action-amt danger">&#8369;{{ number_format((float) $inv->total_amount - (float) $inv->paid_amount, 2) }}</span>
+                    </div>
+                @empty
+                    <p class="dash-action-empty">No overdue invoices. 🎉</p>
+                @endforelse
+            </div>
+
+            <div class="dash-action-col">
+                <div class="dash-action-col-header">
+                    <h5><i class="fa-solid fa-bed-pulse"></i> Discharge Queue</h5>
+                    <a href="{{ route('billing.discharge-clearance') }}" class="dash-link-more">View all <i class="fa-solid fa-arrow-right"></i></a>
+                </div>
+                @forelse(($actionDischarge ?? []) as $cl)
+                    <div class="dash-action-row">
+                        <div>
+                            <strong>{{ $cl->patient ? $cl->patient->first_name . ' ' . $cl->patient->last_name : '—' }}</strong>
+                            <p><span class="dash-status-pill">{{ $cl->status }}</span> &bull; {{ $cl->last_updated ? $cl->last_updated->diffForHumans() : '—' }}</p>
+                        </div>
+                        <span class="dash-action-amt">{{ $cl->admission->admission_no ?? '' }}</span>
+                    </div>
+                @empty
+                    <p class="dash-action-empty">Queue clear. 🎉</p>
+                @endforelse
+            </div>
+            @endif
+
+            @if(auth()->user()->canAccessModule('claims'))
+            <div class="dash-action-col">
+                <div class="dash-action-col-header">
+                    <h5><i class="fa-solid fa-hourglass-half"></i> Aging Claims</h5>
+                    <a href="{{ route('claims.pending') }}" class="dash-link-more">View all <i class="fa-solid fa-arrow-right"></i></a>
+                </div>
+                @forelse(($actionAgingClaims ?? []) as $claim)
+                    <div class="dash-action-row">
+                        <div>
+                            <strong>{{ $claim->claim_no }}</strong>
+                            <p>{{ $claim->patient ? $claim->patient->first_name . ' ' . $claim->patient->last_name : '—' }} &bull; filed {{ $claim->date_filed ? $claim->date_filed->format('M d, Y') : '—' }}</p>
+                        </div>
+                        <span class="dash-action-amt">&#8369;{{ number_format((float) $claim->amount_claimed, 2) }}</span>
+                    </div>
+                @empty
+                    <p class="dash-action-empty">No aging claims. 🎉</p>
+                @endforelse
+            </div>
+            @endif
+
+            @if(auth()->user()->canAccessModule('emr'))
+            <div class="dash-action-col">
+                <div class="dash-action-col-header">
+                    <h5><i class="fa-solid fa-flask-vial"></i> Critical Labs &amp; High-Risk</h5>
+                    <a href="{{ route('emr.laboratory-results') }}" class="dash-link-more">View labs <i class="fa-solid fa-arrow-right"></i></a>
+                </div>
+                @forelse(($actionCriticalLabs ?? []) as $lab)
+                    <div class="dash-action-row">
+                        <div>
+                            <strong>{{ $lab->request_no }} — {{ $lab->test_type }}</strong>
+                            <p>{{ $lab->patient ? $lab->patient->first_name . ' ' . $lab->patient->last_name : '—' }} &bull; {{ $lab->priority }} &bull; {{ $lab->date_requested ? $lab->date_requested->format('M d, Y') : '—' }}</p>
+                        </div>
+                        <span class="dash-status-pill danger">{{ $lab->status }}</span>
+                    </div>
+                @empty
+                    <p class="dash-action-empty">No critical labs. 🎉</p>
+                @endforelse
+                @if(auth()->user()->canAccessModule('analytics') || auth()->user()->canAccessModule('emr'))
+                    <div class="dash-action-subheader"><span>High-risk inpatients (2+ admissions)</span><a href="{{ route('analytics.readmission') }}" class="dash-link-more small">View all</a></div>
+                    @forelse(($actionHighRisk ?? []) as $adm)
+                        <div class="dash-action-row">
+                            <div>
+                                <strong>{{ $adm->patient ? $adm->patient->first_name . ' ' . $adm->patient->last_name : '—' }}</strong>
+                                <p>{{ $adm->department ?? '—' }} &bull; admitted {{ $adm->admission_date ? $adm->admission_date->format('M d, Y') : '—' }}</p>
+                            </div>
+                        </div>
+                    @empty
+                        <p class="dash-action-empty">No high-risk inpatients.</p>
+                    @endforelse
+                @endif
+            </div>
+            @endif
+
+        </div>
+    </div>
+
+    @if(auth()->user()->canAccessModule('admin'))
+    <div class="dash-analytics-card dash-sys-health-card">
+        <div class="dash-analytics-header">
+            <h4>System Health <span class="sub">(Admin only)</span></h4>
+            <a href="{{ route('admin.activity-logs') }}" class="dash-link-more">View activity logs <i class="fa-solid fa-arrow-right"></i></a>
+        </div>
+        <div class="dash-sys-health-grid">
+            <div class="dash-sys-item">
+                <div class="dash-overview-icon red-soft"><i class="fa-solid fa-lock"></i></div>
+                <div><p class="dash-overview-label">Locked Accounts</p><h3 class="dash-overview-value">{{ $sysHealth['locked'] ?? 0 }}</h3></div>
+            </div>
+            <div class="dash-sys-item">
+                <div class="dash-overview-icon orange"><i class="fa-solid fa-user-clock"></i></div>
+                <div><p class="dash-overview-label">Pending Approvals</p><h3 class="dash-overview-value">{{ $sysHealth['pending_users'] ?? 0 }}</h3></div>
+            </div>
+            <div class="dash-sys-item">
+                <div class="dash-overview-icon blue"><i class="fa-solid fa-list-check"></i></div>
+                <div><p class="dash-overview-label">Activity Today</p><h3 class="dash-overview-value">{{ $sysHealth['activity_today'] ?? 0 }}</h3></div>
+            </div>
+            <div class="dash-sys-item">
+                <div class="dash-overview-icon green-soft"><i class="fa-solid fa-database"></i></div>
+                <div>
+                    <p class="dash-overview-label">Last Backup</p>
+                    @if(!empty($sysHealth['last_backup']))
+                        <h3 class="dash-overview-value small">{{ $sysHealth['last_backup']->backup_name }}</h3>
+                        <p class="dash-overview-sub">{{ $sysHealth['last_backup']->status }} &bull; {{ $sysHealth['last_backup']->run_at ? $sysHealth['last_backup']->run_at->diffForHumans() : '—' }}</p>
+                    @else
+                        <h3 class="dash-overview-value small">No backups yet</h3>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
+    @endif
 
     <div class="row g-4 mb-4 align-items-stretch">
 
