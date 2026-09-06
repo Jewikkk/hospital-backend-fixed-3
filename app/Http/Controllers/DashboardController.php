@@ -2,10 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Admission;
+use App\Models\BackupHistory;
 use App\Models\Claim;
+use App\Models\DischargeClearance;
+use App\Models\Financial;
 use App\Models\Invoice;
+use App\Models\LaboratoryRequest;
 use App\Models\Patient;
+use App\Models\Setting;
+use App\Models\User;
 
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -34,10 +41,17 @@ class DashboardController extends Controller
             ->whereYear('date_filed', now()->subMonth()->year)->whereMonth('date_filed', now()->subMonth()->month)->count();
 
         // Proxy for "at risk of readmission": patients with 2+ admissions.
-        $highRisk = Admission::where('admission_date', '>=', now()->subMonths(6))
-            ->select('patient_id')->groupBy('patient_id')->havingRaw('COUNT(*) >= 2')->get()->count();
-        $highRiskPrior = Admission::whereBetween('admission_date', [now()->subMonths(12), now()->subMonths(6)])
-            ->select('patient_id')->groupBy('patient_id')->havingRaw('COUNT(*) >= 2')->get()->count();
+        // Optimized via subquery count (avoids hydrating all groups with get()->count()).
+        $highRisk = DB::table(function ($q) {
+            $q->select('patient_id')->from('admissions')
+                ->where('admission_date', '>=', now()->subMonths(6))
+                ->groupBy('patient_id')->havingRaw('COUNT(*) >= 2');
+        }, 'risk')->count();
+        $highRiskPrior = DB::table(function ($q) {
+            $q->select('patient_id')->from('admissions')
+                ->whereBetween('admission_date', [now()->subMonths(12), now()->subMonths(6)])
+                ->groupBy('patient_id')->havingRaw('COUNT(*) >= 2');
+        }, 'risk_prior')->count();
 
         $stats = [
             'total_patients' => $totalPatients,
@@ -112,6 +126,76 @@ class DashboardController extends Controller
             'outstanding_balance' => $this->pctChange($outstanding, $outstandingBeforeMonth),
         ];
 
+        // --- Row 2 KPIs: module gaps (billing / discharge / EMR labs / claims aging) ---
+        // A1 Overdue invoices (status verified in BillingController).
+        $overdueCount = Invoice::where('status', 'Overdue')->count();
+        $overdueAmount = (float) Invoice::where('status', 'Overdue')->sum('total_amount')
+            - (float) Invoice::where('status', 'Overdue')->sum('paid_amount');
+        $overdueLastMonth = Invoice::where('status', 'Overdue')
+            ->whereYear('invoice_date', now()->subMonth()->year)
+            ->whereMonth('invoice_date', now()->subMonth()->month)->count();
+
+        // A2 Discharge queue (valid statuses verified in BillingController::dischargeClearance).
+        $dischargePendingStatuses = ['Waiting Billing', 'Pending Insurance', 'Pending Pharmacy', 'Pending Laboratory'];
+        $dischargeQueue = DischargeClearance::whereIn('status', $dischargePendingStatuses)->count();
+        $dischargeByStatus = DischargeClearance::selectRaw('status, COUNT(*) as c')
+            ->whereIn('status', $dischargePendingStatuses)
+            ->groupBy('status')->pluck('c', 'status')->toArray();
+        $dischargeReady = DischargeClearance::where('status', 'Ready for Discharge')->count();
+        $dischargeQueueYesterday = DischargeClearance::whereIn('status', $dischargePendingStatuses)
+            ->whereDate('created_at', '<=', today()->subDay())->count();
+
+        // A3 EMR labs (statuses verified in EmrController::laboratoryResults).
+        $labsPending = LaboratoryRequest::whereIn('status', ['Pending', 'Processing'])->count();
+        $labsCritical = LaboratoryRequest::where('priority', 'High')
+            ->where('status', '!=', 'Released')->count();
+        $labsPendingYesterday = LaboratoryRequest::whereIn('status', ['Pending', 'Processing'])
+            ->whereDate('date_requested', '<=', today()->subDay())->count();
+
+        // A4 Claims aging 30d+ (pending statuses shared with $pendingStatuses above).
+        $claimsAging30 = Claim::whereIn('status', $pendingStatuses)
+            ->where('date_filed', '<', now()->subDays(30))->count();
+        $claimsAging30LastMonth = Claim::whereIn('status', $pendingStatuses)
+            ->where('date_filed', '<', now()->subMonth()->subDays(30))->count();
+        $pendingClaimsForAvg = Claim::whereIn('status', $pendingStatuses)->get(['date_filed', 'days_pending']);
+        $avgDaysPending = $pendingClaimsForAvg->isNotEmpty()
+            ? round($pendingClaimsForAvg->avg(fn ($c) => $c->days_pending
+                ?? ($c->date_filed ? now()->diffInDays(Carbon::parse($c->date_filed)) : 0)), 1)
+            : 0;
+
+        $kpi2 = [
+            'overdue_count' => $overdueCount,
+            'overdue_amount' => round($overdueAmount, 2),
+            'discharge_queue' => $dischargeQueue,
+            'discharge_by_status' => $dischargeByStatus,
+            'discharge_ready' => $dischargeReady,
+            'labs_pending' => $labsPending,
+            'labs_critical' => $labsCritical,
+            'claims_aging_30' => $claimsAging30,
+            'avg_days_pending' => $avgDaysPending,
+        ];
+
+        $kpi2Deltas = [
+            'overdue' => $this->pctChange($overdueCount, $overdueLastMonth),
+            'discharge_queue' => $this->pctChange($dischargeQueue, $dischargeQueueYesterday),
+            'labs_pending' => $this->pctChange($labsPending, $labsPendingYesterday),
+            'claims_aging' => $this->pctChange($claimsAging30, $claimsAging30LastMonth),
+        ];
+
+        // --- B7 Bed Occupancy % (no bed module: occupied / hospital_bed_capacity setting) ---
+        $bedCapacity = (int) (Setting::where('setting_key', 'hospital_bed_capacity')->value('setting_value') ?: 350);
+        if ($bedCapacity <= 0) {
+            $bedCapacity = 350;
+        }
+        $bedOccupancyPct = round(($currentInpatients / $bedCapacity) * 100, 1);
+        $bedOccupancyYesterdayPct = $bedCapacity > 0
+            ? round(($yesterdayInpatients / $bedCapacity) * 100, 1)
+            : 0;
+        $overview['bed_capacity'] = $bedCapacity;
+        $overview['bed_occupancy_pct'] = $bedOccupancyPct;
+        $overview['beds_occupied'] = $currentInpatients;
+        $overviewDeltas['bed_occupancy'] = round($bedOccupancyPct - $bedOccupancyYesterdayPct, 1);
+
         // --- Chart data ---
 
         // Weekly revenue trend (last 6 weeks)
@@ -123,9 +207,14 @@ class DashboardController extends Controller
             $weekStart = Carbon::now()->subWeeks($i)->startOfWeek();
             $weekEnd = $weekStart->copy()->endOfWeek();
             $revenueLabels[] = $weekStart->format('M d');
-            $weekRevenue = (float) Invoice::whereBetween('invoice_date', [$weekStart, $weekEnd])->sum('paid_amount');
-            // Expenses are not tracked in the DB; approximate as 55% of revenue
-            $weekExpense = round($weekRevenue * 0.55);
+            // Real Financials first (aligns with Financial Analytics); fallback to Invoice collections so chart never goes blank.
+            $weekRevenue = (float) Financial::where('item_type', 'Revenue')
+                ->whereBetween('recorded_at', [$weekStart, $weekEnd])->sum('amount');
+            if ($weekRevenue == 0) {
+                $weekRevenue = (float) Invoice::whereBetween('invoice_date', [$weekStart, $weekEnd])->sum('paid_amount');
+            }
+            $weekExpense = (float) Financial::where('item_type', 'Expense')
+                ->whereBetween('recorded_at', [$weekStart, $weekEnd])->sum('amount');
             $revenueData[] = round($weekRevenue / 1000000, 2);
             $expenseData[] = round($weekExpense / 1000000, 2);
             $netIncomeData[] = round(($weekRevenue - $weekExpense) / 1000000, 2);
@@ -144,10 +233,13 @@ class DashboardController extends Controller
             $inpatientData[] = (clone $weekAdmissions)->where('admission_type', 'Inpatient')->count();
         }
 
-        // Readmission risk donut
+        // Readmission risk donut (subquery counts avoid hydrating groups).
         $totalPatientsForRisk = Patient::count() ?: 1;
-        $mediumRisk = Admission::where('admission_date', '>=', now()->subMonths(6))
-            ->select('patient_id')->groupBy('patient_id')->havingRaw('COUNT(*) = 1')->get()->count();
+        $mediumRisk = DB::table(function ($q) {
+            $q->select('patient_id')->from('admissions')
+                ->where('admission_date', '>=', now()->subMonths(6))
+                ->groupBy('patient_id')->havingRaw('COUNT(*) = 1');
+        }, 'risk_med')->count();
         $lowRisk = max(0, $totalPatientsForRisk - $highRisk - $mediumRisk);
 
         // Operational analytics by department (last 30 days)
@@ -205,8 +297,28 @@ class DashboardController extends Controller
         $sparkReadmissionRisk = [];
         for ($i = 6; $i >= 0; $i--) {
             $daysAgo = ($i + 1) * 30;
-            $sparkReadmissionRisk[] = Admission::where('admission_date', '>=', now()->subMonths(6)->subDays($daysAgo))
-                ->select('patient_id')->groupBy('patient_id')->havingRaw('COUNT(*) >= 2')->get()->count();
+            $cutoff = now()->subMonths(6)->subDays($daysAgo);
+            $sparkReadmissionRisk[] = DB::table(function ($q) use ($cutoff) {
+                $q->select('patient_id')->from('admissions')
+                    ->where('admission_date', '>=', $cutoff)
+                    ->groupBy('patient_id')->havingRaw('COUNT(*) >= 2');
+            }, 'risk_spark')->count();
+        }
+
+        // Row-2 KPI sparklines (7 daily points, same scale pattern as existing sparks).
+        $sparkOverdue = [];
+        $sparkDischargeQueue = [];
+        $sparkLabsPending = [];
+        $sparkClaimsAging = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $day = Carbon::now()->subDays($i)->toDateString();
+            $sparkOverdue[] = Invoice::where('status', 'Overdue')->whereDate('invoice_date', '<=', $day)->count();
+            $sparkDischargeQueue[] = DischargeClearance::whereIn('status', $dischargePendingStatuses)
+                ->whereDate('created_at', '<=', $day)->count();
+            $sparkLabsPending[] = LaboratoryRequest::whereIn('status', ['Pending', 'Processing'])
+                ->whereDate('date_requested', '<=', $day)->count();
+            $sparkClaimsAging[] = Claim::whereIn('status', $pendingStatuses)
+                ->where('date_filed', '<', Carbon::parse($day)->subDays(30))->count();
         }
 
         // Model performance proxy: track approval rate over last 7 days
@@ -251,10 +363,53 @@ class DashboardController extends Controller
                 'pending_claims' => $sparkPending,
                 'readmission_risk' => $sparkReadmissionRisk,
                 'model_performance' => $sparkModelPerformance,
+                'overdue' => $sparkOverdue,
+                'discharge_queue' => $sparkDischargeQueue,
+                'labs_pending' => $sparkLabsPending,
+                'claims_aging' => $sparkClaimsAging,
             ],
         ];
 
-        return view('pages.dashboard.index', compact('stats', 'overview', 'deltas', 'overviewDeltas', 'chartData'));
+        // --- Action Center (top 5 each, eager-loaded for blade links) ---
+        $actionOverdue = Invoice::with('patient:id,patient_no,first_name,middle_name,last_name')
+            ->where('status', 'Overdue')
+            ->orderBy('invoice_date')->take(5)->get();
+        $actionDischarge = DischargeClearance::with([
+                'patient:id,patient_no,first_name,middle_name,last_name',
+                'admission:id,admission_no,department',
+            ])
+            ->whereIn('status', $dischargePendingStatuses)
+            ->orderBy('last_updated')->take(5)->get();
+        $actionAgingClaims = Claim::with('patient:id,patient_no,first_name,middle_name,last_name')
+            ->whereIn('status', $pendingStatuses)
+            ->orderBy('date_filed')->take(5)->get();
+        $actionCriticalLabs = LaboratoryRequest::with('patient:id,patient_no,first_name,middle_name,last_name')
+            ->where('priority', 'High')->where('status', '!=', 'Released')
+            ->orderByDesc('date_requested')->take(5)->get();
+        $actionHighRisk = Admission::with('patient:id,patient_no,first_name,middle_name,last_name')
+            ->whereNull('discharge_date')
+            ->whereIn('patient_id', function ($q) {
+                $q->select('patient_id')->from('admissions')
+                    ->where('admission_date', '>=', now()->subMonths(6))
+                    ->groupBy('patient_id')->havingRaw('COUNT(*) >= 2');
+            })
+            ->orderByDesc('admission_date')->take(5)->get();
+
+        // --- System Health (blade gates display with canAccessModule('admin')) ---
+        $sysHealth = [
+            'locked' => User::where('status', 'Locked')->count(),
+            'pending_users' => User::where('status', 'Pending')->count(),
+            'active_users' => User::where('status', 'Active')->count(),
+            'activity_today' => ActivityLog::whereDate('logged_at', today())->count(),
+            'last_backup' => BackupHistory::orderByDesc('run_at')->first(['backup_name', 'status', 'run_at']),
+        ];
+
+        return view('pages.dashboard.index', compact(
+            'stats', 'overview', 'deltas', 'overviewDeltas', 'chartData',
+            'kpi2', 'kpi2Deltas',
+            'actionOverdue', 'actionDischarge', 'actionAgingClaims', 'actionCriticalLabs', 'actionHighRisk',
+            'sysHealth'
+        ));
     }
 
     protected function pctChange(float $current, float $previous): float
