@@ -19,3 +19,7 @@ yarn-error.log
 /.fleet
 /.idea
 /.vscode
+
+# Local backup artifacts (may contain PHI) must never be committed.
+/storage/backups/*.sql
+/storage/backups/*.zip

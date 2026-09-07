@@ -1,2 +1,12 @@
 *
 !/.gitignore
+# Keep subdir placeholders so fresh clones contain the dirs Laravel needs.
+!/cache/
+!/sessions/
+!/views/
+cache/*
+!cache/.gitignore
+sessions/*
+!sessions/.gitignore
+views/*
+!views/.gitignore
