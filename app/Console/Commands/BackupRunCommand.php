@@ -35,15 +35,29 @@ class BackupRunCommand extends Command
         try {
             $zipPassword = BackupService::requireKey();
 
+            // Guarantee Winsock-capable env even under stripped schedulers.
+            $childEnv = array_merge(getenv() ?: [], $_ENV ?? []);
+            $childEnv['SystemRoot'] = $childEnv['SystemRoot'] ?? ($_SERVER['SystemRoot'] ?? 'C:\\Windows');
+
+            $dumpBin = (string) (env('MYSQLDUMP_PATH', 'mysqldump') ?: 'mysqldump');
+            $preflight = Process::env($childEnv)->run([$dumpBin, '--version']);
+            if (! $preflight->successful()) {
+                throw new \RuntimeException('mysqldump not found. Install MySQL 8 client tools and add to PATH, or set MYSQLDUMP_PATH in .env.');
+            }
+
             $db = config('database.connections.mysql');
             $defaultsFile = tempnam(sys_get_temp_dir(), 'hims_db_');
             File::put($defaultsFile, "[mysqldump]\nuser={$db['username']}\npassword={$db['password']}\n");
-            $cmd = "mysqldump --defaults-extra-file=\"{$defaultsFile}\" --host={$db['host']} --port=".($db['port'] ?? 3306)." --single-transaction --routines --triggers {$db['database']} > \"{$sqlFile}\" 2>&1";
-            $result = Process::run($cmd);
+            @chmod($defaultsFile, 0600);
+            $cmd = [$dumpBin, "--defaults-extra-file={$defaultsFile}", "--host={$db['host']}", '--port='.($db['port'] ?? 3306), '--single-transaction', '--routines', '--triggers', $db['database']];
+            $result = Process::env($childEnv)->run($cmd);
             File::delete($defaultsFile);
             if (! $result->successful()) {
-                throw new \RuntimeException('mysqldump failed.');
+                $detail = trim($result->errorOutput().' '.$result->output());
+                \Illuminate\Support\Facades\Log::error('backup:mysqldump failed (scheduler)', ['exit' => $result->exitCode(), 'detail' => mb_substr($detail, -2000)]);
+                throw new \RuntimeException('mysqldump failed (exit '.$result->exitCode().'): '.mb_substr($detail !== '' ? $detail : 'no output — is MySQL running?', 0, 500));
             }
+            File::put($sqlFile, $result->output());
 
             $zip = new ZipArchive();
             if ($zip->open($zipFile, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {

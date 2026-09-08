@@ -1,5 +1,5 @@
 <x-guest-layout>
-    <div class="auth-error-box" id="authError">
+    <div class="auth-error-box{{ $errors->any() ? ' show' : '' }}" id="authError"@if(!$errors->any()) aria-hidden="true"@endif>
         @if ($errors->any())
             {{ $errors->first() }}
         @endif
