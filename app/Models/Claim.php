@@ -57,6 +57,52 @@ class Claim extends Model
         return $this->belongsTo(Admission::class);
     }
 
+    /**
+     * Issue #50 close-out: race-safe claim number generator for future
+     * server-side creates (post-defense SPRS/IBMS syncs). Format CLM-YYYY-####
+     * matches seeder. Uses billing_sequences with row lock + exists backstop.
+     */
+    public static function nextClaimNo(): string
+    {
+        return \Illuminate\Support\Facades\DB::transaction(function () {
+            $prefix = 'CLM-' . now()->format('Y') . '-';
+            for ($attempt = 0; $attempt < 3; $attempt++) {
+                $row = \Illuminate\Support\Facades\DB::table('billing_sequences')
+                    ->where('name', $prefix)->lockForUpdate()->first();
+                if ($row) {
+                    $next = (int) $row->last_number + 1;
+                    \Illuminate\Support\Facades\DB::table('billing_sequences')
+                        ->where('name', $prefix)->update(['last_number' => $next, 'updated_at' => now()]);
+                } else {
+                    $max = (int) static::where('claim_no', 'like', $prefix . '%')
+                        ->get(['claim_no'])
+                        ->map(fn ($c) => (int) substr($c->claim_no, strlen($prefix)))
+                        ->max();
+                    $next = $max + 1;
+                    try {
+                        \Illuminate\Support\Facades\DB::table('billing_sequences')->insert([
+                            'name' => $prefix, 'last_number' => $next,
+                            'created_at' => now(), 'updated_at' => now(),
+                        ]);
+                    } catch (\Illuminate\Database\QueryException $e) {
+                        continue;
+                    }
+                }
+                $candidate = $prefix . str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+                if (! static::where('claim_no', $candidate)->exists()) {
+                    return $candidate;
+                }
+            }
+
+            $candidate = $prefix . str_pad((string) random_int(1, 9999), 4, '0', STR_PAD_LEFT);
+            while (static::where('claim_no', $candidate)->exists()) {
+                $candidate = $prefix . str_pad((string) random_int(1, 9999), 4, '0', STR_PAD_LEFT);
+            }
+
+            return $candidate;
+        });
+    }
+
     public function documents(): HasMany
     {
         return $this->hasMany(ClaimDocument::class);

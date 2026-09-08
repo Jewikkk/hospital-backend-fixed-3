@@ -80,9 +80,9 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
         Route::get('/payments/export', [BillingController::class, 'exportPayments'])->name('payments.export');
         Route::get('/discharge-clearance', [BillingController::class, 'dischargeClearance'])->name('discharge-clearance');
         Route::post('/discharge-clearance/{clearance}/finalize', [BillingController::class, 'finalizeDischarge'])->middleware('idempotency')->name('discharge-clearance.finalize');
-        // Issue #50 Secure Design — tracked checklist clear/reopen.
-        Route::post('/discharge-clearance/items/{item}/clear', [BillingController::class, 'clearChecklistItem'])->name('discharge-clearance.items.clear');
-        Route::post('/discharge-clearance/items/{item}/reopen', [BillingController::class, 'reopenChecklistItem'])->name('discharge-clearance.items.reopen');
+        // Issue #50 Secure Design — tracked checklist clear/reopen (idempotent: double-click safe).
+        Route::post('/discharge-clearance/items/{item}/clear', [BillingController::class, 'clearChecklistItem'])->middleware('idempotency')->name('discharge-clearance.items.clear');
+        Route::post('/discharge-clearance/items/{item}/reopen', [BillingController::class, 'reopenChecklistItem'])->middleware('idempotency')->name('discharge-clearance.items.reopen');
         Route::get('/receipts', [BillingController::class, 'receipts'])->name('receipts');
         Route::get('/receipts/export', [BillingController::class, 'exportReceipts'])->name('receipts.export');
         Route::get('/receipts/{payment}', [BillingController::class, 'showReceipt'])->name('receipts.show');

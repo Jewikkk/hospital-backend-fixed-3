@@ -249,6 +249,95 @@ class SecureDesignTest extends TestCase
             ->assertOk();
     }
 
+    public function test_care_team_can_view_cross_department_invoice(): void
+    {
+        $patient = $this->makePatient();
+        $admission = \App\Models\Admission::create([
+            'admission_no' => 'ADM-SEC-'.uniqid(),
+            'patient_id' => $patient->id,
+            'admission_date' => now(),
+            'department' => 'Cardiology',
+            'attending_physician' => 'Dr Care Team',
+        ]);
+        $invoice = Invoice::create([
+            'invoice_no' => 'INV-SEC-'.uniqid(),
+            'patient_id' => $patient->id,
+            'admission_id' => $admission->id,
+            'department' => 'Cardiology',
+            'invoice_date' => now()->toDateString(),
+            'total_amount' => 500.00,
+            'paid_amount' => 0,
+            'status' => 'Unpaid',
+        ]);
+
+        $nurse = $this->makeUser('Nurse', 'Surgery');
+        $nurse->forceFill(['name' => 'Dr Care Team'])->save();
+
+        $this->actingAs($nurse)
+            ->get(route('billing.invoices.show', $invoice))
+            ->assertOk();
+    }
+
+    public function test_billing_list_filtered_to_department(): void
+    {
+        $nurse = $this->makeUser('Nurse', 'Surgery');
+        $this->makeInvoice($this->makePatient(), 100.00, 0, 'Cardiology');
+        $surgeryInvoice = $this->makeInvoice($this->makePatient(), 200.00, 0, 'Surgery');
+
+        $response = $this->actingAs($nurse)->get(route('billing.billing'));
+        $response->assertOk();
+        // Detail gate already covered; list must not leak other depts.
+        $this->assertTrue(
+            \App\Policies\InvoicePolicy::scopeViewable(Invoice::query(), $nurse)->where('id', $surgeryInvoice->id)->exists()
+        );
+        $this->assertFalse(
+            \App\Policies\InvoicePolicy::scopeViewable(Invoice::query(), $nurse)->where('department', 'Cardiology')->exists()
+        );
+    }
+
+    public function test_audit_masks_json_string_details(): void
+    {
+        $officer = $this->makeUser('Billing Officer');
+        \App\Services\AuditLogger::log(
+            'String payload check', 'Billing',
+            json_encode(['email' => 'doc@example.com', 'patient_id' => 1]),
+            'Info', 'Success', $officer
+        );
+
+        $row = \App\Models\ActivityLog::orderByDesc('id')->firstOrFail();
+        $this->assertStringNotContainsString('doc@example.com', (string) $row->details);
+    }
+
+    public function test_void_already_voided_is_denied(): void
+    {
+        $this->setSupervisorPin();
+        $officer = $this->makeUser('Billing Officer');
+        $invoice = $this->makeInvoice($this->makePatient(), 500.00);
+
+        $this->actingAs($officer)->post(route('billing.invoices.void', $invoice), [
+            'supervisor_pin' => '2468', 'reason' => 'First void',
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($officer)->post(route('billing.invoices.void', $invoice->id), [
+            'supervisor_pin' => '2468', 'reason' => 'Second void',
+        ])->assertNotFound();
+    }
+
+    public function test_ip_cidr_whitelist_allows_range(): void
+    {
+        Setting::updateOrCreate(['setting_key' => 'ip_restriction'], ['setting_value' => 'Enabled', 'group' => 'security']);
+        Setting::updateOrCreate(['setting_key' => 'ip_whitelist'], ['setting_value' => '10.0.0.0/24', 'group' => 'security']);
+        $officer = $this->makeUser('Billing Officer');
+
+        $this->actingAs($officer)
+            ->call('GET', route('dashboard'), [], [], [], ['REMOTE_ADDR' => '10.0.0.55'])
+            ->assertOk();
+
+        $this->actingAs($officer)
+            ->call('GET', route('dashboard'), [], [], [], ['REMOTE_ADDR' => '192.168.9.9'])
+            ->assertRedirect(route('login'));
+    }
+
     public function test_csp_report_only_headers_present(): void
     {
         $officer = $this->makeUser('Billing Officer');

@@ -141,15 +141,56 @@ class EmrController extends Controller
 
     protected function nextPatientNo(): string
     {
-        $last = Patient::orderByDesc('patient_no')->value('patient_no');
-        $num = $last ? ((int) substr($last, 2)) + 1 : 1;
+        // Issue #50 close-out: atomic counter via billing_sequences (P-).
+        // Serializes concurrent creators on the row lock; unique exists-loop
+        // remains as backstop (same pattern as BillingController).
+        return \Illuminate\Support\Facades\DB::transaction(function () {
+            for ($attempt = 0; $attempt < 3; $attempt++) {
+                $row = \Illuminate\Support\Facades\DB::table('billing_sequences')
+                    ->where('name', 'P-')->lockForUpdate()->first();
+                if ($row) {
+                    $next = (int) $row->last_number + 1;
+                    \Illuminate\Support\Facades\DB::table('billing_sequences')
+                        ->where('name', 'P-')->update(['last_number' => $next, 'updated_at' => now()]);
 
-        do {
-            $candidate = 'P-' . str_pad($num, 7, '0', STR_PAD_LEFT);
-            $num++;
-        } while (Patient::where('patient_no', $candidate)->exists());
+                    $candidate = 'P-' . str_pad((string) $next, 7, '0', STR_PAD_LEFT);
+                    if (! \App\Models\Patient::where('patient_no', $candidate)->exists()) {
+                        return $candidate;
+                    }
+                    continue;
+                }
 
-        return $candidate;
+                $max = (int) \App\Models\Patient::where('patient_no', 'like', 'P-%')
+                    ->get(['patient_no'])
+                    ->map(fn ($p) => (int) substr($p->patient_no, 2))
+                    ->max();
+                $next = $max + 1;
+                try {
+                    \Illuminate\Support\Facades\DB::table('billing_sequences')->insert([
+                        'name' => 'P-', 'last_number' => $next,
+                        'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                } catch (\Illuminate\Database\QueryException $e) {
+                    // Lost first-create race: retry and take the locked path.
+                    continue;
+                }
+
+                $candidate = 'P-' . str_pad((string) $next, 7, '0', STR_PAD_LEFT);
+                if (! \App\Models\Patient::where('patient_no', $candidate)->exists()) {
+                    return $candidate;
+                }
+            }
+
+            // Fallback: legacy scan (should be unreachable).
+            $last = \App\Models\Patient::orderByDesc('patient_no')->value('patient_no');
+            $num = $last ? ((int) substr($last, 2)) + 1 : 1;
+            do {
+                $candidate = 'P-' . str_pad((string) $num, 7, '0', STR_PAD_LEFT);
+                $num++;
+            } while (\App\Models\Patient::where('patient_no', $candidate)->exists());
+
+            return $candidate;
+        });
     }
 
     protected function logPatientActivity(Request $request, string $action, string $severity = 'Info', array|string|null $details = null): void

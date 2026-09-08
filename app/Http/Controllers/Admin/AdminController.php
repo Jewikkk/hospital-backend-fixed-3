@@ -658,6 +658,7 @@ class AdminController extends Controller
             'max_concurrent_sessions' => ['nullable', Rule::in(['1','3','5','10'])],
             'account_lockout_duration' => ['nullable', Rule::in(['15','30','60'])],
             'ip_restriction' => ['nullable', Rule::in(['Disabled','Enabled'])],
+            'ip_whitelist' => ['nullable', 'string', 'max:1000', 'regex:/^[0-9a-zA-Z\.\,\s\/:]+$/'],
             'password_min_length' => ['nullable', Rule::in(['6','7','8','9','10','11','12','13','14'])],
             'password_expiration_days' => ['nullable', Rule::in(['0','30','60','90','180'])],
             'password_prevent_reuse' => ['nullable', Rule::in(['0','1','2','3','4','5','6','7','8','9','10'])],

@@ -8,10 +8,10 @@ use App\Models\User;
 /**
  * Issue #50 Phase 1 — object-level authorization skeleton for billing.
  *
- * Current enforcement is module-level (role permission matrix via
- * User::canAccessModule / canEditModule); these policy methods centralize
- * that check so Phase 2 department/care-team scoping has a single place
- * to extend without touching every controller.
+ * Phase 2 (#50 close-out): department + care-team scoping. READ roles are
+ * scoped to their department OR their care-team (admission.attending_physician
+ * matching user.name). FULL billing/admin bypass. Lists must use
+ * scopeViewable() so they match detail checks (see BillingController).
  *
  * Laravel auto-discovers this policy by naming convention
  * (App\Policies\InvoicePolicy for App\Models\Invoice) — no registration
@@ -25,15 +25,44 @@ class InvoicePolicy
     }
 
     /**
-     * Issue #50 Secure Design — department scoping for single-invoice views.
+     * Apply READ scoping to a list query so lists match detail policy.
+     * FULL billing/admin: no filter. READ: department match OR care-team
+     * (admission.attending_physician = user.name).
+     */
+    public static function scopeViewable(\Illuminate\Database\Eloquent\Builder $query, User $user): \Illuminate\Database\Eloquent\Builder
+    {
+        if ($user->canEditModule('billing') || $user->canEditModule('admin')) {
+            return $query;
+        }
+
+        $department = trim((string) $user->department);
+        $userName = trim((string) $user->name);
+
+        return $query->where(function ($q) use ($department, $userName) {
+            if ($department !== '') {
+                $q->where('invoices.department', $department);
+            }
+            if ($userName !== '') {
+                $q->orWhereHas('admission', function ($a) use ($userName) {
+                    $a->whereRaw('LOWER(TRIM(attending_physician)) = ?', [mb_strtolower(trim($userName))]);
+                });
+            }
+            // No department and no name match: match nothing (fail closed).
+            if ($department === '' && $userName === '') {
+                $q->whereRaw('1 = 0');
+            }
+        });
+    }
+
+    /**
+     * Issue #50 Secure Design — department + care-team scoping for single-invoice views.
      *
      * - No billing module access: deny.
      * - Full billing access (Billing Officer, Cashier) or full admin
      *   access (System Administrator): all invoices.
      * - Read-only billing access (Nurse, Medical Records Officer, Data
-     *   Analyst, …): only invoices in the user's own department. Staff
-     *   with no department set keep module-level access (transitional —
-     *   assign departments to tighten).
+     *   Analyst, …): only invoices in the user's own department OR where
+     *   the user is the attending physician on the linked admission.
      */
     public function view(User $user, Invoice $invoice): bool
     {
@@ -46,11 +75,21 @@ class InvoicePolicy
         }
 
         $department = trim((string) $user->department);
-        if ($department === '') {
+        if ($department !== '' && strcasecmp(trim((string) $invoice->department), $department) === 0) {
             return true;
         }
 
-        return strcasecmp(trim((string) $invoice->department), $department) === 0;
+        // Care-team: attending physician on the linked admission.
+        $userName = trim((string) $user->name);
+        if ($userName !== '') {
+            $invoice->loadMissing('admission');
+            $attending = trim((string) ($invoice->admission?->attending_physician ?? ''));
+            if ($attending !== '' && strcasecmp($attending, $userName) === 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function create(User $user): bool
@@ -58,8 +97,11 @@ class InvoicePolicy
         return $user->canEditModule('billing');
     }
 
-    public function update(User $user): bool
+    public function update(User $user, Invoice $invoice): bool
     {
+        // Object-level writes stay FULL-only; department/care-team do not
+        // grant edit. Signature includes Invoice so Gate::authorize('update')
+        // resolves correctly (previously dead policy for writes).
         return $user->canEditModule('billing');
     }
 }

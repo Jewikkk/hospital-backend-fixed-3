@@ -35,7 +35,20 @@ class BillingController extends Controller
             'You do not have access to this patient ledger.'
         );
 
-        $invoices = Invoice::where('patient_id', $patient->id)
+        // Issue #50 close-out: READ roles see only viewable invoices.
+        $invoiceQuery = \App\Policies\InvoicePolicy::scopeViewable(
+            Invoice::where('patient_id', $patient->id),
+            $request->user()
+        );
+        $viewableIds = (clone $invoiceQuery)->pluck('id')->all();
+        $allCount = Invoice::where('patient_id', $patient->id)->count();
+        if ($allCount > 0 && count($viewableIds) === 0
+            && ! $request->user()->canEditModule('billing')
+            && ! $request->user()->canEditModule('admin')) {
+            abort(403, 'You do not have access to this patient ledger.');
+        }
+
+        $invoices = Invoice::whereIn('id', $viewableIds ?: [0])
             ->orderBy('invoice_date')
             ->get()
             ->map(fn ($inv) => [
@@ -93,7 +106,19 @@ class BillingController extends Controller
             'You do not have access to this statement of account.'
         );
 
-        $invoices = Invoice::where('patient_id', $patient->id)
+        // Issue #50 close-out: READ roles see only viewable invoices.
+        $viewableIds = \App\Policies\InvoicePolicy::scopeViewable(
+            Invoice::where('patient_id', $patient->id),
+            $request->user()
+        )->pluck('id')->all();
+        $allCount = Invoice::where('patient_id', $patient->id)->count();
+        if ($allCount > 0 && count($viewableIds) === 0
+            && ! $request->user()->canEditModule('billing')
+            && ! $request->user()->canEditModule('admin')) {
+            abort(403, 'You do not have access to this statement of account.');
+        }
+
+        $invoices = Invoice::whereIn('id', $viewableIds ?: [0])
             ->orderBy('invoice_date')
             ->get()
             ->map(fn ($inv) => [
@@ -227,6 +252,9 @@ class BillingController extends Controller
         if ($maxAmount !== null && is_numeric($maxAmount)) {
             $query->where('total_amount', '<=', (float) $maxAmount);
         }
+
+        // Issue #50 close-out: READ roles see only own department OR care-team.
+        $query = \App\Policies\InvoicePolicy::scopeViewable($query, $request->user());
 
         $invoices = $query->orderByDesc('invoice_date')->paginate(10)->withQueryString();
 
@@ -436,6 +464,9 @@ class BillingController extends Controller
         $this->applyPaymentFilters($query);
 
         $payments = $query->orderByDesc('payment_date')->get();
+
+        // Issue #50 close-out: audit exports.
+        $this->logBillingActivity($request, "Exported {$payments->count()} payments to CSV", 'Info', ['count' => $payments->count()]);
 
         $headers = [
             'Content-Type' => 'text/csv',
@@ -787,6 +818,9 @@ class BillingController extends Controller
 
         $receipts = $query->orderByDesc('payment_date')->get();
 
+        // Issue #50 close-out: audit exports.
+        $this->logBillingActivity($request, "Exported {$receipts->count()} receipts to CSV", 'Info', ['count' => $receipts->count()]);
+
         $headers = [
             'Content-Type' => 'text/csv',
             'Content-Disposition' => 'attachment; filename="receipts-' . now()->format('Y-m-d') . '.csv"',
@@ -949,6 +983,7 @@ class BillingController extends Controller
     public function updateInvoice(UpdateInvoiceRequest $request, Invoice $invoice)
     {
         abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to edit invoices.');
+        Gate::authorize('update', $invoice);
 
         $validated = $request->validated();
 
@@ -1258,6 +1293,9 @@ class BillingController extends Controller
     public function voidInvoice(Request $request, Invoice $invoice)
     {
         abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to void invoices.');
+        if ($invoice->trashed()) {
+            return $this->voidDenied($request, 'Invoice is already voided.');
+        }
 
         $validated = $request->validate([
             'supervisor_pin' => ['required', 'string', 'max:72'],
@@ -1361,6 +1399,9 @@ class BillingController extends Controller
 
         $invoices = $query->orderByDesc('invoice_date')->get();
 
+        // Issue #50 close-out: audit exports (overwrite + audit log tradeoff).
+        $this->logBillingActivity($request, "Exported {$invoices->count()} invoices to CSV", 'Info', ['count' => $invoices->count()]);
+
         $headers = [
             'Content-Type' => 'text/csv',
             'Content-Disposition' => 'attachment; filename="invoices-' . now()->format('Y-m-d') . '.csv"',
@@ -1398,24 +1439,38 @@ class BillingController extends Controller
     private function nextSequence(string $name): int
     {
         return DB::transaction(function () use ($name) {
-            $row = DB::table('billing_sequences')->where('name', $name)->lockForUpdate()->first();
-            $next = $row ? ((int) $row->last_number + 1) : (1 + $this->maxExistingSequenceSuffix($name));
+            for ($attempt = 0; $attempt < 3; $attempt++) {
+                $row = DB::table('billing_sequences')->where('name', $name)->lockForUpdate()->first();
+                if ($row) {
+                    $next = (int) $row->last_number + 1;
+                    DB::table('billing_sequences')->where('name', $name)->update([
+                        'last_number' => $next,
+                        'updated_at' => now(),
+                    ]);
 
-            if ($row) {
-                DB::table('billing_sequences')->where('name', $name)->update([
-                    'last_number' => $next,
-                    'updated_at' => now(),
-                ]);
-            } else {
-                DB::table('billing_sequences')->insert([
-                    'name' => $name,
-                    'last_number' => $next,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+                    return $next;
+                }
+
+                $next = 1 + $this->maxExistingSequenceSuffix($name);
+                try {
+                    DB::table('billing_sequences')->insert([
+                        'name' => $name,
+                        'last_number' => $next,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+
+                    return $next;
+                } catch (\Illuminate\Database\QueryException $e) {
+                    // Lost first-create race: retry and take the locked path.
+                    continue;
+                }
             }
 
-            return $next;
+            // Fallback: re-read locked row (should be unreachable).
+            $row = DB::table('billing_sequences')->where('name', $name)->lockForUpdate()->first();
+
+            return $row ? ((int) $row->last_number + 1) : 1;
         });
     }
 

@@ -16,10 +16,14 @@ class InvoiceController extends Controller
         // explicit check survives route-middleware reordering.
         Gate::authorize('viewAny', Invoice::class);
 
-        $invoices = Invoice::with('patient')
+        $query = Invoice::with('patient')
             ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
-            ->when($request->query('patient_id'), fn ($q, $id) => $q->where('patient_id', $id))
-            ->orderByDesc('invoice_date')
+            ->when($request->query('patient_id'), fn ($q, $id) => $q->where('patient_id', $id));
+
+        // Issue #50 close-out: READ lists match detail scoping.
+        $query = \App\Policies\InvoicePolicy::scopeViewable($query, $request->user());
+
+        $invoices = $query->orderByDesc('invoice_date')
             ->paginate(min($request->integer('per_page', 25), 100));
 
         return InvoiceResource::collection($invoices);

@@ -215,9 +215,9 @@
 
                 <ul class="patient-summary-list">
                     <li><div class="ps-label">Patient ID</div><div class="ps-value" id="pr-summary-patient-no">{{ $summaryPatient->patient_no ?? '-' }}</div></li>
-                    <li><div class="ps-label">Contact Number</div><div class="ps-value" id="pr-summary-contact">{{ $summaryPatient->contact_number ?? '-' }}</div></li>
-                    <li><div class="ps-label">Email Address</div><div class="ps-value" id="pr-summary-email">{{ $summaryPatient->email ?? '-' }}</div></li>
-                    <li><div class="ps-label">Address</div><div class="ps-value" id="pr-summary-address">{{ $summaryPatient->address ?? '-' }}</div></li>
+                    <li><div class="ps-label">Contact Number</div><div class="ps-value" id="pr-summary-contact">@canEdit('emr'){{ $summaryPatient->contact_number ?? '-' }}@else{{ $summaryPatient ? \App\Services\PiiMasker::maskPhone($summaryPatient->contact_number) : '-' }}@endcanEdit</div></li>
+                    <li><div class="ps-label">Email Address</div><div class="ps-value" id="pr-summary-email">@canEdit('emr'){{ $summaryPatient->email ?? '-' }}@else{{ $summaryPatient ? \App\Services\PiiMasker::maskEmail($summaryPatient->email) : '-' }}@endcanEdit</div></li>
+                    <li><div class="ps-label">Address</div><div class="ps-value" id="pr-summary-address">@canEdit('emr'){{ $summaryPatient->address ?? '-' }}@else — @endcanEdit</div></li>
                     <li><div class="ps-label">Last Visit</div><div class="ps-value" id="pr-summary-lastvisit">{{ $summaryPatient && $summaryPatient->last_visit_at ? $summaryPatient->last_visit_at->format('M d, Y') : '-' }}</div></li>
                 </ul>
 

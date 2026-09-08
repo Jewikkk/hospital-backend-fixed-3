@@ -19,9 +19,12 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Nginx is the sole TLS terminator (see docs/deploy/nginx-hims.conf).
-        // Trust its X-Forwarded-* so $request->secure() / secure cookies work.
+        // Trust only configured proxies so $request->ip()/secure() can't be
+        // spoofed via X-Forwarded-For (issue #50 close-out). Set
+        // TRUSTED_PROXIES=127.0.0.1 in prod (comma-separated for more).
+        $trusted = env('TRUSTED_PROXIES', '127.0.0.1');
         $middleware->trustProxies(
-            at: '*',
+            at: $trusted === '*' ? '*' : array_values(array_filter(array_map('trim', explode(',', (string) $trusted)))),
             headers: Request::HEADER_X_FORWARDED_FOR
                 | Request::HEADER_X_FORWARDED_HOST
                 | Request::HEADER_X_FORWARDED_PORT

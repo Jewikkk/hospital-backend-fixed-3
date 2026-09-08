@@ -10,6 +10,58 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsureSessionTimeout
 {
+    /**
+     * Issue #50 close-out: shared IP allowlist check (web + API).
+     * Supports exact IPs and CIDR ranges. Fail-closed when enabled with
+     * empty whitelist, except loopback recovery path.
+     */
+    public static function ipAllowed(\Illuminate\Http\Request $request): bool
+    {
+        $ipRestriction = Setting::where('setting_key', 'ip_restriction')->value('setting_value');
+        if ($ipRestriction !== 'Enabled') {
+            return true;
+        }
+
+        $ip = $request->ip();
+        $whitelist = Setting::where('setting_key', 'ip_whitelist')->value('setting_value');
+        if ($whitelist) {
+            $allowed = array_map('trim', explode(',', (string) $whitelist));
+            foreach ($allowed as $entry) {
+                if ($entry === '') {
+                    continue;
+                }
+                if (str_contains($entry, '/') ? self::ipInCidr($ip, $entry) : hash_equals($entry, $ip)) {
+                    return true;
+                }
+            }
+
+            // Loopback recovery path (see below).
+            return in_array($ip, ['127.0.0.1', '::1'], true);
+        }
+
+        \Illuminate\Support\Facades\Log::warning('IP restriction enabled but ip_whitelist empty', ['ip' => $ip, 'user_id' => \Illuminate\Support\Facades\Auth::id()]);
+
+        return in_array($ip, ['127.0.0.1', '::1'], true);
+    }
+
+    private static function ipInCidr(string $ip, string $cidr): bool
+    {
+        [$subnet, $bits] = array_pad(explode('/', $cidr, 2), 2, null);
+        if ($subnet === null || $bits === null || ! filter_var($subnet, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            return false;
+        }
+        if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            return false;
+        }
+        $bits = (int) $bits;
+        if ($bits < 0 || $bits > 32) {
+            return false;
+        }
+        $mask = $bits === 0 ? 0 : (~0 << (32 - $bits));
+
+        return (ip2long($ip) & $mask) === (ip2long($subnet) & $mask);
+    }
+
     public function handle(Request $request, Closure $next): Response
     {
         if (Auth::check()) {
@@ -25,31 +77,12 @@ class EnsureSessionTimeout
             $request->session()->put('last_activity', $now);
 
             // IP restriction check — enforced when setting Enabled
-            $ipRestriction = Setting::where('setting_key', 'ip_restriction')->value('setting_value');
-            if ($ipRestriction === 'Enabled') {
-                $whitelist = Setting::where('setting_key', 'ip_whitelist')->value('setting_value');
-                if ($whitelist) {
-                    $allowed = array_map('trim', explode(',', $whitelist));
-                    if (!in_array($request->ip(), $allowed, true) && $request->ip() !== '127.0.0.1' && $request->ip() !== '::1') {
-                        Auth::logout();
-                        $request->session()->invalidate();
-                        $request->session()->regenerateToken();
-                        return redirect()->route('login')->withErrors(['email' => 'Access denied from this IP address.']);
-                    }
-                } else {
-                    // Issue #50 Secure Design — fail CLOSED when enabled
-                    // with an empty whitelist, except loopback (local admin
-                    // recovery path so a misconfiguration cannot lock out
-                    // the only session that can fix it).
-                    \Illuminate\Support\Facades\Log::warning('IP restriction enabled but ip_whitelist empty', ['ip' => $request->ip(), 'user_id' => Auth::id()]);
-                    if (! in_array($request->ip(), ['127.0.0.1', '::1'], true)) {
-                        Auth::logout();
-                        $request->session()->invalidate();
-                        $request->session()->regenerateToken();
+            if (! self::ipAllowed($request)) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
 
-                        return redirect()->route('login')->withErrors(['email' => 'Access denied: IP restriction is enabled but no whitelist is configured.']);
-                    }
-                }
+                return redirect()->route('login')->withErrors(['email' => 'Access denied from this IP address.']);
             }
 
             // Max concurrent sessions — enforce by pruning oldest DB sessions

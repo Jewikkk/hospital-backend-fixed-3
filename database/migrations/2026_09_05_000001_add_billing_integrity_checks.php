@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Issue #50 Phase 1 — database-level financial integrity backstops.
+ * Issue #50 Phase 1 + close-out — database-level financial integrity backstops.
  *
  * - invoices: paid_amount can never exceed total_amount (catches any code
  *   path that bypasses the storePayment overpayment guard).
@@ -15,6 +15,9 @@ use Illuminate\Support\Facades\Schema;
  * application layer (pessimistic locks + guards in BillingController) is
  * the enforcement point and this migration is a no-op. MySQL 8.0.16+,
  * MariaDB 10.2.1+ and PostgreSQL enforce CHECK on ALTER TABLE.
+ * Non-negative totals are enforced in FormRequests (min:0) + controller
+ * recompute; finalized Ready+100 rows are immutable via controller locks
+ * (no DB trigger — overwrite + audit log is the approved #50 tradeoff).
  *
  * NOTE: on an existing production database, verify no violating rows exist
  * before running (e.g. SELECT * FROM invoices WHERE paid_amount >

@@ -80,9 +80,9 @@
                 Blood Type: <strong>{{ $patient->blood_type ?? '--' }}</strong>
             </p>
             <p class="profile-banner-contact">
-                <span><i class="fa-solid fa-phone"></i> {{ $patient->contact_number }}</span>
-                <span><i class="fa-regular fa-envelope"></i> {{ $patient->email }}</span>
-                <span><i class="fa-solid fa-location-dot"></i> {{ $patient->address }}</span>
+                <span><i class="fa-solid fa-phone"></i> @canEdit('emr'){{ $patient->contact_number }}@else{{ \App\Services\PiiMasker::maskPhone($patient->contact_number) }}@endcanEdit</span>
+                <span><i class="fa-regular fa-envelope"></i> @canEdit('emr'){{ $patient->email }}@else{{ \App\Services\PiiMasker::maskEmail($patient->email) }}@endcanEdit</span>
+                <span><i class="fa-solid fa-location-dot"></i> @canEdit('emr'){{ $patient->address }}@else — @endcanEdit</span>
             </p>
         </div>
 
@@ -292,7 +292,7 @@
                                 <li><span>Nationality</span><strong>Filipino</strong></li>
                                 <li><span>Religion</span><strong>Catholic</strong></li>
                                 <li><span>PhilHealth ID</span><strong>12-345678901-2</strong></li>
-                                <li><span>Emergency Contact</span><strong>{{ $patient->emergency_contact }}</strong></li>
+                                <li><span>Emergency Contact</span><strong>@canEdit('emr'){{ $patient->emergency_contact }}@else{{ \App\Services\PiiMasker::maskPhone($patient->emergency_contact) }}@endcanEdit</strong></li>
                             </ul>
                         </div>
 

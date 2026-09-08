@@ -85,10 +85,23 @@ class AuditLogger
             $user = $user ?? Auth::user();
             $request = request();
 
-            if (is_array($details) && $maskPii) {
-                $details = PiiMasker::maskDetails($details);
+            if ($maskPii) {
+                if (is_array($details)) {
+                    $details = PiiMasker::maskDetails($details);
+                    $detailsJson = json_encode($details);
+                } elseif (is_string($details)) {
+                    // Controllers often pass json_encode([...]); mask PII inside
+                    // the JSON so string payloads don't bypass maskDetails.
+                    $decoded = json_decode($details, true);
+                    $detailsJson = is_array($decoded)
+                        ? (string) json_encode(PiiMasker::maskDetails($decoded))
+                        : $details;
+                } else {
+                    $detailsJson = $details !== null ? json_encode($details) : null;
+                }
+            } else {
+                $detailsJson = is_string($details) ? $details : ($details !== null ? json_encode($details) : null);
             }
-            $detailsJson = is_string($details) ? $details : ($details !== null ? json_encode($details) : null);
 
             $rawDevice = $device ?? $request?->userAgent();
             // Accept both raw UA and pre-formatted strings.

@@ -194,6 +194,7 @@ Middleware stack order matters: `auth` → `verified` → `active` (`EnsureUserI
 ## 10. Roadmap
 
 - [x] **Pre-defense:** 5 modules, 71 routes, RBAC, audit, ledger, analytics — done.
+- [x] **Issue #50 Secure Design:** checklist blocks finalize, void+PIN (throttle+idempotency, soft-delete, reversal), idempotency on billing mutates + checklist clear/reopen, atomic sequences (`billing_sequences` + `P-/INV-/RCPT-/CLM-`), dept + care-team scoping (`InvoicePolicy::scopeViewable`, READ = own dept OR `admission.attending_physician`), CSP Report-Only (per policy), PII encrypted/hidden/masked + export audit, IP fail-closed + CIDR + API coverage via `module` middleware, `TRUSTED_PROXIES` pinned. Checklist overwrite + audit log is the approved tradeoff (no history table).
 - [ ] **Post-defense Phase 1:** Domain config ([#44](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/44)) + `SPRS → EMRS` ([#45](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/45)).
 - [ ] **Phase 2:** `IBMS → BDMS` admission + bed-release ([#46](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/46)) + `BDMS → GL` ([#47](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/47)).
 - [ ] **Phase 3:** Cross-cutting + docs ([#48](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/48), [#49](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/49)) + swap `hims.local` for real domains.

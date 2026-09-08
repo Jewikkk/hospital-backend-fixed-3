@@ -427,6 +427,10 @@
                                     <option value="Enabled" {{ old('ip_restriction', $settings['ip_restriction'] ?? 'Disabled') === 'Enabled' ? 'selected' : '' }}>Enabled (whitelist)</option>
                                 </select>
                             </div>
+                            <div class="ss-form-field">
+                                <label>IP Whitelist (comma-separated IPs/CIDR)</label>
+                                <input class="ss-input" type="text" name="ip_whitelist" value="{{ old('ip_whitelist', $settings['ip_whitelist'] ?? '') }}" placeholder="e.g. 10.0.0.0/24, 203.0.113.5">
+                            </div>
                         </div>
                     </div>
                 </div>

@@ -22,6 +22,13 @@ class EnsureUserCanAccessModule
 {
     public function handle(Request $request, Closure $next, string $module): Response
     {
+        // Issue #50 close-out: API has no session.timeout, so enforce IP
+        // restriction here too (covers web + api). Web gets double-checked
+        // idempotently; API returns 403 JSON via shouldRenderJsonWhen.
+        if ($request->user() && ! EnsureSessionTimeout::ipAllowed($request)) {
+            abort(403, 'Access denied from this IP address.');
+        }
+
         $user = $request->user();
         $level = $user?->moduleAccess($module) ?? \App\Models\User::NONE;
 

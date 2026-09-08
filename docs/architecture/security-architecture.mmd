@@ -34,7 +34,7 @@ flowchart LR
         TOKEN["API tokens (Sanctum)<br/>POST /api/token, ihims_ prefix<br/>abilities = module:a,b; DELETE /token revokes"]
         GAP_TOKEN["GAP: 30-day token expiry<br/>abilities not enforced via tokenCan<br/>relies on DB role + revocation"]
         RESET["Password reset / change<br/>60-min broker tokens, current_password gate<br/>confirm-password 3h window"]
-        GAP_POLICY["GAP: reset/change use weaker<br/>Password::defaults(), registration uses<br/>strict PasswordPolicy + uncompromised()"]
+        POLICY["Unified PasswordPolicy<br/>register + reset + change + admin create<br/>min + mixedCase + numbers + symbols + uncompromised"]
         GAP_MFA["GAP: MFA display-only<br/>mfa column is a label, toggles stored<br/>but no OTP/TOTP/WebAuthn enforced"]
     end
 
@@ -45,8 +45,8 @@ flowchart LR
         MODULE["module middleware<br/>module:emr|billing|claims|analytics|admin<br/>on all web + api routes"]
         MATRIX["10-role permission matrix<br/>full/read/none per module (User.php)<br/>role,status not fillable"]
         SELFPROT["Admin self-protection<br/>last System Administrator guard<br/>no self-lock / self-delete"]
-        IDLE["Session controls<br/>idle timeout + max concurrent sessions<br/>optional IP restriction"]
-        GAP_IP["GAP: IP whitelist fail-open<br/>enabled but empty list allows<br/>with warning (monitor-only)"]
+        IDLE["Session controls<br/>idle timeout + max concurrent sessions<br/>IP restriction fail-closed + CIDR + API coverage"]
+        IPLIST["Care-team + dept scoping (#50 close-out)<br/>READ: own dept OR attending_physician<br/>lists filtered via scopeViewable"]
     end
 
     %% ========================= DATA PROTECTION =========================
@@ -100,4 +100,4 @@ flowchart LR
 
     %% ============================ STYLES ============================
     classDef gap stroke:#c00,stroke-width:2px,stroke-dasharray: 6 4,fill:#fff5f5
-    class GAP_CORS,GAP_HTTP,GAP_TOKEN,GAP_POLICY,GAP_MFA,GAP_IP,GAP_SECRETS,GAP_DEBUG,GAP_SELFDEL,GAP_BKOFF gap
+    class GAP_CORS,GAP_HTTP,GAP_TOKEN,GAP_MFA,GAP_SECRETS,GAP_DEBUG,GAP_SELFDEL,GAP_BKOFF gap
