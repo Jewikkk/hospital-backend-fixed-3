@@ -1,0 +1,84 @@
+%% =============================================================================
+%% HIMS — Network Topology (as-is + proposed production)
+%% Sources: .env, .env.example, composer.json, bootstrap/app.php,
+%%          public/.htaccess, public/index.php, config/*.php, routes/*.php,
+%%          vite.config.js, package.json, README.md
+%% Legend: solid boxes = verified in repo; dashed boxes = PROPOSED (not in repo);
+%%         dotted edges = inactive / future integrations.
+%% Render: https://mermaid.live or any Markdown viewer (GitHub renders it).
+%% Companion: security-architecture.mmd, ../erd/hospital-erd.mmd
+%% =============================================================================
+flowchart TB
+    %% ============================ AS-IS ============================
+    subgraph ASIS["AS-IS — single-host dev (verified in repo)"]
+        direction TB
+
+        STAFF["Staff browsers<br/>Blade UI + Vite dev assets"]
+        PEERFUT["Future peer API clients<br/>SPRS / IBMS / FIN-CORE (README epics, no client code yet)"]
+
+        subgraph HOST["Single host — 127.0.0.1"]
+            direction TB
+            SERVE["php artisan serve<br/>HTTP 127.0.0.1:8000 (APP_URL, .env:11)"]
+            APACHE["Apache + public/.htaccess<br/>mod_rewrite, DocumentRoot=public/"]
+            LARAVEL["Laravel 13 app<br/>public/index.php front controller<br/>web routes + read-only api routes"]
+            VITE["npm run dev (Vite)<br/>dev only, not a separate origin"]
+            MYSQL["MySQL 127.0.0.1:3306<br/>hospital_hims (DB root, empty pw, .env:33-38)"]
+            SQLITE["database.sqlite<br/>dev fallback (DB_CONNECTION default)"]
+            SESSDB["sessions + cache tables<br/>SESSION_DRIVER=database, CACHE_STORE=database"]
+            QUEUE["Queue = sync driver<br/>no worker process needed"]
+            DISK["Local disk storage/app<br/>claim docs, reports, local backups"]
+            HEALTH["GET /up<br/>health probe (bootstrap/app.php)"]
+        end
+
+        GMAIL["smtp.gmail.com:587 STARTTLS<br/>verify + password-reset mail (.env:65-73)"]
+        CDN["Public CDNs<br/>jsdelivr, cdnjs, google fonts (layouts/app.blade.php)"]
+        UNUSED["Redis 6379 + Memcached 11211<br/>hosts configured, drivers unused"]
+
+        STAFF -->|"HTTP :8000"| SERVE
+        SERVE --> APACHE
+        APACHE --> LARAVEL
+        VITE -. "HMR + Alpine.js" .-> STAFF
+        LARAVEL -->|"patients, billing, claims data"| MYSQL
+        LARAVEL -. "fallback when DB_CONNECTION=sqlite" .-> SQLITE
+        LARAVEL --> SESSDB
+        LARAVEL --> QUEUE
+        LARAVEL --> DISK
+        LARAVEL --> HEALTH
+        LARAVEL -->|"STARTTLS :587"| GMAIL
+        STAFF -->|"JS/CSS/fonts"| CDN
+        LARAVEL -. "not wired to current drivers" .-> UNUSED
+        PEERFUT -. "future: POST /api/token + GET sync endpoints<br/>no peer client code in app/ today" .-> LARAVEL
+    end
+
+    %% ========================= PROPOSED PROD =========================
+    subgraph PROD["PROPOSED PROD — not in repo (single app server; scale to HA pair as needed)"]
+        direction TB
+
+        USERS["Hospital staff browsers<br/>HTTPS only"]
+        PEERS["Peer IHIMS APIs (future)<br/>*.hims.local over mTLS / service tokens"]
+
+        PROXY["Reverse proxy (PROPOSED)<br/>TLS termination, security headers<br/>forward to app over private net"]
+        APP1["App server (PROPOSED)<br/>PHP 8.3 + Laravel, DocumentRoot=public/<br/>SESSION_SECURE_COOKIE=true, APP_DEBUG=false"]
+        WORKER["Queue worker (PROPOSED)<br/>queue:work supervised by systemd"]
+        CRON["Scheduler cron (PROPOSED)<br/>schedule:run every minute"]
+        DBSEG["Dedicated MySQL (PROPOSED)<br/>least-privilege hims_app user (.env.example:32)<br/>private subnet, no public port"]
+        SECRETS["Secrets manager / .env.production (PROPOSED)<br/>replaces committed .env secrets"]
+        S3BK["Off-site backup target (PROPOSED)<br/>replaces local-disk-only backups"]
+        SMTP2["Managed SMTP (PROPOSED)<br/>replaces personal Gmail app password"]
+
+        USERS -->|"HTTPS 443"| PROXY
+        PROXY -->|"HTTP, private net"| APP1
+        PEERS -. "future, dashed: service tokens" .-> PROXY
+        APP1 -->|"least-privilege creds from secrets"| DBSEG
+        APP1 --> WORKER
+        APP1 --> CRON
+        SECRETS -. "injects env at deploy" .-> APP1
+        APP1 -->|"encrypted backups"| S3BK
+        APP1 -->|"TLS :587"| SMTP2
+    end
+
+    %% ============================ STYLES ============================
+    classDef proposed stroke-dasharray: 6 4
+    classDef future stroke-dasharray: 2 4
+    class PROD,PROXY,APP1,WORKER,CRON,DBSEG,SECRETS,S3BK,SMTP2,USERS,PEERS proposed
+    class PEERFUT,UNUSED,VITE future

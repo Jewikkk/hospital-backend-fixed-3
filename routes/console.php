@@ -1,8 +1,23 @@
 <?php
 
+use App\Models\BackupSchedule;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// Audit retention: 90d hot rows, 1yr JSON archives (hospital policy).
+Schedule::command('audit:purge')->dailyAt('02:00');
+
+// Backup retention: encrypted local backups per BackupSchedule.
+// The earliest active schedule time drives the daily run; prune follows.
+try {
+    $earliest = BackupSchedule::where('status', 'Active')->orderBy('time')->value('time');
+    Schedule::command('backup:run')->dailyAt($earliest ?: '01:00');
+} catch (\Throwable) {
+    Schedule::command('backup:run')->dailyAt('01:00');
+}
+Schedule::command('backup:prune')->dailyAt('03:00');

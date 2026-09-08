@@ -4,6 +4,8 @@ namespace App\Http\Controllers\EMR;
 
 use App\Http\Controllers\Controller;
 
+use App\Http\Requests\Emr\ImportPatientsRequest;
+use App\Http\Requests\Emr\StorePatientRequest;
 use App\Models\ActivityLog;
 use App\Models\Admission;
 use App\Models\Appointment;
@@ -132,21 +134,9 @@ class EmrController extends Controller
         return view('pages.emr.patient-registry', compact('patients', 'stats', 'summaryPatient', 'recentPatients'));
     }
 
-    protected function validatedPatientData(Request $request, ?Patient $patient = null): array
+    protected function validatedPatientData(StorePatientRequest $request): array
     {
-        return $request->validate([
-            'first_name' => ['required', 'string', 'max:255'],
-            'middle_name' => ['nullable', 'string', 'max:255'],
-            'last_name' => ['required', 'string', 'max:255'],
-            'birth_date' => ['required', 'date', 'before:today'],
-            'gender' => ['required', Rule::in(['Male', 'Female', 'Other'])],
-            'contact_number' => ['nullable', 'string', 'max:30'],
-            'email' => ['nullable', 'email', 'max:255'],
-            'address' => ['nullable', 'string', 'max:255'],
-            'blood_type' => ['nullable', Rule::in(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'])],
-            'emergency_contact' => ['nullable', 'string', 'max:30'],
-            'status' => ['required', Rule::in(['Inpatient', 'Outpatient', 'Discharged'])],
-        ]);
+        return $request->validated();
     }
 
     protected function nextPatientNo(): string
@@ -162,26 +152,16 @@ class EmrController extends Controller
         return $candidate;
     }
 
-    protected function logPatientActivity(Request $request, string $action, string $severity = 'Info', ?string $details = null): void
+    protected function logPatientActivity(Request $request, string $action, string $severity = 'Info', array|string|null $details = null): void
     {
-        ActivityLog::create([
-            'user' => $request->user()->name,
-            'action' => $action,
-            'module' => 'EMR',
-            'details' => $details,
-            'ip_address' => $request->ip(),
-            'device' => $request->userAgent(),
-            'severity' => $severity,
-            'status' => 'Success',
-            'logged_at' => now(),
-        ]);
+        \App\Services\AuditLogger::log($action, 'EMR', $details, $severity, 'Success', $request->user());
     }
 
-    public function storePatient(Request $request)
+    public function storePatient(StorePatientRequest $request)
     {
         abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
 
-        $data = $this->validatedPatientData($request);
+        $data = $request->validated();
 
         $patient = Patient::create(array_merge($data, ['patient_no' => $this->nextPatientNo()]));
 
@@ -195,11 +175,11 @@ class EmrController extends Controller
         return back()->with('status', "Patient {$patient->full_name} registered successfully.");
     }
 
-    public function updatePatient(Request $request, Patient $patient)
+    public function updatePatient(StorePatientRequest $request, Patient $patient)
     {
         abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
 
-        $data = $this->validatedPatientData($request);
+        $data = $request->validated();
         $old = $patient->only(array_keys($data));
 
         $patient->update($data);
@@ -238,13 +218,11 @@ class EmrController extends Controller
         return back()->with('status', "Patient {$name} deleted.");
     }
 
-    public function importPatients(Request $request)
+    public function importPatients(ImportPatientsRequest $request)
     {
         abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
 
-        $request->validate([
-            'patients_csv' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
-        ]);
+        $request->validated();
 
         $rows = $this->parseCsv($request->file('patients_csv')->getRealPath());
 
@@ -308,17 +286,12 @@ class EmrController extends Controller
             $imported++;
         }
 
-        ActivityLog::create([
-            'user' => $request->user()->name,
-            'action' => "Imported {$imported} patients from CSV",
-            'module' => 'EMR',
-            'details' => json_encode(['imported' => $imported, 'skipped_rows' => $skipped]),
-            'ip_address' => $request->ip(),
-            'device' => $request->userAgent(),
-            'status' => 'Success',
-            'severity' => 'Info',
-            'logged_at' => now(),
-        ]);
+        \App\Services\AuditLogger::log(
+            "Imported {$imported} patients from CSV",
+            'EMR',
+            ['imported' => $imported, 'skipped_rows' => $skipped],
+            'Info', 'Success', $request->user()
+        );
 
         $message = "Imported {$imported} patient(s) successfully.";
         if (count($skipped) > 0) {
@@ -1147,17 +1120,12 @@ class EmrController extends Controller
 
         $appointment = Appointment::create($validated);
 
-        ActivityLog::create([
-            'user' => $request->user()->name,
-            'action' => "Scheduled an appointment for {$appointment->patient->full_name} with {$appointment->physician} on {$appointment->scheduled_at->format('M d, Y h:i A')}",
-            'module' => 'EMR',
-            'details' => json_encode(['appointment_id' => $appointment->id, 'patient_id' => $appointment->patient_id, 'patient_name' => $appointment->patient->full_name]),
-            'ip_address' => $request->ip(),
-            'device' => $request->userAgent(),
-            'status' => 'Success',
-            'severity' => 'Info',
-            'logged_at' => now(),
-        ]);
+        \App\Services\AuditLogger::log(
+            "Scheduled an appointment for {$appointment->patient->full_name} with {$appointment->physician} on {$appointment->scheduled_at->format('M d, Y h:i A')}",
+            'EMR',
+            ['appointment_id' => $appointment->id, 'patient_id' => $appointment->patient_id],
+            'Info', 'Success', $request->user()
+        );
 
         return redirect()->route('emr.appointments')
             ->with('success', "Appointment scheduled for {$appointment->patient->full_name} on {$appointment->scheduled_at->format('M d, Y h:i A')}.");

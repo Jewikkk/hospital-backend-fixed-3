@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 
+use App\Http\Requests\Admin\StoreUserRequest;
+use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Models\ActivityLog;
 use App\Models\BackupHistory;
 use App\Models\BackupSchedule;
@@ -52,7 +54,7 @@ class AdminController extends Controller
      * the automatic landing spot for self-registration, not something an
      * admin should hand-pick when creating an account directly.
      */
-    protected function assignableRoles(): array
+    public static function assignableRoles(): array
     {
         return array_diff(array_keys(User::PERMISSIONS), ['Unassigned']);
     }
@@ -93,7 +95,7 @@ class AdminController extends Controller
             'locked' => User::where('status', 'Locked')->count(),
             'pending_inv' => User::where('status', 'Pending')->count(),
         ];
-        $roles = $this->assignableRoles();
+        $roles = self::assignableRoles();
 
         // Chart data — monthly trends for last 6 months
         $chartLabels = [];
@@ -210,7 +212,7 @@ class AdminController extends Controller
 
         $users = $query->orderBy('emp_id')->paginate($perPage)->withQueryString();
 
-        $roles = $this->assignableRoles();
+        $roles = self::assignableRoles();
 
         $roleClasses = [
             'System Administrator' => 'sysadmin',
@@ -287,18 +289,11 @@ class AdminController extends Controller
      * which lands as Unassigned/Pending and needs this same screen to
      * approve it.
      */
-    public function storeUser(Request $request): RedirectResponse
+    public function storeUser(StoreUserRequest $request): RedirectResponse
     {
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
 
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'emp_id' => ['required', 'string', 'max:50', 'unique:users,emp_id'],
-            'department' => ['required', 'string', 'max:255'],
-            'role' => ['required', Rule::in($this->assignableRoles())],
-            'password' => PasswordPolicy::rules(),
-        ]);
+        $validated = $request->validated();
 
         $user = User::create([
             'name' => $validated['name'],
@@ -317,32 +312,21 @@ class AdminController extends Controller
             'status' => 'Active',
         ])->save();
 
-        ActivityLog::create([
-            'user' => $request->user()->name,
-            'action' => "Created user account for {$user->name} ({$user->role})",
-            'module' => 'Administration',
-            'details' => json_encode(['email' => $user->email, 'role' => $user->role, 'emp_id' => $user->emp_id, 'department' => $user->department]),
-            'ip_address' => $request->ip(),
-            'device' => $this->formatDevice($request->userAgent()),
-            'status' => 'Success',
-            'severity' => 'Info',
-            'logged_at' => now(),
-        ]);
+        \App\Services\AuditLogger::log(
+            "Created user account for {$user->name} ({$user->role})",
+            'Administration',
+            ['email' => $user->email, 'role' => $user->role, 'emp_id' => $user->emp_id, 'department' => $user->department],
+            'Info', 'Success', $request->user()
+        );
 
         return back()->with('status', "Account created for {$user->name}.");
     }
 
-    public function updateUser(Request $request, User $user): RedirectResponse
+    public function updateUser(UpdateUserRequest $request, User $user): RedirectResponse
     {
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
 
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'emp_id' => ['required', 'string', 'max:50', Rule::unique('users', 'emp_id')->ignore($user->id)],
-            'department' => ['required', 'string', 'max:255'],
-            'role' => ['required', Rule::in($this->assignableRoles())],
-        ]);
+        $validated = $request->validated();
 
         // Guard: don't let the last System Administrator demote themself
         // (or be demoted) and lock everyone out of Administration.
@@ -360,17 +344,12 @@ class AdminController extends Controller
         ]);
         $user->forceFill(['role' => $validated['role']])->save();
 
-        ActivityLog::create([
-            'user' => $request->user()->name,
-            'action' => "Updated user account for {$user->name} (role: {$user->role})",
-            'module' => 'Administration',
-            'details' => json_encode(['email' => $user->email, 'new_role' => $validated['role'], 'department' => $validated['department']]),
-            'ip_address' => $request->ip(),
-            'device' => $this->formatDevice($request->userAgent()),
-            'status' => 'Success',
-            'severity' => 'Info',
-            'logged_at' => now(),
-        ]);
+        \App\Services\AuditLogger::log(
+            "Updated user account for {$user->name} (role: {$user->role})",
+            'Administration',
+            ['email' => $user->email, 'new_role' => $validated['role'], 'department' => $validated['department']],
+            'Info', 'Success', $request->user()
+        );
 
         return back()->with('status', "Account updated for {$user->name}.");
     }
@@ -389,17 +368,12 @@ class AdminController extends Controller
 
         $user->forceFill(['status' => $newStatus])->save();
 
-        ActivityLog::create([
-            'user' => $request->user()->name,
-            'action' => ($newStatus === 'Locked' ? 'Locked' : 'Unlocked')." user account {$user->name}",
-            'module' => 'Administration',
-            'details' => json_encode(['target_email' => $user->email, 'new_status' => $newStatus]),
-            'ip_address' => $request->ip(),
-            'device' => $this->formatDevice($request->userAgent()),
-            'status' => 'Success',
-            'severity' => $newStatus === 'Locked' ? 'Warning' : 'Info',
-            'logged_at' => now(),
-        ]);
+        \App\Services\AuditLogger::log(
+            ($newStatus === 'Locked' ? 'Locked' : 'Unlocked')." user account {$user->name}",
+            'Administration',
+            ['target_email' => $user->email, 'new_status' => $newStatus],
+            $newStatus === 'Locked' ? 'Warning' : 'Info', 'Success', $request->user()
+        );
 
         return back()->with('status', "{$user->name} is now {$newStatus}.");
     }
@@ -416,17 +390,12 @@ class AdminController extends Controller
         $name = $user->name;
         $user->delete();
 
-        ActivityLog::create([
-            'user' => $request->user()->name,
-            'action' => "Deleted user account {$name}",
-            'module' => 'Administration',
-            'details' => json_encode(['deleted_user' => $name, 'deleted_role' => $user->role ?? null]),
-            'ip_address' => $request->ip(),
-            'device' => $this->formatDevice($request->userAgent()),
-            'status' => 'Success',
-            'severity' => 'Warning',
-            'logged_at' => now(),
-        ]);
+        \App\Services\AuditLogger::log(
+            "Deleted user account {$name}",
+            'Administration',
+            ['deleted_role' => $user->role ?? null],
+            'Warning', 'Success', $request->user()
+        );
 
         return back()->with('status', "Account for {$name} deleted.");
     }
@@ -808,17 +777,7 @@ class AdminController extends Controller
         if ($request->hasFile('favicon')) $details['favicon'] = 'updated';
         if (empty($details)) $details = ['updated_keys' => implode(', ', array_filter($allKeys, fn($k)=>$request->has($k)))];
 
-        ActivityLog::create([
-            'user' => $request->user()->name,
-            'action' => 'Updated system settings',
-            'module' => 'Administration',
-            'details' => json_encode($details),
-            'ip_address' => $request->ip(),
-            'device' => $this->formatDevice($request->userAgent()),
-            'status' => 'Success',
-            'severity' => 'Info',
-            'logged_at' => now(),
-        ]);
+        \App\Services\AuditLogger::log('Updated system settings', 'Administration', $details, 'Info', 'Success', $request->user());
 
         return back()->with('status', 'System settings saved successfully.');
     }
@@ -922,8 +881,9 @@ class AdminController extends Controller
 
     /**
      * Create a new backup: dump the database with mysqldump and zip the
-     * storage/app/public directory. The resulting file is stored under
-     * storage/backups/ and a record is written to backup_history.
+     * storage/app/public directory with AES-256 encryption. The resulting
+     * file is stored under storage/backups/ and a record (with SHA-256
+     * checksum + expiry) is written to backup_history.
      */
     public function runBackup(Request $request): RedirectResponse
     {
@@ -964,30 +924,37 @@ class AdminController extends Controller
                 throw new \RuntimeException("mysqldump failed.");
             }
 
-            // 2. Zip the database dump + storage/app/public
+            // 2. Zip the database dump + storage/app/public (AES-256 encrypted)
+            $zipPassword = \App\Services\BackupService::requireKey();
             $zip = new ZipArchive();
             if ($zip->open($zipFile, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-                throw new \RuntimeException("Could not create zip archive.");
+                throw new \RuntimeException('Could not create zip archive.');
             }
+            $zip->setPassword($zipPassword);
 
-            $zip->addFile($sqlFile, "{$backupName}/database.sql");
+            $dbEntry = "{$backupName}/database.sql";
+            $zip->addFile($sqlFile, $dbEntry);
+            \App\Services\BackupService::encryptEntry($zip, $dbEntry, $zipPassword);
 
             $publicPath = storage_path('app/public');
             if (File::isDirectory($publicPath)) {
                 $files = File::allFiles($publicPath);
                 foreach ($files as $file) {
                     $relative = ltrim(str_replace($publicPath, '', $file->getPathname()), '\\/');
-                    $zip->addFile($file->getPathname(), "{$backupName}/storage/{$relative}");
+                    $entry = "{$backupName}/storage/{$relative}";
+                    $zip->addFile($file->getPathname(), $entry);
+                    \App\Services\BackupService::encryptEntry($zip, $entry, $zipPassword);
                 }
             }
 
             $zip->close();
 
-            // 3. Remove the raw SQL file (zip contains it)
+            // 3. Remove the raw SQL file (encrypted zip contains it)
             File::delete($sqlFile);
 
-            // 4. Record in backup_history
-            $fileSize = round(File::size($zipFile) / 1048576, 2) . ' MB';
+            // 4. Record in backup_history (checksum + expiry for retention)
+            $fileSize = round(File::size($zipFile) / 1048576, 2).' MB';
+            $retentionDays = \App\Services\BackupService::retentionDays();
             $backup = BackupHistory::create([
                 'backup_name' => $backupName,
                 'backup_type' => 'Full Backup',
@@ -995,19 +962,19 @@ class AdminController extends Controller
                 'size' => $fileSize,
                 'status' => 'Success',
                 'created_by' => $request->user()->name,
+                'storage_path' => "backups/{$backupName}.zip",
+                'checksum_sha256' => \App\Services\BackupService::checksum($zipFile),
+                'encryption_algorithm' => \App\Services\BackupService::ALGORITHM,
+                'encrypted_at' => now(),
+                'expires_at' => now()->addDays($retentionDays),
             ]);
 
-            ActivityLog::create([
-                'user' => $request->user()->name,
-                'action' => "Created backup: {$backupName} ({$fileSize})",
-                'module' => 'Administration',
-                'details' => json_encode(['backup_id' => $backup->id, 'file' => basename($zipFile), 'size' => $fileSize]),
-                'ip_address' => $request->ip(),
-                'device' => $request->userAgent(),
-                'status' => 'Success',
-                'severity' => 'Info',
-                'logged_at' => now(),
-            ]);
+            \App\Services\AuditLogger::log(
+                "Created backup: {$backupName} ({$fileSize})",
+                'Administration',
+                ['backup_id' => $backup->id, 'file' => basename($zipFile), 'size' => $fileSize, 'algorithm' => \App\Services\BackupService::ALGORITHM],
+                'Info', 'Success', $request->user()
+            );
 
             return back()->with('success', "Backup created successfully: {$backupName} ({$fileSize}).");
 
@@ -1021,17 +988,12 @@ class AdminController extends Controller
                 'created_by' => $request->user()->name,
             ]);
 
-            ActivityLog::create([
-                'user' => $request->user()->name,
-                'action' => "Backup failed: {$backupName}",
-                'module' => 'Administration',
-                'details' => json_encode(['error' => $e->getMessage()]),
-                'ip_address' => $request->ip(),
-                'device' => $request->userAgent(),
-                'status' => 'Failed',
-                'severity' => 'Critical',
-                'logged_at' => now(),
-            ]);
+            \App\Services\AuditLogger::log(
+                "Backup failed: {$backupName}",
+                'Administration',
+                ['error' => $e->getMessage()],
+                'Critical', 'Failed', $request->user()
+            );
 
             return back()->with('error', "Backup failed: {$e->getMessage()}");
         }
@@ -1058,10 +1020,20 @@ class AdminController extends Controller
         }
 
         try {
+            // Integrity check: refuse to restore a tampered/corrupt archive.
+            if (! empty($backup->checksum_sha256)) {
+                $actual = hash_file('sha256', $zipPath);
+                if ($actual === false || ! hash_equals((string) $backup->checksum_sha256, $actual)) {
+                    throw new \RuntimeException('Backup checksum mismatch — file may be corrupt or tampered. Restore aborted.');
+                }
+            }
+
             $zip = new ZipArchive();
             if ($zip->open($zipPath) !== true) {
-                throw new \RuntimeException("Could not open backup zip.");
+                throw new \RuntimeException('Could not open backup zip (wrong BACKUP_ENCRYPTION_KEY or corrupt file).');
             }
+            // Encrypted archives need the password after open, before extract.
+            $zip->setPassword(\App\Services\BackupService::requireKey());
 
             $tmpDir = storage_path("app/tmp_restore_{$backup->id}");
             File::ensureDirectoryExists($tmpDir);
@@ -1127,34 +1099,26 @@ class AdminController extends Controller
             // Cleanup temp directory
             File::deleteDirectory($tmpDir);
 
-            ActivityLog::create([
-                'user' => $request->user()->name,
-                'action' => "Restored system from backup: {$backup->backup_name}",
-                'module' => 'Administration',
-                'details' => json_encode(['backup_id' => $backup->id]),
-                'ip_address' => $request->ip(),
-                'device' => $request->userAgent(),
-                'status' => 'Success',
-                'severity' => 'Warning',
-                'logged_at' => now(),
-            ]);
+            $backup->forceFill(['restored_at' => now()])->saveQuietly();
+
+            \App\Services\AuditLogger::log(
+                "Restored system from backup: {$backup->backup_name}",
+                'Administration',
+                ['backup_id' => $backup->id],
+                'Warning'
+            );
 
             return back()->with('success', "System restored from backup: {$backup->backup_name}.");
 
         } catch (\Throwable $e) {
             File::deleteDirectory(storage_path("app/tmp_restore_{$backup->id}"));
 
-            ActivityLog::create([
-                'user' => $request->user()->name,
-                'action' => "Restore failed from backup: {$backup->backup_name}",
-                'module' => 'Administration',
-                'details' => json_encode(['error' => $e->getMessage()]),
-                'ip_address' => $request->ip(),
-                'device' => $request->userAgent(),
-                'status' => 'Failed',
-                'severity' => 'Critical',
-                'logged_at' => now(),
-            ]);
+            \App\Services\AuditLogger::log(
+                "Restore failed from backup: {$backup->backup_name}",
+                'Administration',
+                ['error' => $e->getMessage(), 'backup_id' => $backup->id],
+                'Critical', 'Failed', $request->user()
+            );
 
             return back()->with('error', "Restore failed: {$e->getMessage()}");
         }

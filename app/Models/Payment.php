@@ -23,6 +23,12 @@ class Payment extends Model
         'amount_paid' => 'decimal:2',
     ];
 
+    protected $hidden = [
+        'patient_id',
+        'invoice_id',
+        'payer',
+    ];
+
     public function patient(): BelongsTo
     {
         return $this->belongsTo(Patient::class);

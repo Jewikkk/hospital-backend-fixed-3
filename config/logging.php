@@ -73,6 +73,17 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Tamper-evident audit trail (90-day hot files). Written via
+        // AuditLogger alongside the activity_logs table. Archive to
+        // storage/app/audit-archive via `audit:purge` (1yr retention).
+        'audit' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/audit.log'),
+            'level' => env('LOG_AUDIT_LEVEL', 'info'),
+            'days' => env('LOG_AUDIT_DAYS', 90),
+            'replace_placeholders' => true,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

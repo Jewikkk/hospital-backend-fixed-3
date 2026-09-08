@@ -30,6 +30,14 @@ class Invoice extends Model
         'paid_amount' => 'decimal:2',
     ];
 
+    /**
+     * Internal linkage stays out of stray toJson(); API uses InvoiceResource.
+     */
+    protected $hidden = [
+        'patient_id',
+        'admission_id',
+    ];
+
     public function getBalanceAttribute(): float
     {
         return round((float) $this->total_amount - (float) $this->paid_amount, 2);

@@ -1,0 +1,439 @@
+// =============================================================================
+// HIMS (Hospital Information Management System) — Entity-Relationship Diagram
+// Source of truth: database/migrations/*.php (MySQL per .env).
+// Reflects post-migration state, including:
+//   - payments.method renamed to payments.payment_method (2026_08_10_000000)
+//   - users.role default 'Unassigned', users.status default 'Pending' (2026_08_12_000001)
+//   - claim_documents.file_path added (2026_08_26_000001)
+// Focus: patient flow. Excluded: Laravel framework tables (cache, jobs,
+// sessions, password_reset_tokens, personal_access_tokens, migrations) and
+// zero-FK admin tables (activity_logs, backup_schedules, backup_history,
+// reports, scheduled_reports, settings).
+// Render: import this file at https://dbdiagram.io
+// Companion: hospital-erd.mmd (Mermaid, renders on GitHub)
+// =============================================================================
+
+// ---------------------------------------------------------------- Staff / Org
+Table users {
+  id bigint [pk, increment]
+  name varchar [not null]
+  email varchar [unique, not null]
+  email_verified_at timestamp
+  password varchar [not null]
+  remember_token varchar [note: 'nullable, varchar(100)']
+  emp_id varchar [unique, note: 'nullable; seeded staff rows have emp_id']
+  role varchar [not null, default: 'Unassigned', note: "was 'Physician'; fail-safe default since 2026_08_12_000001"]
+  department varchar [note: 'nullable plain string, NOT an FK to departments']
+  last_login_at timestamp
+  mfa varchar [not null, default: 'Disabled']
+  status varchar [not null, default: 'Pending', note: "was 'Active'; fail-safe default since 2026_08_12_000001"]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table departments {
+  id bigint [pk, increment]
+  name varchar [unique, not null]
+  code varchar [note: 'nullable']
+  created_at timestamp
+  updated_at timestamp
+}
+
+// ------------------------------------------------------------ Patient core
+Table patients {
+  id bigint [pk, increment]
+  patient_no varchar [unique, not null]
+  first_name varchar [not null]
+  last_name varchar [not null]
+  middle_name varchar
+  birth_date date [not null]
+  gender varchar [not null, note: 'enum: Male | Female | Other']
+  contact_number varchar
+  email varchar
+  address varchar
+  blood_type varchar
+  emergency_contact varchar
+  status varchar [not null, default: 'Outpatient', note: 'enum: Inpatient | Outpatient | Discharged']
+  last_visit_at timestamp
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table patients_conditions {
+  id bigint [pk, increment]
+  patient_id bigint [not null]
+  condition varchar [not null]
+  diagnosis_date date [not null]
+  status varchar [not null, default: 'Active']
+  severity varchar [not null, default: 'Moderate']
+  notes text
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table patients_allergies {
+  id bigint [pk, increment]
+  patient_id bigint [not null]
+  allergen varchar [not null]
+  reaction varchar [not null]
+  severity varchar [not null, default: 'Mild']
+  date_identified date
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table patients_surgeries {
+  id bigint [pk, increment]
+  patient_id bigint [not null]
+  procedure varchar [not null]
+  surgery_date date [not null]
+  surgeon varchar [not null]
+  facility varchar
+  notes text
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table patients_family_history {
+  id bigint [pk, increment]
+  patient_id bigint [not null]
+  condition varchar [not null]
+  relation varchar [not null]
+  family_member varchar [not null]
+  notes text
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table patients_immunizations {
+  id bigint [pk, increment]
+  patient_id bigint [not null]
+  vaccine varchar [not null]
+  date_administered date [not null]
+  next_due date
+  status varchar [not null, default: 'Completed']
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table patients_medications {
+  id bigint [pk, increment]
+  patient_id bigint [not null]
+  medication varchar [not null]
+  dosage varchar [not null]
+  frequency varchar [not null]
+  start_date date [not null]
+  end_date date
+  prescribed_by varchar
+  status varchar [not null, default: 'Active']
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table vital_signs {
+  id bigint [pk, increment]
+  patient_id bigint [not null]
+  recorded_at timestamp [not null]
+  blood_pressure varchar [not null]
+  heart_rate integer [not null]
+  temperature varchar [not null]
+  respiratory_rate integer [not null]
+  o2_sat integer [not null]
+  recorded_by varchar
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table patients_notes {
+  id bigint [pk, increment]
+  patient_id bigint [not null]
+  note text [not null]
+  authored_by varchar
+  created_at timestamp
+  updated_at timestamp
+}
+
+// One-to-one with patients: enforced by UNIQUE(patient_id).
+Table patient_social_histories {
+  id bigint [pk, increment]
+  patient_id bigint [unique, not null]
+  marital_status varchar
+  occupation varchar
+  living_situation varchar
+  education varchar
+  created_at timestamp
+  updated_at timestamp
+}
+
+// One-to-one with patients: enforced by UNIQUE(patient_id).
+Table patient_lifestyles {
+  id bigint [pk, increment]
+  patient_id bigint [unique, not null]
+  smoking_status varchar
+  alcohol_use varchar
+  exercise varchar
+  diet varchar
+  created_at timestamp
+  updated_at timestamp
+}
+
+// --------------------------------------------------------------- Encounters
+Table appointments {
+  id bigint [pk, increment]
+  patient_id bigint [not null]
+  physician varchar [not null, note: 'plain string, NOT an FK to users']
+  scheduled_at datetime [not null]
+  reason varchar
+  status varchar [not null, default: 'Scheduled']
+  notes text
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table admissions {
+  id bigint [pk, increment]
+  admission_no varchar [unique, not null]
+  patient_id bigint [not null]
+  admission_date datetime [not null]
+  discharge_date datetime
+  admission_type varchar [not null, default: 'Emergency']
+  diagnosis varchar
+  department varchar [note: 'plain string, NOT an FK to departments.name']
+  room varchar
+  bed varchar
+  attending_physician varchar [note: 'plain string, NOT an FK to users']
+  status varchar [not null, default: 'Admitted']
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table discharge_clearances {
+  id bigint [pk, increment]
+  patient_id bigint [not null]
+  admission_id bigint [note: 'nullable; nullOnDelete']
+  room varchar
+  bed varchar
+  attending_physician varchar
+  discharge_date date
+  progress integer [not null, default: 0]
+  status varchar [not null, default: 'Waiting Billing']
+  last_updated timestamp
+  created_at timestamp
+  updated_at timestamp
+}
+
+// ---------------------------------------------------------- Billing / claims
+Table invoices {
+  id bigint [pk, increment]
+  invoice_no varchar [unique, not null]
+  patient_id bigint [not null]
+  admission_id bigint [note: 'nullable; nullOnDelete']
+  department varchar
+  invoice_date date [not null]
+  total_amount decimal(15,2) [not null, default: 0]
+  paid_amount decimal(15,2) [not null, default: 0]
+  status varchar [not null, default: 'Unpaid']
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table invoice_items {
+  id bigint [pk, increment]
+  invoice_id bigint [not null]
+  description varchar [not null]
+  amount decimal(15,2) [not null, default: 0]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table payments {
+  id bigint [pk, increment]
+  receipt_no varchar [unique, not null]
+  invoice_id bigint [note: 'nullable; nullOnDelete']
+  patient_id bigint [not null]
+  payment_date date [not null]
+  payment_method varchar [not null, default: 'Cash', note: 'renamed from method (2026_08_10_000000)']
+  payer varchar
+  amount_paid decimal(15,2) [not null, default: 0]
+  status varchar [not null, default: 'Completed']
+  created_at timestamp
+  updated_at timestamp
+}
+
+// Standalone ledger summary: no FKs to any table.
+Table financials {
+  id bigint [pk, increment]
+  item_type varchar [not null, default: 'Revenue']
+  category varchar
+  amount decimal(14,2) [not null, default: 0]
+  recorded_at date [not null]
+  description varchar
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table claims {
+  id bigint [pk, increment]
+  claim_no varchar [unique, not null]
+  patient_id bigint [not null]
+  insurance_provider varchar [not null, default: 'PhilHealth']
+  admission_id bigint [note: 'nullable; nullOnDelete']
+  date_filed date [not null]
+  claim_type varchar [not null, default: 'Inpatient']
+  amount_claimed decimal(15,2) [not null, default: 0]
+  amount_approved decimal(15,2) [not null, default: 0]
+  amount_rejected decimal(15,2) [not null, default: 0]
+  status varchar [not null, default: 'Pending']
+  next_action varchar
+  date_approved date
+  payment_status varchar
+  date_paid date
+  rejection_reason varchar
+  reviewer varchar
+  appeal_status varchar
+  days_pending integer [not null, default: 0]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table claim_documents {
+  id bigint [pk, increment]
+  claim_id bigint [not null]
+  document_name varchar [not null]
+  document_type varchar [not null, default: 'Claim Form']
+  linked_to varchar [not null, default: 'Claim']
+  uploaded_by varchar
+  date_uploaded date [not null]
+  status varchar [not null, default: 'Verified']
+  size varchar
+  file_path varchar [note: 'nullable; added 2026_08_26_000001']
+  created_at timestamp
+  updated_at timestamp
+}
+
+// ----------------------------------------------------------------- Clinical
+Table laboratory_requests {
+  id bigint [pk, increment]
+  request_no varchar [unique, not null]
+  patient_id bigint [not null]
+  test_type varchar [not null]
+  department varchar
+  requested_by varchar
+  priority varchar [not null, default: 'Routine']
+  status varchar [not null, default: 'Pending']
+  date_requested datetime [not null]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table laboratory_results {
+  id bigint [pk, increment]
+  request_id bigint [not null, note: 'FK to laboratory_requests.id']
+  parameter varchar [not null]
+  result varchar [not null]
+  reference_range varchar [not null]
+  interpretation varchar [not null, default: 'Normal']
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table prescriptions {
+  id bigint [pk, increment]
+  rx_no varchar [unique, not null]
+  patient_id bigint [not null]
+  prescribed_by varchar
+  date_prescribed date [not null]
+  priority varchar [not null, default: 'Routine']
+  status varchar [not null, default: 'Dispensed']
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table prescription_items {
+  id bigint [pk, increment]
+  prescription_id bigint [not null]
+  medication varchar [not null]
+  dosage varchar [not null]
+  route varchar
+  frequency varchar
+  duration varchar
+  created_at timestamp
+  updated_at timestamp
+}
+
+// ------------------------------------------------------------------ Groups
+TableGroup patient_core {
+  patients
+  patients_conditions
+  patients_allergies
+  patients_surgeries
+  patients_family_history
+  patients_immunizations
+  patients_medications
+  vital_signs
+  patients_notes
+  patient_social_histories
+  patient_lifestyles
+}
+
+TableGroup encounters {
+  appointments
+  admissions
+  discharge_clearances
+}
+
+TableGroup billing_claims {
+  invoices
+  invoice_items
+  payments
+  financials
+  claims
+  claim_documents
+}
+
+TableGroup clinical {
+  laboratory_requests
+  laboratory_results
+  prescriptions
+  prescription_items
+}
+
+TableGroup staff_org {
+  users
+  departments
+}
+
+// ------------------------------------------------------------- Relationships
+// patients is the hub: every child below cascades on patient delete.
+Ref: patients_conditions.patient_id > patients.id [delete: cascade]
+Ref: patients_allergies.patient_id > patients.id [delete: cascade]
+Ref: patients_surgeries.patient_id > patients.id [delete: cascade]
+Ref: patients_family_history.patient_id > patients.id [delete: cascade]
+Ref: patients_immunizations.patient_id > patients.id [delete: cascade]
+Ref: patients_medications.patient_id > patients.id [delete: cascade]
+Ref: vital_signs.patient_id > patients.id [delete: cascade]
+Ref: patients_notes.patient_id > patients.id [delete: cascade]
+Ref: patient_social_histories.patient_id - patients.id [delete: cascade]
+Ref: patient_lifestyles.patient_id - patients.id [delete: cascade]
+Ref: appointments.patient_id > patients.id [delete: cascade]
+Ref: admissions.patient_id > patients.id [delete: cascade]
+Ref: invoices.patient_id > patients.id [delete: cascade]
+Ref: payments.patient_id > patients.id [delete: cascade]
+Ref: discharge_clearances.patient_id > patients.id [delete: cascade]
+Ref: claims.patient_id > patients.id [delete: cascade]
+Ref: laboratory_requests.patient_id > patients.id [delete: cascade]
+Ref: prescriptions.patient_id > patients.id [delete: cascade]
+
+// admissions links: nullable, set null when the admission is deleted.
+Ref: invoices.admission_id > admissions.id [delete: set null]
+Ref: discharge_clearances.admission_id > admissions.id [delete: set null]
+Ref: claims.admission_id > admissions.id [delete: set null]
+
+// billing chains
+Ref: invoice_items.invoice_id > invoices.id [delete: cascade]
+Ref: payments.invoice_id > invoices.id [delete: set null]
+Ref: claim_documents.claim_id > claims.id [delete: cascade]
+
+// clinical chains
+Ref: laboratory_results.request_id > laboratory_requests.id [delete: cascade]
+Ref: prescription_items.prescription_id > prescriptions.id [delete: cascade]

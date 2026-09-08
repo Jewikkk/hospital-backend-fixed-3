@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Billing;
 
 use App\Http\Controllers\Controller;
 
+use App\Http\Requests\Billing\StoreInvoiceRequest;
+use App\Http\Requests\Billing\StorePaymentRequest;
+use App\Http\Requests\Billing\UpdateInvoiceRequest;
 use App\Models\ActivityLog;
 use App\Models\Admission;
 use App\Models\DischargeChecklistItem;
@@ -893,20 +896,11 @@ class BillingController extends Controller
     /**
      * Store a new invoice with line items.
      */
-    public function storeInvoice(Request $request)
+    public function storeInvoice(StoreInvoiceRequest $request)
     {
         abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to create invoices.');
 
-        $validated = $request->validate([
-            'patient_id' => ['required', 'exists:patients,id'],
-            'admission_id' => ['nullable', 'exists:admissions,id'],
-            'department' => ['required', 'string', 'max:255'],
-            'invoice_date' => ['required', 'date', 'before_or_equal:today'],
-            'status' => ['nullable', Rule::in(['Paid', 'Partially Paid', 'Unpaid', 'Overdue'])],
-            'items' => ['required', 'array', 'min:1'],
-            'items.*.description' => ['required', 'string', 'max:255'],
-            'items.*.amount' => ['required', 'numeric', 'min:0.01', 'max:999999999'],
-        ]);
+        $validated = $request->validated();
 
         // If admission_id given, ensure it belongs to the selected patient
         if (!empty($validated['admission_id'])) {
@@ -952,20 +946,11 @@ class BillingController extends Controller
     /**
      * Update an existing invoice (edit workflow).
      */
-    public function updateInvoice(Request $request, Invoice $invoice)
+    public function updateInvoice(UpdateInvoiceRequest $request, Invoice $invoice)
     {
         abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to edit invoices.');
 
-        $validated = $request->validate([
-            'patient_id' => ['required', 'exists:patients,id'],
-            'admission_id' => ['nullable', 'exists:admissions,id'],
-            'department' => ['required', 'string', 'max:255'],
-            'invoice_date' => ['required', 'date', 'before_or_equal:today'],
-            'status' => ['required', Rule::in(['Paid', 'Partially Paid', 'Unpaid', 'Overdue'])],
-            'items' => ['required', 'array', 'min:1'],
-            'items.*.description' => ['required', 'string', 'max:255'],
-            'items.*.amount' => ['required', 'numeric', 'min:0.01', 'max:999999999'],
-        ]);
+        $validated = $request->validated();
 
         if (!empty($validated['admission_id'])) {
             $admission = Admission::find($validated['admission_id']);
@@ -1025,19 +1010,11 @@ class BillingController extends Controller
     /**
      * Record a payment against an invoice/patient.
      */
-    public function storePayment(Request $request)
+    public function storePayment(StorePaymentRequest $request)
     {
         abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to record payments.');
 
-        $validated = $request->validate([
-            'patient_id' => ['required', 'exists:patients,id'],
-            'invoice_id' => ['nullable', 'exists:invoices,id'],
-            'payment_date' => ['required', 'date', 'before_or_equal:today'],
-            'payment_method' => ['required', 'string', 'max:50'],
-            'payer' => ['nullable', 'string', 'max:255'],
-            'amount_paid' => ['required', 'numeric', 'min:0.01', 'max:999999999'],
-            'status' => ['nullable', Rule::in(['Completed', 'Pending', 'Refunded'])],
-        ]);
+        $validated = $request->validated();
 
         if (!empty($validated['invoice_id'])) {
             $tmpInvoice = Invoice::find($validated['invoice_id']);
@@ -1489,23 +1466,9 @@ class BillingController extends Controller
         return $candidate;
     }
 
-    private function logBillingActivity(Request $request, string $action, string $severity = 'Info', ?string $details = null): void
+    private function logBillingActivity(Request $request, string $action, string $severity = 'Info', array|string|null $details = null): void
     {
-        try {
-            ActivityLog::create([
-                'user' => $request->user()->name ?? $request->user()->email,
-                'action' => $action,
-                'module' => 'Billing & Discharge',
-                'details' => $details,
-                'ip_address' => $request->ip(),
-                'device' => Str::limit($request->userAgent() ?? 'Unknown', 255, ''),
-                'severity' => $severity,
-                'status' => 'Success',
-                'logged_at' => now(),
-            ]);
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('Failed to log billing activity', ['error' => $e->getMessage()]);
-        }
+        \App\Services\AuditLogger::log($action, 'Billing & Discharge', $details, $severity, 'Success', $request->user());
     }
 
     /**

@@ -1,0 +1,103 @@
+%% =============================================================================
+%% HIMS — Security Architecture (implemented controls + known gaps)
+%% Sources: routes/*.php, bootstrap/app.php, app/Http/Middleware/*.php,
+%%          app/Http/Controllers/Auth/*.php, app/Http/Controllers/Api/Auth/TokenController.php,
+%%          app/Http/Controllers/Admin/AdminController.php, app/Models/User.php,
+%%          app/Services/PasswordPolicy.php, app/Providers/AppServiceProvider.php,
+%%          config/auth.php, config/sanctum.php, config/session.php, .env
+%% Legend: solid boxes = implemented control; red dashed boxes = KNOWN GAP
+%%         (as-is behavior, see label for detail). Request flows left to right.
+%% Render: https://mermaid.live or any Markdown viewer (GitHub renders it).
+%% Companion: network-topology.mmd, ../erd/hospital-erd.mmd
+%% =============================================================================
+flowchart LR
+    %% ============================ ACTORS ============================
+    STAFF["Staff user<br/>browser"]
+    PEER["Peer API client<br/>bearer token"]
+    ATTK["Attacker<br/>internet"]
+
+    %% ============================ EDGE ============================
+    subgraph EDGE["1 - Edge / abuse control"]
+        direction TB
+        THROTTLE["Route throttles<br/>login/register/reset 5/min<br/>POST /api/token 10/min, verify 6/min"]
+        CSRF["CSRF + stateful API<br/>statefulApi, ValidateCsrfToken<br/>web forms use tokens"]
+        VERIFY["Email verification gate<br/>MustVerifyEmail + signed URLs<br/>required on all web modules"]
+        GAP_CORS["GAP: no config/cors.php<br/>cross-origin API = framework defaults<br/>only Sanctum stateful allowlist set"]
+        GAP_HTTP["GAP: SESSION_SECURE_COOKIE=false<br/>cookies sent over HTTP (.env:47)<br/>must be true behind TLS in prod"]
+    end
+
+    %% ============================ AUTH ============================
+    subgraph AUTHN["2 - Authentication"]
+        direction TB
+        LOGIN["Web login<br/>Auth::attempt + session regenerate<br/>lockout: 5 attempts / 30 min"]
+        REGISTER["Self-registration<br/>created Unassigned + Pending<br/>auto-login but blocked by active gate"]
+        TOKEN["API tokens (Sanctum)<br/>POST /api/token, ihims_ prefix<br/>abilities = module:a,b; DELETE /token revokes"]
+        GAP_TOKEN["GAP: 30-day token expiry<br/>abilities not enforced via tokenCan<br/>relies on DB role + revocation"]
+        RESET["Password reset / change<br/>60-min broker tokens, current_password gate<br/>confirm-password 3h window"]
+        GAP_POLICY["GAP: reset/change use weaker<br/>Password::defaults(), registration uses<br/>strict PasswordPolicy + uncompromised()"]
+        GAP_MFA["GAP: MFA display-only<br/>mfa column is a label, toggles stored<br/>but no OTP/TOTP/WebAuthn enforced"]
+    end
+
+    %% ============================ AUTHZ ============================
+    subgraph AUTHZ["3 - Authorization"]
+        direction TB
+        ACTIVE["active gate<br/>EnsureUserIsActive: only Active passes<br/>Pending/Locked logged out"]
+        MODULE["module middleware<br/>module:emr|billing|claims|analytics|admin<br/>on all web + api routes"]
+        MATRIX["10-role permission matrix<br/>full/read/none per module (User.php)<br/>role,status not fillable"]
+        SELFPROT["Admin self-protection<br/>last System Administrator guard<br/>no self-lock / self-delete"]
+        IDLE["Session controls<br/>idle timeout + max concurrent sessions<br/>optional IP restriction"]
+        GAP_IP["GAP: IP whitelist fail-open<br/>enabled but empty list allows<br/>with warning (monitor-only)"]
+    end
+
+    %% ========================= DATA PROTECTION =========================
+    subgraph DATA["4 - Data protection"]
+        direction TB
+        HASH["Password hashing<br/>bcrypt-12 + password=hashed cast<br/>Hash::make on all writes"]
+        SESSENC["Session hardening<br/>SESSION_ENCRYPT=true, HttpOnly<br/>SameSite=Lax, JSON serialization"]
+        VALID["Input validation<br/>strict PasswordPolicy on register<br/>Rule::in roles/settings, file limits"]
+        GAP_SECRETS["GAP: secrets committed in .env<br/>APP_KEY, Gmail app password<br/>empty DB root password"]
+        GAP_DEBUG["GAP: APP_ENV=local<br/>LOG_LEVEL=debug (.env)<br/>verbose error/log detail risk"]
+        GAP_SELFDEL["GAP: self-service account delete<br/>any user + current_password only<br/>no admin approval, cascades"]
+    end
+
+    %% ============================ AUDIT ============================
+    subgraph AUDIT["5 - Audit + recovery"]
+        direction TB
+        ACTLOG["ActivityLog on every<br/>login / fail / logout + admin actions<br/>user, IP, device, severity, status"]
+        DASH["Admin audit dashboard<br/>stats, charts, failed_logins_today"]
+        BACKUP["Local backup/restore<br/>mysqldump via temp creds file<br/>deleted immediately (no pw in ps)"]
+        GAP_BKOFF["GAP: backups local-disk only<br/>no off-site target, no queue<br/>supervisor or scheduler cron"]
+    end
+
+    APPDATA[("Patient data<br/>patients, billing<br/>claims, labs")]
+
+    %% ============================ FLOWS ============================
+    STAFF --> THROTTLE
+    PEER --> THROTTLE
+    ATTK -. "brute force, session theft" .-> THROTTLE
+    THROTTLE --> CSRF
+    CSRF --> VERIFY
+    VERIFY --> LOGIN
+    VERIFY --> REGISTER
+    THROTTLE --> TOKEN
+    LOGIN --> RESET
+    REGISTER --> ACTIVE
+    LOGIN --> ACTIVE
+    TOKEN --> ACTIVE
+    ACTIVE --> MODULE
+    MODULE --> MATRIX
+    MATRIX --> SELFPROT
+    MATRIX --> IDLE
+    SELFPROT --> APPDATA
+    IDLE --> APPDATA
+    HASH -. "protects" .-> APPDATA
+    SESSENC -. "protects" .-> APPDATA
+    VALID -. "protects" .-> APPDATA
+    ACTIVE --> ACTLOG
+    LOGIN --> ACTLOG
+    ACTLOG --> DASH
+    APPDATA --> BACKUP
+
+    %% ============================ STYLES ============================
+    classDef gap stroke:#c00,stroke-width:2px,stroke-dasharray: 6 4,fill:#fff5f5
+    class GAP_CORS,GAP_HTTP,GAP_TOKEN,GAP_POLICY,GAP_MFA,GAP_IP,GAP_SECRETS,GAP_DEBUG,GAP_SELFDEL,GAP_BKOFF gap

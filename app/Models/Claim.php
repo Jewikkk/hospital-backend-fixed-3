@@ -38,6 +38,15 @@ class Claim extends Model
         'amount_rejected' => 'decimal:2',
     ];
 
+    /**
+     * Sensitive review fields stay out of stray toJson() output.
+     * API consumers use ClaimResource (which already omits these).
+     */
+    protected $hidden = [
+        'rejection_reason',
+        'reviewer',
+    ];
+
     public function patient(): BelongsTo
     {
         return $this->belongsTo(Patient::class);

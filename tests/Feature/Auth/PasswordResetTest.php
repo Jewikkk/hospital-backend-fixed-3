@@ -59,8 +59,10 @@ class PasswordResetTest extends TestCase
             $response = $this->post('/reset-password', [
                 'token' => $notification->token,
                 'email' => $user->email,
-                'password' => 'password',
-                'password_confirmation' => 'password',
+                // Must satisfy PasswordPolicy (min length + mixed case +
+                // numbers + symbols, see App\Services\PasswordPolicy).
+                'password' => 'Hims-Str0ng-Test!9',
+                'password_confirmation' => 'Hims-Str0ng-Test!9',
             ]);
 
             $response

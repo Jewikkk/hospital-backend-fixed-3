@@ -2,13 +2,23 @@
 
 namespace App\Providers;
 
-use App\Models\ActivityLog;
+use App\Models\Claim;
+use App\Models\Invoice;
+use App\Models\Patient;
+use App\Models\User;
+use App\Observers\ClaimObserver;
+use App\Observers\InvoiceObserver;
+use App\Observers\PatientObserver;
+use App\Observers\UserObserver;
+use App\Services\AuditLogger;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Request;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -26,6 +36,33 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Production transport guard: force HTTPS URLs when served behind
+        // the Nginx TLS terminator (requires TrustProxies, see bootstrap).
+        if (app()->isProduction()) {
+            URL::forceScheme('https');
+        }
+
+        // Fail fast on insecure prod DB posture (root user). Least-privilege
+        // `hims_app` is documented in .env.example.
+        if (app()->isProduction() && config('database.connections.mysql.username') === 'root') {
+            throw new \RuntimeException('Refusing to boot: production must not use the MySQL root user. Create hims_app per .env.example.');
+        }
+
+        // Fail closed when production is not actually serving secure cookies.
+        if (app()->isProduction() && ! config('session.secure')) {
+            throw new \RuntimeException('Refusing to boot: SESSION_SECURE_COOKIE must be true in production (see docs/deploy/tls.md).');
+        }
+
+        // Catch mass-assignment / N+1 mistakes early in non-prod.
+        Model::preventSilentlyDiscardingAttributes(! app()->isProduction());
+        Model::preventLazyLoading(! app()->isProduction());
+
+        // Observer coverage so CRUD can never silently skip the audit trail.
+        User::observe(UserObserver::class);
+        Patient::observe(PatientObserver::class);
+        Invoice::observe(InvoiceObserver::class);
+        Claim::observe(ClaimObserver::class);
+
         // @canEdit('billing') ... @endcanEdit — hides create/edit/approve/
         // delete controls for roles with Read-only access to a module,
         // per the Role Permission Matrix. Read-vs-Full only differs
@@ -35,114 +72,55 @@ class AppServiceProvider extends ServiceProvider
             return auth()->check() && auth()->user()->canEditModule($module);
         });
 
-        // Helper to turn raw User-Agent (always starts with "Mozilla/5.0...") into friendly "Chrome 125 on Windows 11"
-        $formatDevice = function (?string $ua): string {
-            if (!$ua) return 'Unknown device';
-            $ua = trim($ua);
-            // Browser
-            $browser = 'Unknown Browser';
-            $version = '';
-            if (preg_match('/Edg\/([\d\.]+)/i', $ua, $m)) { $browser = 'Edge'; $version = explode('.', $m[1])[0]; }
-            elseif (preg_match('/Chrome\/([\d\.]+)/i', $ua, $m) && !str_contains($ua, 'Chromium')) { $browser = 'Chrome'; $version = explode('.', $m[1])[0]; }
-            elseif (preg_match('/Firefox\/([\d\.]+)/i', $ua, $m)) { $browser = 'Firefox'; $version = explode('.', $m[1])[0]; }
-            elseif (preg_match('/Version\/([\d\.]+).*Safari/i', $ua, $m)) { $browser = 'Safari'; $version = explode('.', $m[1])[0]; }
-            elseif (str_contains(strtolower($ua), 'safari') && !str_contains(strtolower($ua), 'chrome')) { $browser = 'Safari'; }
-            // OS
-            $os = 'Unknown OS';
-            if (preg_match('/Windows NT 10\.0/i', $ua)) $os = 'Windows 11/10';
-            elseif (preg_match('/Windows NT 6\.3/i', $ua)) $os = 'Windows 8.1';
-            elseif (preg_match('/Windows NT 6\.1/i', $ua)) $os = 'Windows 7';
-            elseif (preg_match('/Mac OS X ([\d_]+)/i', $ua, $m)) $os = 'macOS '.str_replace('_','.', $m[1]);
-            elseif (preg_match('/Android ([\d\.]+)/i', $ua, $m)) $os = 'Android '.$m[1];
-            elseif (preg_match('/iPhone OS ([\d_]+)/i', $ua, $m)) $os = 'iOS '.str_replace('_','.', $m[1]);
-            elseif (preg_match('/iPad.*OS ([\d_]+)/i', $ua, $m)) $os = 'iPadOS '.str_replace('_','.', $m[1]);
-            elseif (stripos($ua, 'Linux') !== false) $os = 'Linux';
-            if ($version !== '') return "$browser $version on $os";
-            return "$browser on $os";
-        };
-
         // Record every successful login in activity_logs with full details
-        Event::listen(Login::class, function (Login $event) use ($formatDevice) {
+        Event::listen(Login::class, function (Login $event) {
             try {
                 $user = $event->user;
-                $request = Request::instance();
                 // Update last_login_at without firing extra events
+                // (saveQuietly skips observers so this never self-logs).
                 if (method_exists($user, 'forceFill')) {
                     $user->forceFill(['last_login_at' => now()])->saveQuietly();
                 }
-                $rawUa = $request?->userAgent();
-                ActivityLog::create([
-                    'user' => $user->name ?? $user->email,
-                    'action' => 'User logged in',
-                    'module' => 'Authentication',
-                    'details' => json_encode([
-                        'email' => $user->email,
-                        'role' => $user->role ?? null,
-                        'emp_id' => $user->emp_id ?? null,
-                        'login_at' => now()->format('M d, Y h:i A'),
-                    ]),
-                    'ip_address' => $request?->ip(),
-                    'device' => $formatDevice($rawUa),
-                    'severity' => 'Info',
-                    'status' => 'Success',
-                    'logged_at' => now(),
-                ]);
+                AuditLogger::log('User logged in', 'Authentication', [
+                    'email' => $user->email,
+                    'role' => $user->role ?? null,
+                    'emp_id' => $user->emp_id ?? null,
+                    'login_at' => now()->format('M d, Y h:i A'),
+                ], 'Info', 'Success', $user);
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning('Failed to record login activity', ['error' => $e->getMessage()]);
             }
         });
 
         // Record every failed login attempt
-        Event::listen(Failed::class, function (Failed $event) use ($formatDevice) {
+        Event::listen(Failed::class, function (Failed $event) {
             try {
                 $request = Request::instance();
                 $email = $event->credentials['email'] ?? $request?->input('email') ?? 'unknown';
-                // Try to resolve user name if exists
-                $userName = $email;
+                $resolved = null;
                 try {
-                    $u = \App\Models\User::where('email', $email)->first();
-                    if ($u) $userName = $u->name;
-                } catch (\Throwable $ignored) {}
-                $rawUa = $request?->userAgent();
-                ActivityLog::create([
-                    'user' => $userName,
-                    'action' => 'Failed login attempt',
-                    'module' => 'Authentication',
-                    'details' => json_encode([
-                        'email' => $email,
-                        'attempted_at' => now()->format('M d, Y h:i A'),
-                    ]),
-                    'ip_address' => $request?->ip(),
-                    'device' => $formatDevice($rawUa),
-                    'severity' => 'Warning',
-                    'status' => 'Failed',
-                    'logged_at' => now(),
-                ]);
+                    $resolved = \App\Models\User::where('email', $email)->first();
+                } catch (\Throwable $ignored) {
+                }
+                AuditLogger::log('Failed login attempt', 'Authentication', [
+                    'email' => $email,
+                    'attempted_at' => now()->format('M d, Y h:i A'),
+                ], 'Warning', 'Failed', $resolved);
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning('Failed to record failed-login activity', ['error' => $e->getMessage()]);
             }
         });
 
-        Event::listen(Logout::class, function (Logout $event) use ($formatDevice) {
+        Event::listen(Logout::class, function (Logout $event) {
             try {
                 $user = $event->user;
-                if (!$user) return;
-                $request = Request::instance();
-                $rawUa = $request?->userAgent();
-                ActivityLog::create([
-                    'user' => $user->name ?? $user->email,
-                    'action' => 'User logged out',
-                    'module' => 'Authentication',
-                    'details' => json_encode([
-                        'email' => $user->email,
-                        'logout_at' => now()->format('M d, Y h:i A'),
-                    ]),
-                    'ip_address' => $request?->ip(),
-                    'device' => $formatDevice($rawUa),
-                    'severity' => 'Info',
-                    'status' => 'Success',
-                    'logged_at' => now(),
-                ]);
+                if (! $user) {
+                    return;
+                }
+                AuditLogger::log('User logged out', 'Authentication', [
+                    'email' => $user->email,
+                    'logout_at' => now()->format('M d, Y h:i A'),
+                ], 'Info', 'Success', $user);
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning('Failed to record logout activity', ['error' => $e->getMessage()]);
             }

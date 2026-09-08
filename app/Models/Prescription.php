@@ -21,6 +21,10 @@ class Prescription extends Model
         'date_prescribed' => 'date',
     ];
 
+    protected $hidden = [
+        'patient_id',
+    ];
+
     public function patient(): BelongsTo
     {
         return $this->belongsTo(Patient::class);

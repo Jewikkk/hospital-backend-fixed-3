@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Analytics;
 
 use App\Http\Controllers\Controller;
 
+use App\Http\Requests\Analytics\GenerateReportRequest;
+use App\Http\Requests\Analytics\ReportScheduleRequest;
 use App\Models\Admission;
 use App\Models\Claim;
 use App\Models\Department;
@@ -462,23 +464,21 @@ class AnalyticsController extends Controller
         return view('pages.analytics.reports', compact('reports', 'scheduledReports'));
     }
 
-    public function generateReport(Request $request)
+    public function generateReport(GenerateReportRequest $request)
     {
         abort_unless(auth()->user()->canEditModule('analytics'), 403, 'You do not have permission to manage reports.');
 
-        $request->validate([
-            'report_name' => 'required|string|max:255',
-            'category' => 'required|string|max:255',
-        ]);
+        $validated = $request->validated();
+        $format = $validated['format'] ?? $request->format ?? 'PDF';
 
         $report = Report::create([
-            'report_name' => $request->report_name,
-            'category' => $request->category,
+            'report_name' => $validated['report_name'],
+            'category' => $validated['category'],
             'generated_by' => Auth::user()->name ?? 'Administrator',
             'generated_at' => Carbon::now(),
-            'date_range' => $request->date_range ?? 'Last 30 days',
-            'format' => $request->format ?? 'PDF',
-            'size' => rand(100, 999) . ' KB',
+            'date_range' => $validated['date_range'] ?? $request->date_range ?? 'Last 30 days',
+            'format' => ucfirst(strtolower($format)),
+            'size' => rand(100, 999).' KB',
             'status' => 'Generated',
         ]);
 
@@ -620,19 +620,16 @@ class AnalyticsController extends Controller
         ]);
     }
 
-    public function storeSchedule(Request $request)
+    public function storeSchedule(ReportScheduleRequest $request)
     {
         abort_unless(auth()->user()->canEditModule('analytics'), 403, 'You do not have permission to manage reports.');
 
-        $request->validate([
-            'report_name' => 'required|string|max:255',
-            'frequency' => 'required|string|max:255',
-        ]);
+        $validated = $request->validated();
 
         $schedule = ScheduledReport::create([
-            'report_name' => $request->report_name,
-            'frequency' => $request->frequency,
-            'next_run' => $this->computeNextRun($request->frequency),
+            'report_name' => $validated['report_name'],
+            'frequency' => ucfirst(strtolower($validated['frequency'])),
+            'next_run' => $this->computeNextRun($validated['frequency']),
             'status' => 'Active',
         ]);
 
@@ -647,19 +644,16 @@ class AnalyticsController extends Controller
         return redirect()->route('analytics.reports')->with('success', 'Report scheduled successfully.');
     }
 
-    public function updateSchedule(Request $request, ScheduledReport $schedule)
+    public function updateSchedule(ReportScheduleRequest $request, ScheduledReport $schedule)
     {
         abort_unless(auth()->user()->canEditModule('analytics'), 403, 'You do not have permission to manage reports.');
 
-        $request->validate([
-            'report_name' => 'required|string|max:255',
-            'frequency' => 'required|string|max:255',
-        ]);
+        $validated = $request->validated();
 
         $schedule->update([
-            'report_name' => $request->report_name,
-            'frequency' => $request->frequency,
-            'next_run' => $this->computeNextRun($request->frequency),
+            'report_name' => $validated['report_name'],
+            'frequency' => ucfirst(strtolower($validated['frequency'])),
+            'next_run' => $this->computeNextRun($validated['frequency']),
         ]);
 
         if ($request->wantsJson()) {

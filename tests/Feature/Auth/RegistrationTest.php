@@ -21,8 +21,9 @@ class RegistrationTest extends TestCase
         $response = $this->post('/register', [
             'name' => 'Test User',
             'email' => 'test@example.com',
-            'password' => 'password',
-            'password_confirmation' => 'password',
+            // Must satisfy PasswordPolicy (see App\Services\PasswordPolicy).
+            'password' => 'Hims-Str0ng-Test!9',
+            'password_confirmation' => 'Hims-Str0ng-Test!9',
         ]);
 
         $this->assertAuthenticated();

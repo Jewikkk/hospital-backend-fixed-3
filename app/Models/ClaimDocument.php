@@ -23,6 +23,10 @@ class ClaimDocument extends Model
         'date_uploaded' => 'date',
     ];
 
+    protected $hidden = [
+        'file_path',
+    ];
+
     public function claim(): BelongsTo
     {
         return $this->belongsTo(Claim::class);

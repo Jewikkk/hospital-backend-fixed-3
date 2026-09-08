@@ -36,6 +36,18 @@ class Patient extends Model
         'emergency_contact' => 'encrypted',
     ];
 
+    /**
+     * Defense-in-depth: API output goes through PatientResource (minimal
+     * fields), but $hidden ensures a stray toJson()/toArray() can never
+     * leak PII (address, emergency contact, email, blood type).
+     */
+    protected $hidden = [
+        'address',
+        'emergency_contact',
+        'email',
+        'blood_type',
+    ];
+
     public function getFullNameAttribute(): string
     {
         return trim($this->first_name . ' ' . $this->middle_name . ' ' . $this->last_name);

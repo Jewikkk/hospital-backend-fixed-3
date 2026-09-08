@@ -333,7 +333,7 @@
     <div class="bkr-footer-bar">
         <span>Last Updated: May 31, 2026 02:46 PM by Administrator <i class="fa-solid fa-rotate"></i></span>
         <span>All times are in Asia/Manila (GMT+8)</span>
-        <span class="right"><i class="fa-solid fa-lock"></i> Backups are encrypted and secured per hospital policy.</span>
+        <span class="right"><i class="fa-solid fa-lock"></i> Backups are AES-256 encrypted (ZIP) on local disk — key in server vault, SHA-256 verified.</span>
     </div>
 
 @endsection

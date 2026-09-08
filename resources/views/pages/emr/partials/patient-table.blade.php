@@ -41,12 +41,13 @@
         <tbody>
 
             @forelse ($patients as $patient)
-                <tr class="patient-row" data-patient-id="{{ $patient->id }}" data-full-name="{{ $patient->full_name }}" data-patient-no="{{ $patient->patient_no }}" data-status="{{ $patient->status }}" data-age="{{ $patient->age }}" data-gender="{{ $patient->gender }}" data-contact="{{ $patient->contact_number }}" data-email="{{ $patient->email }}" data-address="{{ $patient->address }}" data-last-visit="{{ $patient->last_visit_at ? $patient->last_visit_at->format('M d, Y') : '-' }}" data-initials="{{ collect(explode(' ', $patient->full_name))->take(2)->map(fn($w)=>strtoupper(mb_substr($w,0,1)))->implode('') }}">
+                <tr class="patient-row" data-patient-id="{{ $patient->id }}" data-full-name="{{ $patient->full_name }}" data-patient-no="{{ $patient->patient_no }}" data-status="{{ $patient->status }}" data-age="{{ $patient->age }}" data-gender="{{ $patient->gender }}" data-contact="@canEdit('emr'){{ $patient->contact_number }}@else{{ \App\Services\PiiMasker::maskPhone($patient->contact_number) }}@endcanEdit" data-email="@canEdit('emr'){{ $patient->email }}@else{{ \App\Services\PiiMasker::maskEmail($patient->email) }}@endcanEdit" data-address="" data-last-visit="{{ $patient->last_visit_at ? $patient->last_visit_at->format('M d, Y') : '-' }}" data-initials="{{ collect(explode(' ', $patient->full_name))->take(2)->map(fn($w)=>strtoupper(mb_substr($w,0,1)))->implode('') }}">
                     <td>{{ $patient->patient_no }}</td>
                     <td>{{ $patient->full_name }}</td>
                     <td>{{ $patient->age }}</td>
                     <td>{{ $patient->gender }}</td>
-                    <td>{{ $patient->contact_number }}</td>
+                    {{-- Read-only EMR roles see masked contact (data minimization). --}}
+                    <td>@canEdit('emr'){{ $patient->contact_number }}@else{{ \App\Services\PiiMasker::maskPhone($patient->contact_number) }}@endcanEdit</td>
                     <td><span class="status {{ Str::lower($patient->status) }}">{{ $patient->status }}</span></td>
                     <td>{{ $patient->last_visit_at ? $patient->last_visit_at->format('M d, Y') : '-' }}</td>
                     <td class="row-actions">

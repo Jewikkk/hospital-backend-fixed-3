@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Claims;
 
 use App\Http\Controllers\Controller;
 
+use App\Http\Requests\Claims\ReviewClaimRequest;
+use App\Http\Requests\Claims\UploadClaimDocumentRequest;
 use App\Models\ActivityLog;
 use App\Models\Claim;
 use App\Models\ClaimDocument;
@@ -716,18 +718,13 @@ class ClaimsController extends Controller
      * public disk under claim-documents/ and referenced from
      * claim_documents.file_path.
      */
-    public function storeClaimDocument(Request $request)
+    public function storeClaimDocument(UploadClaimDocumentRequest $request)
     {
         if (!auth()->check() || !auth()->user()->canEditModule('claims')) {
             abort(403, 'You do not have permission to upload claim documents.');
         }
 
-        $validated = $request->validate([
-            'claim_id' => ['required', 'exists:claims,id'],
-            'document' => ['required', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png,doc,docx'],
-            'document_type' => ['nullable', 'string', 'max:100'],
-            'linked_to' => ['nullable', 'string', 'max:50'],
-        ]);
+        $validated = $request->validated();
 
         $claim = Claim::findOrFail($validated['claim_id']);
 
@@ -750,23 +747,17 @@ class ClaimsController extends Controller
             'file_path' => $path,
         ]);
 
-        ActivityLog::create([
-            'user' => auth()->user()->name,
-            'action' => "Uploaded document '{$document->document_name}' to claim {$claim->claim_no}",
-            'module' => 'Claims',
-            'details' => json_encode([
+        \App\Services\AuditLogger::log(
+            "Uploaded document '{$document->document_name}' to claim {$claim->claim_no}",
+            'Claims',
+            [
                 'document_id' => $document->id,
                 'claim_id' => $claim->id,
                 'claim_no' => $claim->claim_no,
                 'document_type' => $document->document_type,
                 'size' => $document->size,
-            ]),
-            'ip_address' => $request->ip(),
-            'device' => $request->userAgent(),
-            'status' => 'Success',
-            'severity' => 'Info',
-            'logged_at' => now(),
-        ]);
+            ]
+        );
 
         return redirect()->route('claims.documents')
             ->with('success', "Document '{$document->document_name}' attached to claim {$claim->claim_no}.");
@@ -782,20 +773,14 @@ class ClaimsController extends Controller
                 ->with('error', "No file is attached to '{$document->document_name}'.");
         }
 
-        ActivityLog::create([
-            'user' => $request->user()?->name ?? 'Guest',
-            'action' => "Downloaded document '{$document->document_name}'",
-            'module' => 'Claims',
-            'details' => json_encode([
+        \App\Services\AuditLogger::log(
+            "Downloaded document '{$document->document_name}'",
+            'Claims',
+            [
                 'document_id' => $document->id,
                 'claim_no' => $document->claim->claim_no ?? null,
-            ]),
-            'ip_address' => $request->ip(),
-            'device' => $request->userAgent(),
-            'status' => 'Success',
-            'severity' => 'Info',
-            'logged_at' => now(),
-        ]);
+            ]
+        );
 
         return \Storage::disk('local')->download($document->file_path, $document->document_name);
     }
@@ -883,7 +868,7 @@ class ClaimsController extends Controller
      * Approve a claim: sets the approved amount (defaults to the claimed
      * amount) and stamps the approval date.
      */
-    public function approve(Request $request, Claim $claim)
+    public function approve(ReviewClaimRequest $request, Claim $claim)
     {
         $this->authorizeClaimsEdit();
 
@@ -891,9 +876,7 @@ class ClaimsController extends Controller
             return redirect()->back()->with('error', "Claim {$claim->claim_no} has already been {$claim->status}.");
         }
 
-        $validated = $request->validate([
-            'amount_approved' => ['nullable', 'numeric', 'min:0'],
-        ]);
+        $validated = $request->validated();
 
         $claim->update([
             'status' => 'Approved',
@@ -913,7 +896,7 @@ class ClaimsController extends Controller
      * Reject a claim: requires a rejection reason; the rejected amount
      * defaults to the full claimed amount unless specified.
      */
-    public function reject(Request $request, Claim $claim)
+    public function reject(ReviewClaimRequest $request, Claim $claim)
     {
         $this->authorizeClaimsEdit();
 
@@ -921,10 +904,14 @@ class ClaimsController extends Controller
             return redirect()->back()->with('error', "Claim {$claim->claim_no} has already been {$claim->status}.");
         }
 
-        $validated = $request->validate([
+        $validated = $request->validated();
+        $validator = \Illuminate\Support\Facades\Validator::make($validated, [
             'rejection_reason' => ['required', 'string', 'max:255'],
-            'amount_rejected' => ['nullable', 'numeric', 'min:0'],
         ]);
+        if ($validator->fails()) {
+            return redirect()->back()->withErrors($validator)->withInput();
+        }
+        $validated = array_merge($validated, $validator->validated());
 
         $claim->update([
             'status' => 'Rejected',
@@ -943,7 +930,7 @@ class ClaimsController extends Controller
      * Return a claim for additional requirements (also used to re-open
      * rejected claims that will be re-filed).
      */
-    public function returnForRequirements(Request $request, Claim $claim)
+    public function returnForRequirements(ReviewClaimRequest $request, Claim $claim)
     {
         $this->authorizeClaimsEdit();
 
@@ -951,9 +938,7 @@ class ClaimsController extends Controller
             return redirect()->back()->with('error', "Claim {$claim->claim_no} is already awaiting requirements.");
         }
 
-        $validated = $request->validate([
-            'note' => ['nullable', 'string', 'max:500'],
-        ]);
+        $validated = $request->validated();
 
         $note = trim($validated['note'] ?? '');
 
@@ -984,24 +969,18 @@ class ClaimsController extends Controller
 
     private function logClaimAction(Request $request, Claim $claim, string $action): void
     {
-        ActivityLog::create([
-            'user' => $request->user()->name,
-            'action' => "{$action} {$claim->claim_no} ({$claim->status})",
-            'module' => 'Claims',
-            'details' => json_encode([
+        \App\Services\AuditLogger::log(
+            "{$action} {$claim->claim_no} ({$claim->status})",
+            'Claims',
+            [
                 'claim_id' => $claim->id,
                 'claim_no' => $claim->claim_no,
-                'patient_name' => $claim->patient->full_name ?? null,
                 'provider' => $claim->insurance_provider,
                 'amount_claimed' => $claim->amount_claimed,
                 'status' => $claim->status,
-            ]),
-            'ip_address' => $request->ip(),
-            'device' => $request->userAgent(),
-            'status' => 'Success',
-            'severity' => 'Info',
-            'logged_at' => now(),
-        ]);
+            ],
+            'Info', 'Success', $request->user()
+        );
     }
 
     /**

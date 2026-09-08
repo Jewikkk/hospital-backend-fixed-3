@@ -1,0 +1,380 @@
+%% =============================================================================
+%% HIMS (Hospital Information Management System) — Entity-Relationship Diagram
+%% Source of truth: database/migrations/*.php (MySQL per .env).
+%% Reflects post-migration state, including:
+%%   - payments.method renamed to payments.payment_method (2026_08_10_000000)
+%%   - users.role default 'Unassigned', users.status default 'Pending' (2026_08_12_000001)
+%%   - claim_documents.file_path added (2026_08_26_000001)
+%% Focus: patient flow. Excluded: Laravel framework tables (cache, jobs,
+%% sessions, password_reset_tokens, personal_access_tokens, migrations) and
+%% zero-FK admin tables (activity_logs, backup_schedules, backup_history,
+%% reports, scheduled_reports, settings).
+%% Render: paste into https://mermaid.live or any Markdown viewer (GitHub renders it).
+%% Companion: hospital-erd.dbml (dbdiagram.io)
+%% =============================================================================
+erDiagram
+    %% ---------------- Staff / Org ----------------
+    users {
+        bigint id PK
+        string name
+        string email UK
+        timestamp email_verified_at "nullable"
+        string password
+        string remember_token "nullable"
+        string emp_id UK "nullable"
+        string role "default Unassigned"
+        string department "nullable, plain string, no FK"
+        timestamp last_login_at "nullable"
+        string mfa "default Disabled"
+        string status "default Pending"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    departments {
+        bigint id PK
+        string name UK
+        string code "nullable"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+
+    %% ---------------- Patient core ----------------
+    patients {
+        bigint id PK
+        string patient_no UK
+        string first_name
+        string last_name
+        string middle_name "nullable"
+        date birth_date
+        string gender "Male|Female|Other"
+        string contact_number "nullable"
+        string email "nullable"
+        string address "nullable"
+        string blood_type "nullable"
+        string emergency_contact "nullable"
+        string status "default Outpatient"
+        timestamp last_visit_at "nullable"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    patients_conditions {
+        bigint id PK
+        bigint patient_id FK "cascade"
+        string condition
+        date diagnosis_date
+        string status "default Active"
+        string severity "default Moderate"
+        text notes "nullable"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    patients_allergies {
+        bigint id PK
+        bigint patient_id FK "cascade"
+        string allergen
+        string reaction
+        string severity "default Mild"
+        date date_identified "nullable"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    patients_surgeries {
+        bigint id PK
+        bigint patient_id FK "cascade"
+        string procedure
+        date surgery_date
+        string surgeon
+        string facility "nullable"
+        text notes "nullable"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    patients_family_history {
+        bigint id PK
+        bigint patient_id FK "cascade"
+        string condition
+        string relation
+        string family_member
+        text notes "nullable"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    patients_immunizations {
+        bigint id PK
+        bigint patient_id FK "cascade"
+        string vaccine
+        date date_administered
+        date next_due "nullable"
+        string status "default Completed"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    patients_medications {
+        bigint id PK
+        bigint patient_id FK "cascade"
+        string medication
+        string dosage
+        string frequency
+        date start_date
+        date end_date "nullable"
+        string prescribed_by "nullable"
+        string status "default Active"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    vital_signs {
+        bigint id PK
+        bigint patient_id FK "cascade"
+        timestamp recorded_at
+        string blood_pressure
+        integer heart_rate
+        string temperature
+        integer respiratory_rate
+        integer o2_sat
+        string recorded_by "nullable"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    patients_notes {
+        bigint id PK
+        bigint patient_id FK "cascade"
+        text note
+        string authored_by "nullable"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    patient_social_histories {
+        bigint id PK
+        bigint patient_id FK "unique, cascade, 1-to-1"
+        string marital_status "nullable"
+        string occupation "nullable"
+        string living_situation "nullable"
+        string education "nullable"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    patient_lifestyles {
+        bigint id PK
+        bigint patient_id FK "unique, cascade, 1-to-1"
+        string smoking_status "nullable"
+        string alcohol_use "nullable"
+        string exercise "nullable"
+        string diet "nullable"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+
+    %% ---------------- Encounters ----------------
+    appointments {
+        bigint id PK
+        bigint patient_id FK "cascade"
+        string physician "plain string, no FK"
+        datetime scheduled_at
+        string reason "nullable"
+        string status "default Scheduled"
+        text notes "nullable"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    admissions {
+        bigint id PK
+        string admission_no UK
+        bigint patient_id FK "cascade"
+        datetime admission_date
+        datetime discharge_date "nullable"
+        string admission_type "default Emergency"
+        string diagnosis "nullable"
+        string department "nullable, plain string, no FK"
+        string room "nullable"
+        string bed "nullable"
+        string attending_physician "nullable, plain string, no FK"
+        string status "default Admitted"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    discharge_clearances {
+        bigint id PK
+        bigint patient_id FK "cascade"
+        bigint admission_id FK "nullable, set null"
+        string room "nullable"
+        string bed "nullable"
+        string attending_physician "nullable"
+        date discharge_date "nullable"
+        integer progress "default 0"
+        string status "default Waiting Billing"
+        timestamp last_updated "nullable"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+
+    %% ---------------- Billing / claims ----------------
+    invoices {
+        bigint id PK
+        string invoice_no UK
+        bigint patient_id FK "cascade"
+        bigint admission_id FK "nullable, set null"
+        string department "nullable"
+        date invoice_date
+        decimal total_amount "15-2, default 0"
+        decimal paid_amount "15-2, default 0"
+        string status "default Unpaid"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    invoice_items {
+        bigint id PK
+        bigint invoice_id FK "cascade"
+        string description
+        decimal amount "15-2, default 0"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    payments {
+        bigint id PK
+        string receipt_no UK
+        bigint invoice_id FK "nullable, set null"
+        bigint patient_id FK "cascade"
+        date payment_date
+        string payment_method "default Cash, renamed from method"
+        string payer "nullable"
+        decimal amount_paid "15-2, default 0"
+        string status "default Completed"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    financials {
+        bigint id PK
+        string item_type "default Revenue"
+        string category "nullable"
+        decimal amount "14-2, default 0"
+        date recorded_at
+        string description "nullable"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    claims {
+        bigint id PK
+        string claim_no UK
+        bigint patient_id FK "cascade"
+        string insurance_provider "default PhilHealth"
+        bigint admission_id FK "nullable, set null"
+        date date_filed
+        string claim_type "default Inpatient"
+        decimal amount_claimed "15-2, default 0"
+        decimal amount_approved "15-2, default 0"
+        decimal amount_rejected "15-2, default 0"
+        string status "default Pending"
+        string next_action "nullable"
+        date date_approved "nullable"
+        string payment_status "nullable"
+        date date_paid "nullable"
+        string rejection_reason "nullable"
+        string reviewer "nullable"
+        string appeal_status "nullable"
+        integer days_pending "default 0"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    claim_documents {
+        bigint id PK
+        bigint claim_id FK "cascade"
+        string document_name
+        string document_type "default Claim Form"
+        string linked_to "default Claim"
+        string uploaded_by "nullable"
+        date date_uploaded
+        string status "default Verified"
+        string size "nullable"
+        string file_path "nullable"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+
+    %% ---------------- Clinical ----------------
+    laboratory_requests {
+        bigint id PK
+        string request_no UK
+        bigint patient_id FK "cascade"
+        string test_type
+        string department "nullable"
+        string requested_by "nullable"
+        string priority "default Routine"
+        string status "default Pending"
+        datetime date_requested
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    laboratory_results {
+        bigint id PK
+        bigint request_id FK "cascade"
+        string parameter
+        string result
+        string reference_range
+        string interpretation "default Normal"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    prescriptions {
+        bigint id PK
+        string rx_no UK
+        bigint patient_id FK "cascade"
+        string prescribed_by "nullable"
+        date date_prescribed
+        string priority "default Routine"
+        string status "default Dispensed"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    prescription_items {
+        bigint id PK
+        bigint prescription_id FK "cascade"
+        string medication
+        string dosage
+        string route "nullable"
+        string frequency "nullable"
+        string duration "nullable"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+
+    %% ---------------- Relationships ----------------
+    %% patients is the hub: all children below cascade on patient delete
+    patients ||--o{ patients_conditions : patient_id
+    patients ||--o{ patients_allergies : patient_id
+    patients ||--o{ patients_surgeries : patient_id
+    patients ||--o{ patients_family_history : patient_id
+    patients ||--o{ patients_immunizations : patient_id
+    patients ||--o{ patients_medications : patient_id
+    patients ||--o{ vital_signs : patient_id
+    patients ||--o{ patients_notes : patient_id
+    patients ||--|| patient_social_histories : patient_id
+    patients ||--|| patient_lifestyles : patient_id
+    patients ||--o{ appointments : patient_id
+    patients ||--o{ admissions : patient_id
+    patients ||--o{ invoices : patient_id
+    patients ||--o{ payments : patient_id
+    patients ||--o{ discharge_clearances : patient_id
+    patients ||--o{ claims : patient_id
+    patients ||--o{ laboratory_requests : patient_id
+    patients ||--o{ prescriptions : patient_id
+
+    %% admissions links: nullable, set null when the admission is deleted
+    admissions ||--o{ invoices : admission_id
+    admissions ||--o{ discharge_clearances : admission_id
+    admissions ||--o{ claims : admission_id
+
+    %% billing chains
+    invoices ||--o{ invoice_items : invoice_id
+    invoices ||--o{ payments : invoice_id
+    claims ||--o{ claim_documents : claim_id
+
+    %% clinical chains
+    laboratory_requests ||--o{ laboratory_results : request_id
+    prescriptions ||--o{ prescription_items : prescription_id
+
+    %% financials is a standalone ledger summary with no FKs
+    %% departments is referenced only by plain-string columns (users.department, admissions.department)
+
+    note for admissions "department and attending_physician are plain strings, no FKs"
+    note for appointments "physician is a plain string, not an FK to users"
+    note for financials "standalone ledger, no FKs to any table"
