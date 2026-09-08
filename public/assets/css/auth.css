@@ -23,6 +23,102 @@
     padding:40px 36px;
 }
 
+/* Split themed layout: minimal brand hero + form card. */
+.auth-split{
+    width:100%;
+    max-width:920px;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    background:var(--bg-card);
+    border:1px solid var(--border-card);
+    border-radius:var(--radius-xl);
+    box-shadow:var(--shadow-lg);
+    overflow:hidden;
+}
+
+.auth-split .auth-card{
+    max-width:none;
+    border:none;
+    border-radius:0;
+    box-shadow:none;
+}
+
+.auth-hero{
+    background:linear-gradient(160deg, var(--primary) 0%, var(--primary-dark) 100%);
+    color:var(--white);
+    padding:40px 36px;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    gap:24px;
+}
+
+.auth-hero .logo-box{
+    width:58px;
+    height:58px;
+    background:rgba(255,255,255,.16);
+    color:var(--white);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    border-radius:16px;
+    font-size:26px;
+}
+
+.auth-hero h1{
+    font-size:26px;
+    font-weight:700;
+    margin:14px 0 4px;
+    color:var(--white);
+}
+
+.auth-hero-hospital{
+    font-size:14px;
+    font-weight:600;
+    margin:0;
+    color:var(--white);
+}
+
+.auth-hero-tagline{
+    font-size:13px;
+    margin:6px 0 0;
+    color:rgba(255,255,255,.82);
+}
+
+.auth-hero-logo{
+    width:58px;
+    height:58px;
+    object-fit:contain;
+    border-radius:16px;
+    background:var(--white);
+    padding:6px;
+}
+
+.auth-hero-foot{
+    display:flex;
+    justify-content:space-between;
+    gap:12px;
+    font-size:12px;
+    color:rgba(255,255,255,.85);
+}
+
+.auth-brand-compact{
+    display:none;
+}
+
+@media (max-width:860px){
+    .auth-split{
+        grid-template-columns:1fr;
+        max-width:440px;
+    }
+    .auth-hero{
+        padding:28px 24px;
+    }
+    .auth-brand-compact{
+        display:flex;
+    }
+}
+
 .auth-brand{
     display:flex;
     align-items:center;

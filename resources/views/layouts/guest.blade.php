@@ -24,16 +24,51 @@
 </head>
 
 <body class="auth-body">
+    @php
+        // Dynamic branding from System Settings (cached, with safe fallbacks).
+        try {
+            $brandSettings = \Illuminate\Support\Facades\Cache::remember('auth-brand', 300, fn () => \Illuminate\Support\Facades\DB::table('settings')->pluck('setting_value', 'setting_key')->toArray());
+        } catch (\Throwable $e) {
+            $brandSettings = [];
+        }
+        $brandName = $brandSettings['hospital_name'] ?? $brandSettings['system_name'] ?? 'CITY CARE HOSPITAL';
+        $brandShort = $brandSettings['system_short_name'] ?? 'HIMS';
+        $brandTagline = $brandSettings['hospital_address'] ?? 'Hospital Information Management System';
+        $brandLogoPath = $brandSettings['system_logo'] ?? null;
+        $brandLogoUrl = $brandLogoPath ? \Illuminate\Support\Facades\Storage::url($brandLogoPath) : null;
+    @endphp
 
-    <div class="auth-card">
+    <div class="auth-split">
 
-        <div class="auth-brand">
-            <div class="logo-box"><i class="fa-solid fa-hospital"></i></div>
-            <h1>HIMS</h1>
-            <p>Hospital Information Management System</p>
+        <aside class="auth-hero">
+            <div class="auth-hero-brand">
+                @if($brandLogoUrl)
+                    <img src="{{ $brandLogoUrl }}" alt="{{ $brandShort }} logo" class="auth-hero-logo" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                    <div class="logo-box" style="display:none;"><i class="fa-solid fa-hospital"></i></div>
+                @else
+                    <div class="logo-box"><i class="fa-solid fa-hospital"></i></div>
+                @endif
+                <h1>{{ $brandShort }}</h1>
+                <p class="auth-hero-hospital">{{ $brandName }}</p>
+                <p class="auth-hero-tagline">{{ $brandTagline }}</p>
+            </div>
+            <div class="auth-hero-foot">
+                <span><i class="fa-solid fa-shield-halved"></i> Secure access</span>
+                <span><i class="fa-solid fa-clock"></i> {{ now()->format('F j, Y') }}</span>
+            </div>
+        </aside>
+
+        <div class="auth-card">
+
+            <div class="auth-brand auth-brand-compact">
+                <div class="logo-box"><i class="fa-solid fa-hospital"></i></div>
+                <h1>{{ $brandShort }}</h1>
+                <p>{{ $brandName }}</p>
+            </div>
+
+            {{ $slot }}
+
         </div>
-
-        {{ $slot }}
 
     </div>
 
