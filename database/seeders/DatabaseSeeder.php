@@ -727,7 +727,7 @@ class DatabaseSeeder extends Seeder
             ['hospital_tin', '000-123-456-000', 'hospital'],
             ['hospital_philhealth_no', 'PH-ACC-2024-1123', 'hospital'],
             ['hospital_doh_license_no', 'DOH-LIC-98213', 'hospital'],
-            ['hospital_license_expiry', 'Dec 31, 2026', 'hospital'],
+            ['hospital_license_expiry', '2026-12-31', 'hospital'],
             // Features
             ['feature_emr', '1', 'features'],
             ['feature_billing', '1', 'features'],
@@ -746,6 +746,7 @@ class DatabaseSeeder extends Seeder
             ['max_concurrent_sessions', '3', 'security'],
             ['account_lockout_duration', '30', 'security'],
             ['ip_restriction', 'Disabled', 'security'],
+            ['ip_whitelist', '', 'security'],
             ['password_min_length', '8', 'security'],
             ['password_require_uppercase', '1', 'security'],
             ['password_require_lowercase', '1', 'security'],
@@ -778,7 +779,7 @@ class DatabaseSeeder extends Seeder
             ['claim_submission_deadline', '60', 'insurance'],
             ['appeal_window', '15', 'insurance'],
             ['auto_submit_claims', '0', 'insurance'],
-            ['require_document_verification', '1', 'insurance'],
+            ['require_claim_doc_verification', '1', 'insurance'],
             ['notify_claim_status', '1', 'insurance'],
             // Documents
             ['max_file_size', '10', 'documents'],

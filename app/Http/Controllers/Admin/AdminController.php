@@ -636,7 +636,26 @@ class AdminController extends Controller
             'license_expiry' => $settings['license_expiry'] ?? 'May 01, 2027',
         ];
 
-        return view('pages.admin.system-settings', compact('settings', 'statusInfo'));
+        // Roles tab: live counts instead of hardcoded "10 roles / 87 permissions".
+        $realRoles = array_diff(array_keys(User::PERMISSIONS), ['Unassigned']);
+        $rolesCount = count($realRoles);
+        $permissionCount = 0;
+        foreach ($realRoles as $role) {
+            foreach (User::PERMISSIONS[$role] as $access) {
+                if ($access !== User::NONE) {
+                    $permissionCount++;
+                }
+            }
+        }
+
+        // Footer: last settings update (null when never saved) + active timezone.
+        try {
+            $lastUpdated = Setting::max('updated_at');
+        } catch (\Throwable $e) {
+            $lastUpdated = null;
+        }
+
+        return view('pages.admin.system-settings', compact('settings', 'statusInfo', 'rolesCount', 'permissionCount', 'lastUpdated'));
     }
 
     public function storeSystemSettings(Request $request): RedirectResponse
@@ -648,10 +667,15 @@ class AdminController extends Controller
             'system_short_name' => ['required', 'string', 'max:50'],
             'default_dashboard' => ['nullable', 'string', Rule::in(['Executive Dashboard','EMR Dashboard','Billing Dashboard','Analytics Dashboard'])],
             'items_per_page' => ['nullable', Rule::in(['10','25','50','100'])],
+            // Localization-owned (single source of truth in Localization tab).
             'date_format' => ['nullable', Rule::in(['MMM DD, YYYY','DD/MM/YYYY','MM/DD/YYYY','YYYY-MM-DD'])],
             'time_format' => ['nullable', Rule::in(['12 Hour','24 Hour'])],
             'timezone' => ['nullable', Rule::in(['Asia/Manila','Asia/Singapore','Asia/Tokyo','UTC','America/New_York'])],
             'currency' => ['nullable', Rule::in(['PHP (₱)','USD ($)','EUR (€)'])],
+            'system_language' => ['nullable', Rule::in(['English (US)','Filipino'])],
+            'first_day_of_week' => ['nullable', Rule::in(['Sunday','Monday'])],
+            'number_format' => ['nullable', Rule::in(['1,234.56','1.234,56'])],
+            'measurement_units' => ['nullable', Rule::in(['Metric (kg, cm)','Imperial (lb, in)'])],
             'session_timeout' => ['nullable', Rule::in(['15','30','60','120'])],
             'max_login_attempts' => ['nullable', Rule::in(['3','5','10'])],
             'idle_session_timeout' => ['nullable', Rule::in(['15','30','60','120'])],
@@ -664,9 +688,40 @@ class AdminController extends Controller
             'password_prevent_reuse' => ['nullable', Rule::in(['0','1','2','3','4','5','6','7','8','9','10'])],
             'audit_log_retention_days' => ['nullable', Rule::in(['30','90','180','365'])],
             'hospital_name' => ['required', 'string', 'max:255'],
+            'hospital_type' => ['nullable', 'string', 'max:100'],
+            'hospital_bed_capacity' => ['nullable', 'integer', 'min:1', 'max:10000'],
             'hospital_address' => ['nullable', 'string', 'max:500'],
             'hospital_phone' => ['nullable', 'string', 'max:50'],
             'hospital_email' => ['nullable', 'email', 'max:255'],
+            'hospital_tin' => ['nullable', 'string', 'max:50'],
+            'hospital_philhealth_no' => ['nullable', 'string', 'max:100'],
+            'hospital_doh_license_no' => ['nullable', 'string', 'max:100'],
+            'hospital_license_expiry' => ['nullable', 'date'],
+            // Billing / Insurance / Documents / Maintenance / Appearance (were unvalidated free-text).
+            'invoice_prefix' => ['nullable', 'string', 'max:20'],
+            'receipt_prefix' => ['nullable', 'string', 'max:20'],
+            'default_tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'rounding_method' => ['nullable', 'string', 'max:100'],
+            'default_payment_terms' => ['nullable', 'string', 'max:100'],
+            'late_payment_grace_period' => ['nullable', Rule::in(['0','7','15','30'])],
+            'claim_number_format' => ['nullable', 'string', 'max:50'],
+            'default_insurance_provider' => ['nullable', 'string', 'max:100'],
+            'claim_submission_deadline' => ['nullable', Rule::in(['30','60','90'])],
+            'appeal_window' => ['nullable', Rule::in(['7','15','30'])],
+            'max_file_size' => ['nullable', Rule::in(['5','10','25','50'])],
+            'allowed_file_types' => ['nullable', 'string', 'max:255'],
+            'document_retention_period' => ['nullable', Rule::in(['3','5','7','10'])],
+            'default_watermark' => ['nullable', 'string', 'max:100'],
+            'log_retention_period' => ['nullable', Rule::in(['30','90','180','365'])],
+            'auto_purge_temp_files' => ['nullable', Rule::in(['Daily','Weekly','Monthly','Disabled'])],
+            'cache_lifetime' => ['nullable', Rule::in(['1','6','12','24','48'])],
+            'maintenance_scheduled_window' => ['nullable', 'string', 'max:255'],
+            'maintenance_message' => ['nullable', 'string', 'max:500'],
+            'accent_color' => ['nullable', Rule::in(['#0AA66A','#2563EB','#7C5CFC','#D97706','#DC2626','#0AA6C9'])],
+            'interface_theme' => ['nullable', Rule::in(['Light','Dark','System Default'])],
+            'sidebar_style' => ['nullable', Rule::in(['Expanded','Collapsed by default'])],
+            'font_size' => ['nullable', Rule::in(['Default','Large','Extra Large'])],
+            'table_density' => ['nullable', Rule::in(['Comfortable','Compact'])],
             'system_logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
             'favicon' => ['nullable', 'file', 'mimes:ico,png', 'max:1024'],
         ]);
@@ -685,12 +740,12 @@ class AdminController extends Controller
 
         $toggleKeys = [
             'feature_emr', 'feature_billing', 'feature_insurance_claims', 'feature_analytics',
-            'feature_readmission', 'feature_notifications', 'feature_api_access', 'feature_maintenance_mode',
+            'feature_readmission', 'feature_notifications', 'feature_api_access',
             'mfa_required_admins', 'mfa_required_clinical', 'sso_enabled', 'remember_device',
             'email_notifications', 'sms_notifications', 'in_app_notifications', 'daily_digest',
             'notify_security_events', 'notify_readmission_alerts', 'notify_backup_failures', 'notify_low_storage',
             'auto_generate_receipt', 'send_invoice_email',
-            'auto_submit_claims', 'require_document_verification', 'notify_claim_status',
+            'auto_submit_claims', 'require_document_verification', 'require_claim_doc_verification', 'notify_claim_status',
             'auto_flag_expiring_documents',
             'maintenance_mode',
             'password_require_uppercase', 'password_require_lowercase', 'password_require_numbers', 'password_require_special',
@@ -700,23 +755,25 @@ class AdminController extends Controller
             array_keys($validated),
             $toggleKeys,
             [
-                'default_dashboard', 'items_per_page', 'date_format', 'time_format',
-                'timezone', 'currency', 'session_timeout', 'max_login_attempts',
+                'default_dashboard', 'items_per_page',
+                'session_timeout', 'max_login_attempts',
                 'hospital_type', 'hospital_bed_capacity', 'hospital_tin',
                 'hospital_philhealth_no', 'hospital_doh_license_no', 'hospital_license_expiry',
                 'idle_session_timeout', 'max_concurrent_sessions', 'account_lockout_duration',
-                'ip_restriction', 'password_min_length', 'password_require_uppercase',
+                'ip_restriction', 'ip_whitelist', 'password_min_length', 'password_require_uppercase',
                 'password_require_lowercase', 'password_require_numbers', 'password_require_special',
                 'password_expiration_days', 'password_prevent_reuse', 'audit_log_retention_days',
                 'invoice_prefix', 'receipt_prefix', 'default_tax_rate', 'rounding_method',
                 'default_payment_terms', 'late_payment_grace_period',
                 'claim_number_format', 'default_insurance_provider', 'claim_submission_deadline', 'appeal_window',
+                'require_claim_doc_verification',
                 'max_file_size', 'allowed_file_types', 'document_retention_period', 'default_watermark',
                 'auto_flag_expiring_documents',
                 'log_retention_period', 'auto_purge_temp_files', 'cache_lifetime',
                 'maintenance_scheduled_window', 'maintenance_message',
                 'accent_color', 'interface_theme', 'sidebar_style', 'font_size', 'table_density',
                 'system_language', 'first_day_of_week', 'number_format', 'measurement_units',
+                'date_format', 'time_format', 'timezone', 'currency',
             ]
         );
 
@@ -728,27 +785,6 @@ class AdminController extends Controller
         if ($request->hasFile('favicon')) {
             $path = $request->file('favicon')->store('system', 'public');
             Setting::updateOrCreate(['setting_key' => 'favicon'], ['setting_value' => $path, 'group' => 'general']);
-        }
-
-        // Localization panel uses _loc suffixed names to avoid duplicate HTML name attributes;
-        // map them back to the real setting keys before persisting.
-        // Only apply loc values if the real general input wasn't sent (prevents double-write).
-        $locMap = [
-            'timezone_loc' => 'timezone',
-            'date_format_loc' => 'date_format',
-            'time_format_loc' => 'time_format',
-            'currency_loc' => 'currency',
-        ];
-        foreach ($locMap as $formKey => $settingKey) {
-            // Skip if the canonical general field was already submitted in this request
-            if ($request->has($settingKey)) continue;
-            $val = $request->input($formKey);
-            if ($val !== null) {
-                Setting::updateOrCreate(
-                    ['setting_key' => $settingKey],
-                    ['setting_value' => $val, 'group' => $this->settingGroup($settingKey)]
-                );
-            }
         }
 
         // Exclude file keys from generic string handling (already stored as paths above)
@@ -769,9 +805,17 @@ class AdminController extends Controller
             }
         }
 
+        // Backward compat: legacy General-tab key mirrors the canonical Maintenance key.
+        if ($request->has('maintenance_mode')) {
+            Setting::updateOrCreate(
+                ['setting_key' => 'feature_maintenance_mode'],
+                ['setting_value' => $request->boolean('maintenance_mode') ? '1' : '0', 'group' => 'features']
+            );
+        }
+
         // Build details with actually submitted general settings for clarity (no brackets - rendered as pills)
         $details = [];
-        foreach (['system_name','system_short_name','default_dashboard','items_per_page','date_format','time_format','timezone','currency','session_timeout','max_login_attempts'] as $k) {
+        foreach (['system_name','system_short_name','default_dashboard','items_per_page','session_timeout','max_login_attempts'] as $k) {
             if ($request->has($k)) $details[$k] = $request->input($k);
         }
         if ($request->hasFile('system_logo')) $details['system_logo'] = 'updated';
@@ -788,9 +832,9 @@ class AdminController extends Controller
         $map = [
             'system_name' => 'general', 'system_short_name' => 'general',
             'default_dashboard' => 'general', 'items_per_page' => 'general',
-            'date_format' => 'general', 'time_format' => 'general',
-            'timezone' => 'general', 'currency' => 'general',
             'session_timeout' => 'general', 'max_login_attempts' => 'general',
+            'date_format' => 'localization', 'time_format' => 'localization',
+            'timezone' => 'localization', 'currency' => 'localization',
             'hospital_name' => 'hospital', 'hospital_type' => 'hospital',
             'hospital_bed_capacity' => 'hospital', 'hospital_address' => 'hospital',
             'hospital_phone' => 'hospital', 'hospital_email' => 'hospital',
@@ -799,7 +843,7 @@ class AdminController extends Controller
             'mfa_required_admins' => 'security', 'mfa_required_clinical' => 'security',
             'sso_enabled' => 'security', 'remember_device' => 'security',
             'idle_session_timeout' => 'security', 'max_concurrent_sessions' => 'security',
-            'account_lockout_duration' => 'security', 'ip_restriction' => 'security',
+            'account_lockout_duration' => 'security', 'ip_restriction' => 'security', 'ip_whitelist' => 'security',
             'password_min_length' => 'security', 'password_require_uppercase' => 'security',
             'password_require_lowercase' => 'security', 'password_require_numbers' => 'security',
             'password_require_special' => 'security', 'password_expiration_days' => 'security',
@@ -814,14 +858,16 @@ class AdminController extends Controller
             'auto_generate_receipt' => 'billing', 'send_invoice_email' => 'billing',
             'claim_number_format' => 'insurance', 'default_insurance_provider' => 'insurance',
             'claim_submission_deadline' => 'insurance', 'appeal_window' => 'insurance',
-            'auto_submit_claims' => 'insurance', 'require_document_verification' => 'insurance',
+            'auto_submit_claims' => 'insurance', 'require_claim_doc_verification' => 'insurance',
             'notify_claim_status' => 'insurance',
             'max_file_size' => 'documents', 'allowed_file_types' => 'documents',
             'document_retention_period' => 'documents', 'default_watermark' => 'documents',
+            'require_document_verification' => 'documents',
             'auto_flag_expiring_documents' => 'documents',
             'log_retention_period' => 'maintenance', 'auto_purge_temp_files' => 'maintenance',
             'cache_lifetime' => 'maintenance', 'maintenance_scheduled_window' => 'maintenance',
             'maintenance_message' => 'maintenance', 'maintenance_mode' => 'maintenance',
+            'feature_maintenance_mode' => 'maintenance',
             'accent_color' => 'appearance', 'interface_theme' => 'appearance',
             'sidebar_style' => 'appearance', 'font_size' => 'appearance',
             'table_density' => 'appearance',

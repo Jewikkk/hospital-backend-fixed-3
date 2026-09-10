@@ -39,6 +39,18 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     });
 
+    // Keep duplicated toggles (General <-> Integrations / Maintenance) in sync:
+    // both checkboxes share data-sync="feature_api_access" etc. so saving
+    // from any tab submits a consistent value.
+    document.querySelectorAll('input[type="checkbox"][data-sync]').forEach(function (box) {
+        box.addEventListener('change', function () {
+            var key = box.getAttribute('data-sync');
+            document.querySelectorAll('input[type="checkbox"][data-sync="' + key + '"]').forEach(function (other) {
+                if (other !== box) other.checked = box.checked;
+            });
+        });
+    });
+
     // Color swatch selection (Appearance panel)
 
     var accentInput = document.getElementById("ss-accent-color");
