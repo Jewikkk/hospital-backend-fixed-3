@@ -20,13 +20,14 @@ function buildOaSparkline(canvasId, data, color) {
     });
 }
 
-buildOaSparkline("sparkAdmissions", [1080, 1120, 1150, 1180, 1210, 1235, 1256], "#0AA66A");
-buildOaSparkline("sparkDischarges", [1050, 1085, 1110, 1140, 1170, 1190, 1210], "#2563EB");
-buildOaSparkline("sparkALOS", [5.1, 5.0, 4.8, 4.6, 4.5, 4.3, 4.2], "#7C5CFC");
-buildOaSparkline("sparkBedOcc", [80, 81, 82, 83, 84, 85, 86], "#D97706");
-buildOaSparkline("sparkErUtil", [58, 60, 62, 64, 65, 67, 68], "#E0538A");
-buildOaSparkline("sparkSurgeryUtil", [65, 66, 68, 69, 70, 71, 72], "#0FA98A");
-buildOaSparkline("sparkTurnover", [16, 16.5, 17, 17.5, 18, 18.3, 18.6], "#0AA6C9");
+const oaSparks = ((window.oaChartData || {}).sparks || {});
+buildOaSparkline("sparkAdmissions", oaSparks.admissions || [0, 0, 0, 0, 0, 0, 0], "#0AA66A");
+buildOaSparkline("sparkDischarges", oaSparks.discharges || [0, 0, 0, 0, 0, 0, 0], "#2563EB");
+buildOaSparkline("sparkALOS", oaSparks.alos || [0, 0, 0, 0, 0, 0, 0], "#7C5CFC");
+buildOaSparkline("sparkBedOcc", oaSparks.bedOccupancy || [0, 0, 0, 0, 0, 0, 0], "#D97706");
+buildOaSparkline("sparkErUtil", oaSparks.erUtilization || [0, 0, 0, 0, 0, 0, 0], "#E0538A");
+buildOaSparkline("sparkSurgeryUtil", oaSparks.surgeryUtilization || [0, 0, 0, 0, 0, 0, 0], "#0FA98A");
+buildOaSparkline("sparkTurnover", oaSparks.turnover || [0, 0, 0, 0, 0, 0, 0], "#0AA6C9");
 
 function buildOaDonut(canvasId, data, colors, cutout) {
     const ctx = document.getElementById(canvasId);
@@ -38,11 +39,12 @@ function buildOaDonut(canvasId, data, colors, cutout) {
     });
 }
 
-buildOaDonut("orUtilizationDonut", [72, 28], ["#0AA66A", "#EEF2F1"], "72%");
-buildOaDonut("capBedOccDonut", [86, 14], ["#7C5CFC", "#EEF2F1"], "70%");
-buildOaDonut("capIcuOccDonut", [80, 20], ["#DC2626", "#EEF2F1"], "70%");
-buildOaDonut("capErUtilDonut", [68, 32], ["#0AA66A", "#EEF2F1"], "70%");
-buildOaDonut("capOrUtilDonut", [72, 28], ["#2563EB", "#EEF2F1"], "70%");
+const oaDonuts = ((window.oaChartData || {}).donuts || {});
+buildOaDonut("orUtilizationDonut", oaDonuts.orUtilization || [0, 100], ["#0AA66A", "#EEF2F1"], "72%");
+buildOaDonut("capBedOccDonut", oaDonuts.bedOccupancy || [0, 100], ["#7C5CFC", "#EEF2F1"], "70%");
+buildOaDonut("capIcuOccDonut", oaDonuts.icuOccupancy || [0, 100], ["#DC2626", "#EEF2F1"], "70%");
+buildOaDonut("capErUtilDonut", oaDonuts.erUtilization || [0, 100], ["#0AA66A", "#EEF2F1"], "70%");
+buildOaDonut("capOrUtilDonut", oaDonuts.orUtilization || [0, 100], ["#2563EB", "#EEF2F1"], "70%");
 
 // ---- Admissions vs Discharges Trend ----
 

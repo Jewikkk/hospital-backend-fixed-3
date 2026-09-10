@@ -238,22 +238,23 @@
                     <tr><th>Patient ID</th><th>Patient Name</th><th>Age</th><th>Diagnosis</th><th>Risk Score</th><th>Pred. Readmission Date</th><th>Assigned Physician</th><th>Ward</th><th>Recommended Action</th><th>Status</th></tr>
                 </thead>
                 <tbody>
-                    @forelse ($patients as $admission)
+                    @forelse ($patients as $row)
+                        @php $admission = $row['admission']; @endphp
                         <tr>
                             <td>{{ $admission->patient->patient_no ?? '--' }}</td>
                             <td>{{ $admission->patient->full_name ?? '--' }}</td>
                             <td>{{ $admission->patient->age ?? '--' }}</td>
                             <td>{{ $admission->diagnosis ?? '--' }}</td>
-                            <td><span class="ri-risk-pill high">--</span></td>
-                            <td>--</td>
+                            <td><span class="ri-risk-pill {{ $row['stays'] >= 3 ? 'high' : 'medium' }}">{{ $row['stays'] }} stays</span></td>
+                            <td>{{ $row['last_discharge'] ? \Carbon\Carbon::parse($row['last_discharge'])->addDays((int) round($avgInterval))->format('M d, Y') : '—' }}</td>
                             <td>{{ $admission->attending_physician ?? '--' }}</td>
                             <td>{{ $admission->department ?? '--' }}</td>
-                            <td>Monitor</td>
+                            <td>{{ $row['stays'] >= 3 ? 'Schedule follow-up' : 'Monitor' }}</td>
                             <td><span class="ri-status-pill {{ Str::lower($admission->status) }}">{{ $admission->status }}</span></td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10" class="text-center">No patients found.</td>
+                            <td colspan="10" class="text-center">No high-risk inpatients right now.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -281,12 +282,16 @@
                 <table class="ri-heatmap-table">
                     <thead><tr><th>Department</th><th>&lt;5%</th><th>5-10%</th><th>10-15%</th><th>15-20%</th><th>&gt;20%</th></tr></thead>
                     <tbody>
-                        <tr><td>Cardiology</td><td class="h1">2</td><td class="h2">8</td><td class="h4">18</td><td class="h3">14</td><td class="h1">7</td></tr>
-                        <tr><td>Pulmonology</td><td class="h1">3</td><td class="h2">9</td><td class="h3">16</td><td class="h2">11</td><td class="h1">5</td></tr>
-                        <tr><td>Internal Medicine</td><td class="h2">4</td><td class="h3">12</td><td class="h2">17</td><td class="h2">8</td><td class="h1">3</td></tr>
-                        <tr><td>Nephrology</td><td class="h1">5</td><td class="h2">10</td><td class="h2">12</td><td class="h1">6</td><td>&ndash;</td></tr>
-                        <tr><td>Geriatrics</td><td class="h2">7</td><td class="h3">11</td><td class="h1">9</td><td class="h1">3</td><td>&ndash;</td></tr>
-                        <tr><td>Surgery</td><td class="h1">9</td><td class="h1">14</td><td class="h1">10</td><td>&ndash;</td><td>&ndash;</td></tr>
+                        @forelse ($heatmap as $dept)
+                            <tr>
+                                <td>{{ $dept['name'] }}</td>
+                                @foreach ($dept['cells'] as $i => $cell)
+                                    <td class="h{{ $cell === null ? '1' : (string) min(4, max(1, (int) round($cell / 5) + 1)) }}">{{ $cell ?? '–' }}</td>
+                                @endforeach
+                            </tr>
+                        @empty
+                            <tr><td colspan="6" class="text-center">No department data yet.</td></tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>
@@ -296,9 +301,9 @@
         <div class="ri-bottom-card">
             <div class="ri-bottom-card-header"><h4>Risk Score Distribution</h4></div>
             <ul class="ri-risk-dist-list">
-                <li><span class="lbl">High (&ge;70%)</span><div class="segbar"><span class="seg" style="width:100%;background:var(--danger-red);"></span></div><span class="val">{{ number_format($stats['high_risk']) }} ({{ $riskHighPct }}%)</span></li>
-                <li><span class="lbl">Medium (30-69%)</span><div class="segbar"><span class="seg" style="width:100%;background:var(--warning-dark);"></span></div><span class="val">{{ number_format($stats['medium_risk']) }} ({{ $riskMediumPct }}%)</span></li>
-                <li><span class="lbl">Low (&lt;30%)</span><div class="segbar"><span class="seg" style="width:100%;background:var(--primary);"></span></div><span class="val">{{ number_format($stats['low_risk']) }} ({{ $riskLowPct }}%)</span></li>
+                <li><span class="lbl">High (&ge;70%)</span><div class="segbar"><span class="seg" style="width:{{ $riskHighPct }}%;background:var(--danger-red);"></span></div><span class="val">{{ number_format($stats['high_risk']) }} ({{ $riskHighPct }}%)</span></li>
+                <li><span class="lbl">Medium (30-69%)</span><div class="segbar"><span class="seg" style="width:{{ $riskMediumPct }}%;background:var(--warning-dark);"></span></div><span class="val">{{ number_format($stats['medium_risk']) }} ({{ $riskMediumPct }}%)</span></li>
+                <li><span class="lbl">Low (&lt;30%)</span><div class="segbar"><span class="seg" style="width:{{ $riskLowPct }}%;background:var(--primary);"></span></div><span class="val">{{ number_format($stats['low_risk']) }} ({{ $riskLowPct }}%)</span></li>
             </ul>
         </div>
 
@@ -313,15 +318,16 @@
                 <div>
                     <p class="ri-demo-label">Gender</p>
                     <div class="ri-mini-donut-wrap"><canvas id="riGenderDonut"></canvas></div>
-                    <p class="ri-demo-gender-legend">Male 52.6% (98)<br>Female 47.4% (88)</p>
+                    @php
+                        $cgTotal = max(1, array_sum($cohortGender->toArray()));
+                    @endphp
+                    <p class="ri-demo-gender-legend">Male {{ round(($cohortGender['Male'] ?? 0) / $cgTotal * 100, 1) }}% ({{ number_format($cohortGender['Male'] ?? 0) }})<br>Female {{ round(($cohortGender['Female'] ?? 0) / $cgTotal * 100, 1) }}% ({{ number_format($cohortGender['Female'] ?? 0) }})</p>
                 </div>
                 <div>
-                    <p class="ri-demo-label">Chronic Conditions <span class="sub">(Per Patient)</span></p>
+                    <p class="ri-demo-label">Chronic Conditions <span class="sub">(Per Patient)</span> <span class="proto-badge">Sample</span></p>
                     <ul class="ri-chronic-list">
-                        <li><span>0 - 1 Condition</span><strong>18.4%</strong></li>
-                        <li><span>2 Conditions</span><strong>34.7%</strong></li>
-                        <li><span>3 Conditions</span><strong>28.6%</strong></li>
-                        <li><span>4+ Conditions</span><strong>18.3%</strong></li>
+                        <li><span>Avg readmit interval</span><strong>{{ $avgInterval }} days</strong></li>
+                        <li><span>Cohort size</span><strong>{{ number_format($cohortTotal) }}</strong></li>
                     </ul>
                 </div>
             </div>
@@ -333,37 +339,37 @@
 
         <div class="ri-outcome-card">
             <div class="ri-outcome-icon blue"><i class="fa-solid fa-user-check"></i></div>
-            <p>Patients Successfully Followed Up</p>
-            <strong>276</strong>
-            <span class="delta up">&#8593; 18.6% vs Apr 01-30</span>
+            <p>Patients Successfully Followed Up <span class="proto-badge">Sample</span></p>
+            <strong>—</strong>
+            <span class="delta">No follow-up tracking yet</span>
         </div>
 
         <div class="ri-outcome-card">
             <div class="ri-outcome-icon green"><i class="fa-regular fa-file-lines"></i></div>
-            <p>Prevented Readmissions <span class="sub">(Estimated)</span></p>
-            <strong>74</strong>
-            <span class="delta up">&#8593; 21.9% vs Apr 01-30</span>
+            <p>Prevented Readmissions <span class="sub">(Estimated)</span> <span class="proto-badge">Sample</span></p>
+            <strong>—</strong>
+            <span class="delta">No intervention tracking yet</span>
         </div>
 
         <div class="ri-outcome-card">
             <div class="ri-outcome-icon violet"><i class="fa-solid fa-star"></i></div>
-            <p>Intervention Success Rate <span class="sub">(Estimated)</span></p>
-            <strong>42.3%</strong>
-            <span class="delta up">&#8593; 6.4 pp vs Apr 01-30</span>
+            <p>Intervention Success Rate <span class="sub">(Estimated)</span> <span class="proto-badge">Sample</span></p>
+            <strong>—</strong>
+            <span class="delta">No intervention tracking yet</span>
         </div>
 
         <div class="ri-outcome-card">
             <div class="ri-outcome-icon orange"><i class="fa-regular fa-clock"></i></div>
-            <p>Average Time to Follow-up</p>
-            <strong>6.2 Days</strong>
-            <span class="delta up">&#8595; 0.8 Days vs Apr 01-30</span>
+            <p>Average Time to Follow-up <span class="proto-badge">Sample</span></p>
+            <strong>—</strong>
+            <span class="delta">No follow-up tracking yet</span>
         </div>
 
         <div class="ri-recommendations-card">
-            <h4>Executive Clinical Recommendations</h4>
+            <h4>Executive Clinical Recommendations <span class="proto-badge">Guidance</span></h4>
             <div class="ri-recommendations-grid">
-                <div><i class="fa-regular fa-lightbulb"></i><p><strong>Cardiology contributes the highest percentage of readmissions (14.2%).</strong> Strengthen post-discharge heart failure program.</p></div>
-                <div><i class="fa-regular fa-lightbulb"></i><p><strong>Patients with length of stay &gt; 5 days have 1.9x higher risk.</strong> Prioritize discharge planning and patient education.</p></div>
+                <div><i class="fa-regular fa-lightbulb"></i><p><strong>{{ number_format($stats['high_risk']) }} high-risk patient(s) need post-discharge programs.</strong> Prioritize the monitoring list above.</p></div>
+                <div><i class="fa-regular fa-lightbulb"></i><p><strong>Average readmit interval is {{ $avgInterval }} days.</strong> Schedule follow-ups inside that window.</p></div>
                 <div><i class="fa-regular fa-lightbulb"></i><p><strong>Patients with multiple chronic diseases have 2.7x higher readmission risk.</strong> Implement integrated chronic disease management.</p></div>
                 <div><i class="fa-regular fa-lightbulb"></i><p><strong>Medication non-adherence is a significant predictor.</strong> Enhance medication reconciliation and follow-up.</p></div>
                 <div><i class="fa-regular fa-lightbulb"></i><p><strong>Early follow-up within 7 days reduces predicted readmissions by 31%.</strong> Continue strengthening follow-up adherence.</p></div>
@@ -388,7 +394,9 @@
             readmissions: @json($chartReadmissions ?? []),
             predicted: @json($chartPredicted ?? []),
             totals: @json($chartTotals ?? []),
-            riskBands: @json([$stats['high_risk'] ?? 0, $stats['medium_risk'] ?? 0, $stats['low_risk'] ?? 0])
+            riskBands: @json([$stats['high_risk'] ?? 0, $stats['medium_risk'] ?? 0, $stats['low_risk'] ?? 0]),
+            ageBands: @json(array_values($cohortAges ?? [])),
+            genderSplit: @json([$cohortGender['Male'] ?? 0, $cohortGender['Female'] ?? 0])
         };
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>

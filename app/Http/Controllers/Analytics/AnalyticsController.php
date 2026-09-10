@@ -134,7 +134,7 @@ class AnalyticsController extends Controller
 
         $allAdmissions = $this->applyDateRange(
             Admission::query(), 'admission_date', $start, $end
-        )->get(['admission_date', 'discharge_date']);
+        )->get(['patient_id', 'admission_date', 'discharge_date', 'admission_type', 'department', 'diagnosis']);
 
         $totalPatients = Patient::count();
         $highRiskCount = $this->readmissionCandidateIds()->count();
@@ -193,11 +193,144 @@ class AnalyticsController extends Controller
             ];
         });
 
+        // Risk bands for the banner (same 3/2/1 definition as readmission()).
+        $bandBase = Admission::query();
+        $this->applyDateRange($bandBase, 'admission_date', $start, $end);
+        $bandCounts = (clone $bandBase)
+            ->select('patient_id', DB::raw('COUNT(*) as admission_count'))
+            ->groupBy('patient_id')
+            ->get();
+        $bandHigh = $bandCounts->where('admission_count', '>=', 3)->count();
+        $bandMedium = $bandCounts->where('admission_count', 2)->count();
+        $bandLow = $bandCounts->where('admission_count', 1)->count();
+        $bandTotal = max(1, $bandHigh + $bandMedium + $bandLow);
+        $candidateIds = $bandCounts->where('admission_count', '>=', 2)->pluck('patient_id');
+
+        // Top diagnoses among at-risk patients (share of their admissions).
+        $candidateAdmissions = (clone $bandBase)->whereIn('patient_id', $candidateIds)->get(['diagnosis']);
+        $candidateTotal = max(1, $candidateAdmissions->count());
+        $topDiagnoses = $candidateAdmissions->filter(fn ($a) => trim((string) $a->diagnosis) !== '')
+            ->countBy(fn ($a) => trim((string) $a->diagnosis))
+            ->sortDesc()->take(5)
+            ->map(fn ($count, $diagnosis) => [
+                'name' => $diagnosis,
+                'pct' => round(($count / $candidateTotal) * 100, 1),
+            ])->values();
+
+        // Rule-based risk factors, all computed from live tables.
+        $periodAdmissions = $bandBase->get(['patient_id', 'admission_type', 'admission_date', 'discharge_date']);
+        $periodTotal = max(1, $periodAdmissions->count());
+        $periodPatientIds = $periodAdmissions->pluck('patient_id')->unique();
+        $over65 = $periodPatientIds->count() > 0
+            ? Patient::whereIn('id', $periodPatientIds)->whereDate('birth_date', '<=', now()->subYears(65))->count()
+            : 0;
+        $longStay = $periodAdmissions->filter(fn ($a) => $a->discharge_date
+            && $a->admission_date->diffInDays($a->discharge_date) > 5)->count();
+        $riskFactors = [
+            ['name' => 'Prior Hospitalizations', 'pct' => round(($candidateIds->count() / max(1, $periodPatientIds->count())) * 100, 1)],
+            ['name' => 'Age Over 65', 'pct' => round(($over65 / max(1, $periodPatientIds->count())) * 100, 1)],
+            ['name' => 'Emergency Admission', 'pct' => round(($periodAdmissions->where('admission_type', 'Emergency')->count() / $periodTotal) * 100, 1)],
+            ['name' => 'Long Stay Over 5 Days', 'pct' => round(($longStay / $periodTotal) * 100, 1)],
+            ['name' => 'Previous Readmission', 'pct' => round(($candidateIds->count() / max(1, $periodPatientIds->count())) * 100, 1)],
+        ];
+
+        // High-risk table: current candidates, ranked by admission count.
         $highRiskPatients = Admission::with('patient')
             ->whereNull('discharge_date')
-            ->orderByDesc('admission_date')
+            ->whereIn('patient_id', $candidateIds)
+            ->get()
+            ->groupBy('patient_id')
+            ->map(fn ($stays) => [
+                'admission' => $stays->sortByDesc('admission_date')->first(),
+                'score' => $stays->count(),
+                'last_discharge' => $stays->max('discharge_date'),
+            ])
+            ->sortByDesc('score')
             ->take(8)
-            ->get();
+            ->pluck('admission')
+            ->filter()
+            ->values();
+        foreach ($highRiskPatients as $row) {
+            $row->setAttribute('risk_score', Admission::where('patient_id', $row->patient_id)->count());
+            $row->setAttribute('last_discharge_at', Admission::where('patient_id', $row->patient_id)->whereNotNull('discharge_date')->max('discharge_date'));
+        }
+
+        // 12-month readmission trend: actual candidate admissions, prior-year
+        // baseline as predicted, and rate over monthly admission totals.
+        $trendLabels = [];
+        $trendActual = [];
+        $trendPredicted = [];
+        $trendRate = [];
+        for ($i = 11; $i >= 0; $i--) {
+            $month = now()->subMonths($i);
+            $trendLabels[] = $month->format('M');
+            $actual = Admission::whereMonth('admission_date', $month->month)
+                ->whereYear('admission_date', $month->year)
+                ->whereIn('patient_id', $this->readmissionCandidateIds())
+                ->count();
+            $prior = $month->copy()->subYear();
+            $predicted = Admission::whereMonth('admission_date', $prior->month)
+                ->whereYear('admission_date', $prior->year)
+                ->whereIn('patient_id', $this->readmissionCandidateIds())
+                ->count();
+            $monthTotal = Admission::whereMonth('admission_date', $month->month)
+                ->whereYear('admission_date', $month->year)
+                ->count();
+            $trendActual[] = $actual;
+            $trendPredicted[] = $predicted;
+            $trendRate[] = $monthTotal > 0 ? round(($actual / $monthTotal) * 100, 1) : 0;
+        }
+
+        // Capacity + population, all live.
+        $occupancyPctLive = $this->occupancyPct($currentInpatients);
+        $execBase = $allAdmissions->count();
+        $erPct = $execBase > 0 ? round(($allAdmissions->where('admission_type', 'Emergency')->count() / $execBase) * 100, 1) : 0;
+        $surgeryPct = $execBase > 0 ? round(($allAdmissions->where('department', 'Surgery')->count() / $execBase) * 100, 1) : 0;
+        $capacityDonuts = [
+            'bed' => [$occupancyPctLive, round(100 - $occupancyPctLive, 1)],
+            'er' => [$erPct, round(100 - $erPct, 1)],
+            'surgery' => [$surgeryPct, round(100 - $surgeryPct, 1)],
+        ];
+
+        $birthDates = Patient::whereNotNull('birth_date')->pluck('birth_date');
+        $ageGroups = ['0-17' => 0, '18-34' => 0, '35-49' => 0, '50-64' => 0, '65-79' => 0, '80+' => 0];
+        foreach ($birthDates as $dob) {
+            $age = Carbon::parse($dob)->age;
+            $bucket = $age < 18 ? '0-17' : ($age < 35 ? '18-34' : ($age < 50 ? '35-49' : ($age < 65 ? '50-64' : ($age < 80 ? '65-79' : '80+'))));
+            $ageGroups[$bucket]++;
+        }
+        $genderSplit = Patient::select('gender', DB::raw('COUNT(*) as total'))->groupBy('gender')->pluck('total', 'gender');
+
+        $rangeLabel = $start && $end
+            ? $start->format('M d, Y') . ' – ' . $end->format('M d, Y')
+            : 'All Time';
+
+        // 7-day sparklines for the KPI strip.
+        $spark = function (callable $fn) {
+            $out = [];
+            for ($i = 6; $i >= 0; $i--) {
+                $out[] = $fn(now()->subDays($i));
+            }
+
+            return $out;
+        };
+        $sparks = [
+            'readmissionRate' => $spark(fn ($day) => Admission::whereDate('admission_date', $day)->whereIn('patient_id', $this->readmissionCandidateIds())->count()),
+            'alos' => $spark(function ($day) {
+                $done = Admission::whereDate('discharge_date', $day)->get(['admission_date', 'discharge_date']);
+
+                return $this->averageLengthOfStay($done);
+            }),
+            'bedOccupancy' => $spark(fn ($day) => $this->occupancyPct($this->inpatientCensusAt($day))),
+            'revenueGrowth' => $spark(fn ($day) => (float) Financial::where('item_type', 'Revenue')->whereDate('recorded_at', $day)->sum('amount')),
+            'approvalRate' => $spark(function ($day) {
+                $decided = Claim::whereDate('date_filed', $day)->whereIn('status', ['Approved', 'Rejected'])->count();
+                $approved = Claim::whereDate('date_filed', $day)->where('status', 'Approved')->count();
+
+                return $decided > 0 ? round(($approved / $decided) * 100, 1) : 0;
+            }),
+            'satisfaction' => [0, 0, 0, 0, 0, 0, 0],
+        ];
 
         // Chart data — monthly revenue for the last 6 months
         $chartLabels = [];
@@ -231,8 +364,41 @@ class AnalyticsController extends Controller
         ];
 
         return view('pages.analytics.executive', compact(
-            'stats', 'departments', 'highRiskPatients', 'period', 'chartLabels', 'chartRevenue', 'chartExpenses', 'deltas'
+            'stats', 'departments', 'highRiskPatients', 'period', 'chartLabels', 'chartRevenue', 'chartExpenses', 'deltas',
+            'bandHigh', 'bandMedium', 'bandLow', 'bandTotal', 'topDiagnoses', 'riskFactors',
+            'trendLabels', 'trendActual', 'trendPredicted', 'trendRate',
+            'capacityDonuts', 'ageGroups', 'genderSplit', 'rangeLabel', 'sparks'
         ));
+    }
+
+    /**
+     * Quick-filter age brackets used by patient analytics.
+     *
+     * @return array{0?:int,1?:int}|null [minAge, maxAge|null]
+     */
+    protected function ageBracket(?string $key): ?array
+    {
+        return match ($key) {
+            '0-17' => [0, 17],
+            '18-30' => [18, 30],
+            '31-45' => [31, 45],
+            '46-60' => [46, 60],
+            '61-75' => [61, 75],
+            '76+' => [76, null],
+            default => null,
+        };
+    }
+
+    protected function applyAgeBracket($query, string $column, ?array $bracket)
+    {
+        if ($bracket) {
+            $query->whereDate($column, '<=', now()->subYears($bracket[0])->toDateString());
+            if ($bracket[1] !== null) {
+                $query->whereDate($column, '>', now()->subYears($bracket[1] + 1)->toDateString());
+            }
+        }
+
+        return $query;
     }
 
     public function patient(Request $request)
@@ -240,40 +406,79 @@ class AnalyticsController extends Controller
         $period = $request->input('period', 'this_month');
         [$start, $end] = $this->getDateRange($period);
 
+        // Quick filters (all optional, remembered in the form).
+        $filterDept = $request->input('department');
+        $filterAge = $this->ageBracket($request->input('age_group'));
+        $filterGender = $request->input('gender');
+        $filterInsurance = $request->input('insurance');
+        $filters = [
+            'department' => $filterDept,
+            'age_group' => $request->input('age_group'),
+            'gender' => $filterGender,
+            'insurance' => $filterInsurance,
+        ];
+
+        $patientScope = function () use ($filterAge, $filterGender) {
+            $q = Patient::query();
+            $this->applyAgeBracket($q, 'birth_date', $filterAge);
+            if (in_array($filterGender, ['Male', 'Female', 'Other'])) {
+                $q->where('gender', $filterGender);
+            }
+
+            return $q;
+        };
+        $admissionScope = function () use ($filterDept, $filterAge, $filterGender) {
+            $q = Admission::query();
+            if ($filterDept) {
+                $q->where('department', $filterDept);
+            }
+            if ($filterAge || $filterGender) {
+                $q->whereHas('patient', function ($p) use ($filterAge, $filterGender) {
+                    $this->applyAgeBracket($p, 'birth_date', $filterAge);
+                    if (in_array($filterGender, ['Male', 'Female', 'Other'])) {
+                        $p->where('gender', $filterGender);
+                    }
+                });
+            }
+
+            return $q;
+        };
+
         $returningPatientIds = Admission::select('patient_id')
             ->groupBy('patient_id')
             ->havingRaw('COUNT(*) > 1')
             ->pluck('patient_id');
 
-        $newQuery = Patient::query();
+        $newQuery = $patientScope();
         $this->applyDateRange($newQuery, 'created_at', $start, $end);
         $newPatients = $newQuery->count();
 
         $prevStart = $start ? $start->copy()->subMonth()->startOfMonth() : null;
         $prevEnd = $end ? $end->copy()->subMonth()->endOfMonth() : null;
-        $prevQuery = Patient::query();
+        $prevQuery = $patientScope();
         $this->applyDateRange($prevQuery, 'created_at', $prevStart, $prevEnd);
         $prevPatients = $prevQuery->count();
 
-        $uniqueQuery = Admission::select('patient_id')->distinct();
+        $uniqueQuery = $admissionScope()->select('patient_id')->distinct();
         $this->applyDateRange($uniqueQuery, 'admission_date', $start, $end);
         $uniquePatients = $uniqueQuery->count('patient_id');
         $prevUniqueQuery = Admission::select('patient_id')->distinct();
         $this->applyDateRange($prevUniqueQuery, 'admission_date', $prevStart, $prevEnd);
         $prevUniquePatients = $prevUniqueQuery->count('patient_id');
 
-        $activePatients = Patient::where('status', '!=', 'Discharged')->count();
-        $prevActivePatients = $this->applyDateRange(Patient::query(), 'created_at', null, $prevEnd)->where('status', '!=', 'Discharged')->count();
+        $activePatients = (clone $patientScope())->where('status', '!=', 'Discharged')->count();
+        $prevActivePatients = $this->applyDateRange($patientScope(), 'created_at', null, $prevEnd)->where('status', '!=', 'Discharged')->count();
         $prevReturningIds = $this->applyDateRange(Admission::select('patient_id'), 'admission_date', null, $prevEnd)
             ->groupBy('patient_id')
             ->havingRaw('COUNT(*) > 1')
             ->pluck('patient_id');
         $growth = $prevPatients > 0 ? round((($newPatients - $prevPatients) / $prevPatients) * 100, 1) : 0;
-        $prevGrowthBase = $prevStart ? Patient::where('created_at', '<', $prevStart)->count() : 0;
+        $prevGrowthBase = $prevStart ? $patientScope()->where('created_at', '<', $prevStart)->count() : 0;
         $prevGrowth = $prevGrowthBase > 0 ? round((($prevPatients - $prevGrowthBase) / $prevGrowthBase) * 100, 1) : 0;
+        $totalPatients = $patientScope()->count();
 
         $stats = [
-            'total_patients' => Patient::count(),
+            'total_patients' => $totalPatients,
             'new_patients' => $newPatients,
             'active_patients' => $activePatients,
             'returning_patients' => $returningPatientIds->count(),
@@ -290,24 +495,152 @@ class AnalyticsController extends Controller
             'growth_change' => round($growth - $prevGrowth, 1),
         ];
 
-        // Chart data — new patients per month for last 6 months
+        // Chart data — new/active/returning per month for last 6 months.
         $chartLabels = [];
         $chartNew = [];
         $chartReturning = [];
+        $chartActive = [];
         for ($i = 5; $i >= 0; $i--) {
             $month = now()->subMonths($i);
             $chartLabels[] = $month->format('M');
-            $chartNew[] = Patient::whereMonth('created_at', $month->month)
+            $monthNew = (clone $patientScope())
+                ->whereMonth('created_at', $month->month)
                 ->whereYear('created_at', $month->year)
                 ->count();
-            $chartReturning[] = Admission::whereMonth('admission_date', $month->month)
+            $chartNew[] = $monthNew;
+            $chartReturning[] = (clone $admissionScope())
+                ->whereMonth('admission_date', $month->month)
                 ->whereYear('admission_date', $month->year)
                 ->wherein('patient_id', $returningPatientIds)
                 ->count();
+            $chartActive[] = (clone $patientScope())
+                ->whereDate('created_at', '<=', $month->copy()->endOfMonth()->toDateString())
+                ->where('status', '!=', 'Discharged')
+                ->count();
         }
 
+        // Demographics from live patients (filters apply).
+        $ageBuckets = ['0-17' => 0, '18-30' => 0, '31-45' => 0, '46-60' => 0, '61-75' => 0, '76+' => 0];
+        foreach ((clone $patientScope())->whereNotNull('birth_date')->pluck('birth_date') as $dob) {
+            $age = Carbon::parse($dob)->age;
+            $bucket = $age < 18 ? '0-17' : ($age < 31 ? '18-30' : ($age < 46 ? '31-45' : ($age < 61 ? '46-60' : ($age < 76 ? '61-75' : '76+'))));
+            $ageBuckets[$bucket]++;
+        }
+        $genderCounts = (clone $patientScope())->select('gender', DB::raw('COUNT(*) as total'))->groupBy('gender')->pluck('total', 'gender');
+
+        $ages = (clone $patientScope())->whereNotNull('birth_date')->pluck('birth_date')
+            ->map(fn ($dob) => Carbon::parse($dob)->age)->sort()->values();
+        $avgAge = $ages->isNotEmpty() ? round($ages->avg(), 1) : 0;
+        $medianAge = $ages->isNotEmpty() ? $ages->median() : 0;
+        $maleCount = $genderCounts['Male'] ?? 0;
+        $femaleCount = $genderCounts['Female'] ?? 0;
+        $admissionCount = $admissionScope()->count();
+        $overview = [
+            'avg_age' => $avgAge,
+            'median_age' => $medianAge,
+            'mf_ratio' => $femaleCount > 0 ? round($maleCount / $femaleCount, 2) . ' : 1' : ($maleCount > 0 ? '—' : '0 : 0'),
+            'avg_visits' => $totalPatients > 0 ? round($admissionCount / $totalPatients, 1) : 0,
+            'conversion' => $totalPatients > 0 ? round(($newPatients / $totalPatients) * 100, 1) : 0,
+        ];
+
+        // Top diagnoses + departments (period + filters apply).
+        $diagQuery = $admissionScope()->whereNotNull('diagnosis')->where('diagnosis', '!=', '');
+        $this->applyDateRange($diagQuery, 'admission_date', $start, $end);
+        $diagTotal = max(1, (clone $diagQuery)->count());
+        $topDiagnoses = (clone $diagQuery)->select('diagnosis', DB::raw('COUNT(*) as total'))
+            ->groupBy('diagnosis')->orderByDesc('total')->take(8)->get()
+            ->map(fn ($row) => ['name' => $row->diagnosis, 'count' => $row->total, 'pct' => round(($row->total / $diagTotal) * 100, 1)]);
+
+        $deptQuery = $admissionScope();
+        $this->applyDateRange($deptQuery, 'admission_date', $start, $end);
+        $deptTotal = max(1, (clone $deptQuery)->count());
+        $deptBreakdown = (clone $deptQuery)->select('department', DB::raw('COUNT(*) as total'))
+            ->groupBy('department')->orderByDesc('total')->take(8)->get()
+            ->map(fn ($row) => ['name' => $row->department ?: 'Unassigned', 'count' => $row->total, 'pct' => round(($row->total / $deptTotal) * 100, 1)]);
+
+        // Insurance mix from real claims (provider filter applies).
+        $claimBase = Claim::query();
+        if ($filterInsurance) {
+            $claimBase->where('insurance_provider', $filterInsurance);
+        }
+        $claimRows = (clone $claimBase)->select('insurance_provider', DB::raw('COUNT(*) as total'))
+            ->groupBy('insurance_provider')->orderByDesc('total')->get();
+        $claimTotal = max(1, $claimRows->sum('total'));
+        $insuranceMix = $claimRows->map(function ($row) use ($claimTotal) {
+            $provider = (string) $row->insurance_provider;
+            $label = stripos($provider, 'philhealth') !== false ? 'PhilHealth'
+                : (preg_match('/maxicare|medicard|intellicare|hmo/i', $provider) ? 'HMO (' . $provider . ')'
+                : (stripos($provider, 'private') !== false ? 'Private Insurance' : $provider));
+
+            return ['name' => $label, 'count' => $row->total, 'pct' => round(($row->total / $claimTotal) * 100, 1)];
+        });
+
+        // Visit frequency buckets (filters apply).
+        $visitCounts = (clone $admissionScope())->select('patient_id', DB::raw('COUNT(*) as visits'))
+            ->groupBy('patient_id')->pluck('visits');
+        $visitBuckets = [
+            ['label' => '1 Visit', 'count' => $visitCounts->filter(fn ($v) => $v === 1)->count()],
+            ['label' => '2 - 3 Visits', 'count' => $visitCounts->filter(fn ($v) => $v >= 2 && $v <= 3)->count()],
+            ['label' => '4 - 6 Visits', 'count' => $visitCounts->filter(fn ($v) => $v >= 4 && $v <= 6)->count()],
+            ['label' => '7 or more Visits', 'count' => $visitCounts->filter(fn ($v) => $v >= 7)->count()],
+        ];
+
+        // Retention cohorts: month of first admission, active in M1..M6.
+        $firstVisits = Admission::select('patient_id', DB::raw('MIN(DATE(admission_date)) as first_visit'))
+            ->groupBy('patient_id')->get();
+        $cohorts = $firstVisits->groupBy(fn ($row) => Carbon::parse($row->first_visit)->format('Y-m'))
+            ->sortKeysDesc()->take(5);
+        $cohortTable = [];
+        foreach ($cohorts as $monthKey => $members) {
+            $ids = $members->pluck('patient_id');
+            $base = Carbon::createFromFormat('Y-m', $monthKey)->startOfMonth();
+            $row = ['label' => $base->format('M Y'), 'cells' => []];
+            for ($m = 0; $m <= 5; $m++) {
+                $windowStart = $base->copy()->addMonths($m)->startOfMonth();
+                $windowEnd = $base->copy()->addMonths($m)->endOfMonth();
+                if ($windowStart->isFuture()) {
+                    $row['cells'][] = null;
+                    continue;
+                }
+                $active = Admission::whereIn('patient_id', $ids)
+                    ->whereBetween('admission_date', [$windowStart, $windowEnd])->distinct()->count('patient_id');
+                $row['cells'][] = $members->count() > 0 ? round(($active / $members->count()) * 100) : 0;
+            }
+            $cohortTable[] = $row;
+        }
+
+        // 7-day sparklines.
+        $spark = function (callable $fn) {
+            $out = [];
+            for ($i = 6; $i >= 0; $i--) {
+                $out[] = $fn(now()->subDays($i));
+            }
+
+            return $out;
+        };
+        $sparks = [
+            'totalPatients' => $spark(fn ($day) => (clone $patientScope())->whereDate('created_at', '<=', $day->toDateString())->count()),
+            'newPatients' => $spark(fn ($day) => (clone $patientScope())->whereDate('created_at', $day->toDateString())->count()),
+            'activePatients' => $spark(fn ($day) => (clone $patientScope())->whereDate('created_at', '<=', $day->toDateString())->where('status', '!=', 'Discharged')->count()),
+            'returningPatients' => $spark(fn ($day) => (clone $admissionScope())->whereDate('admission_date', $day->toDateString())->wherein('patient_id', $returningPatientIds)->count()),
+            'uniquePatients' => $spark(fn ($day) => (clone $admissionScope())->whereDate('admission_date', $day->toDateString())->distinct()->count('patient_id')),
+            'growth' => $spark(fn ($day) => (clone $patientScope())->whereDate('created_at', $day->toDateString())->count()),
+        ];
+
+        $rangeLabel = $start && $end ? $start->format('M d, Y') . ' – ' . $end->format('M d, Y') : 'All Time';
+        $departments = Department::orderBy('name')->pluck('name');
+        $providers = Claim::select('insurance_provider')->distinct()->orderBy('insurance_provider')->pluck('insurance_provider');
+        $newVsReturning = [
+            $newPatients,
+            $returningPatientIds->count(),
+            max(0, $totalPatients - $newPatients - $returningPatientIds->count()),
+        ];
+
         return view('pages.analytics.patient', compact(
-            'stats', 'period', 'chartLabels', 'chartNew', 'chartReturning', 'deltas'
+            'stats', 'period', 'chartLabels', 'chartNew', 'chartReturning', 'chartActive', 'deltas',
+            'ageBuckets', 'genderCounts', 'overview', 'topDiagnoses', 'deptBreakdown',
+            'insuranceMix', 'visitBuckets', 'cohortTable', 'sparks', 'rangeLabel',
+            'departments', 'providers', 'filters', 'newVsReturning'
         ));
     }
 
@@ -361,6 +694,7 @@ class AnalyticsController extends Controller
             'collection_rate' => $collectionRate,
             'ar_outstanding' => $totalInvoiced - $totalCollected,
             'avg_revenue' => $avgRevenue,
+            'range_label' => $start && $end ? $start->format('M d, Y') . ' – ' . $end->format('M d, Y') : 'All Time',
         ];
 
         $deltas = [
@@ -372,11 +706,11 @@ class AnalyticsController extends Controller
             'avg_revenue' => $this->pctDelta($avgRevenue, $prevAvgRevenue),
         ];
 
-        // Chart data — monthly revenue/expenses for last 6 months
+        // Chart data — monthly revenue/expenses for last 12 months.
         $chartLabels = [];
         $chartRevenue = [];
         $chartExpenses = [];
-        for ($i = 5; $i >= 0; $i--) {
+        for ($i = 11; $i >= 0; $i--) {
             $month = now()->subMonths($i);
             $chartLabels[] = $month->format('M');
             $chartRevenue[] = (float) Financial::where('item_type', 'Revenue')
@@ -389,8 +723,112 @@ class AnalyticsController extends Controller
                 ->sum('amount');
         }
 
+        // Revenue by invoice department (period-scoped).
+        $revDeptQuery = Invoice::query();
+        $this->applyDateRange($revDeptQuery, 'invoice_date', $start, $end);
+        $revDeptRows = (clone $revDeptQuery)->select('department', DB::raw('SUM(total_amount) as total'))
+            ->groupBy('department')->orderByDesc('total')->get();
+        $revDeptTotal = max(1, $revDeptRows->sum('total'));
+        $revenueByDept = $revDeptRows->map(fn ($row) => [
+            'name' => $row->department ?: 'Unassigned',
+            'total' => (float) $row->total,
+            'pct' => round(((float) $row->total / $revDeptTotal) * 100, 1),
+        ]);
+
+        // Expense breakdown by Financial category (period-scoped).
+        $expCategoryQuery = Financial::where('item_type', 'Expense');
+        $this->applyDateRange($expCategoryQuery, 'recorded_at', $start, $end);
+        $expCategoryRows = (clone $expCategoryQuery)->select('category', DB::raw('SUM(amount) as total'))
+            ->groupBy('category')->orderByDesc('total')->get();
+        $expCategoryTotal = max(1, $expCategoryRows->sum('total'));
+        $expenseBreakdown = $expCategoryRows->map(fn ($row) => [
+            'name' => $row->category ?: 'Uncategorized',
+            'total' => (float) $row->total,
+            'pct' => round(((float) $row->total / $expCategoryTotal) * 100, 1),
+        ]);
+
+        // Payor mix from real claims (period-scoped by filing date).
+        $payorQuery = Claim::query();
+        $this->applyDateRange($payorQuery, 'date_filed', $start, $end);
+        $payorRows = (clone $payorQuery)->select('insurance_provider', DB::raw('SUM(amount_claimed) as total'))
+            ->groupBy('insurance_provider')->orderByDesc('total')->get();
+        $payorTotal = max(1, $payorRows->sum('total'));
+        $payorMix = $payorRows->map(fn ($row) => [
+            'name' => $row->insurance_provider ?: 'Unknown',
+            'total' => (float) $row->total,
+            'pct' => round(((float) $row->total / $payorTotal) * 100, 1),
+        ]);
+
+        // AR aging buckets from unpaid invoice balances.
+        $arBuckets = [
+            ['label' => '0 - 30 Days', 'min' => 0, 'max' => 30, 'class' => ''],
+            ['label' => '31 - 60 Days', 'min' => 31, 'max' => 60, 'class' => ''],
+            ['label' => '61 - 90 Days', 'min' => 61, 'max' => 90, 'class' => 'orange'],
+            ['label' => '91 - 120 Days', 'min' => 91, 'max' => 120, 'class' => 'orange'],
+            ['label' => '120+ Days', 'min' => 121, 'max' => null, 'class' => 'danger'],
+        ];
+        $arGrand = max(1, $totalInvoiced - $totalCollected);
+        $arMax = 0;
+        foreach ($arBuckets as &$bucket) {
+            $bucketTotal = 0;
+            Invoice::whereColumn('total_amount', '>', 'paid_amount')
+                ->get(['invoice_date', 'total_amount', 'paid_amount'])
+                ->each(function ($inv) use (&$bucketTotal, $bucket) {
+                    $age = $inv->invoice_date ? now()->diffInDays($inv->invoice_date) : 0;
+                    if ($age >= $bucket['min'] && ($bucket['max'] === null || $age <= $bucket['max'])) {
+                        $bucketTotal += (float) $inv->total_amount - (float) $inv->paid_amount;
+                    }
+                });
+            $bucket['total'] = round($bucketTotal, 2);
+            $bucket['pct'] = round(($bucketTotal / $arGrand) * 100, 1);
+            $arMax = max($arMax, $bucket['pct']);
+        }
+        unset($bucket);
+        foreach ($arBuckets as &$bucket) {
+            $bucket['width'] = $arMax > 0 ? round(($bucket['pct'] / $arMax) * 100) : 0;
+        }
+        unset($bucket);
+        $arOver90 = ($arBuckets[3]['total'] ?? 0) + ($arBuckets[4]['total'] ?? 0);
+        $arOver90Pct = round(($arOver90 / $arGrand) * 100, 1);
+
+        // Cash flow: real collections in, recorded expenses out.
+        $cashIn = (float) (clone $invoiceQuery)->sum('paid_amount');
+        $cashOut = $expenses;
+        $cashFlow = ['in' => $cashIn, 'out' => $cashOut, 'net' => $cashIn - $cashOut];
+
+        // 7-day sparklines.
+        $spark = function (callable $fn) {
+            $out = [];
+            for ($i = 6; $i >= 0; $i--) {
+                $out[] = $fn(now()->subDays($i));
+            }
+
+            return $out;
+        };
+        $sparks = [
+            'revenue' => $spark(fn ($day) => (float) Financial::where('item_type', 'Revenue')->whereDate('recorded_at', $day)->sum('amount')),
+            'expenses' => $spark(fn ($day) => (float) Financial::where('item_type', 'Expense')->whereDate('recorded_at', $day)->sum('amount')),
+            'netIncome' => $spark(fn ($day) => (float) Financial::where('item_type', 'Revenue')->whereDate('recorded_at', $day)->sum('amount') - (float) Financial::where('item_type', 'Expense')->whereDate('recorded_at', $day)->sum('amount')),
+            'collectionRate' => $spark(function ($day) {
+                $inv = (float) Invoice::whereDate('created_at', $day)->sum('total_amount');
+                $paid = (float) Invoice::whereDate('created_at', $day)->sum('paid_amount');
+
+                return $inv > 0 ? round(($paid / $inv) * 100, 1) : 0;
+            }),
+            'arOutstanding' => $spark(fn ($day) => (float) Invoice::whereDate('created_at', '<=', $day->toDateString())->sum('total_amount') - (float) Invoice::whereDate('created_at', '<=', $day->toDateString())->sum('paid_amount')),
+            'avgRevenue' => $spark(function ($day) {
+                $patients = Patient::whereDate('created_at', '<=', $day->toDateString())->count();
+
+                return $patients > 0 ? round(((float) Financial::where('item_type', 'Revenue')->whereDate('recorded_at', $day)->sum('amount')) / $patients, 2) : 0;
+            }),
+        ];
+
+        $fmtCompact = fn ($v) => $v >= 1000000 ? round($v / 1000000, 2) . 'M' : ($v >= 1000 ? round($v / 1000, 1) . 'K' : number_format($v, 2));
+
         return view('pages.analytics.financial', compact(
-            'stats', 'period', 'chartLabels', 'chartRevenue', 'chartExpenses', 'deltas'
+            'stats', 'period', 'chartLabels', 'chartRevenue', 'chartExpenses', 'deltas',
+            'revenueByDept', 'expenseBreakdown', 'payorMix', 'arBuckets', 'arOver90', 'arOver90Pct',
+            'cashFlow', 'sparks', 'fmtCompact'
         ));
     }
 
@@ -463,6 +901,108 @@ class AnalyticsController extends Controller
             'surgery_utilization' => round($surgeryUtilization - $prevSurgery, 1),
         ];
 
+        // Department ALOS / turnover / operational score (period-scoped).
+        $deptRows = (clone $admissionsQuery)->get(['department', 'patient_id', 'admission_date', 'discharge_date']);
+        $deptGroups = $deptRows->groupBy(fn ($a) => $a->department ?: 'Unassigned');
+        $deptAlosMax = 0;
+        $deptStats = [];
+        foreach ($deptGroups as $deptName => $rows) {
+            $alos = $this->averageLengthOfStay($rows);
+            $deptTotal = $rows->count();
+            $deptDischarged = $rows->whereNotNull('discharge_date')->count();
+            $deptReadmits = $rows->pluck('patient_id')->duplicates()->unique()->count();
+            $deptReadmission = $deptTotal > 0 ? round(($deptReadmits / $deptTotal) * 100, 1) : 0;
+            $deptTurnover = $deptTotal > 0 ? round(($deptDischarged / $deptTotal) * 100, 1) : 0;
+            // Composite score: penalize readmission + excess stay over 3 days.
+            $score = (int) min(99, max(40, round(100 - $deptReadmission - max(0, $alos - 3) * 4)));
+            $driver = $deptReadmission >= max(10, max(0, $alos - 3) * 4)
+                ? "Readmission {$deptReadmission}%"
+                : ($alos > 3 ? "Avg stay {$alos}d" : 'Stable throughput');
+            $deptAlosMax = max($deptAlosMax, $alos);
+            $deptStats[] = [
+                'name' => $deptName, 'alos' => $alos, 'turnover' => $deptTurnover,
+                'score' => $score, 'driver' => $driver, 'admissions' => $deptTotal,
+            ];
+        }
+        usort($deptStats, fn ($a, $b) => $b['alos'] <=> $a['alos']);
+        $turnoverStats = $deptStats;
+        usort($turnoverStats, fn ($a, $b) => $b['turnover'] <=> $a['turnover']);
+        $scoreStats = $deptStats;
+        usort($scoreStats, fn ($a, $b) => $b['score'] <=> $a['score']);
+
+        // Discharge process from real clearances.
+        $clearanceBase = \App\Models\DischargeClearance::query();
+        $clearancePending = (clone $clearanceBase)->where('status', '!=', 'Ready for Discharge')->count();
+        $clearanceReady = (clone $clearanceBase)->where('status', 'Ready for Discharge')->count();
+        $clearanceProgress = round((float) (clone $clearanceBase)->avg('progress') ?? 0, 1);
+        $dischargeProcess = [
+            ['label' => 'Pending Clearances', 'value' => number_format($clearancePending), 'delta' => null],
+            ['label' => 'Ready for Discharge', 'value' => number_format($clearanceReady), 'delta' => null],
+            ['label' => 'Avg Clearance Progress', 'value' => $clearanceProgress . '%', 'delta' => null],
+        ];
+
+        // Patient flow from live admissions.
+        $flowEmergency = (clone $admissionsQuery)->where('admission_type', 'Emergency')->count();
+        $flowElective = (clone $admissionsQuery)->where('admission_type', 'Elective')->count();
+        $flowInHouse = Admission::whereNull('discharge_date')->count();
+
+        // Live alerts from thresholds on real numbers.
+        $opAlerts = [];
+        if ($this->occupancyPct($currentInpatients) >= 80) {
+            $opAlerts[] = ['level' => 'danger', 'icon' => 'fa-triangle-exclamation', 'title' => "Bed occupancy is above 80% ({$this->occupancyPct($currentInpatients)}%).", 'sub' => 'Consider capacity management.'];
+        }
+        if ($clearancePending > 0) {
+            $opAlerts[] = ['level' => 'info', 'icon' => 'fa-circle-info', 'title' => "{$clearancePending} discharge(s) still pending clearance.", 'sub' => 'Follow up for discharge clearance.'];
+        }
+        if ($turnover < 50 && $admissionsCount > 0) {
+            $opAlerts[] = ['level' => 'warning', 'icon' => 'fa-triangle-exclamation', 'title' => "Turnover is {$turnover}% — discharges lag admissions.", 'sub' => 'Review pending discharges.'];
+        }
+        if ($opAlerts === []) {
+            $opAlerts[] = ['level' => 'success', 'icon' => 'fa-circle-check', 'title' => 'Operations within normal thresholds.', 'sub' => 'Occupancy, turnover, and clearances look healthy.'];
+        }
+
+        // 7-day sparklines.
+        $spark = function (callable $fn) {
+            $out = [];
+            for ($i = 6; $i >= 0; $i--) {
+                $out[] = $fn(now()->subDays($i));
+            }
+
+            return $out;
+        };
+        $sparks = [
+            'admissions' => $spark(fn ($day) => Admission::whereDate('admission_date', $day)->count()),
+            'discharges' => $spark(fn ($day) => Admission::whereDate('discharge_date', $day)->count()),
+            'alos' => $spark(function ($day) {
+                return $this->averageLengthOfStay(Admission::whereDate('discharge_date', $day)->get(['admission_date', 'discharge_date']));
+            }),
+            'bedOccupancy' => $spark(fn ($day) => $this->occupancyPct($this->inpatientCensusAt($day))),
+            'erUtilization' => $spark(function ($day) {
+                $total = Admission::whereDate('admission_date', $day)->count();
+
+                return $total > 0 ? round((Admission::whereDate('admission_date', $day)->where('admission_type', 'Emergency')->count() / $total) * 100, 1) : 0;
+            }),
+            'surgeryUtilization' => $spark(function ($day) {
+                $total = Admission::whereDate('admission_date', $day)->count();
+
+                return $total > 0 ? round((Admission::whereDate('admission_date', $day)->where('department', 'Surgery')->count() / $total) * 100, 1) : 0;
+            }),
+            'turnover' => $spark(function ($day) {
+                $adm = Admission::whereDate('admission_date', $day)->count();
+                $dis = Admission::whereDate('discharge_date', $day)->count();
+
+                return $adm > 0 ? round(($dis / $adm) * 100, 1) : 0;
+            }),
+        ];
+
+        $rangeLabel = $start && $end ? $start->format('M d, Y') . ' – ' . $end->format('M d, Y') : 'All Time';
+
+        // Admissions by type (period-scoped) for the type breakdown card.
+        $typeBreakdown = (clone $admissionsQuery)->select('admission_type', DB::raw('COUNT(*) as total'))
+            ->groupBy('admission_type')->orderByDesc('total')->get()
+            ->map(fn ($row) => ['name' => $row->admission_type ?: 'Unspecified', 'count' => $row->total])
+            ->values()->all();
+
         // Chart data — monthly admissions/discharges for last 6 months
         $chartLabels = [];
         $chartAdmissions = [];
@@ -480,7 +1020,10 @@ class AnalyticsController extends Controller
         }
 
         return view('pages.analytics.operational', compact(
-            'stats', 'period', 'chartLabels', 'chartAdmissions', 'chartDischarges', 'deltas'
+            'stats', 'period', 'chartLabels', 'chartAdmissions', 'chartDischarges', 'deltas',
+            'deptStats', 'deptAlosMax', 'turnoverStats', 'scoreStats', 'dischargeProcess',
+            'flowEmergency', 'flowElective', 'flowInHouse', 'opAlerts', 'sparks', 'rangeLabel',
+            'typeBreakdown'
         ));
     }
 
@@ -548,11 +1091,65 @@ class AnalyticsController extends Controller
             'readmission_rate' => round($readmissionRate - $prevReadmissionRate, 1),
         ];
 
+        // Monitoring table: current inpatient candidates, ranked by stays.
+        $monitorIds = Admission::whereNull('discharge_date')
+            ->select('patient_id')
+            ->groupBy('patient_id')
+            ->havingRaw('COUNT(*) >= 2')
+            ->pluck('patient_id');
         $patients = Admission::with('patient')
             ->whereNull('discharge_date')
-            ->orderByDesc('admission_date')
-            ->take(8)
-            ->get();
+            ->whereIn('patient_id', $monitorIds)
+            ->get()
+            ->groupBy('patient_id')
+            ->map(fn ($stays) => [
+                'admission' => $stays->sortByDesc('admission_date')->first(),
+                'stays' => $stays->count(),
+                'last_discharge' => $stays->max('discharge_date'),
+            ])
+            ->sortByDesc('stays')
+            ->take(8);
+
+        // Average readmit interval across candidates with 2+ dated stays.
+        $intervals = Admission::whereIn('patient_id', $monitorIds)
+            ->orderBy('admission_date')
+            ->get(['patient_id', 'admission_date'])
+            ->groupBy('patient_id')
+            ->map(function ($stays) {
+                $dates = $stays->map(fn ($s) => Carbon::parse($s->admission_date))->sort()->values();
+                $gaps = [];
+                for ($i = 1; $i < $dates->count(); $i++) {
+                    $gaps[] = $dates[$i - 1]->diffInDays($dates[$i]);
+                }
+
+                return $gaps;
+            })->flatten();
+        $avgInterval = $intervals->isNotEmpty() ? round($intervals->avg(), 1) : 0;
+
+        // Heatmap: per-department candidate rate placed in its % bucket.
+        $heatDepts = Admission::select('department')->distinct()->orderBy('department')->pluck('department')->take(6);
+        $heatmap = [];
+        foreach ($heatDepts as $deptName) {
+            $deptIds = Admission::where('department', $deptName)->distinct()->pluck('patient_id');
+            $deptTotal = max(1, $deptIds->count());
+            $deptCandidates = $deptIds->intersect($this->readmissionCandidateIds())->count();
+            $rate = round(($deptCandidates / $deptTotal) * 100, 1);
+            $bucket = $rate < 5 ? 0 : ($rate < 10 ? 1 : ($rate < 15 ? 2 : ($rate < 20 ? 3 : 4)));
+            $cells = [null, null, null, null, null];
+            $cells[$bucket] = $deptCandidates;
+            $heatmap[] = ['name' => $deptName ?: 'Unassigned', 'cells' => $cells];
+        }
+
+        // High-risk cohort demographics from live patients.
+        $cohortIds = $this->readmissionCandidateIds();
+        $cohortAges = ['0-17' => 0, '18-30' => 0, '31-45' => 0, '46-60' => 0, '61-75' => 0, '76+' => 0];
+        foreach (Patient::whereIn('id', $cohortIds)->whereNotNull('birth_date')->pluck('birth_date') as $dob) {
+            $age = Carbon::parse($dob)->age;
+            $bucket = $age < 18 ? '0-17' : ($age < 31 ? '18-30' : ($age < 46 ? '31-45' : ($age < 61 ? '46-60' : ($age < 76 ? '61-75' : '76+'))));
+            $cohortAges[$bucket]++;
+        }
+        $cohortGender = Patient::whereIn('id', $cohortIds)->select('gender', DB::raw('COUNT(*) as total'))->groupBy('gender')->pluck('total', 'gender');
+        $cohortTotal = max(1, array_sum($cohortAges));
 
         // Chart data — monthly readmissions for last 6 months, prior-window
         // actuals as the predicted baseline, and monthly admission totals
@@ -580,7 +1177,8 @@ class AnalyticsController extends Controller
         }
 
         return view('pages.analytics.readmission', compact(
-            'stats', 'patients', 'period', 'chartLabels', 'chartReadmissions', 'chartPredicted', 'chartTotals', 'deltas'
+            'stats', 'patients', 'period', 'chartLabels', 'chartReadmissions', 'chartPredicted', 'chartTotals', 'deltas',
+            'avgInterval', 'heatmap', 'cohortAges', 'cohortGender', 'cohortTotal'
         ));
     }
 

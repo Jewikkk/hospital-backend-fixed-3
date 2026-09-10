@@ -47,3 +47,34 @@
     color:var(--text-secondary);
 
 }
+
+/* Prototype-data badge: marks widgets fed by sample values until a
+   source table exists (see analytics wiring plan). */
+
+.proto-badge{
+
+    display:inline-block;
+
+    font-size:10px;
+
+    font-weight:700;
+
+    letter-spacing:.04em;
+
+    text-transform:uppercase;
+
+    padding:2px 8px;
+
+    border-radius:20px;
+
+    background:var(--border-subtle);
+
+    color:var(--text-light);
+
+    vertical-align:middle;
+
+    margin-left:6px;
+
+    white-space:nowrap;
+
+}

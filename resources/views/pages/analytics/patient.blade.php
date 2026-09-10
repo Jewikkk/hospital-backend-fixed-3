@@ -23,8 +23,7 @@
         </div>
 
         <div class="pa-header-actions">
-            <span class="pa-date-range"><i class="fa-regular fa-calendar"></i> May 01, 2026 &ndash; May 31, 2026</span>
-            <span class="pa-compare-range"><i class="fa-solid fa-arrows-left-right"></i> Compare to: Apr 01 - Apr 30, 2026</span>
+            <span class="pa-date-range"><i class="fa-regular fa-calendar"></i> {{ $rangeLabel ?? '' }}</span>
             <button class="btn-pa-outline" data-no-global-action><i class="fa-solid fa-filter"></i> Filter</button>
             <button class="btn-pa-primary" data-no-global-action onclick="window.location.href='{{ route('analytics.reports') }}'"><i class="fa-solid fa-download"></i> Export Report</button>
         </div>
@@ -121,15 +120,17 @@
             </div>
             <div class="pa-donut-wrap">
                 <canvas id="ageGroupDonut"></canvas>
-                <div class="pa-donut-center"><strong>12,482</strong><p>Total Patients</p></div>
+                <div class="pa-donut-center"><strong>{{ number_format(array_sum($ageBuckets)) }}</strong><p>Total Patients</p></div>
             </div>
+            @php
+                $ageDots = ['var(--primary)', '#7C5CFC', '#D97706', '#2563EB', '#0FA98A', '#94A3B8'];
+                $ageTotal = max(1, array_sum($ageBuckets));
+                $ageLabels = ['0 - 17 years', '18 - 30 years', '31 - 45 years', '46 - 60 years', '61 - 75 years', '76 years and above'];
+            @endphp
             <ul class="pa-mini-legend">
-                <li><span class="lbl"><span class="dot" style="background:var(--primary);"></span>0 - 17 years</span><strong>1,584 (12.7%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#7C5CFC;"></span>18 - 30 years</span><strong>2,415 (19.3%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#D97706;"></span>31 - 45 years</span><strong>3,214 (25.7%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#2563EB;"></span>46 - 60 years</span><strong>3,026 (24.2%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#0FA98A;"></span>61 - 75 years</span><strong>1,632 (13.1%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#94A3B8;"></span>76 years and above</span><strong>611 (4.9%)</strong></li>
+                @foreach ($ageBuckets as $bucket => $count)
+                    <li><span class="lbl"><span class="dot" style="background:{{ $ageDots[$loop->index % 6] }};"></span>{{ $ageLabels[$loop->index] ?? $bucket }}</span><strong>{{ number_format($count) }} ({{ round($count / $ageTotal * 100, 1) }}%)</strong></li>
+                @endforeach
             </ul>
         </div>
 
@@ -140,9 +141,15 @@
             <div class="pa-donut-wrap">
                 <canvas id="genderDonut"></canvas>
             </div>
+            @php
+                $genderTotal = max(1, $genderCounts->sum());
+            @endphp
             <ul class="pa-mini-legend">
-                <li><span class="lbl"><i class="fa-solid fa-mars" style="color:#2563EB;width:9px;"></i>Male</span><strong>6,821 (54.7%)</strong></li>
-                <li><span class="lbl"><i class="fa-solid fa-venus" style="color:#E0538A;width:9px;"></i>Female</span><strong>5,661 (45.3%)</strong></li>
+                <li><span class="lbl"><i class="fa-solid fa-mars" style="color:#2563EB;width:9px;"></i>Male</span><strong>{{ number_format($genderCounts['Male'] ?? 0) }} ({{ round(($genderCounts['Male'] ?? 0) / $genderTotal * 100, 1) }}%)</strong></li>
+                <li><span class="lbl"><i class="fa-solid fa-venus" style="color:#E0538A;width:9px;"></i>Female</span><strong>{{ number_format($genderCounts['Female'] ?? 0) }} ({{ round(($genderCounts['Female'] ?? 0) / $genderTotal * 100, 1) }}%)</strong></li>
+                @if (($genderCounts['Other'] ?? 0) > 0)
+                    <li><span class="lbl"><i class="fa-solid fa-user" style="color:#94A3B8;width:9px;"></i>Other</span><strong>{{ number_format($genderCounts['Other']) }} ({{ round($genderCounts['Other'] / $genderTotal * 100, 1) }}%)</strong></li>
+                @endif
             </ul>
         </div>
 
@@ -151,12 +158,12 @@
                 <h4>Patient Overview</h4>
             </div>
             <ul class="pa-overview-list">
-                <li><i class="fa-regular fa-clock"></i><span>Average Age</span><strong>43.6 years</strong></li>
-                <li><i class="fa-solid fa-chart-simple"></i><span>Median Age</span><strong>41 years</strong></li>
-                <li><i class="fa-solid fa-venus-mars"></i><span>Male to Female Ratio</span><strong>1.20 : 1</strong></li>
-                <li><i class="fa-solid fa-hospital-user"></i><span>Average Visits per Patient</span><strong>2.7</strong></li>
-                <li><i class="fa-solid fa-user-check"></i><span>New Patient Conversion Rate</span><strong>18.6%</strong></li>
-                <li><i class="fa-solid fa-notes-medical"></i><span>Chronic Condition Patients</span><strong>4,256 (34.1%)</strong></li>
+                <li><i class="fa-regular fa-clock"></i><span>Average Age</span><strong>{{ $overview['avg_age'] }} years</strong></li>
+                <li><i class="fa-solid fa-chart-simple"></i><span>Median Age</span><strong>{{ $overview['median_age'] }} years</strong></li>
+                <li><i class="fa-solid fa-venus-mars"></i><span>Male to Female Ratio</span><strong>{{ $overview['mf_ratio'] }}</strong></li>
+                <li><i class="fa-solid fa-hospital-user"></i><span>Average Visits per Patient</span><strong>{{ $overview['avg_visits'] }}</strong></li>
+                <li><i class="fa-solid fa-user-check"></i><span>New Patient Conversion Rate</span><strong>{{ $overview['conversion'] }}%</strong></li>
+                <li><i class="fa-solid fa-notes-medical"></i><span>Chronic Condition Patients <span class="proto-badge">Sample</span></span><strong>—</strong></li>
             </ul>
         </div>
 
@@ -170,14 +177,11 @@
                 <table class="pa-mini-table">
                     <thead><tr><th>#</th><th>Diagnosis</th><th>Patients</th><th>%</th></tr></thead>
                     <tbody>
-                        <tr><td>1</td><td>Hypertension</td><td>842</td><td>6.7%</td></tr>
-                        <tr><td>2</td><td>Diabetes Mellitus</td><td>689</td><td>5.5%</td></tr>
-                        <tr><td>3</td><td>Acute Respiratory Infection</td><td>456</td><td>3.7%</td></tr>
-                        <tr><td>4</td><td>Pneumonia</td><td>412</td><td>3.3%</td></tr>
-                        <tr><td>5</td><td>Urinary Tract Infection</td><td>389</td><td>3.1%</td></tr>
-                        <tr><td>6</td><td>Heart Failure</td><td>377</td><td>3.0%</td></tr>
-                        <tr><td>7</td><td>Gastroenteritis</td><td>352</td><td>2.8%</td></tr>
-                        <tr><td>8</td><td>Asthma</td><td>298</td><td>2.4%</td></tr>
+                        @forelse ($topDiagnoses as $diag)
+                            <tr><td>{{ $loop->iteration }}</td><td>{{ $diag['name'] }}</td><td>{{ number_format($diag['count']) }}</td><td>{{ $diag['pct'] }}%</td></tr>
+                        @empty
+                            <tr><td colspan="4" class="text-center">No diagnosis data yet.</td></tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>
@@ -190,14 +194,11 @@
                 <table class="pa-mini-table">
                     <thead><tr><th>Department</th><th>Patients</th><th>%</th></tr></thead>
                     <tbody>
-                        <tr><td>Internal Medicine</td><td>2,856</td><td>22.9%</td></tr>
-                        <tr><td>Pediatrics</td><td>1,942</td><td>15.6%</td></tr>
-                        <tr><td>OB-GYN</td><td>1,821</td><td>14.6%</td></tr>
-                        <tr><td>Surgery</td><td>1,584</td><td>12.7%</td></tr>
-                        <tr><td>Cardiology</td><td>1,256</td><td>10.1%</td></tr>
-                        <tr><td>Orthopedics</td><td>986</td><td>7.9%</td></tr>
-                        <tr><td>Dermatology</td><td>642</td><td>5.2%</td></tr>
-                        <tr><td>Neurology</td><td>512</td><td>4.1%</td></tr>
+                        @forelse ($deptBreakdown as $dept)
+                            <tr><td>{{ $dept['name'] }}</td><td>{{ number_format($dept['count']) }}</td><td>{{ $dept['pct'] }}%</td></tr>
+                        @empty
+                            <tr><td colspan="3" class="text-center">No department data yet.</td></tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>
@@ -205,7 +206,7 @@
         </div>
 
         <div class="pa-bottom-card">
-            <div class="pa-bottom-card-header"><h4>Patient Origin <span class="sub">(Top Locations)</span></h4></div>
+            <div class="pa-bottom-card-header"><h4>Patient Origin <span class="sub">(Top Locations)</span> <span class="proto-badge">Sample</span></h4></div>
             <div class="table-responsive">
                 <table class="pa-mini-table">
                     <thead><tr><th>Location</th><th>Patients</th><th>%</th></tr></thead>
@@ -224,12 +225,13 @@
 
         <div class="pa-bottom-card">
             <div class="pa-bottom-card-header"><h4>Insurance Coverage</h4></div>
+            @php $insMax = max(1, $insuranceMix->max('pct') ?? 0); @endphp
             <ul class="pa-bar-list">
-                <li class="pa-bar-row"><span class="pa-bar-label">PhilHealth</span><div class="pa-bar-track"><span class="pa-bar-fill" style="width:100%;"></span></div><span class="pa-bar-amount">6,842 <span class="pct">(54.8%)</span></span></li>
-                <li class="pa-bar-row"><span class="pa-bar-label">Private Insurance</span><div class="pa-bar-track"><span class="pa-bar-fill" style="width:48%;"></span></div><span class="pa-bar-amount">3,256 <span class="pct">(26.1%)</span></span></li>
-                <li class="pa-bar-row"><span class="pa-bar-label">HMO</span><div class="pa-bar-track"><span class="pa-bar-fill" style="width:23%;"></span></div><span class="pa-bar-amount">1,584 <span class="pct">(12.7%)</span></span></li>
-                <li class="pa-bar-row"><span class="pa-bar-label">Out-of-Pocket</span><div class="pa-bar-track"><span class="pa-bar-fill" style="width:12%;"></span></div><span class="pa-bar-amount">786 <span class="pct">(6.3%)</span></span></li>
-                <li class="pa-bar-row"><span class="pa-bar-label">Others</span><div class="pa-bar-track"><span class="pa-bar-fill" style="width:1%;"></span></div><span class="pa-bar-amount">14 <span class="pct">(0.1%)</span></span></li>
+                @forelse ($insuranceMix as $ins)
+                    <li class="pa-bar-row"><span class="pa-bar-label">{{ $ins['name'] }}</span><div class="pa-bar-track"><span class="pa-bar-fill" style="width:{{ round($ins['pct'] / $insMax * 100) }}%;"></span></div><span class="pa-bar-amount">{{ number_format($ins['count']) }} <span class="pct">({{ $ins['pct'] }}%)</span></span></li>
+                @empty
+                    <li class="pa-bar-row"><span class="pa-bar-label">No claims filed yet</span></li>
+                @endforelse
             </ul>
             <a href="{{ route('analytics.reports') }}" class="pa-view-report-link">View Insurance Analytics <i class="fa-solid fa-arrow-right"></i></a>
         </div>
@@ -244,15 +246,19 @@
         <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
     @endforeach
 </select></div>
+            @php
+                $visitSum = array_sum(array_column($visitBuckets, 'count'));
+                $visitTotal = max(1, $visitSum);
+                $visitDots = ['var(--primary)', '#0FA98A', '#D97706', '#DC2626'];
+            @endphp
             <div class="pa-donut-wrap">
                 <canvas id="visitFrequencyDonut"></canvas>
-                <div class="pa-donut-center"><strong>12,482</strong><p>Total Patients</p></div>
+                <div class="pa-donut-center"><strong>{{ number_format($visitSum) }}</strong><p>Total Patients</p></div>
             </div>
             <ul class="pa-mini-legend">
-                <li><span class="lbl"><span class="dot" style="background:var(--primary);"></span>1 Visit</span><strong>5,124 (41.1%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#0FA98A;"></span>2 - 3 Visits</span><strong>4,256 (34.1%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#D97706;"></span>4 - 6 Visits</span><strong>2,145 (17.2%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#DC2626;"></span>7 or more Visits</span><strong>957 (7.6%)</strong></li>
+                @foreach ($visitBuckets as $bucket)
+                    <li><span class="lbl"><span class="dot" style="background:{{ $visitDots[$loop->index % 4] }};"></span>{{ $bucket['label'] }}</span><strong>{{ number_format($bucket['count']) }} ({{ round($bucket['count'] / $visitTotal * 100, 1) }}%)</strong></li>
+                @endforeach
             </ul>
         </div>
 
@@ -262,11 +268,20 @@
                 <table class="pa-cohort-table">
                     <thead><tr><th>Cohort</th><th>M1</th><th>M2</th><th>M3</th><th>M4</th><th>M5</th><th>M6</th></tr></thead>
                     <tbody>
-                        <tr><td>Dec 2025</td><td class="c5">100%</td><td class="c3">63%</td><td class="c2">47%</td><td class="c1">38%</td><td class="c1">31%</td><td class="c1">26%</td></tr>
-                        <tr><td>Jan 2026</td><td class="c5">100%</td><td class="c3">64%</td><td class="c2">48%</td><td class="c1">37%</td><td class="c1">30%</td><td>&ndash;</td></tr>
-                        <tr><td>Feb 2026</td><td class="c5">100%</td><td class="c3">65%</td><td class="c2">49%</td><td class="c1">36%</td><td>&ndash;</td><td>&ndash;</td></tr>
-                        <tr><td>Mar 2026</td><td class="c5">100%</td><td class="c3">67%</td><td class="c2">51%</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td></tr>
-                        <tr><td>Apr 2026</td><td class="c5">100%</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td></tr>
+                        @forelse ($cohortTable as $cohort)
+                            <tr>
+                                <td>{{ $cohort['label'] }}</td>
+                                @foreach ($cohort['cells'] as $cell)
+                                    @if ($cell === null)
+                                        <td>&ndash;</td>
+                                    @else
+                                        <td class="{{ $cell >= 80 ? 'c5' : ($cell >= 60 ? 'c4' : ($cell >= 40 ? 'c3' : ($cell >= 20 ? 'c2' : 'c1'))) }}">{{ $cell }}%</td>
+                                    @endif
+                                @endforeach
+                            </tr>
+                        @empty
+                            <tr><td colspan="7" class="text-center">No admission cohorts yet.</td></tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>
@@ -279,41 +294,70 @@
         <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
     @endforeach
 </select></div>
+            @php
+                $nvrTotal = max(1, $stats['total_patients']);
+                $nvrNew = $stats['new_patients'];
+                $nvrReturning = $stats['returning_patients'];
+                $nvrExisting = max(0, $stats['total_patients'] - $nvrNew - $nvrReturning);
+            @endphp
             <div class="pa-donut-wrap">
                 <canvas id="newVsReturningDonut"></canvas>
-                <div class="pa-donut-center"><strong>12,482</strong><p>Total Patients</p></div>
+                <div class="pa-donut-center"><strong>{{ number_format($stats['total_patients']) }}</strong><p>Total Patients</p></div>
             </div>
             <ul class="pa-mini-legend">
-                <li><span class="lbl"><span class="dot" style="background:var(--primary);"></span>New Patients</span><strong>1,256 (10.1%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#0FA98A;"></span>Returning Patients</span><strong>2,586 (20.7%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#94A3B8;"></span>Existing Patients</span><strong>8,640 (69.2%)</strong></li>
+                <li><span class="lbl"><span class="dot" style="background:var(--primary);"></span>New Patients</span><strong>{{ number_format($nvrNew) }} ({{ round($nvrNew / $nvrTotal * 100, 1) }}%)</strong></li>
+                <li><span class="lbl"><span class="dot" style="background:#0FA98A;"></span>Returning Patients</span><strong>{{ number_format($nvrReturning) }} ({{ round($nvrReturning / $nvrTotal * 100, 1) }}%)</strong></li>
+                <li><span class="lbl"><span class="dot" style="background:#94A3B8;"></span>Existing Patients</span><strong>{{ number_format($nvrExisting) }} ({{ round($nvrExisting / $nvrTotal * 100, 1) }}%)</strong></li>
             </ul>
         </div>
 
         <div class="pa-bottom-card">
             <div class="pa-bottom-card-header"><h4>Quick Filters</h4></div>
 
-            <div class="pa-quick-filter-field">
-                <label>Department</label>
-                <select class="pa-select"><option>All Departments</option></select>
-            </div>
+            <form method="GET" action="{{ route('analytics.patient') }}">
+                <input type="hidden" name="period" value="{{ $period ?? 'this_month' }}">
+                <div class="pa-quick-filter-field">
+                    <label>Department</label>
+                    <select class="pa-select" name="department">
+                        <option value="">All Departments</option>
+                        @foreach ($departments as $dept)
+                            <option value="{{ $dept }}" {{ ($filters['department'] ?? '') === $dept ? 'selected' : '' }}>{{ $dept }}</option>
+                        @endforeach
+                    </select>
+                </div>
 
-            <div class="pa-quick-filter-field">
-                <label>Age Group</label>
-                <select class="pa-select"><option>All Age Groups</option></select>
-            </div>
+                <div class="pa-quick-filter-field">
+                    <label>Age Group</label>
+                    <select class="pa-select" name="age_group">
+                        <option value="">All Age Groups</option>
+                        @foreach (['0-17', '18-30', '31-45', '46-60', '61-75', '76+'] as $bracket)
+                            <option value="{{ $bracket }}" {{ ($filters['age_group'] ?? '') === $bracket ? 'selected' : '' }}>{{ $bracket }}</option>
+                        @endforeach
+                    </select>
+                </div>
 
-            <div class="pa-quick-filter-field">
-                <label>Gender</label>
-                <select class="pa-select"><option>All Genders</option></select>
-            </div>
+                <div class="pa-quick-filter-field">
+                    <label>Gender</label>
+                    <select class="pa-select" name="gender">
+                        <option value="">All Genders</option>
+                        @foreach (['Male', 'Female', 'Other'] as $gender)
+                            <option value="{{ $gender }}" {{ ($filters['gender'] ?? '') === $gender ? 'selected' : '' }}>{{ $gender }}</option>
+                        @endforeach
+                    </select>
+                </div>
 
-            <div class="pa-quick-filter-field">
-                <label>Insurance</label>
-                <select class="pa-select"><option>All Insurance Types</option></select>
-            </div>
+                <div class="pa-quick-filter-field">
+                    <label>Insurance</label>
+                    <select class="pa-select" name="insurance">
+                        <option value="">All Insurance Types</option>
+                        @foreach ($providers as $provider)
+                            <option value="{{ $provider }}" {{ ($filters['insurance'] ?? '') === $provider ? 'selected' : '' }}>{{ $provider }}</option>
+                        @endforeach
+                    </select>
+                </div>
 
-            <button class="btn-pa-apply"><i class="fa-solid fa-magnifying-glass"></i> Apply Filters</button>
+                <button class="btn-pa-apply" type="submit"><i class="fa-solid fa-magnifying-glass"></i> Apply Filters</button>
+            </form>
         </div>
 
     </div>
@@ -325,7 +369,15 @@
         window.paChartData = {
             labels: @json($chartLabels ?? []),
             newPatients: @json($chartNew ?? []),
-            returningPatients: @json($chartReturning ?? [])
+            returningPatients: @json($chartReturning ?? []),
+            activePatients: @json($chartActive ?? []),
+            sparks: @json($sparks ?? []),
+            donuts: {
+                ageGroup: @json(array_values($ageBuckets ?? [])),
+                gender: @json([$genderCounts['Male'] ?? 0, $genderCounts['Female'] ?? 0]),
+                visitFrequency: @json(array_column($visitBuckets ?? [], 'count')),
+                newVsReturning: @json($newVsReturning ?? [0, 0, 1])
+            }
         };
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>

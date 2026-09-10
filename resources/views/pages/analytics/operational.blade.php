@@ -23,8 +23,7 @@
         </div>
 
         <div class="oa-header-actions">
-            <span class="oa-date-range"><i class="fa-regular fa-calendar"></i> May 01, 2026 &ndash; May 31, 2026</span>
-            <span class="oa-compare-range"><i class="fa-solid fa-arrows-left-right"></i> Compare to: Apr 01 - Apr 30, 2026</span>
+            <span class="oa-date-range"><i class="fa-regular fa-calendar"></i> {{ $rangeLabel ?? '' }}</span>
             <button class="btn-oa-outline" data-no-global-action><i class="fa-solid fa-filter"></i> Filter</button>
             <button class="btn-oa-primary" data-no-global-action onclick="window.location.href='{{ route('analytics.reports') }}'"><i class="fa-solid fa-download"></i> Export Report</button>
         </div>
@@ -126,19 +125,16 @@
     @endforeach
 </select></div>
             <ul class="oa-bar-list">
-                <li class="oa-bar-row"><span class="oa-bar-label">Intensive Care Unit</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:100%;"></span></div><span class="oa-bar-amount">6.8 days</span></li>
-                <li class="oa-bar-row"><span class="oa-bar-label">Cardiology</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:82%;"></span></div><span class="oa-bar-amount">5.6 days</span></li>
-                <li class="oa-bar-row"><span class="oa-bar-label">Surgery</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:72%;"></span></div><span class="oa-bar-amount">4.9 days</span></li>
-                <li class="oa-bar-row"><span class="oa-bar-label">Internal Medicine</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:63%;"></span></div><span class="oa-bar-amount">4.3 days</span></li>
-                <li class="oa-bar-row"><span class="oa-bar-label">Pediatrics</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:47%;"></span></div><span class="oa-bar-amount">3.2 days</span></li>
-                <li class="oa-bar-row"><span class="oa-bar-label">OB-GYN</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:41%;"></span></div><span class="oa-bar-amount">2.8 days</span></li>
-                <li class="oa-bar-row"><span class="oa-bar-label">Orthopedics</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:38%;"></span></div><span class="oa-bar-amount">2.6 days</span></li>
-                <li class="oa-bar-row"><span class="oa-bar-label">ER / Emergency</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:22%;"></span></div><span class="oa-bar-amount">1.5 days</span></li>
+                @forelse ($deptStats as $dept)
+                    <li class="oa-bar-row"><span class="oa-bar-label">{{ $dept['name'] }}</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:{{ $deptAlosMax > 0 ? round($dept['alos'] / $deptAlosMax * 100) : 0 }}%;"></span></div><span class="oa-bar-amount">{{ $dept['alos'] }} days</span></li>
+                @empty
+                    <li class="oa-bar-row"><span class="oa-bar-label">No completed stays yet</span></li>
+                @endforelse
             </ul>
         </div>
 
         <div class="oa-chart-card">
-            <div class="oa-chart-header"><h4>Bed Occupancy Rate by Unit</h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
+            <div class="oa-chart-header"><h4>Bed Occupancy Rate by Unit <span class="proto-badge">Sample</span></h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
     @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
         <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
     @endforeach
@@ -168,19 +164,22 @@
             <ul class="oa-capacity-list">
                 <li>
                     <div class="oa-mini-donut-wrap"><canvas id="capBedOccDonut"></canvas></div>
-                    <div><p>Bed Occupancy Rate</p><strong>{{ $stats['bed_occupancy'] }}%</strong><span class="delta up">&#8593; 3.2 pp vs Apr 01-30</span></div>
+                    @php $d = $deltas['bed_occupancy'] ?? 0; @endphp
+                    <div><p>Bed Occupancy Rate</p><strong>{{ $stats['bed_occupancy'] }}%</strong><span class="delta {{ $d >= 0 ? 'up' : 'down' }}">{{ $d >= 0 ? '&#8593;' : '&#8595;' }} {{ abs($d) }} pp vs previous period</span></div>
                 </li>
                 <li>
                     <div class="oa-mini-donut-wrap"><canvas id="capIcuOccDonut"></canvas></div>
-                    <div><p>ICU Occupancy Rate</p><strong>80%</strong><span class="delta up">&#8593; 4.1 pp vs Apr 01-30</span></div>
+                    <div><p>ICU Occupancy Rate <span class="proto-badge">Sample</span></p><strong>—</strong><span class="delta">No ICU census tracked yet</span></div>
                 </li>
                 <li>
                     <div class="oa-mini-donut-wrap"><canvas id="capErUtilDonut"></canvas></div>
-                    <div><p>ER Utilization Rate</p><strong>{{ $stats['er_utilization'] }}%</strong><span class="delta up">&#8593; 4.7 pp vs Apr 01-30</span></div>
+                    @php $d = $deltas['er_utilization'] ?? 0; @endphp
+                    <div><p>ER Utilization Rate</p><strong>{{ $stats['er_utilization'] }}%</strong><span class="delta {{ $d >= 0 ? 'up' : 'down' }}">{{ $d >= 0 ? '&#8593;' : '&#8595;' }} {{ abs($d) }} pp vs previous period</span></div>
                 </li>
                 <li>
                     <div class="oa-mini-donut-wrap"><canvas id="capOrUtilDonut"></canvas></div>
-                    <div><p>OR Utilization Rate</p><strong>{{ $stats['surgery_utilization'] }}%</strong><span class="delta up">&#8593; 2.6 pp vs Apr 01-30</span></div>
+                    @php $d = $deltas['surgery_utilization'] ?? 0; @endphp
+                    <div><p>OR Utilization Rate</p><strong>{{ $stats['surgery_utilization'] }}%</strong><span class="delta {{ $d >= 0 ? 'up' : 'down' }}">{{ $d >= 0 ? '&#8593;' : '&#8595;' }} {{ abs($d) }} pp vs previous period</span></div>
                 </li>
             </ul>
         </div>
@@ -199,28 +198,34 @@
                 <canvas id="orUtilizationDonut"></canvas>
                 <div class="oa-donut-center"><strong>{{ $stats['surgery_utilization'] }}%</strong><p>Utilization</p></div>
             </div>
+            @php
+                $surgeryRow = collect($deptStats)->firstWhere('name', 'Surgery') ?? ['admissions' => 0];
+            @endphp
             <ul class="oa-mini-legend">
-                <li><span class="lbl"><span class="dot" style="background:var(--primary);"></span>Total OR Hours</span><strong>480 hrs</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#0FA98A;"></span>Utilized Hours</span><strong>346 hrs</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#94A3B8;"></span>Available Hours</span><strong>134 hrs</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:var(--danger-red);"></span>Cancelled Hours</span><strong>28 hrs (5.8%)</strong></li>
+                <li><span class="lbl"><span class="dot" style="background:var(--primary);"></span>Surgery Admissions</span><strong>{{ number_format($surgeryRow['admissions']) }}</strong></li>
+                <li><span class="lbl"><span class="dot" style="background:#0FA98A;"></span>Share of Admissions</span><strong>{{ $stats['surgery_utilization'] }}%</strong></li>
+                <li><span class="lbl"><span class="dot" style="background:#94A3B8;"></span>OR Hours <span class="proto-badge">Sample</span></span><strong>—</strong></li>
             </ul>
         </div>
 
         <div class="oa-bottom-card">
-            <div class="oa-bottom-card-header"><h4>Procedure Counts by Type</h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
+            <div class="oa-bottom-card-header"><h4>Admissions by Type</h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
     @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
         <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
     @endforeach
 </select></div>
             <div class="table-responsive">
                 <table class="oa-mini-table">
-                    <thead><tr><th>Procedure Type</th><th>Count</th><th>%</th></tr></thead>
+                    <thead><tr><th>Admission Type</th><th>Count</th><th>%</th></tr></thead>
                     <tbody>
-                        <tr><td>Surgical Procedures</td><td>256</td><td>35.4%</td></tr>
-                        <tr><td>Diagnostic Procedures</td><td>218</td><td>30.1%</td></tr>
-                        <tr><td>Therapeutic Procedures</td><td>168</td><td>23.2%</td></tr>
-                        <tr><td>Minor Procedures</td><td>82</td><td>11.3%</td></tr>
+                        @php
+                            $typeTotal = max(1, array_sum(array_column($typeBreakdown ?? [], 'count')));
+                        @endphp
+                        @forelse ($typeBreakdown ?? [] as $type)
+                            <tr><td>{{ $type['name'] }}</td><td>{{ number_format($type['count']) }}</td><td>{{ round($type['count'] / $typeTotal * 100, 1) }}%</td></tr>
+                        @empty
+                            <tr><td colspan="3" class="text-center">No admissions yet.</td></tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>
@@ -228,17 +233,15 @@
         </div>
 
         <div class="oa-bottom-card">
-            <div class="oa-bottom-card-header"><h4>ER Performance Overview</h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
+            <div class="oa-bottom-card-header"><h4>ER Performance Overview <span class="proto-badge">Sample</span></h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
     @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
         <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
     @endforeach
 </select></div>
 
             <div class="oa-stat-grid-2x2">
-                <div><p>Average Waiting Time</p><strong>1h 24m</strong><span class="delta up">&#8595; 12m vs Apr 01-30</span></div>
-                <div><p>Patients Seen</p><strong>2,184</strong><span class="delta up">&#8593; 8.2% vs Apr 01-30</span></div>
-                <div><p>Patients Admitted</p><strong>584</strong><span class="delta up">&#8593; 9.7% vs Apr 01-30</span></div>
-                <div><p>Left Without Being Seen</p><strong>126</strong><span class="delta up">&#8595; 5.6% vs Apr 01-30</span></div>
+                <div><p>Emergency Admissions</p><strong>{{ number_format($flowEmergency) }}</strong><span class="delta">Live this period</span></div>
+                <div><p>ER Share of Admissions</p><strong>{{ $stats['er_utilization'] }}%</strong><span class="delta">Live this period</span></div>
             </div>
             <a href="{{ route('analytics.operational') }}" class="oa-view-report-link">View ER Analytics <i class="fa-solid fa-arrow-right"></i></a>
         </div>
@@ -251,9 +254,9 @@
 </select></div>
 
             <ul class="oa-icon-stat-list">
-                <li><span class="icon"><i class="fa-regular fa-clock"></i></span><div><p>Average Discharge Time</p><strong>2h 15m</strong></div><span class="delta up">&#8595; 18m</span></li>
-                <li><span class="icon"><i class="fa-solid fa-circle-check"></i></span><div><p>Discharge Before 12 PM</p><strong>62%</strong></div><span class="delta up">&#8593; 5.4 pp</span></li>
-                <li><span class="icon"><i class="fa-regular fa-hourglass-half"></i></span><div><p>Pending Discharges</p><strong>48</strong></div><span class="delta up">&#8595; 12</span></li>
+                @foreach ($dischargeProcess as $row)
+                    <li><span class="icon"><i class="fa-regular fa-clock"></i></span><div><p>{{ $row['label'] }}</p><strong>{{ $row['value'] }}</strong></div></li>
+                @endforeach
             </ul>
             <a href="{{ route('billing.discharge-clearance') }}" class="oa-view-report-link">View Discharge Analytics <i class="fa-solid fa-arrow-right"></i></a>
         </div>
@@ -272,12 +275,11 @@
                 <table class="oa-mini-table">
                     <thead><tr><th>Department</th><th>Score</th><th>Key Driver</th></tr></thead>
                     <tbody>
-                        <tr><td>Cardiology</td><td><div class="oa-rate-cell"><div class="oa-rate-track"><span class="oa-rate-fill" style="width:92%;"></span></div><span>92</span></div></td><td>Low readmission, optimal LOS</td></tr>
-                        <tr><td>Surgery</td><td><div class="oa-rate-cell"><div class="oa-rate-track"><span class="oa-rate-fill" style="width:88%;"></span></div><span>88</span></div></td><td>High OR utilization</td></tr>
-                        <tr><td>Internal Medicine</td><td><div class="oa-rate-cell"><div class="oa-rate-track"><span class="oa-rate-fill" style="width:85%;"></span></div><span>85</span></div></td><td>Improved discharge process</td></tr>
-                        <tr><td>Pediatrics</td><td><div class="oa-rate-cell"><div class="oa-rate-track"><span class="oa-rate-fill" style="width:81%;"></span></div><span>81</span></div></td><td>Bed utilization</td></tr>
-                        <tr><td>OB-GYN</td><td><div class="oa-rate-cell"><div class="oa-rate-track"><span class="oa-rate-fill" style="width:78%;"></span></div><span>78</span></div></td><td>Patient turnover rate</td></tr>
-                        <tr><td>ER / Emergency</td><td><div class="oa-rate-cell"><div class="oa-rate-track"><span class="oa-rate-fill orange" style="width:74%;"></span></div><span>74</span></div></td><td>High waiting time</td></tr>
+                        @forelse ($scoreStats as $dept)
+                            <tr><td>{{ $dept['name'] }}</td><td><div class="oa-rate-cell"><div class="oa-rate-track"><span class="oa-rate-fill" style="width:{{ $dept['score'] }}%;"></span></div><span>{{ $dept['score'] }}</span></div></td><td>{{ $dept['driver'] }}</td></tr>
+                        @empty
+                            <tr><td colspan="3" class="text-center">No department data yet.</td></tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>
@@ -288,10 +290,9 @@
             <div class="oa-bottom-card-header"><h4>Alerts &amp; Notifications</h4></div>
 
             <ul class="oa-alert-list">
-                <li class="oa-alert-item danger"><i class="fa-solid fa-triangle-exclamation"></i><div><p>ICU occupancy is above 80% (80.0%).</p><span>Consider capacity management.</span></div><small>10 min ago</small></li>
-                <li class="oa-alert-item warning"><i class="fa-solid fa-triangle-exclamation"></i><div><p>ER waiting time is above target (1h 24m).</p><span>Target: 60 minutes.</span></div><small>15 min ago</small></li>
-                <li class="oa-alert-item info"><i class="fa-solid fa-circle-info"></i><div><p>4 discharges are pending more than 24 hours.</p><span>Follow up for discharge clearance.</span></div><small>1 hour ago</small></li>
-                <li class="oa-alert-item success"><i class="fa-solid fa-circle-check"></i><div><p>All operating rooms are scheduled at &gt;70% utilization.</p><span>Great job maintaining efficiency.</span></div><small>2 hours ago</small></li>
+                @foreach ($opAlerts as $alert)
+                    <li class="oa-alert-item {{ $alert['level'] }}"><i class="fa-solid fa-{{ $alert['icon'] }}"></i><div><p>{{ $alert['title'] }}</p><span>{{ $alert['sub'] }}</span></div><small>Live</small></li>
+                @endforeach
             </ul>
             <a href="{{ route('admin.activity-logs') }}" class="oa-view-report-link">View All Alerts <i class="fa-solid fa-arrow-right"></i></a>
         </div>
@@ -308,11 +309,11 @@
                 <i class="fa-solid fa-arrow-right"></i>
                 <div class="oa-flow-box"><strong>{{ number_format($stats['discharges']) }}</strong><p>Discharges</p></div>
                 <i class="fa-solid fa-arrow-right"></i>
-                <div class="oa-flow-box"><strong>46</strong><p>In-House</p></div>
+                <div class="oa-flow-box"><strong>{{ number_format($flowInHouse) }}</strong><p>In-House</p></div>
             </div>
             <div class="oa-flow-diagram sub">
-                <div class="oa-flow-box small"><strong>584</strong><p>From ER<br>46.5%</p></div>
-                <div class="oa-flow-box small"><strong>672</strong><p>From OPD<br>53.5%</p></div>
+                <div class="oa-flow-box small"><strong>{{ number_format($flowEmergency) }}</strong><p>From ER</p></div>
+                <div class="oa-flow-box small"><strong>{{ number_format($flowElective) }}</strong><p>Elective</p></div>
                 <div class="oa-flow-box small"><strong>{{ $stats['avg_length_of_stay'] }}</strong><p>Average LOS<br>Days</p></div>
             </div>
         </div>
@@ -323,13 +324,13 @@
         <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
     @endforeach
 </select></div>
+            @php $turnoverMax = max(1, collect($turnoverStats)->max('turnover') ?? 0); @endphp
             <ul class="oa-bar-list">
-                <li class="oa-bar-row"><span class="oa-bar-label">Pediatrics</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:100%;"></span></div><span class="oa-bar-amount">24.6%</span></li>
-                <li class="oa-bar-row"><span class="oa-bar-label">OB-GYN</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:90%;"></span></div><span class="oa-bar-amount">22.1%</span></li>
-                <li class="oa-bar-row"><span class="oa-bar-label">Surgery</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:77%;"></span></div><span class="oa-bar-amount">18.9%</span></li>
-                <li class="oa-bar-row"><span class="oa-bar-label">Internal Medicine</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:68%;"></span></div><span class="oa-bar-amount">16.8%</span></li>
-                <li class="oa-bar-row"><span class="oa-bar-label">Cardiology</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:64%;"></span></div><span class="oa-bar-amount">15.7%</span></li>
-                <li class="oa-bar-row"><span class="oa-bar-label">ER / Emergency</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:50%;"></span></div><span class="oa-bar-amount">12.4%</span></li>
+                @forelse ($turnoverStats as $dept)
+                    <li class="oa-bar-row"><span class="oa-bar-label">{{ $dept['name'] }}</span><div class="oa-bar-track"><span class="oa-bar-fill" style="width:{{ round($dept['turnover'] / $turnoverMax * 100) }}%;"></span></div><span class="oa-bar-amount">{{ $dept['turnover'] }}%</span></li>
+                @empty
+                    <li class="oa-bar-row"><span class="oa-bar-label">No turnover data yet</span></li>
+                @endforelse
             </ul>
             <a href="{{ route('analytics.reports') }}" class="oa-view-report-link">View Turnover Analytics <i class="fa-solid fa-arrow-right"></i></a>
         </div>
@@ -349,7 +350,14 @@
         window.oaChartData = {
             labels: @json($chartLabels ?? []),
             admissions: @json($chartAdmissions ?? []),
-            discharges: @json($chartDischarges ?? [])
+            discharges: @json($chartDischarges ?? []),
+            sparks: @json($sparks ?? []),
+            donuts: {
+                bedOccupancy: @json([$stats['bed_occupancy'] ?? 0, max(0, 100 - ($stats['bed_occupancy'] ?? 0))]),
+                icuOccupancy: [0, 100],
+                erUtilization: @json([$stats['er_utilization'] ?? 0, max(0, 100 - ($stats['er_utilization'] ?? 0))]),
+                orUtilization: @json([$stats['surgery_utilization'] ?? 0, max(0, 100 - ($stats['surgery_utilization'] ?? 0))])
+            }
         };
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>

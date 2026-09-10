@@ -23,7 +23,7 @@
         </div>
 
         <div class="ed-header-actions">
-            <span class="ed-date-range"><i class="fa-regular fa-calendar"></i> May 01, 2026 &ndash; May 31, 2026</span>
+            <span class="ed-date-range"><i class="fa-regular fa-calendar"></i> {{ $rangeLabel ?? '' }}</span>
             <button class="btn-ed-primary" data-no-global-action onclick="window.location.href='{{ route('analytics.reports') }}'"><i class="fa-solid fa-download"></i> Export Report</button>
         </div>
     </div>
@@ -79,7 +79,7 @@
 
         <div class="ed-kpi-card">
             <div class="ed-kpi-icon pink"><i class="fa-regular fa-face-smile"></i></div>
-            <p class="ed-kpi-label">Patient Satisfaction</p>
+            <p class="ed-kpi-label">Patient Satisfaction <span class="proto-badge">Sample</span></p>
             <h3 class="ed-kpi-value">94.1%</h3>
             @php $d = $deltas['satisfaction'] ?? 0; @endphp
             <div class="ed-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
@@ -100,20 +100,23 @@
 
             <div class="ed-predictive-col">
                 <p class="ed-predictive-col-label">Risk Distribution</p>
-                <p class="ed-predictive-col-sub">Out of {{ number_format($stats['total_patients']) }} Discharged Patients</p>
+                <p class="ed-predictive-col-sub">Out of {{ number_format($bandHigh + $bandMedium + $bandLow) }} Patients in Period</p>
 
                 <div class="ed-risk-donut-wrap">
                     <canvas id="riskDistributionDonut"></canvas>
                     <div class="ed-risk-donut-center">
-                        <strong>{{ number_format($stats['total_patients']) }}</strong>
-                        <p>Total Discharged<br>Patients</p>
+                        <strong>{{ number_format($bandHigh + $bandMedium + $bandLow) }}</strong>
+                        <p>Total<br>Patients</p>
                     </div>
                 </div>
 
+                @php
+                    $bandSum = max(1, $bandHigh + $bandMedium + $bandLow);
+                @endphp
                 <ul class="ed-risk-legend">
-                    <li><span class="lbl"><span class="dot" style="background:var(--danger-red);"></span>High Risk (20%+)</span><strong>1,598 (12.8%)</strong></li>
-                    <li><span class="lbl"><span class="dot" style="background:var(--warning-dark);"></span>Moderate Risk (10-20%)</span><strong>3,025 (24.2%)</strong></li>
-                    <li><span class="lbl"><span class="dot" style="background:var(--primary);"></span>Low Risk (0-10%)</span><strong>7,859 (63.0%)</strong></li>
+                    <li><span class="lbl"><span class="dot" style="background:var(--danger-red);"></span>High Risk (3+ stays)</span><strong>{{ number_format($bandHigh) }} ({{ round($bandHigh / $bandSum * 100, 1) }}%)</strong></li>
+                    <li><span class="lbl"><span class="dot" style="background:var(--warning-dark);"></span>Moderate Risk (2 stays)</span><strong>{{ number_format($bandMedium) }} ({{ round($bandMedium / $bandSum * 100, 1) }}%)</strong></li>
+                    <li><span class="lbl"><span class="dot" style="background:var(--primary);"></span>Low Risk (1 stay)</span><strong>{{ number_format($bandLow) }} ({{ round($bandLow / $bandSum * 100, 1) }}%)</strong></li>
                 </ul>
             </div>
 
@@ -121,29 +124,29 @@
                 <p class="ed-predictive-col-label">&nbsp;</p>
                 <div class="ed-patients-box">
                     <span class="ed-patients-icon"><i class="fa-solid fa-user-injured"></i></span>
-                    <strong>1,598</strong>
+                    <strong>{{ number_format($bandHigh) }}</strong>
                     <p>Patients</p>
-                    <p class="ed-patients-sub">Expected readmission<br>within 30 days</p>
+                    <p class="ed-patients-sub">High readmission risk<br>in selected period</p>
                 </div>
 
-                <p class="ed-predictive-col-label" style="margin-top:16px;">Model Performance</p>
+                <p class="ed-predictive-col-label" style="margin-top:16px;">Model Performance <span class="proto-badge">Sample</span></p>
                 <div class="ed-model-perf-row">
                     <div><p>Accuracy</p><strong>91.4%</strong></div>
                     <div><p>AUC-ROC</p><strong>0.93</strong></div>
                 </div>
-                <span class="ed-model-trend"><i class="fa-solid fa-arrow-up"></i> 15.8% vs Apr 01 - Apr 30</span>
-                <p class="ed-model-quality">Excellent predictive performance</p>
+                <p class="ed-model-quality">Rule-based risk bands — no trained model yet</p>
             </div>
 
             <div class="ed-predictive-col wide">
                 <p class="ed-predictive-col-label">Top 5 High-Risk Diagnoses</p>
 
+                @php $topDiagMax = max(1, $topDiagnoses->max('pct') ?? 0); @endphp
                 <ul class="ed-risk-factor-list">
-                    <li><span class="name">Heart Failure</span><div class="track"><span class="fill" style="width:100%;background:var(--danger-red);"></span></div><span class="pct">32.1%</span></li>
-                    <li><span class="name">Pneumonia</span><div class="track"><span class="fill" style="width:67%;background:var(--warning-dark);"></span></div><span class="pct">21.4%</span></li>
-                    <li><span class="name">COPD</span><div class="track"><span class="fill" style="width:43%;background:var(--warning-dark);"></span></div><span class="pct">13.7%</span></li>
-                    <li><span class="name">Sepsis</span><div class="track"><span class="fill" style="width:31%;background:var(--purple);"></span></div><span class="pct">9.8%</span></li>
-                    <li><span class="name">Stroke</span><div class="track"><span class="fill" style="width:26%;background:var(--purple);"></span></div><span class="pct">8.3%</span></li>
+                    @forelse ($topDiagnoses as $diag)
+                        <li><span class="name">{{ $diag['name'] }}</span><div class="track"><span class="fill" style="width:{{ round($diag['pct'] / $topDiagMax * 100) }}%;"></span></div><span class="pct">{{ $diag['pct'] }}%</span></li>
+                    @empty
+                        <li><span class="name">No diagnosis data yet</span></li>
+                    @endforelse
                 </ul>
             </div>
 
@@ -151,15 +154,9 @@
                 <p class="ed-predictive-col-label">Top Risk Factors <span class="sub">(Feature Importance)</span></p>
 
                 <ul class="ed-factor-list">
-                    <li><span class="name">Prior Hospitalizations</span><span class="pct">18.7%</span></li>
-                    <li><span class="name">Age &gt; 65</span><span class="pct">16.2%</span></li>
-                    <li><span class="name">Length of Stay</span><span class="pct">13.9%</span></li>
-                    <li><span class="name">Chronic Conditions</span><span class="pct">12.6%</span></li>
-                    <li><span class="name">Number of Medications</span><span class="pct">10.8%</span></li>
-                    <li><span class="name">Emergency Admission</span><span class="pct">9.3%</span></li>
-                    <li><span class="name">Lab Abnormalities</span><span class="pct">8.5%</span></li>
-                    <li><span class="name">Previous Readmission</span><span class="pct">6.7%</span></li>
-                    <li><span class="name">Comorbidity Score</span><span class="pct">3.3%</span></li>
+                    @foreach ($riskFactors as $factor)
+                        <li><span class="name">{{ $factor['name'] }}</span><span class="pct">{{ $factor['pct'] }}%</span></li>
+                    @endforeach
                 </ul>
             </div>
 
@@ -247,29 +244,30 @@
                         <div class="ed-capacity-item">
                             <div class="ed-mini-donut-wrap"><canvas id="bedOccupancyMiniDonut"></canvas></div>
                             <p>Bed Occupancy Rate</p>
-                            <strong>86%</strong>
-                            <span class="delta up">&#8593; 3.2% vs Apr 01-30</span>
+                            <strong>{{ $stats['bed_occupancy'] }}%</strong>
+                            @php $d = $deltas['bed_occupancy'] ?? 0; @endphp
+                            <span class="delta {{ $d >= 0 ? 'up' : 'down' }}">{{ $d >= 0 ? '&#8593;' : '&#8595;' }} {{ abs($d) }} pp vs previous period</span>
                         </div>
 
                         <div class="ed-capacity-item">
                             <div class="ed-mini-donut-wrap"><canvas id="icuOccupancyMiniDonut"></canvas></div>
-                            <p>ICU Occupancy Rate</p>
-                            <strong>72%</strong>
-                            <span class="delta up">&#8593; 2.6% vs Apr 01-30</span>
+                            <p>ICU Occupancy Rate <span class="proto-badge">Sample</span></p>
+                            <strong>—</strong>
+                            <span class="delta">No ICU census tracked yet</span>
                         </div>
 
                         <div class="ed-capacity-item">
                             <div class="ed-mini-donut-wrap"><canvas id="erUtilizationMiniDonut"></canvas></div>
                             <p>ER Utilization Rate</p>
-                            <strong>68%</strong>
-                            <span class="delta up">&#8593; 4.7% vs Apr 01-30</span>
+                            <strong>{{ $capacityDonuts['er'][0] }}%</strong>
+                            <span class="delta">Emergency share of admissions</span>
                         </div>
 
                         <div class="ed-capacity-item">
                             <div class="ed-mini-donut-wrap"><canvas id="orUtilizationMiniDonut"></canvas></div>
                             <p>OR Utilization Rate</p>
-                            <strong>64%</strong>
-                            <span class="delta up">&#8593; 1.9% vs Apr 01-30</span>
+                            <strong>{{ $capacityDonuts['surgery'][0] }}%</strong>
+                            <span class="delta">Surgery share of admissions</span>
                         </div>
 
                     </div>
@@ -297,9 +295,9 @@
                                     <td>{{ $admission->patient->full_name ?? '--' }}</td>
                                     <td>{{ $admission->patient->age ?? '--' }}</td>
                                     <td>{{ $admission->diagnosis ?? '--' }}</td>
-                                    <td><span class="ed-risk-pill high">--</span></td>
-                                    <td>High</td>
-                                    <td>{{ $admission->discharge_date ? $admission->discharge_date->format('M d, Y') : '--' }}</td>
+                                    <td><span class="ed-risk-pill high">{{ $admission->risk_score ?? '--' }} stays</span></td>
+                                    <td>{{ ($admission->risk_score ?? 0) >= 3 ? 'High' : 'Watch' }}</td>
+                                    <td>{{ $admission->last_discharge_at ? \Carbon\Carbon::parse($admission->last_discharge_at)->format('M d, Y') : '--' }}</td>
                                     <td>
                                         <button title="View" onclick="window.location.href='{{ $admission->patient ? route('emr.patient-records', ['patient' => $admission->patient->id]) : '#' }}'"><i class="fa-regular fa-eye"></i></button>
                                     </td>
@@ -351,17 +349,22 @@
                         <div>
                             <p class="ed-pop-label">Gender Distribution</p>
                             <div class="ed-mini-donut-wrap"><canvas id="genderDistributionDonut"></canvas></div>
-                            <p class="ed-gender-legend"><span style="color:#2563EB;">&#9679; 58.4% Male</span> &nbsp; <span style="color:#E0538A;">&#9679; 41.6% Female</span></p>
+                            @php
+                                $genderTotal = max(1, $genderSplit->sum());
+                                $malePct = round(($genderSplit['Male'] ?? 0) / $genderTotal * 100, 1);
+                                $femalePct = round(($genderSplit['Female'] ?? 0) / $genderTotal * 100, 1);
+                            @endphp
+                            <p class="ed-gender-legend"><span style="color:#2563EB;">&#9679; {{ $malePct }}% Male</span> &nbsp; <span style="color:#E0538A;">&#9679; {{ $femalePct }}% Female</span></p>
                         </div>
 
                         <div>
                             <p class="ed-pop-label">Top 5 Diagnoses</p>
                             <ol class="ed-top-diag-list">
-                                <li>Hypertension <span>842</span></li>
-                                <li>Diabetes Mellitus <span>689</span></li>
-                                <li>Pneumonia <span>612</span></li>
-                                <li>Acute Respiratory Infection <span>456</span></li>
-                                <li>Heart Failure <span>389</span></li>
+                                @forelse ($topDiagnoses as $diag)
+                                    <li>{{ $diag['name'] }} <span>{{ $diag['pct'] }}%</span></li>
+                                @empty
+                                    <li>No diagnosis data yet</li>
+                                @endforelse
                             </ol>
                         </div>
 
@@ -385,40 +388,47 @@
                     </div>
                 </div>
 
+                @php
+                    $topDept = $departments->sortByDesc('readmission')->first();
+                    $rrDelta = $deltas['readmission_rate'] ?? 0;
+                    $alosDelta = $deltas['avg_length_of_stay'] ?? 0;
+                    $revDelta = $stats['revenue_growth'] ?? 0;
+                    $apprDelta = $deltas['insurance_approval'] ?? 0;
+                @endphp
                 <ul class="ed-insights-list">
                     <li>
                         <span class="dot red"></span>
                         <div>
-                            <strong>Readmission rate increased by 5.0%</strong>
-                            <p>The 30-day readmission rate is {{ $stats['readmission_rate'] }}%, higher than the previous month (8.2%).</p>
+                            <strong>Readmission rate {{ $rrDelta >= 0 ? 'increased' : 'decreased' }} by {{ abs($rrDelta) }} pp</strong>
+                            <p>The readmission rate is {{ $stats['readmission_rate'] }}% for the selected period.</p>
                         </div>
                     </li>
                     <li>
                         <span class="dot orange"></span>
                         <div>
-                            <strong>Cardiology has the highest readmission rate</strong>
-                            <p>Cardiology department readmission rate is 14.2%.</p>
+                            <strong>{{ $topDept['name'] ?? 'No department' }} has the highest readmission rate</strong>
+                            <p>Department readmission rate is {{ $topDept['readmission'] ?? 0 }}%.</p>
                         </div>
                     </li>
                     <li>
                         <span class="dot green"></span>
                         <div>
-                            <strong>Average length of stay improved</strong>
-                            <p>Decreased by 0.9 days compared to the previous month.</p>
+                            <strong>Average length of stay {{ $alosDelta <= 0 ? 'improved' : 'rose' }}</strong>
+                            <p>{{ $alosDelta <= 0 ? 'Decreased' : 'Increased' }} by {{ abs($alosDelta) }} days vs previous period (now {{ $stats['avg_length_of_stay'] }} days).</p>
                         </div>
                     </li>
                     <li>
                         <span class="dot blue"></span>
                         <div>
-                            <strong>Revenue exceeded target</strong>
-                            <p>Total revenue is {{ $stats['revenue_growth'] }}% higher than last month.</p>
+                            <strong>Revenue {{ $revDelta >= 0 ? 'grew' : 'declined' }} {{ abs($revDelta) }}%</strong>
+                            <p>Period-over-period change in recorded revenue.</p>
                         </div>
                     </li>
                     <li>
                         <span class="dot purple"></span>
                         <div>
-                            <strong>Insurance approval rate improved</strong>
-                            <p>Approval rate increased by 4.1% from last month.</p>
+                            <strong>Insurance approval at {{ $stats['insurance_approval'] }}%</strong>
+                            <p>{{ $apprDelta >= 0 ? 'Up' : 'Down' }} {{ abs($apprDelta) }} pp vs previous period.</p>
                         </div>
                     </li>
                 </ul>
@@ -443,7 +453,21 @@
         window.edChartData = {
             labels: @json($chartLabels ?? []),
             revenue: @json($chartRevenue ?? []),
-            expenses: @json($chartExpenses ?? [])
+            expenses: @json($chartExpenses ?? []),
+            sparks: @json($sparks ?? []),
+            donuts: {
+                riskDistribution: @json([$bandHigh ?? 0, $bandMedium ?? 0, $bandLow ?? 0]),
+                bedOccupancy: @json($capacityDonuts['bed'] ?? [0, 100]),
+                icuOccupancy: [0, 100],
+                erUtilization: @json($capacityDonuts['er'] ?? [0, 100]),
+                orUtilization: @json($capacityDonuts['surgery'] ?? [0, 100]),
+                ageDistribution: @json(array_values($ageGroups ?? [])),
+                genderDistribution: @json([$genderSplit['Male'] ?? 0, $genderSplit['Female'] ?? 0])
+            },
+            readmissionLabels: @json($trendLabels ?? []),
+            readmissionActual: @json($trendActual ?? []),
+            readmissionPredicted: @json($trendPredicted ?? []),
+            readmissionRate: @json($trendRate ?? [])
         };
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>

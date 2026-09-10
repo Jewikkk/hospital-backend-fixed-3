@@ -14,8 +14,9 @@ function buildRiDonut(canvasId, data, colors, cutout) {
 
 const riDataEarly = window.riChartData || {};
 buildRiDonut("riskDistributionDonut", (riDataEarly.riskBands && riDataEarly.riskBands.some(v => v > 0) ? riDataEarly.riskBands : [0, 0, 1]), ["#DC2626", "#D97706", "#0AA66A"]);
-buildRiDonut("riAgeDonut", [2.1, 9.7, 24.7, 33.6, 27.9], ["#94A3B8", "#7C5CFC", "#2563EB", "#0AA66A", "#D97706"], "60%");
-buildRiDonut("riGenderDonut", [52.6, 47.4], ["#2563EB", "#E0538A"], "60%");
+const riCohort = window.riChartData || {};
+buildRiDonut("riAgeDonut", (riCohort.ageBands && riCohort.ageBands.some(v => v > 0) ? riCohort.ageBands : [0, 0, 0, 0, 0, 1]), ["#94A3B8", "#7C5CFC", "#2563EB", "#0AA66A", "#D97706", "#E0538A"], "60%");
+buildRiDonut("riGenderDonut", (riCohort.genderSplit && riCohort.genderSplit.some(v => v > 0) ? riCohort.genderSplit : [0, 1]), ["#2563EB", "#E0538A"], "60%");
 
 // ---- 30-Day Readmission Trend (combo) ----
 

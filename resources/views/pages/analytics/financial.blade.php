@@ -23,8 +23,7 @@
         </div>
 
         <div class="fa-header-actions">
-            <span class="fa-date-range"><i class="fa-regular fa-calendar"></i> May 01, 2026 &ndash; May 31, 2026</span>
-            <span class="fa-compare-range"><i class="fa-solid fa-arrows-left-right"></i> Compare to: Apr 01 - Apr 30, 2026</span>
+            <span class="fa-date-range"><i class="fa-regular fa-calendar"></i> {{ $stats['range_label'] ?? '' }}</span>
             <button class="btn-fa-outline" data-no-global-action><i class="fa-solid fa-filter"></i> Filter</button>
             <button class="btn-fa-primary" data-no-global-action onclick="window.location.href='{{ route('analytics.reports') }}'"><i class="fa-solid fa-download"></i> Export Report</button>
         </div>
@@ -118,13 +117,13 @@
                 <canvas id="revenueByCategoryDonut"></canvas>
                 <div class="fa-donut-center"><strong>&#8369;{{ number_format($stats['revenue'], 2) }}M</strong><p>Total Revenue</p></div>
             </div>
+            @php $revDots = ['var(--primary)', '#0FA98A', '#7C5CFC', '#D97706', '#2563EB', '#94A3B8']; @endphp
             <ul class="fa-mini-legend">
-                <li><span class="lbl"><span class="dot" style="background:var(--primary);"></span>Inpatient Services</span><strong>&#8369;11.25M (46.4%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#0FA98A;"></span>Outpatient Services</span><strong>&#8369;6.13M (25.3%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#7C5CFC;"></span>Laboratory Services</span><strong>&#8369;2.75M (11.3%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#D97706;"></span>Pharmacy</span><strong>&#8369;1.82M (7.5%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#2563EB;"></span>Radiology</span><strong>&#8369;1.32M (5.4%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#94A3B8;"></span>Others</span><strong>&#8369;997K (4.1%)</strong></li>
+                @forelse ($revenueByDept->take(6) as $row)
+                    <li><span class="lbl"><span class="dot" style="background:{{ $revDots[$loop->index % 6] }};"></span>{{ $row['name'] }}</span><strong>&#8369;{{ $fmtCompact($row['total']) }} ({{ $row['pct'] }}%)</strong></li>
+                @empty
+                    <li><span class="lbl">No invoiced revenue yet</span></li>
+                @endforelse
             </ul>
         </div>
 
@@ -151,15 +150,14 @@
 </select></div>
             <div class="fa-donut-wrap">
                 <canvas id="expenseBreakdownDonut"></canvas>
-                <div class="fa-donut-center"><strong>&#8369;{{ number_format($stats['expenses'], 2) }}M</strong><p>Total Expenses</p></div>
+                <div class="fa-donut-center"><strong>&#8369;{{ $fmtCompact($stats['expenses']) }}</strong><p>Total Expenses</p></div>
             </div>
             <ul class="fa-mini-legend">
-                <li><span class="lbl"><span class="dot" style="background:var(--primary);"></span>Salaries &amp; Benefits</span><strong>&#8369;7.85M (44.4%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#2563EB;"></span>Medical Supplies</span><strong>&#8369;3.93M (22.2%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#D97706;"></span>Utilities</span><strong>&#8369;1.87M (10.6%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#7C5CFC;"></span>Maintenance</span><strong>&#8369;1.46M (8.2%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#0FA98A;"></span>Depreciation</span><strong>&#8369;980K (5.5%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#94A3B8;"></span>Others</span><strong>&#8369;1.60M (9.1%)</strong></li>
+                @forelse ($expenseBreakdown->take(6) as $row)
+                    <li><span class="lbl"><span class="dot" style="background:{{ $revDots[$loop->index % 6] }};"></span>{{ $row['name'] }}</span><strong>&#8369;{{ $fmtCompact($row['total']) }} ({{ $row['pct'] }}%)</strong></li>
+                @empty
+                    <li><span class="lbl">No recorded expenses yet</span></li>
+                @endforelse
             </ul>
         </div>
 
@@ -171,14 +169,14 @@
 </select></div>
             <div class="fa-donut-wrap">
                 <canvas id="payorMixDonut"></canvas>
-                <div class="fa-donut-center"><strong>&#8369;{{ number_format($stats['revenue'], 2) }}M</strong><p>Total Revenue</p></div>
+                <div class="fa-donut-center"><strong>&#8369;{{ $fmtCompact($stats['revenue']) }}</strong><p>Total Revenue</p></div>
             </div>
             <ul class="fa-mini-legend">
-                <li><span class="lbl"><span class="dot" style="background:var(--primary);"></span>PhilHealth</span><strong>&#8369;6.84M (28.2%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#0FA98A;"></span>Private Insurance</span><strong>&#8369;8.13M (33.5%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#D97706;"></span>HMO</span><strong>&#8369;4.56M (18.8%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#2563EB;"></span>Self-Pay (Out-of-Pocket)</span><strong>&#8369;4.12M (17.0%)</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#94A3B8;"></span>Corporate Accounts</span><strong>&#8369;599K (2.5%)</strong></li>
+                @forelse ($payorMix->take(5) as $row)
+                    <li><span class="lbl"><span class="dot" style="background:{{ $revDots[$loop->index % 6] }};"></span>{{ $row['name'] }}</span><strong>&#8369;{{ $fmtCompact($row['total']) }} ({{ $row['pct'] }}%)</strong></li>
+                @empty
+                    <li><span class="lbl">No claims filed yet</span></li>
+                @endforelse
             </ul>
         </div>
 
@@ -188,14 +186,11 @@
                 <table class="fa-mini-table">
                     <thead><tr><th>#</th><th>Department</th><th>Revenue</th><th>%</th></tr></thead>
                     <tbody>
-                        <tr><td>1</td><td>Internal Medicine</td><td>&#8369;6.25M</td><td>25.8%</td></tr>
-                        <tr><td>2</td><td>Surgery</td><td>&#8369;4.56M</td><td>18.8%</td></tr>
-                        <tr><td>3</td><td>OB-GYN</td><td>&#8369;3.30M</td><td>13.6%</td></tr>
-                        <tr><td>4</td><td>Pediatrics</td><td>&#8369;2.75M</td><td>11.3%</td></tr>
-                        <tr><td>5</td><td>Cardiology</td><td>&#8369;2.65M</td><td>10.9%</td></tr>
-                        <tr><td>6</td><td>Orthopedics</td><td>&#8369;1.82M</td><td>7.5%</td></tr>
-                        <tr><td>7</td><td>ER / Emergency</td><td>&#8369;1.26M</td><td>5.2%</td></tr>
-                        <tr><td>8</td><td>Neurology</td><td>&#8369;835K</td><td>3.4%</td></tr>
+                        @forelse ($revenueByDept->take(10) as $row)
+                            <tr><td>{{ $loop->iteration }}</td><td>{{ $row['name'] }}</td><td>&#8369;{{ number_format($row['total'], 2) }}</td><td>{{ $row['pct'] }}%</td></tr>
+                        @empty
+                            <tr><td colspan="4" class="text-center">No invoiced revenue yet.</td></tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>
@@ -205,13 +200,11 @@
             <div class="fa-bottom-card-header"><h4>Aging of Accounts Receivable</h4></div>
             <p class="fa-ar-total"><span>Total AR Outstanding</span><strong>&#8369;{{ number_format($stats['ar_outstanding'], 2) }}</strong></p>
             <ul class="fa-bar-list">
-                <li class="fa-bar-row"><span class="fa-bar-label">0 - 30 Days</span><div class="fa-bar-track"><span class="fa-bar-fill" style="width:100%;"></span></div><span class="fa-bar-amount">&#8369;1.26M <span class="pct">(38.7%)</span></span></li>
-                <li class="fa-bar-row"><span class="fa-bar-label">31 - 60 Days</span><div class="fa-bar-track"><span class="fa-bar-fill" style="width:67%;"></span></div><span class="fa-bar-amount">&#8369;845K <span class="pct">(26.0%)</span></span></li>
-                <li class="fa-bar-row"><span class="fa-bar-label">61 - 90 Days</span><div class="fa-bar-track"><span class="fa-bar-fill orange" style="width:49%;"></span></div><span class="fa-bar-amount">&#8369;612K <span class="pct">(18.9%)</span></span></li>
-                <li class="fa-bar-row"><span class="fa-bar-label">91 - 120 Days</span><div class="fa-bar-track"><span class="fa-bar-fill orange" style="width:26%;"></span></div><span class="fa-bar-amount">&#8369;322K <span class="pct">(9.9%)</span></span></li>
-                <li class="fa-bar-row"><span class="fa-bar-label">120+ Days</span><div class="fa-bar-track"><span class="fa-bar-fill danger" style="width:17%;"></span></div><span class="fa-bar-amount">&#8369;209K <span class="pct">(6.4%)</span></span></li>
+                @foreach ($arBuckets as $bucket)
+                    <li class="fa-bar-row"><span class="fa-bar-label">{{ $bucket['label'] }}</span><div class="fa-bar-track"><span class="fa-bar-fill {{ $bucket['class'] }}" style="width:{{ $bucket['width'] }}%;"></span></div><span class="fa-bar-amount">&#8369;{{ number_format($bucket['total'], 2) }} <span class="pct">({{ $bucket['pct'] }}%)</span></span></li>
+                @endforeach
             </ul>
-            <p class="fa-ar-flag">Over 90 Days: &#8369;531,340.00 (16.4%)</p>
+            <p class="fa-ar-flag">Over 90 Days: &#8369;{{ number_format($arOver90, 2) }} ({{ $arOver90Pct }}%)</p>
         </div>
 
     </div>
@@ -228,14 +221,14 @@
                 <canvas id="cashFlowChart"></canvas>
             </div>
             <ul class="fa-cashflow-list">
-                <li><span>Cash Inflows</span><strong class="green">&#8369;26,780,910</strong></li>
-                <li><span>Cash Outflows</span><strong class="red">&#8369;18,235,640</strong></li>
-                <li><span>Net Cash Flow</span><strong class="green">&#8369;8,545,270</strong></li>
+                <li><span>Cash Inflows</span><strong class="green">&#8369;{{ number_format($cashFlow['in'], 2) }}</strong></li>
+                <li><span>Cash Outflows</span><strong class="red">&#8369;{{ number_format($cashFlow['out'], 2) }}</strong></li>
+                <li><span>Net Cash Flow</span><strong class="{{ $cashFlow['net'] >= 0 ? 'green' : 'red' }}">&#8369;{{ number_format($cashFlow['net'], 2) }}</strong></li>
             </ul>
         </div>
 
         <div class="fa-bottom-card">
-            <div class="fa-bottom-card-header"><h4>Budget vs Actual <span class="sub">(This Month)</span></h4></div>
+            <div class="fa-bottom-card-header"><h4>Budget vs Actual <span class="sub">(This Month)</span> <span class="proto-badge">Sample</span></h4></div>
             <div class="table-responsive">
                 <table class="fa-mini-table">
                     <thead><tr><th>Category</th><th>Budget</th><th>Actual</th><th>Variance</th></tr></thead>
@@ -249,7 +242,7 @@
         </div>
 
         <div class="fa-bottom-card">
-            <div class="fa-bottom-card-header"><h4>Financial Ratio Analysis</h4><select class="fa-period-select" onchange="window.location.href='{{ route('analytics.financial') }}?period='+this.value">
+            <div class="fa-bottom-card-header"><h4>Financial Ratio Analysis <span class="proto-badge">Sample</span></h4><select class="fa-period-select" onchange="window.location.href='{{ route('analytics.financial') }}?period='+this.value">
     @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
         <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
     @endforeach
@@ -265,11 +258,15 @@
 
         <div class="fa-bottom-card">
             <div class="fa-bottom-card-header"><h4>Financial Alerts</h4></div>
+            @php
+                $topRevDept = $revenueByDept->first();
+            @endphp
             <ul class="fa-alert-list">
-                <li class="fa-alert-item success"><i class="fa-solid fa-circle-check"></i><p>Collection rate is above target ({{ $stats['collection_rate'] }}%).</p><small>2h ago</small></li>
-                <li class="fa-alert-item warning"><i class="fa-solid fa-triangle-exclamation"></i><p>AR over 90 days is 16.4% of total AR.</p><small>3h ago</small></li>
-                <li class="fa-alert-item success"><i class="fa-solid fa-circle-check"></i><p>Surgery department revenue increased by 15.3%.</p><small>5h ago</small></li>
-                <li class="fa-alert-item success"><i class="fa-solid fa-circle-check"></i><p>Expenses are under budget by 1.78%.</p><small>6h ago</small></li>
+                <li class="fa-alert-item {{ $stats['collection_rate'] >= 80 ? 'success' : 'warning' }}"><i class="fa-solid fa-circle-check"></i><p>Collection rate is {{ $stats['collection_rate'] }}%{{ $stats['collection_rate'] >= 80 ? ' (above 80% target).' : ' (below 80% target).' }}</p><small>Live</small></li>
+                <li class="fa-alert-item {{ $arOver90Pct > 20 ? 'warning' : 'success' }}"><i class="fa-solid fa-triangle-exclamation"></i><p>AR over 90 days is {{ $arOver90Pct }}% of total AR.</p><small>Live</small></li>
+                @if ($topRevDept)
+                    <li class="fa-alert-item success"><i class="fa-solid fa-circle-check"></i><p>{{ $topRevDept['name'] }} leads revenue at &#8369;{{ number_format($topRevDept['total'], 2) }}.</p><small>Live</small></li>
+                @endif
             </ul>
         </div>
 
@@ -288,7 +285,14 @@
         window.faChartData = {
             labels: @json($chartLabels ?? []),
             revenue: @json($chartRevenue ?? []),
-            expenses: @json($chartExpenses ?? [])
+            expenses: @json($chartExpenses ?? []),
+            sparks: @json($sparks ?? []),
+            donuts: {
+                revenueByCategory: @json($revenueByDept->take(6)->pluck('total')->values()),
+                expenseBreakdown: @json($expenseBreakdown->take(6)->pluck('total')->values()),
+                payorMix: @json($payorMix->take(5)->pluck('total')->values())
+            },
+            cashflow: @json([$cashFlow['in'] ?? 0, $cashFlow['out'] ?? 0, $cashFlow['net'] ?? 0])
         };
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>

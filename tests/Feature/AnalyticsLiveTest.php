@@ -104,6 +104,33 @@ class AnalyticsLiveTest extends TestCase
         $response->assertDontSee('[12.4, 34.9, 52.7]');
     }
 
+    public function test_all_analytics_pages_render_with_live_data(): void
+    {
+        $analyst = $this->makeUser('Data Analyst');
+        $patient = $this->makePatient();
+        foreach ([0, 1] as $i) {
+            Admission::create([
+                'admission_no' => 'ADM-AN-' . $i . '-' . uniqid(),
+                'patient_id' => $patient->id,
+                'admission_date' => now()->subDays($i),
+                'admission_type' => 'Emergency',
+                'department' => 'Internal Medicine',
+                'diagnosis' => 'Pneumonia',
+            ]);
+        }
+        Financial::create(['item_type' => 'Revenue', 'category' => 'Inpatient', 'amount' => 1000, 'recorded_at' => now()->toDateString()]);
+        Claim::create(['claim_no' => 'CLM-AN-' . uniqid(), 'patient_id' => $patient->id, 'date_filed' => now()->toDateString(), 'status' => 'Pending', 'insurance_provider' => 'PhilHealth']);
+
+        foreach (['analytics.executive', 'analytics.patient', 'analytics.financial', 'analytics.operational', 'analytics.readmission'] as $route) {
+            $this->actingAs($analyst)->get(route($route))->assertOk();
+        }
+
+        // Live values surface: diagnosis, department, provider, age bucket.
+        $this->actingAs($analyst)->get(route('analytics.patient'))->assertSee('Pneumonia', false);
+        $this->actingAs($analyst)->get(route('analytics.executive'))->assertSee('Pneumonia', false);
+        $this->actingAs($analyst)->get(route('analytics.financial'))->assertSee('PhilHealth', false);
+    }
+
     public function test_report_size_is_measured_not_random(): void
     {
         $analyst = $this->makeUser('Data Analyst');
