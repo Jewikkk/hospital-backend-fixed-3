@@ -82,10 +82,12 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
         Route::get('/payments', [BillingController::class, 'payments'])->name('payments');
         Route::post('/payments', [BillingController::class, 'storePayment'])->middleware('idempotency')->name('payments.store');
         Route::post('/payments/{payment}/complete', [BillingController::class, 'completePayment'])->middleware('idempotency')->name('payments.complete');
+        Route::post('/payments/{payment}/refund', [BillingController::class, 'refundPayment'])->middleware('idempotency')->name('payments.refund');
         Route::get('/payments/export', [BillingController::class, 'exportPayments'])->name('payments.export');
         Route::get('/discharge-clearance', [BillingController::class, 'dischargeClearance'])->name('discharge-clearance');
         Route::post('/discharge-clearance', [BillingController::class, 'storeClearance'])->middleware('idempotency')->name('discharge-clearance.store');
         Route::post('/discharge-clearance/{clearance}/finalize', [BillingController::class, 'finalizeDischarge'])->middleware('idempotency')->name('discharge-clearance.finalize');
+        Route::post('/discharge-clearance/{clearance}/notify', [BillingController::class, 'notifyClearancePatient'])->name('discharge-clearance.notify');
         // Issue #50 Secure Design — tracked checklist clear/reopen (idempotent: double-click safe).
         Route::post('/discharge-clearance/items/{item}/clear', [BillingController::class, 'clearChecklistItem'])->middleware('idempotency')->name('discharge-clearance.items.clear');
         Route::post('/discharge-clearance/items/{item}/reopen', [BillingController::class, 'reopenChecklistItem'])->middleware('idempotency')->name('discharge-clearance.items.reopen');
@@ -107,7 +109,9 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
         Route::get('/documents/data', [ClaimsController::class, 'documentsData'])->name('documents.data');
         Route::get('/documents/{document}/download', [ClaimsController::class, 'downloadClaimDocument'])->name('documents.download');
         Route::post('/', [ClaimsController::class, 'storeClaim'])->name('store');
+        Route::get('/export', [ClaimsController::class, 'exportClaims'])->name('export');
         Route::post('/documents', [ClaimsController::class, 'storeClaimDocument'])->name('documents.store');
+        Route::get('/documents/export', [ClaimsController::class, 'exportDocuments'])->name('documents.export');
         Route::post('/documents/{document}/verify', [ClaimsController::class, 'verifyClaimDocument'])->name('documents.verify');
         Route::post('/{claim}/approve', [ClaimsController::class, 'approve'])->name('approve');
         Route::post('/{claim}/reject', [ClaimsController::class, 'reject'])->name('reject');

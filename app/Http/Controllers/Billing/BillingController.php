@@ -1467,6 +1467,98 @@ class BillingController extends Controller
     }
 
     /**
+     * Notify the patient that their discharge clearance is ready. Uses
+     * the SMS log transport when SMS notifications are ON.
+     */
+    public function notifyClearancePatient(Request $request, DischargeClearance $clearance)
+    {
+        abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to manage discharges.');
+
+        $clearance->loadMissing('patient');
+        $phone = trim((string) ($clearance->patient->contact_number ?? ''));
+        if ($phone !== '' && \App\Services\NotificationSettings::sendSms($phone, "Your discharge clearance is {$clearance->status}.")) {
+            $this->logBillingActivity($request, "Notified patient for clearance #{$clearance->id}", 'Info', json_encode(['clearance_id' => $clearance->id]));
+
+            return back()->with('status', 'Patient notified (SMS logged).');
+        }
+
+        return back()->withErrors(['notify' => 'Could not notify: SMS notifications are off or the patient has no contact number.']);
+    }
+
+    /**
+     * Refund a completed payment: records a Refunded reversal and backs
+     * the amount out of the linked invoice (floored at zero, status
+     * recomputed). Requires the supervisor PIN, like invoice voids.
+     */
+    public function refundPayment(Request $request, Payment $payment)
+    {
+        abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to record payments.');
+
+        $validated = $request->validate([
+            'supervisor_pin' => ['required', 'string', 'max:72'],
+        ]);
+        if ($error = $this->checkSupervisorPin($validated['supervisor_pin'])) {
+            return $this->voidDenied($request, $error);
+        }
+
+        if ($payment->status === 'Refunded') {
+            return back()->withErrors(['status' => "Payment {$payment->receipt_no} is already refunded."]);
+        }
+        if ($payment->status !== 'Completed') {
+            return back()->withErrors(['status' => 'Only completed payments can be refunded. Complete the payment first.']);
+        }
+
+        DB::transaction(function () use ($payment) {
+            $locked = Payment::where('id', $payment->id)->lockForUpdate()->firstOrFail();
+            $reversal = Payment::create([
+                'receipt_no' => $this->nextReceiptNo(),
+                'invoice_id' => $locked->invoice_id,
+                'patient_id' => $locked->patient_id,
+                'payment_date' => now()->toDateString(),
+                'payment_method' => $locked->payment_method,
+                'payer' => $locked->payer,
+                'amount_paid' => (float) $locked->amount_paid,
+                'status' => 'Refunded',
+            ]);
+            $locked->update(['status' => 'Refunded']);
+
+            if ($locked->invoice_id) {
+                $invoiceLocked = Invoice::where('id', $locked->invoice_id)->lockForUpdate()->first();
+                if ($invoiceLocked) {
+                    $invoiceLocked->paid_amount = max(0, round((float) $invoiceLocked->paid_amount - (float) $locked->amount_paid, 2));
+                    $paid = (float) $invoiceLocked->paid_amount;
+                    $total = (float) $invoiceLocked->total_amount;
+                    $invoiceLocked->status = $paid <= 0 ? 'Unpaid' : ($paid < $total ? 'Partially Paid' : 'Paid');
+                    $invoiceLocked->save();
+                }
+            }
+
+            $this->logBillingActivity(request(), "Refunded payment {$locked->receipt_no} as {$reversal->receipt_no}", 'Warning', json_encode(['payment_id' => $locked->id, 'reversal_no' => $reversal->receipt_no]));
+        });
+
+        return back()->with('status', "Payment {$payment->receipt_no} refunded.");
+    }
+
+    /**
+     * Shared supervisor-PIN check for void/refund flows. Returns an error
+     * message or null when the PIN verifies.
+     */
+    private function checkSupervisorPin(string $pin): ?string
+    {
+        $pinHash = Setting::where('setting_key', 'void_supervisor_pin_hash')->value('setting_value');
+        if (! $pinHash) {
+            return 'Void workflow is not configured. Ask a System Administrator to set a supervisor PIN in System Settings.';
+        }
+        if (! Hash::check($pin, $pinHash)) {
+            \Illuminate\Support\Facades\Log::warning('Rejected billing void/refund attempt (bad supervisor PIN)', ['user_id' => auth()->id(), 'ip' => request()?->ip()]);
+
+            return 'Invalid supervisor PIN.';
+        }
+
+        return null;
+    }
+
+    /**
      * Void an invoice (issue #50 Secure Design).
      *
      * Requires Full billing access plus the supervisor PIN (bcrypt hash in
@@ -1487,14 +1579,10 @@ class BillingController extends Controller
             'reason' => ['required', 'string', 'max:500'],
         ]);
 
-        $pinHash = Setting::where('setting_key', 'void_supervisor_pin_hash')->value('setting_value');
-        if (! $pinHash) {
-            return $this->voidDenied($request, 'Void workflow is not configured. Ask a System Administrator to set a supervisor PIN in System Settings.');
-        }
-        if (! Hash::check($validated['supervisor_pin'], $pinHash)) {
+        if ($error = $this->checkSupervisorPin($validated['supervisor_pin'])) {
             \Illuminate\Support\Facades\Log::warning('Rejected invoice void attempt (bad supervisor PIN)', ['invoice_id' => $invoice->id, 'user_id' => $request->user()->id, 'ip' => $request->ip()]);
 
-            return $this->voidDenied($request, 'Invalid supervisor PIN.');
+            return $this->voidDenied($request, $error);
         }
 
         $payment = null;

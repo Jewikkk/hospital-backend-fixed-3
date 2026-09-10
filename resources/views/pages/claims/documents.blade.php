@@ -51,7 +51,7 @@
                     <i class="fa-solid fa-cloud-arrow-up"></i> Upload Document
                 </button>
             @endcanEdit
-            <button class="btn-cdoc-outline"><i class="fa-solid fa-download"></i> Export Report</button>
+            <a href="{{ route('claims.documents.export', request()->only(['search', 'document_type', 'status', 'insurance_provider'])) }}" class="btn-cdoc-outline" style="text-decoration:none;"><i class="fa-solid fa-download"></i> Export Report</a>
         </div>
     </div>
 

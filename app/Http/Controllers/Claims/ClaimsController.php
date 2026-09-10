@@ -1100,6 +1100,103 @@ class ClaimsController extends Controller
             ->with('success', "Claim {$claim->claim_no} returned for additional requirements.{$notifyNote}");
     }
 
+    /**
+     * CSV export of claims (optional ?status= filter). Read access is
+     * enough — mirrors the dashboard the user is looking at.
+     */
+    public function exportClaims(Request $request)
+    {
+        abort_unless(auth()->check() && auth()->user()->canAccessModule('claims'), 403, 'You do not have access to claims data.');
+
+        $query = Claim::with('patient')->orderByDesc('date_filed');
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+
+        $claims = $query->get();
+        $this->logClaimAction($request, $claims->first() ?? new Claim(), "Exported {$claims->count()} claims to CSV");
+
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="claims-' . now()->format('Y-m-d') . '.csv"',
+        ];
+
+        $callback = function () use ($claims) {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, ['Claim No', 'Patient', 'Provider', 'Type', 'Date Filed', 'Amount Claimed', 'Amount Approved', 'Status', 'Payment Status']);
+            foreach ($claims as $claim) {
+                fputcsv($handle, [
+                    $claim->claim_no,
+                    $claim->patient->full_name ?? '',
+                    $claim->insurance_provider,
+                    $claim->claim_type,
+                    $claim->date_filed ? Carbon::parse($claim->date_filed)->format('Y-m-d') : '',
+                    number_format((float) $claim->amount_claimed, 2, '.', ''),
+                    number_format((float) $claim->amount_approved, 2, '.', ''),
+                    $claim->status,
+                    $claim->payment_status,
+                ]);
+            }
+            fclose($handle);
+        };
+
+        return response()->stream($callback, 200, $headers);
+    }
+
+    /**
+     * CSV export of claim documents, honoring the list filters.
+     */
+    public function exportDocuments(Request $request)
+    {
+        abort_unless(auth()->check() && auth()->user()->canAccessModule('claims'), 403, 'You do not have access to claims data.');
+
+        $query = ClaimDocument::with('claim.patient');
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('document_name', 'like', "%{$search}%")
+                    ->orWhere('document_type', 'like', "%{$search}%")
+                    ->orWhereHas('claim', fn ($cq) => $cq->where('claim_no', 'like', "%{$search}%"));
+            });
+        }
+        if ($request->filled('document_type')) {
+            $query->where('document_type', $request->input('document_type'));
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+        if ($request->filled('insurance_provider')) {
+            $query->whereHas('claim', fn ($cq) => $cq->where('insurance_provider', $request->input('insurance_provider')));
+        }
+
+        $documents = $query->orderByDesc('date_uploaded')->get();
+
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="claim-documents-' . now()->format('Y-m-d') . '.csv"',
+        ];
+
+        $callback = function () use ($documents) {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, ['Document Name', 'Type', 'Claim No', 'Patient', 'Uploaded By', 'Date Uploaded', 'Status', 'Size']);
+            foreach ($documents as $document) {
+                fputcsv($handle, [
+                    $document->document_name,
+                    $document->document_type,
+                    $document->claim->claim_no ?? '',
+                    $document->claim?->patient?->full_name ?? '',
+                    $document->uploaded_by,
+                    $document->date_uploaded ? Carbon::parse($document->date_uploaded)->format('Y-m-d') : '',
+                    $document->status,
+                    $document->size,
+                ]);
+            }
+            fclose($handle);
+        };
+
+        return response()->stream($callback, 200, $headers);
+    }
+
     private function authorizeClaimsEdit(): void
     {
         if (!auth()->check() || !auth()->user()->canEditModule('claims')) {

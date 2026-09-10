@@ -456,7 +456,8 @@
     gap:8px;
 }
 
-.cd-row-actions button{
+.cd-row-actions button,
+.cd-row-actions a{
     border:none;
     background:transparent;
     color:var(--text-light);
@@ -464,9 +465,13 @@
     height:26px;
     border-radius:6px;
     transition:.15s;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
 }
 
-.cd-row-actions button:hover{
+.cd-row-actions button:hover,
+.cd-row-actions a:hover{
     background:var(--border-subtle);
     color:var(--text-primary);
 }
@@ -500,26 +505,38 @@
     gap:6px;
 }
 
-.cd-pagination button{
+.cd-pagination button,
+.cd-pagination .page-btn{
     min-width:32px;
     height:32px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
     border-radius:8px;
     border:1px solid var(--border-input);
     background:var(--white);
     color:var(--text-secondary);
     font-size:13px;
     font-weight:600;
+    text-decoration:none;
 }
 
-.cd-pagination button.active{
+.cd-pagination button.active,
+.cd-pagination .page-btn.active{
     background:var(--primary);
     border-color:var(--primary);
     color:var(--on-primary);
 }
 
-.cd-pagination button:hover:not(.active){
+.cd-pagination button:hover:not(.active),
+.cd-pagination .page-btn:hover:not(.active):not(.disabled){
     border-color:var(--primary);
     color:var(--primary);
+}
+
+.cd-pagination .page-btn.disabled{
+    opacity:.45;
+    pointer-events:none;
 }
 
 .cd-pagination .ellipsis{

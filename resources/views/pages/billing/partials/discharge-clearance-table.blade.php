@@ -65,7 +65,6 @@
                     <td>{{ $clearance->last_updated?->format('M d, Y') ?? '-' }}<br><span class="dc-cell-sub">{{ $clearance->last_updated?->format('h:i A') ?? '' }}</span></td>
                     <td>
                         <div class="dc-row-actions">
-                            <button title="View" data-no-global-action><i class="fa-regular fa-eye"></i></button>
                             @canEdit('billing')
                                 @if ($clearance->status !== 'Ready for Discharge')
                                     <form action="{{ route('billing.discharge-clearance.finalize', $clearance) }}" method="POST" style="display:inline;">

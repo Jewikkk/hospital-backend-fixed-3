@@ -393,9 +393,15 @@
             </div>
 
             <div class="dc-details-btn-row" style="margin-top:18px;">
-                <button class="btn-dc-detail" data-no-global-action onclick="window.print()"><i class="fa-solid fa-print"></i> Print Clearance</button>
-                <button class="btn-dc-detail" data-no-global-action onclick="window.print()"><i class="fa-solid fa-download"></i> Download PDF</button>
-                <button class="btn-dc-detail" data-no-global-action onclick="HIMS.toast(@js('Notification sent to '.($summaryClearance->patient->full_name ?? 'patient').'.'), {type:'success'})"><i class="fa-regular fa-comment-dots"></i> Notify Patient</button>
+                <button class="btn-dc-detail" data-print-target="#dc-details-printable" data-print-title="DISCHARGE CLEARANCE"><i class="fa-solid fa-print"></i> Print Clearance</button>
+                @canEdit('billing')
+                    @if ($summaryClearance)
+                        <form action="{{ route('billing.discharge-clearance.notify', $summaryClearance) }}" method="POST" style="display:inline;">
+                            @csrf
+                            <button type="submit" class="btn-dc-detail" data-no-global-action><i class="fa-regular fa-comment-dots"></i> Notify Patient</button>
+                        </form>
+                    @endif
+                @endcanEdit
             </div>
 
             @canEdit('billing')

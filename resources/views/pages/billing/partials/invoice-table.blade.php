@@ -25,7 +25,6 @@
     <table class="bill-table">
         <thead>
             <tr>
-                <th><input type="checkbox"></th>
                 <th>Invoice No.</th>
                 <th>Patient Name</th>
                 <th>Admission No.</th>
@@ -42,7 +41,6 @@
 
             @forelse ($invoices as $invoice)
                 <tr data-invoice="{{ $invoice->invoice_no }}">
-                    <td><input type="checkbox"></td>
                     <td><a href="{{ route('billing.invoices.show', $invoice) }}" class="bill-invoice-link">{{ $invoice->invoice_no }}</a></td>
                     <td>{{ $invoice->patient->full_name }}</td>
                     <td>{{ $invoice->admission->admission_no ?? '-' }}</td>
@@ -58,13 +56,13 @@
                             @canEdit('billing')
                                 <a href="{{ route('billing.invoices.show', $invoice) }}" title="Edit" data-no-global-action><i class="fa-solid fa-pen"></i></a>
                             @endcanEdit
-                            <button title="Print" data-no-global-action><i class="fa-solid fa-print"></i></button>
+                            <a href="{{ route('billing.invoices.show', $invoice) }}" title="Print from detail" data-no-global-action><i class="fa-solid fa-print"></i></a>
                         </div>
                     </td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="11" class="text-center">No invoices found.</td>
+                    <td colspan="10" class="text-center">No invoices found.</td>
                 </tr>
             @endforelse
 

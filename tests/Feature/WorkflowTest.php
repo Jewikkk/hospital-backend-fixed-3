@@ -219,6 +219,104 @@ class WorkflowTest extends TestCase
         $this->actingAs($billing)->get(route('billing.discharge-clearance'))->assertOk();
     }
 
+    public function test_claims_dashboard_pagination_buttons_work(): void
+    {
+        $officer = $this->makeUser('Claims Officer');
+        $patient = $this->makePatient();
+        foreach ([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as $i) {
+            Claim::create([
+                'claim_no' => 'CLM-PG-' . $i . '-' . uniqid(),
+                'patient_id' => $patient->id,
+                'date_filed' => now()->toDateString(),
+                'status' => 'Pending',
+            ]);
+        }
+
+        $page1 = $this->actingAs($officer)->get(route('claims.dashboard'));
+        $page1->assertOk()->assertSee('page-btn', false);
+        $page2 = $this->actingAs($officer)->get(route('claims.dashboard', ['page' => 2]));
+        $page2->assertOk()->assertSee('Showing 11 to 11 of 11 results', false);
+    }
+
+    public function test_claims_and_documents_export_csv(): void
+    {
+        $officer = $this->makeUser('Claims Officer');
+        $patient = $this->makePatient();
+        $claim = Claim::create([
+            'claim_no' => 'CLM-WF-' . uniqid(),
+            'patient_id' => $patient->id,
+            'date_filed' => now()->toDateString(),
+            'status' => 'Pending',
+        ]);
+
+        $export = $this->actingAs($officer)->get(route('claims.export'));
+        $export->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+        $this->assertStringContainsString($claim->claim_no, (string) $export->streamedContent());
+
+        $this->actingAs($officer)->get(route('claims.documents.export'))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+    }
+
+    public function test_payment_refund_reverses_invoice_with_pin(): void
+    {
+        $officer = $this->makeUser('Billing Officer');
+        \App\Models\Setting::updateOrCreate(
+            ['setting_key' => 'void_supervisor_pin_hash'],
+            ['setting_value' => \Illuminate\Support\Facades\Hash::make('1234'), 'group' => 'security']
+        );
+        $patient = $this->makePatient();
+        $invoice = \App\Models\Invoice::create([
+            'invoice_no' => 'INV-WF-' . uniqid(),
+            'patient_id' => $patient->id,
+            'department' => 'Internal Medicine',
+            'invoice_date' => now()->toDateString(),
+            'total_amount' => 1000,
+            'paid_amount' => 1000,
+            'status' => 'Paid',
+        ]);
+        $payment = Payment::create([
+            'receipt_no' => 'RCPT-WF-' . uniqid(),
+            'invoice_id' => $invoice->id,
+            'patient_id' => $patient->id,
+            'payment_date' => now()->toDateString(),
+            'payment_method' => 'Cash',
+            'amount_paid' => 1000,
+            'status' => 'Completed',
+        ]);
+
+        $this->actingAs($officer)->post(route('billing.payments.refund', $payment), ['supervisor_pin' => '1234'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('Refunded', $payment->refresh()->status);
+        $this->assertSame(0.0, (float) $invoice->refresh()->paid_amount);
+        $this->assertSame('Unpaid', $invoice->status);
+        // Wrong PIN is rejected.
+        $this->actingAs($officer)->post(route('billing.payments.refund', $payment), ['supervisor_pin' => 'wrong'])
+            ->assertSessionHasErrors();
+    }
+
+    public function test_clearance_notify_follows_sms_toggle(): void
+    {
+        $officer = $this->makeUser('Billing Officer');
+        $patient = $this->makePatient();
+        $patient->forceFill(['contact_number' => '+63000111222'])->save();
+        $clearance = DischargeClearance::create([
+            'patient_id' => $patient->id,
+            'attending_physician' => 'Dr. Probe',
+        ]);
+
+        \App\Models\Setting::updateOrCreate(['setting_key' => 'sms_notifications'], ['setting_value' => '1', 'group' => 'notifications']);
+        \App\Services\NotificationSettings::flushCache();
+        $this->actingAs($officer)->post(route('billing.discharge-clearance.notify', $clearance))
+            ->assertSessionHasNoErrors();
+
+        \App\Models\Setting::updateOrCreate(['setting_key' => 'sms_notifications'], ['setting_value' => '0', 'group' => 'notifications']);
+        \App\Services\NotificationSettings::flushCache();
+        $this->actingAs($officer)->post(route('billing.discharge-clearance.notify', $clearance))
+            ->assertSessionHasErrors('notify');
+    }
+
     public function test_admit_and_discharge_sync_patient_status(): void
     {
         $officer = $this->makeUser('Medical Records Officer');

@@ -51,13 +51,12 @@
         </div>
 
         <div class="cd-header-actions">
-            <span class="cd-date-range"><i class="fa-regular fa-calendar"></i> Jul 01, 2026 &ndash; Jul 11, 2026</span>
-            <button class="btn-cd-outline"><i class="fa-regular fa-calendar-check"></i> Schedule Report</button>
-            <button class="btn-cd-primary">
+            <span class="cd-date-range"><i class="fa-regular fa-calendar"></i> {{ now()->startOfMonth()->format('M d, Y') }} &ndash; {{ now()->format('M d, Y') }}</span>
+            <a href="{{ route('analytics.reports') }}" class="btn-cd-outline" style="text-decoration:none;"><i class="fa-regular fa-calendar-check"></i> Schedule Report</a>
+            <a href="{{ route('claims.export') }}" class="btn-cd-primary" style="text-decoration:none;">
                 <i class="fa-solid fa-download"></i>
                 Export Report
-                <i class="fa-solid fa-chevron-down" style="font-size:11px;"></i>
-            </button>
+            </a>
         </div>
     </div>
 
@@ -230,7 +229,7 @@
                                     <td>{{ $claim->next_action }}</td>
                                     <td>
                                         <div class="cd-row-actions">
-                                            <button title="View" data-url="{{ route('claims.show', $claim) }}"><i class="fa-regular fa-eye"></i></button>
+                                            <a href="{{ route('claims.show', $claim) }}" title="View" style="text-decoration:none;"><i class="fa-regular fa-eye"></i></a>
                                             @include('pages.claims.partials.claim-actions', ['claim' => $claim])
                                         </div>
                                     </td>

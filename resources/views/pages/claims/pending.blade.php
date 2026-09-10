@@ -271,7 +271,7 @@
                 </div>
 
                 @if($claims->first())
-                    <button class="btn-pc-outline full-width" data-url="{{ route('claims.show', $claims->first()) }}"><i class="fa-regular fa-eye"></i> View Claim</button>
+                    <a href="{{ route('claims.show', $claims->first()) }}" class="btn-pc-outline full-width" style="justify-content:center;text-decoration:none;"><i class="fa-regular fa-eye"></i> View Claim</a>
                 @else
                     <button class="btn-pc-outline full-width" disabled><i class="fa-regular fa-eye"></i> View Claim</button>
                 @endif

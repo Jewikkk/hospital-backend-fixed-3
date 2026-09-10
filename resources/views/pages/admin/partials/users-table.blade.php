@@ -24,13 +24,12 @@
 <div class="table-responsive">
     <table class="ur-table">
         <thead>
-            <tr><th><input type="checkbox"></th><th>Employee ID</th><th>Full Name</th><th>Role</th><th>Department</th><th>Email</th><th>Last Login</th><th>MFA</th><th>Status</th><th>Actions</th></tr>
+            <tr><th>Employee ID</th><th>Full Name</th><th>Role</th><th>Department</th><th>Email</th><th>Last Login</th><th>MFA</th><th>Status</th><th>Actions</th></tr>
         </thead>
         <tbody>
 
             @forelse ($users as $user)
                 <tr>
-                    <td><input type="checkbox"></td>
                     <td>{{ $user->emp_id }}</td>
                     <td><div class="ur-user-cell"><img src="https://ui-avatars.com/api/?name={{ urlencode($user->name) }}&background=2563EB&color=fff" alt=""><span>{{ $user->name }}</span></div></td>
                     <td><span class="ur-role-tag {{ $roleClasses[$user->role] ?? 'physician' }}">{{ $user->role }}</span></td>

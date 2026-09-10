@@ -703,6 +703,16 @@
     background:var(--danger-bg-soft);
 }
 
+.pay-refund-form{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+}
+
+.pay-refund-form .btn-pay-danger{
+    margin-top:0;
+}
+
 /* ---- Bottom analytics row ---- */
 
 .pay-analytics-row{

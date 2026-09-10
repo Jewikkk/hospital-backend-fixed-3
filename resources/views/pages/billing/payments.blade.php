@@ -281,7 +281,15 @@
                 @endif
             </div>
 
-            <button class="btn-pay-danger" data-no-global-action onclick="HIMS.toast('Refund/void requires supervisor approval — contact Finance.', {type:'warning'})"><i class="fa-solid fa-rotate-left"></i> Refund / Void Payment</button>
+            @canEdit('billing')
+                @if($summaryPayment && $summaryPayment->status === 'Completed')
+                    <form action="{{ route('billing.payments.refund', $summaryPayment) }}" method="POST" class="pay-refund-form">
+                        @csrf
+                        <input type="password" name="supervisor_pin" class="form-control form-control-sm" placeholder="Supervisor PIN" autocomplete="off" required minlength="4" maxlength="72">
+                        <button type="submit" class="btn-pay-danger" data-no-global-action onclick="return confirm('Refund payment {{ $summaryPayment->receipt_no }}? This backs the amount out of the invoice.');"><i class="fa-solid fa-rotate-left"></i> Refund Payment</button>
+                    </form>
+                @endif
+            @endcanEdit
 
         </div>
 

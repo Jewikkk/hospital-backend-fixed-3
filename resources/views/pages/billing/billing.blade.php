@@ -276,10 +276,19 @@
                 </button>
             </div>
 
-            <button class="btn-bill-outline full-width danger" data-no-global-action onclick="if(confirm('Void this invoice? This action cannot be undone.')){ HIMS.toast('Void workflow requires supervisor approval — contact Finance.', {type:'warning'}); }">
-                <i class="fa-solid fa-ban"></i>
-                Void Invoice
-            </button>
+            @canEdit('billing')
+                @if($summaryInvoice && !$summaryInvoice->trashed() && $summaryInvoice->status !== 'Paid')
+                    <form action="{{ route('billing.invoices.void', $summaryInvoice) }}" method="POST" class="bill-void-form">
+                        @csrf
+                        <input type="password" name="supervisor_pin" class="form-control form-control-sm" placeholder="Supervisor PIN" autocomplete="off" required minlength="4" maxlength="72">
+                        <input type="text" name="reason" class="form-control form-control-sm" placeholder="Void reason" required maxlength="500">
+                        <button type="submit" class="btn-bill-outline full-width danger" data-no-global-action onclick="return confirm('Void invoice {{ $summaryInvoice->invoice_no }}? This action cannot be undone.');">
+                            <i class="fa-solid fa-ban"></i>
+                            Void Invoice
+                        </button>
+                    </form>
+                @endif
+            @endcanEdit
 
             <p class="bill-section-label bill-quick-links-label">Quick Links</p>
 

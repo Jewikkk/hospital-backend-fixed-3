@@ -733,6 +733,13 @@
     font-size:12px;
 }
 
+.bill-void-form{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    margin-bottom:10px;
+}
+
 .bill-quick-links-label{
     margin-top:18px;
     padding-top:18px;
