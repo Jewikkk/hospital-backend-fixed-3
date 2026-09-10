@@ -150,6 +150,11 @@
 
     --white: #FFFFFF;
 
+    /* Text/icons on primary-colored backgrounds. Stays white in both
+       themes; --white itself becomes the dark surface (see below), so
+       text usages were migrated to this token. */
+    --on-primary: #FFFFFF;
+
 }
 
 /* ==========================================
@@ -163,6 +168,7 @@
 
 :root{
     --ui-scale: 0.9;
+    --font-scale: 1;
 }
 
 @media (min-width:1441px){
@@ -175,4 +181,160 @@
 
 html{
     zoom: var(--ui-scale);
+}
+
+/* ==========================================
+   APPEARANCE SETTINGS (System Settings)
+   --font-scale is overridden per request by the
+   layout's appearance-vars block (Default 1,
+   Large 1.06, Extra Large 1.12).
+========================================== */
+
+/* ---- Dark interface theme ---- */
+
+html[data-theme="dark"]{
+    /* Every module card/surface uses background:var(--white) (~180
+       declarations), so remapping this one token themes all modules
+       at once. Text on colored backgrounds uses --on-primary. */
+    --white: #1E293B;
+
+    --bg-body: #0F172A;
+    --bg-card: #1E293B;
+    --bg-sidebar: #1E293B;
+    --bg-navbar: #1E293B;
+    --bg-soft: #273449;
+    --bg-page-alt2: #16213A;
+
+    --text-dark: #F1F5F9;
+    --text-primary: #E2E8F0;
+    --text-secondary: #CBD5E1;
+    --text-light: #94A3B8;
+    --text-muted: #CBD5E1;
+    --text-faint: #94A3B8;
+
+    --border-color: #334155;
+    --border-neutral: #334155;
+    --border-navbar: #334155;
+    --border-light: #334155;
+    --border-card: #334155;
+    --border-card-alt: #334155;
+    --border-hairline: #2A3A52;
+    --border-subtle: #2A3A52;
+    --border-lighter: #2A3A52;
+    --border-input: #475569;
+    --border-muted: #475569;
+    --border-neutral: #334155;
+    --border-navbar: #334155;
+
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.4);
+    --shadow-md: 0 4px 12px rgba(0,0,0,.45);
+    --shadow-lg: 0 10px 25px rgba(0,0,0,.5);
+}
+
+html[data-theme="dark"] body{
+    background: var(--bg-body);
+    color: var(--text-primary);
+}
+
+/* Mint hover tints are light-theme surfaces — use the dark soft bg. */
+html[data-theme="dark"] .menu-item:hover,
+html[data-theme="dark"] .submenu-item:hover{
+    background: var(--bg-soft);
+}
+
+/* ---- Dark tables (all modules) ---- */
+
+html[data-theme="dark"] .patient-table tbody tr.row-selected,
+html[data-theme="dark"] .admission-table tbody tr.row-selected,
+html[data-theme="dark"] .lab-table tbody tr.row-selected{
+    background: color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+html[data-theme="dark"] .table{
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--text-primary);
+    --bs-table-border-color: var(--border-subtle);
+    --bs-table-hover-bg: var(--bg-soft);
+    --bs-table-hover-color: var(--text-primary);
+}
+
+/* ---- Dark Bootstrap dropdowns (row-action menus) ---- */
+
+html[data-theme="dark"] .dropdown-menu{
+    --bs-dropdown-bg: var(--bg-card);
+    --bs-dropdown-border-color: var(--border-card);
+    --bs-dropdown-color: var(--text-secondary);
+    --bs-dropdown-link-color: var(--text-secondary);
+    --bs-dropdown-link-hover-bg: var(--bg-soft);
+    --bs-dropdown-link-hover-color: var(--primary);
+    --bs-dropdown-divider-bg: var(--border-card);
+}
+
+/* ---- Dark Bootstrap modals + forms (all modules) ---- */
+
+html[data-theme="dark"] .modal-content{
+    --bs-modal-bg: var(--bg-card);
+    --bs-modal-color: var(--text-primary);
+    --bs-modal-border-color: var(--border-card);
+    --bs-modal-header-border-color: var(--border-card);
+    --bs-modal-footer-border-color: var(--border-card);
+}
+
+html[data-theme="dark"] .modal-title{
+    color: var(--text-dark);
+}
+
+html[data-theme="dark"] .btn-close{
+    filter: invert(1) grayscale(1) brightness(1.4);
+}
+
+html[data-theme="dark"] .form-label{
+    color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .form-control,
+html[data-theme="dark"] .form-select{
+    background-color: var(--bg-soft);
+    border-color: var(--border-input);
+    color: var(--text-primary);
+}
+
+html[data-theme="dark"] .form-control:focus,
+html[data-theme="dark"] .form-select:focus{
+    background-color: var(--bg-soft);
+    border-color: var(--primary);
+    color: var(--text-primary);
+    box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+html[data-theme="dark"] .form-control::placeholder{
+    color: var(--text-light);
+}
+
+html[data-theme="dark"] .form-control:disabled,
+html[data-theme="dark"] .form-select:disabled{
+    background-color: var(--bg-soft);
+    color: var(--text-light);
+}
+
+/* Native date/calendar pickers + scrollbars follow the dark scheme. */
+html[data-theme="dark"] input[type="date"],
+html[data-theme="dark"] input[type="time"],
+html[data-theme="dark"] input[type="datetime-local"]{
+    color-scheme: dark;
+}
+
+/* ---- Compact table density ---- */
+
+body.table-compact table th,
+body.table-compact table td{
+    padding-top: 6px;
+    padding-bottom: 6px;
+    font-size: 12.5px;
+}
+
+body.table-compact .table th,
+body.table-compact .table td{
+    padding-top: 6px;
+    padding-bottom: 6px;
 }

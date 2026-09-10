@@ -75,7 +75,7 @@
     align-items:center;
     gap:10px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:12px;
     padding:13px 20px;
@@ -330,7 +330,7 @@
     align-items:center;
     gap:8px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:10px;
     padding:11px 20px;
@@ -516,7 +516,7 @@
 .apc-pagination button.active{
     background:var(--primary);
     border-color:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
 }
 
 .apc-pagination button:hover:not(.active){
@@ -674,7 +674,7 @@
 .apc-step.done .apc-step-dot{
     background:var(--primary);
     border-color:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
 }
 
 .apc-step.current .apc-step-dot{
@@ -762,7 +762,7 @@
     justify-content:center;
     gap:10px;
     background:var(--warning-dark);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:10px;
     padding:13px;

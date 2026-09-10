@@ -75,7 +75,7 @@
     align-items:center;
     gap:10px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:12px;
     padding:13px 20px;
@@ -331,7 +331,7 @@
     align-items:center;
     gap:8px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:10px;
     padding:11px 20px;
@@ -514,7 +514,7 @@
 .cdoc-pagination button.active{
     background:var(--primary);
     border-color:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
 }
 
 .cdoc-pagination button:hover:not(.active){
@@ -670,7 +670,7 @@
 .cdoc-step.done .cdoc-step-dot{
     background:var(--primary);
     border-color:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
 }
 
 .cdoc-step.current .cdoc-step-dot{
@@ -758,7 +758,7 @@
     justify-content:center;
     gap:10px;
     background:var(--warning-dark);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:10px;
     padding:13px;
@@ -1454,7 +1454,7 @@
     text-align:left;
 }
 
-.cdoc-quick-action-btn.primary{ background:var(--primary); color:var(--white); }
+.cdoc-quick-action-btn.primary{ background:var(--primary); color:var(--on-primary); }
 .cdoc-quick-action-btn.primary:hover{ background:var(--primary-hover); }
 
 .cdoc-quick-action-btn.outline{

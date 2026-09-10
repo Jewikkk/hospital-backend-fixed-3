@@ -75,7 +75,7 @@
     align-items:center;
     gap:10px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:12px;
     padding:13px 20px;
@@ -348,7 +348,7 @@
     align-items:center;
     gap:8px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:10px;
     padding:11px 20px;
@@ -531,7 +531,7 @@
 .ur-pagination button.active{
     background:var(--primary);
     border-color:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
 }
 
 .ur-pagination button:hover:not(.active){
@@ -689,7 +689,7 @@
 .ur-step.done .ur-step-dot{
     background:var(--primary);
     border-color:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
 }
 
 .ur-step.current .ur-step-dot{
@@ -777,7 +777,7 @@
     justify-content:center;
     gap:10px;
     background:var(--warning-dark);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:10px;
     padding:13px;
@@ -1401,7 +1401,7 @@
     text-align:left;
 }
 
-.ur-quick-action-btn.primary{ background:var(--primary); color:var(--white); }
+.ur-quick-action-btn.primary{ background:var(--primary); color:var(--on-primary); }
 .ur-quick-action-btn.primary:hover{ background:var(--primary-hover); }
 
 .ur-quick-action-btn.purple{ background:var(--purple-bg); color:var(--purple); }
@@ -1514,7 +1514,7 @@
     min-width:32px;
     border-radius:9px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     display:flex;
     align-items:center;
     justify-content:center;
@@ -1639,7 +1639,7 @@
 
 .btn-ur-primary{
     display:flex; align-items:center; gap:8px;
-    background:var(--primary); color:var(--white); border:none;
+    background:var(--primary); color:var(--on-primary); border:none;
     border-radius:10px; padding:11px 18px; font-weight:600; font-size:13px; white-space:nowrap;
 }
 .btn-ur-primary:hover{ background:var(--primary-hover); }
@@ -1746,7 +1746,7 @@
     min-width:32px; height:32px; border-radius:8px; border:1px solid var(--border-input);
     background:var(--white); color:var(--text-secondary); font-size:13px; font-weight:600;
 }
-.ur-pagination button.active{ background:var(--primary); border-color:var(--primary); color:var(--white); }
+.ur-pagination button.active{ background:var(--primary); border-color:var(--primary); color:var(--on-primary); }
 .ur-pagination button:hover:not(.active){ border-color:var(--primary); color:var(--primary); }
 .ur-pagination .ellipsis{ color:var(--text-light); padding:0 4px; }
 

@@ -74,7 +74,7 @@
     align-items:center;
     gap:10px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:12px;
     padding:13px 20px;
@@ -267,7 +267,7 @@
     align-items:center;
     gap:8px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:10px;
     padding:11px 18px;
@@ -894,7 +894,7 @@
     min-width:38px;
     border-radius:10px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     display:flex;
     align-items:center;
     justify-content:center;
@@ -920,7 +920,7 @@
     justify-content:center;
     gap:8px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:10px;
     padding:12px;

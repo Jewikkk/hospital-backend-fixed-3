@@ -45,9 +45,14 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         // CSP report-only + hardening headers on every web (HTML) response.
+        // ApplyDisplaySettings first so timezone/locale are set before
+        // session timeouts, controllers, and views run.
         $middleware->web(append: [
             ContentSecurityPolicy::class,
             SecurityHeaders::class,
+        ]);
+        $middleware->web(prepend: [
+            \App\Http\Middleware\ApplyDisplaySettings::class,
         ]);
 
         // API responses skip CSP (no HTML) but still get HSTS + framing guards.

@@ -38,7 +38,7 @@
                 <div class="cd-card-body">
                     <div class="cd-info-grid">
                         <div><label>Receipt Number</label><strong>{{ $payment->receipt_no }}</strong></div>
-                        <div><label>Payment Date</label><strong>{{ $payment->payment_date ? $payment->payment_date->format('M d, Y') : '-' }}</strong></div>
+                        <div><label>Payment Date</label><strong>{{ \App\Services\LocaleSettings::formatDate($payment->payment_date) }}</strong></div>
                         <div><label>Payment Method</label><strong>{{ $payment->payment_method }}</strong></div>
                         <div><label>Status</label><strong>{{ $payment->status }}</strong></div>
                     </div>
@@ -60,11 +60,11 @@
                 <div class="cd-card-header"><h4>Payment Details</h4></div>
                 <div class="cd-card-body">
                     <div class="cd-info-grid">
-                        <div><label>Amount Paid</label><strong class="text-success">&#8369;{{ number_format($payment->amount_paid, 2) }}</strong></div>
+                        <div><label>Amount Paid</label><strong class="text-success">{{ \App\Services\LocaleSettings::money($payment->amount_paid) }}</strong></div>
                         <div><label>Linked Invoice</label><strong>{{ $payment->invoice ? $payment->invoice->invoice_no : '-' }}</strong></div>
                         @if ($payment->invoice)
-                            <div><label>Invoice Total</label><strong>&#8369;{{ number_format($payment->invoice->total_amount, 2) }}</strong></div>
-                            <div><label>Invoice Balance</label><strong>&#8369;{{ number_format($payment->invoice->balance, 2) }}</strong></div>
+                            <div><label>Invoice Total</label><strong>{{ \App\Services\LocaleSettings::money($payment->invoice->total_amount) }}</strong></div>
+                            <div><label>Invoice Balance</label><strong>{{ \App\Services\LocaleSettings::money($payment->invoice->balance) }}</strong></div>
                         @endif
                     </div>
                 </div>

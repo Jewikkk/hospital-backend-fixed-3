@@ -31,7 +31,7 @@
     align-items:center;
     gap:8px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:12px;
     padding:13px 20px;
@@ -90,7 +90,7 @@
     top:-4px;
     right:-4px;
     
-    color:var(--white);
+    color:var(--on-primary);
     font-size:10px;
     font-weight:700;
     min-width:16px;
@@ -328,7 +328,7 @@
     align-items:center;
     gap:8px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:10px;
     padding:11px 18px;
@@ -383,7 +383,7 @@
     justify-content:center;
     gap:8px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:10px;
     padding:11px;
@@ -538,6 +538,10 @@
 }
 
 .lab-action-btn{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    vertical-align:middle;
     width:30px;
     height:30px;
     border-radius:8px;
@@ -632,7 +636,7 @@
 .page-btn.active{
     background:var(--primary);
     border-color:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
 }
 
 .page-dots{

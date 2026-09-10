@@ -54,10 +54,10 @@
                 <div class="cd-card-body">
                     <div class="cd-info-grid">
                         <div><label>Invoice Number</label><strong>{{ $invoice->invoice_no }}</strong></div>
-                        <div><label>Invoice Date</label><strong>{{ $invoice->invoice_date ? $invoice->invoice_date->format('M d, Y') : '-' }}</strong></div>
+                        <div><label>Invoice Date</label><strong>{{ \App\Services\LocaleSettings::formatDate($invoice->invoice_date) }}</strong></div>
                         <div><label>Department</label><strong>{{ $invoice->department }}</strong></div>
                         <div><label>Status</label><strong>{{ $invoice->status }}</strong></div>
-                        <div><label>Payment Due</label><strong>{{ $invoice->due_date ? $invoice->due_date->format('M d, Y') : \App\Services\BillingSettings::dueDateFor($invoice->invoice_date ?? now())->format('M d, Y') }}</strong></div>
+                        <div><label>Payment Due</label><strong>{{ \App\Services\LocaleSettings::formatDate($invoice->due_date ?? \App\Services\BillingSettings::dueDateFor($invoice->invoice_date ?? now())) }}</strong></div>
                         <div><label>Payment Terms</label><strong>{{ \App\Services\BillingSettings::paymentTerms() }}</strong></div>
                     </div>
                 </div>
@@ -78,11 +78,11 @@
                 <div class="cd-card-header"><h4>Financial Summary</h4></div>
                 <div class="cd-card-body">
                     <div class="cd-info-grid">
-                        <div><label>Subtotal</label><strong>&#8369;{{ number_format($invoice->items->sum('amount'), 2) }}</strong></div>
-                        <div><label>VAT ({{ $invoice->tax_rate ?? \App\Services\BillingSettings::taxRate() }}%)</label><strong>&#8369;{{ number_format($invoice->tax_amount ?? 0, 2) }}</strong></div>
-                        <div><label>Total Amount</label><strong>&#8369;{{ number_format($invoice->total_amount, 2) }}</strong></div>
-                        <div><label>Paid Amount</label><strong class="text-success">&#8369;{{ number_format($invoice->paid_amount, 2) }}</strong></div>
-                        <div><label>Balance</label><strong class="text-danger">&#8369;{{ number_format($invoice->balance, 2) }}</strong></div>
+                        <div><label>Subtotal</label><strong>{{ \App\Services\LocaleSettings::money($invoice->items->sum('amount')) }}</strong></div>
+                        <div><label>VAT ({{ $invoice->tax_rate ?? \App\Services\BillingSettings::taxRate() }}%)</label><strong>{{ \App\Services\LocaleSettings::money($invoice->tax_amount ?? 0) }}</strong></div>
+                        <div><label>Total Amount</label><strong>{{ \App\Services\LocaleSettings::money($invoice->total_amount) }}</strong></div>
+                        <div><label>Paid Amount</label><strong class="text-success">{{ \App\Services\LocaleSettings::money($invoice->paid_amount) }}</strong></div>
+                        <div><label>Balance</label><strong class="text-danger">{{ \App\Services\LocaleSettings::money($invoice->balance) }}</strong></div>
                     </div>
                 </div>
             </div>
@@ -97,12 +97,12 @@
                                 @foreach ($invoice->items as $item)
                                     <tr>
                                         <td>{{ $item->description }}</td>
-                                        <td class="text-end">&#8369;{{ number_format($item->amount, 2) }}</td>
+                                        <td class="text-end">{{ \App\Services\LocaleSettings::money($item->amount) }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>
                             <tfoot>
-                                <tr><td><strong>Total</strong></td><td class="text-end"><strong>&#8369;{{ number_format($invoice->total_amount, 2) }}</strong></td></tr>
+                                <tr><td><strong>Total</strong></td><td class="text-end"><strong>{{ \App\Services\LocaleSettings::money($invoice->total_amount) }}</strong></td></tr>
                             </tfoot>
                         </table>
                     </div>

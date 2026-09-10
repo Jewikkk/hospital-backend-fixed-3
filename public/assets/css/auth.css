@@ -45,7 +45,7 @@
 
 .auth-hero{
     background:linear-gradient(160deg, var(--primary) 0%, var(--primary-dark) 100%);
-    color:var(--white);
+    color:var(--on-primary);
     padding:40px 36px;
     display:flex;
     flex-direction:column;
@@ -57,7 +57,7 @@
     width:58px;
     height:58px;
     background:rgba(255,255,255,.16);
-    color:var(--white);
+    color:var(--on-primary);
     display:flex;
     align-items:center;
     justify-content:center;
@@ -69,14 +69,14 @@
     font-size:26px;
     font-weight:700;
     margin:14px 0 4px;
-    color:var(--white);
+    color:var(--on-primary);
 }
 
 .auth-hero-hospital{
     font-size:14px;
     font-weight:600;
     margin:0;
-    color:var(--white);
+    color:var(--on-primary);
 }
 
 .auth-hero-tagline{
@@ -133,7 +133,7 @@
     width:58px;
     height:58px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     display:flex;
     align-items:center;
     justify-content:center;
@@ -238,7 +238,7 @@
     width:100%;
     padding:13px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:var(--radius-md);
     font-size:15px;

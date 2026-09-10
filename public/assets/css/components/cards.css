@@ -117,7 +117,7 @@
 
     background:var(--primary);
 
-    color:var(--white);
+    color:var(--on-primary);
 
 }
 
@@ -133,7 +133,7 @@
 
     background:var(--primary);
 
-    color:var(--white);
+    color:var(--on-primary);
 
 }
 
@@ -141,7 +141,7 @@
 
     background:var(--warning);
 
-    color:var(--white);
+    color:var(--on-primary);
 
 }
 
@@ -149,7 +149,7 @@
 
     background:var(--danger-red);
 
-    color:var(--white);
+    color:var(--on-primary);
 
 }
 

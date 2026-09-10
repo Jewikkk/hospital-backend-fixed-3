@@ -39,14 +39,14 @@
                     <div class="cd-info-grid">
                         <div><label>Claim Number</label><strong>{{ $claim->claim_no }}</strong></div>
                         <div><label>Claim Type</label><strong>{{ $claim->claim_type }}</strong></div>
-                        <div><label>Date Filed</label><strong>{{ $claim->date_filed ? $claim->date_filed->format('M d, Y') : '-' }}</strong></div>
+                        <div><label>Date Filed</label><strong>{{ \App\Services\LocaleSettings::formatDate($claim->date_filed) }}</strong></div>
                         <div><label>Insurance Provider</label><strong>{{ $claim->insurance_provider }}</strong></div>
                         <div><label>Reviewer</label><strong>{{ $claim->reviewer ?? '-' }}</strong></div>
                         <div><label>Days Pending</label><strong>{{ $claim->days_pending ?? '-' }}</strong></div>
                         <div><label>Next Action</label><strong>{{ $claim->next_action ?? '-' }}</strong></div>
                         <div><label>Appeal Status</label><strong>{{ $claim->appeal_status ?? '-' }}</strong></div>
-                        <div><label>Submission Deadline</label><strong>{{ $claim->submissionDeadline()->format('M d, Y') }}@if($claim->isSubmissionOverdue()) <span class="cd-verify-status" style="color:#b91c1c;">Overdue</span>@endif</strong></div>
-                        <div><label>Appeal Deadline</label><strong>{{ $claim->appealDeadline()?->format('M d, Y') ?? '-' }}</strong></div>
+                        <div><label>Submission Deadline</label><strong>{{ \App\Services\LocaleSettings::formatDate($claim->submissionDeadline()) }}@if($claim->isSubmissionOverdue()) <span class="cd-verify-status" style="color:#b91c1c;">Overdue</span>@endif</strong></div>
+                        <div><label>Appeal Deadline</label><strong>{{ \App\Services\LocaleSettings::formatDate($claim->appealDeadline()) }}</strong></div>
                     </div>
                     @if($claim->documents->count() && $claim->documents->contains(fn ($d) => strcasecmp((string) $d->status, 'Verified') !== 0))
                         <p style="margin-top:10px;font-size:12.5px;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;padding:10px 12px;"><i class="fa-solid fa-triangle-exclamation"></i> {{ $claim->documents->filter(fn ($d) => strcasecmp((string) $d->status, 'Verified') !== 0)->count() }} document(s) still need verification — approval is blocked until all are verified.</p>
@@ -69,12 +69,12 @@
                 <div class="cd-card-header"><h4>Financial Summary</h4></div>
                 <div class="cd-card-body">
                     <div class="cd-info-grid">
-                        <div><label>Amount Claimed</label><strong>&#8369;{{ number_format($claim->amount_claimed, 2) }}</strong></div>
-                        <div><label>Amount Approved</label><strong class="text-success">&#8369;{{ number_format($claim->amount_approved, 2) }}</strong></div>
-                        <div><label>Amount Rejected</label><strong class="text-danger">&#8369;{{ number_format($claim->amount_rejected, 2) }}</strong></div>
+                        <div><label>Amount Claimed</label><strong>{{ \App\Services\LocaleSettings::money($claim->amount_claimed) }}</strong></div>
+                        <div><label>Amount Approved</label><strong class="text-success">{{ \App\Services\LocaleSettings::money($claim->amount_approved) }}</strong></div>
+                        <div><label>Amount Rejected</label><strong class="text-danger">{{ \App\Services\LocaleSettings::money($claim->amount_rejected) }}</strong></div>
                         <div><label>Payment Status</label><strong>{{ $claim->payment_status ?? '-' }}</strong></div>
-                        <div><label>Date Approved</label><strong>{{ $claim->date_approved ? $claim->date_approved->format('M d, Y') : '-' }}</strong></div>
-                        <div><label>Date Paid</label><strong>{{ $claim->date_paid ? $claim->date_paid->format('M d, Y') : '-' }}</strong></div>
+                        <div><label>Date Approved</label><strong>{{ \App\Services\LocaleSettings::formatDate($claim->date_approved) }}</strong></div>
+                        <div><label>Date Paid</label><strong>{{ \App\Services\LocaleSettings::formatDate($claim->date_paid) }}</strong></div>
                     </div>
                     @if ($claim->rejection_reason)
                         <div class="cd-rejection-reason">

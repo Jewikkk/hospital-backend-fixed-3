@@ -67,7 +67,7 @@
     align-items:center;
     gap:8px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:12px;
     padding:12px 18px;
@@ -565,7 +565,7 @@
 .bill-pagination button.active{
     background:var(--primary);
     border-color:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
 }
 
 .bill-pagination button:hover:not(.active){
@@ -707,7 +707,7 @@
     justify-content:center;
     gap:10px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:10px;
     padding:13px 16px;

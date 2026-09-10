@@ -1,6 +1,6 @@
-﻿/* ======================================================
-   ELECTRONIC MEDICAL RECORDS â€” PATIENT REGISTRY
-   (self-contained page stylesheet â€” same structural
+/* ======================================================
+   ELECTRONIC MEDICAL RECORDS — PATIENT REGISTRY
+   (self-contained page stylesheet — same structural
    pattern as billing.css / receipts.css: every component
    used on this page is fully defined here so the page no
    longer depends on shared dashboard classes)
@@ -49,7 +49,7 @@
     align-items:center;
     gap:8px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:12px;
     padding:13px 20px;
@@ -342,8 +342,9 @@
     border-bottom:none;
 }
 
-.row-actions{
+td.row-actions{
     display:flex;
+    align-items:center;
     gap:6px;
     white-space:nowrap;
 }
@@ -462,7 +463,7 @@
 .page-btn.active{
     background:var(--primary);
     border-color:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
 }
 
 .page-btn.disabled,
@@ -563,7 +564,7 @@
     justify-content:center;
     gap:8px;
     background:var(--primary);
-    color:var(--white);
+    color:var(--on-primary);
     border:none;
     border-radius:10px;
     padding:13px;
@@ -673,15 +674,15 @@
 
 
 /* Register New Patient form: show it wide instead of a tall single
-   column â€” the form body uses a 2-column grid (see modal markup). */
+   column — the form body uses a 2-column grid (see modal markup). */
 #addPatientModal .modal-dialog{
     max-width:840px;
 }
 
 /* ==========================================
    RESPONSIVE
-   14-inch laptop range (~1440â€“1536px) is the primary
-   target â€” Bootstrap's own grid columns already reflow
+   14-inch laptop range (~1440–1536px) is the primary
+   target — Bootstrap's own grid columns already reflow
    the KPI/table/summary layout at that width. The rules
    below refine spacing at narrower breakpoints only.
 ========================================== */

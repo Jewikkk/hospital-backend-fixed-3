@@ -207,7 +207,15 @@
             stored = null;
         }
 
-        if (stored === "1") setSidebarCollapsed(true);
+        // Explicit user toggle wins; otherwise fall back to System Settings >
+        // Appearance > Sidebar Style (server-rendered default).
+        if (stored === "1") {
+            setSidebarCollapsed(true);
+        } else if (stored === null && window.HIMS_SIDEBAR_DEFAULT === "collapsed") {
+            // setSidebarCollapsed persists — write only when no stored pref
+            // so a later user toggle still overrides the default.
+            setSidebarCollapsed(true);
+        }
 
     }
 

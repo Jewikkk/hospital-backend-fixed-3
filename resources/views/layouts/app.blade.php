@@ -1,11 +1,22 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+@php
+    // Appearance settings (cached per request inside the service).
+    $ssTheme = \App\Services\AppearanceSettings::theme();
+    $ssBodyClasses = trim(\App\Services\AppearanceSettings::bodyClasses() . (\App\Services\AppearanceSettings::sidebarCollapsedByDefault() ? ' sidebar-collapsed' : ''));
+    try {
+        $ssShortName = \Illuminate\Support\Facades\DB::table('settings')->where('setting_key', 'system_short_name')->value('setting_value') ?: 'HIMS';
+    } catch (\Throwable $e) {
+        $ssShortName = 'HIMS';
+    }
+@endphp
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"@if($ssTheme === 'Dark') data-theme="dark"@endif>
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>HIMS | @yield('title', 'Dashboard')</title>
+    <title>{{ $ssShortName }} | @yield('title', 'Dashboard')</title>
+    {!! \App\Services\AppearanceSettings::cssVariables() !!}
     @php
         // Hospital letterhead config for print — system_logo + full TIN/DOH (used by print.js)
         $printSettings = \Illuminate\Support\Facades\DB::table('settings')->pluck('setting_value', 'setting_key');
@@ -48,11 +59,15 @@
     @stack('styles')
 </head>
 
-<body>
+<body class="{{ $ssBodyClasses }}">
+
+    <script>
+        window.HIMS_SIDEBAR_DEFAULT = @js(\App\Services\AppearanceSettings::sidebarCollapsedByDefault() ? 'collapsed' : 'expanded');
+    </script>
 
     <div class="app-wrapper">
 
-        <aside class="sidebar">
+        <aside class="sidebar{{ \App\Services\AppearanceSettings::sidebarCollapsedByDefault() ? ' collapsed' : '' }}">
             @include('partials.sidebar')
         </aside>
 

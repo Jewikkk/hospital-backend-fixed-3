@@ -7,10 +7,17 @@
     $isAdmin = str_starts_with($route, 'admin.');
 @endphp
 
+@php
+    try {
+        $sbShort = \Illuminate\Support\Facades\DB::table('settings')->where('setting_key', 'system_short_name')->value('setting_value') ?: 'HIMS';
+    } catch (\Throwable $e) {
+        $sbShort = 'HIMS';
+    }
+@endphp
 <div class="sidebar-header">
     <div class="logo-box"><i class="fa-solid fa-hospital"></i></div>
     <div>
-        <h5>HIMS</h5>
+        <h5>{{ $sbShort }}</h5>
         <small>Hospital System</small>
     </div>
 </div>
