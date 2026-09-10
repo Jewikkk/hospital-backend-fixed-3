@@ -11,6 +11,18 @@
 | `activity_logs.details` | Plaintext, **masked** via `PiiMasker` | Operational audit; emails/phones masked |
 | Backups (`storage/backups/*.zip`) | **AES-256 ZIP** (`BACKUP_ENCRYPTION_KEY`) + SHA-256 | Full DB + claim docs — highest sensitivity |
 
+## Key rotation (APP_KEY)
+
+Encrypted columns are bound to the writing key — rotating `APP_KEY`
+without re-encrypting breaks every row (`DecryptException: The MAC is
+invalid`, e.g. medical history 500s). Never rotate bare. Procedure:
+
+1. `php artisan pii:re-encrypt --old-key="<current key>" --dry-run` (expect 0 unreadable)
+2. `php artisan pii:re-encrypt --old-key="<current key>"` (no-op rewrite, proves writability)
+3. Set the NEW key in `.env`, `php artisan config:clear`
+4. `php artisan pii:re-encrypt --old-key="<previous key>"` (decrypts old, writes new)
+5. Re-run with `--dry-run` to confirm 0 unreadable, then destroy the old key copy.
+
 ## Minimization rules
 1. **API:** only `Patient/Invoice/ClaimResource` shapes leave the server
    (8 fields for patients; `rejection_reason`/FKs omitted). Never return
