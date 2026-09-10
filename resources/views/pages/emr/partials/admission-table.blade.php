@@ -61,7 +61,8 @@
                         @endif
                     </td>
                     <td><span class="status {{ Str::lower($admission->status) }}">{{ $admission->status }}</span></td>
-                    <td class="row-actions">
+                    <td class="row-actions-cell">
+                        <div class="row-actions">
                         <button type="button" title="View Patient Records" onclick="window.location.href='{{ route('emr.patient-records', ['patient' => $admission->patient_id]) }}'"><i class="fa-regular fa-eye"></i></button>
                         <div class="dropdown">
                             <button type="button" class="row-more-btn" data-bs-toggle="dropdown" aria-expanded="false" title="More actions"><i class="fa-solid fa-ellipsis"></i></button>
@@ -69,6 +70,7 @@
                                 <li><button type="button" class="dropdown-item" onclick="window.location.href='{{ route('emr.patient-records', ['patient' => $admission->patient_id]) }}'"><i class="fa-regular fa-eye"></i> View Patient Records</button></li>
                                 <li><button type="button" class="dropdown-item" data-no-global-action onclick="window.location.href='{{ route('emr.medical-history', ['patient' => $admission->patient_id]) }}'"><i class="fa-solid fa-notes-medical"></i> Medical History</button></li>
                             </ul>
+                        </div>
                         </div>
                     </td>
                 </tr>

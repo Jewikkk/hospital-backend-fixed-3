@@ -50,7 +50,8 @@
                     <td>@canEdit('emr'){{ $patient->contact_number }}@else{{ \App\Services\PiiMasker::maskPhone($patient->contact_number) }}@endcanEdit</td>
                     <td><span class="status {{ Str::lower($patient->status) }}">{{ $patient->status }}</span></td>
                     <td>{{ $patient->last_visit_at ? $patient->last_visit_at->format('M d, Y') : '-' }}</td>
-                    <td class="row-actions">
+                    <td class="row-actions-cell">
+                        <div class="row-actions">
                         <button type="button" title="View Records" onclick="try{localStorage.setItem('emr_last_patient_id','{{ $patient->id }}');sessionStorage.setItem('emr_last_patient_id','{{ $patient->id }}');}catch(e){} window.location.href='{{ route('emr.patient-records', ['patient' => $patient->id]) }}'"><i class="fa-regular fa-eye"></i></button>
                         @canEdit('emr')
                             <button type="button" title="Edit" data-bs-toggle="modal" data-bs-target="#editPatientModal-{{ $patient->id }}"><i class="fa-regular fa-pen-to-square"></i></button>
@@ -74,6 +75,7 @@
                                     </li>
                                 @endcanEdit
                             </ul>
+                        </div>
                         </div>
                     </td>
                 </tr>

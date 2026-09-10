@@ -342,11 +342,16 @@
     border-bottom:none;
 }
 
-td.row-actions{
-    display:flex;
+td.row-actions-cell{
+    white-space:nowrap;
+}
+
+.row-actions{
+    display:inline-flex;
     align-items:center;
     gap:6px;
     white-space:nowrap;
+    vertical-align:middle;
 }
 
 .row-actions > button{
@@ -764,6 +769,10 @@ td.row-actions{
 
 .admission-table tbody tr:hover{
     background:var(--bg-soft);
+}
+
+.admission-table tbody tr.row-selected > td{
+    background:var(--success-bg-tint);
 }
 
 .admission-table tbody tr.row-selected{

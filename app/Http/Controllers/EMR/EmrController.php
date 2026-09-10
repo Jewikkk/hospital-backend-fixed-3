@@ -946,7 +946,7 @@ class EmrController extends Controller
         $status = request('status');
         $priority = request('priority');
 
-        $query = Prescription::with('patient');
+        $query = Prescription::with(['patient', 'items']);
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {

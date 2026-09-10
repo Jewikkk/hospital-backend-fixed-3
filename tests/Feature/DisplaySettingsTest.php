@@ -63,6 +63,20 @@ class DisplaySettingsTest extends TestCase
         $this->assertSame(0, $leftovers);
     }
 
+    public function test_dark_selected_rows_and_note_surfaces_are_covered(): void
+    {
+        $vars = (string) file_get_contents(base_path('public/assets/css/variables.css'));
+        // One token drives every selected/active table row + note boxes.
+        $this->assertMatchesRegularExpression('/html\[data-theme="dark"\]\s*\{[^}]*--success-bg-tint:/s', $vars);
+        $this->assertMatchesRegularExpression('/html\[data-theme="dark"\]\s*\{[^}]*--notes-bg:/s', $vars);
+        // Selected rows must use the token, never a hardcoded surface.
+        foreach (['pages/approved-claims.css', 'pages/prescriptions.css', 'pages/patient-registry.css'] as $file) {
+            $page = (string) file_get_contents(base_path('public/assets/css/' . $file));
+            $this->assertDoesNotMatchRegularExpression('/tr\.selected\s*\{\s*background:\s*#(fff|FFF|FFFFFF)/', $page);
+            $this->assertDoesNotMatchRegularExpression('/\.rx-row\.active\s*\{\s*background:\s*#(fff|FFF|FFFFFF)/', $page);
+        }
+    }
+
     public function test_dark_tables_modals_and_actions_are_covered(): void
     {
         $cssDir = base_path('public/assets/css');
@@ -73,10 +87,17 @@ class DisplaySettingsTest extends TestCase
         }
         // Selected-row mint glow is neutralized in dark.
         $this->assertStringContainsString('tr.row-selected', $vars);
-        // Actions cells vertically center 30px buttons with row text.
+        // Actions cells are plain table cells with an inner flex wrapper
+        // (flex directly on a td breaks row borders/backgrounds).
         foreach (['pages/patient-registry.css', 'pages/admission-history.css'] as $file) {
             $page = (string) file_get_contents($cssDir . '/' . $file);
-            $this->assertMatchesRegularExpression('/td\.row-actions\s*\{[^}]*align-items:\s*center/s', $page, "Unaligned actions in {$file}");
+            $this->assertDoesNotMatchRegularExpression('/td\.row-actions\s*\{/', $page, "Flex on td in {$file}");
+            $this->assertMatchesRegularExpression('/\.row-actions\s*\{[^}]*align-items:\s*center/s', $page, "Unaligned actions in {$file}");
+            $this->assertMatchesRegularExpression('/tr\.row-selected\s*>\s*td\s*\{/', $page, "Selected cells not painted in {$file}");
+        }
+        foreach (['partials/patient-table.blade.php', 'partials/admission-table.blade.php'] as $partial) {
+            $blade = (string) file_get_contents(base_path('resources/views/pages/emr/' . $partial));
+            $this->assertStringContainsString('row-actions-cell', $blade, "Missing actions cell in {$partial}");
         }
         // Lab/prescription eye buttons center the icon like other row buttons.
         foreach (['pages/laboratory-results.css', 'pages/prescriptions.css'] as $file) {

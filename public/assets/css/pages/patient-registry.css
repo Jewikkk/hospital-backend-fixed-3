@@ -338,15 +338,26 @@
     background:var(--success-bg-tint);
 }
 
+/* Paint cells explicitly so every column (including actions) matches
+   the row, regardless of cell display mode or Bootstrap cell shadows. */
+.patient-table tbody tr.row-selected > td{
+    background:var(--success-bg-tint);
+}
+
 .patient-table tbody tr:last-child td{
     border-bottom:none;
 }
 
-td.row-actions{
-    display:flex;
+td.row-actions-cell{
+    white-space:nowrap;
+}
+
+.row-actions{
+    display:inline-flex;
     align-items:center;
     gap:6px;
     white-space:nowrap;
+    vertical-align:middle;
 }
 
 .row-actions > button{

@@ -215,7 +215,18 @@ html[data-theme="dark"]{
     --border-color: #334155;
     --border-neutral: #334155;
     --border-navbar: #334155;
+    --border-muted: #334155;
     --border-light: #334155;
+
+    /* Near-white mint used for selected table rows, note boxes, and
+       redirect panels (~50 declarations). Flat fallback first, then an
+       accent-aware mix where supported. */
+    --success-bg-tint: #16332B;
+    --success-bg-tint: color-mix(in srgb, var(--primary) 18%, #131E2E);
+
+    /* Warm note card (medical history) + border. */
+    --notes-bg: #26200F;
+    --notes-border: #4A3F28;
     --border-card: #334155;
     --border-card-alt: #334155;
     --border-hairline: #2A3A52;
