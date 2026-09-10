@@ -1036,20 +1036,28 @@ class ClaimsController extends Controller
             return '';
         }
 
+        $note = '';
         try {
             $claim->loadMissing('patient');
-            $email = trim((string) ($claim->patient->email ?? ''));
-            if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                return ' Patient email skipped (no email on file).';
+            if (\App\Services\NotificationSettings::email()) {
+                $email = trim((string) ($claim->patient->email ?? ''));
+                if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    $note .= ' Patient email skipped (no email on file).';
+                } else {
+                    Mail::to($email)->send(new \App\Mail\ClaimStatusChanged($claim, $action));
+                    $note .= " Patient notified at {$email}.";
+                }
             }
-            Mail::to($email)->send(new \App\Mail\ClaimStatusChanged($claim, $action));
-
-            return " Patient notified at {$email}.";
+            $phone = trim((string) ($claim->patient->contact_number ?? ''));
+            if ($phone !== '' && \App\Services\NotificationSettings::sendSms($phone, "Claim {$claim->claim_no} {$action}.")) {
+                $note .= ' SMS logged.';
+            }
         } catch (\Throwable $e) {
             report($e);
-
-            return ' Patient email skipped (mailer error).';
+            $note .= ' Patient email skipped (mailer error).';
         }
+
+        return $note;
     }
 
     private function claimAlreadyDecided(Claim $claim): bool

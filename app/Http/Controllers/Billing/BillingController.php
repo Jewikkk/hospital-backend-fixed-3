@@ -1545,6 +1545,9 @@ class BillingController extends Controller
      */
     private function maybeEmailInvoice(Invoice $invoice): string
     {
+        if (! \App\Services\NotificationSettings::email()) {
+            return '';
+        }
         if (! BillingSettings::sendInvoiceEmail()) {
             return '';
         }

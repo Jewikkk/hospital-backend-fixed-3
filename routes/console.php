@@ -21,3 +21,7 @@ try {
     Schedule::command('backup:run')->dailyAt('01:00');
 }
 Schedule::command('backup:prune')->dailyAt('03:00');
+
+// Morning digest for administrators (self-skips unless Daily Digest Email
+// and Email Notifications are both ON in System Settings > Notifications).
+Schedule::command('notifications:digest')->dailyAt('08:00');

@@ -13,8 +13,9 @@
     </div>
 
     @php
-        $recentNotifs = \App\Models\ActivityLog::orderByDesc('logged_at')->take(3)->get();
-        $unreadCount = \App\Models\Claim::whereIn('status', ['Pending','For Review','Awaiting Requirements'])->count();
+        $notifInApp = \App\Services\NotificationSettings::inApp();
+        $recentNotifs = \App\Services\NotificationSettings::bellItems(3);
+        $unreadCount = \App\Services\NotificationSettings::badgeCount();
     @endphp
     <div class="nav-dropdown-wrap" style="position:relative;">
         <button class="nav-btn" id="notifBellBtn" data-no-global-action aria-label="Notifications" title="Notifications">
@@ -28,15 +29,19 @@
                 <strong style="font-size:13px;">Notifications</strong>
                 <a href="{{ route('admin.activity-logs') }}" style="font-size:11px;color:var(--primary,#0AA66A);">View all</a>
             </div>
-            @forelse($recentNotifs as $notif)
-                <div style="padding:8px 0;border-bottom:1px solid #f1f5f9;">
-                    <p style="margin:0;font-size:12px;font-weight:600;color:#1e293b;">{{ $notif->action }}</p>
-                    <small style="color:#64748b;">{{ $notif->module }} • {{ $notif->logged_at ? $notif->logged_at->diffForHumans() : '' }}</small>
-                </div>
-            @empty
-                <p style="margin:8px 0;font-size:12px;color:#64748b;">No new notifications.</p>
-            @endforelse
-            <p style="margin:8px 0 0;font-size:11px;color:#94a3b8;">You have {{ $unreadCount }} pending claims requiring review.</p>
+            @if(!$notifInApp)
+                <p style="margin:8px 0;font-size:12px;color:#64748b;">In-app notifications are disabled in System Settings.</p>
+            @else
+                @forelse($recentNotifs as $notif)
+                    <div style="padding:8px 0;border-bottom:1px solid #f1f5f9;">
+                        <p style="margin:0;font-size:12px;font-weight:600;color:#1e293b;">{{ $notif->action }}</p>
+                        <small style="color:#64748b;">{{ $notif->module }} • {{ $notif->logged_at ? \Carbon\Carbon::parse($notif->logged_at)->diffForHumans() : '' }}</small>
+                    </div>
+                @empty
+                    <p style="margin:8px 0;font-size:12px;color:#64748b;">No new notifications.</p>
+                @endforelse
+                <p style="margin:8px 0 0;font-size:11px;color:#94a3b8;">You have {{ $unreadCount }} pending claims requiring review.</p>
+            @endif
         </div>
     </div>
     <div class="nav-dropdown-wrap" style="position:relative;">

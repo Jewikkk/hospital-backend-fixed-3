@@ -108,9 +108,38 @@ class BackupRunCommand extends Command
                 'created_by' => 'Scheduler',
             ]);
             AuditLogger::log("Scheduled backup failed: {$backupName}", 'Administration', ['error' => $e->getMessage()], 'Critical', 'Failed');
+            $this->notifyBackupFailure($backupName, $e->getMessage());
             $this->error('Backup failed: '.$e->getMessage());
 
             return self::FAILURE;
+        }
+    }
+
+    /**
+     * Email administrators immediately when System Settings > Notifications
+     * has both "Backup failures" and Email Notifications ON. Never throws:
+     * alerting must not mask the original backup error.
+     */
+    private function notifyBackupFailure(string $backupName, string $error): void
+    {
+        try {
+            if (! \App\Services\NotificationSettings::backupFailures()
+                || ! \App\Services\NotificationSettings::email()
+            ) {
+                return;
+            }
+            $recipients = \App\Services\NotificationSettings::adminEmails();
+            if ($recipients === []) {
+                return;
+            }
+            foreach ($recipients as $email) {
+                \Illuminate\Support\Facades\Mail::raw(
+                    "Scheduled backup {$backupName} failed: {$error}\nCheck Admin > Backup & Restore.",
+                    fn ($m) => $m->to($email)->subject("HIMS backup failed: {$backupName}")
+                );
+            }
+        } catch (\Throwable $e) {
+            report($e);
         }
     }
 }
