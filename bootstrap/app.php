@@ -53,6 +53,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->web(prepend: [
             \App\Http\Middleware\ApplyDisplaySettings::class,
+            \App\Http\Middleware\EnsureNotInMaintenance::class,
         ]);
 
         // API responses skip CSP (no HTML) but still get HSTS + framing guards.

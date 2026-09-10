@@ -29,7 +29,7 @@
                     <td>{{ $document->claim?->insurance_provider ?? '-' }}</td>
                     <td>{{ $document->uploaded_by }}</td>
                     <td>{{ $document->date_uploaded->format('M d, Y') }}</td>
-                    <td><span class="cdoc-verify-status {{ $statusClass($document->status) }}">{{ $document->status }}</span></td>
+                    <td><span class="cdoc-verify-status {{ $statusClass($document->status) }}">{{ $document->status }}</span>@if(\App\Services\MaintenanceSettings::autoFlagExpiring() && \App\Services\MaintenanceSettings::isRetentionExpired($document->date_uploaded))<br><span class="cdoc-verify-status unverified" title="Past the {{ \App\Services\MaintenanceSettings::documentRetentionYears() }}-year retention period">Retention expired</span>@elseif(\App\Services\MaintenanceSettings::autoFlagExpiring() && \App\Services\MaintenanceSettings::isExpiringSoon($document->date_uploaded))<br><span class="cdoc-verify-status pending" title="Expires {{ \App\Services\MaintenanceSettings::retentionExpiresAt($document->date_uploaded)->format('M d, Y') }}">Expiring soon</span>@endif</td>
                     <td>{{ $document->size }}</td>
                     <td>
                         <div class="cdoc-row-actions">

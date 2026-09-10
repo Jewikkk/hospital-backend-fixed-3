@@ -18,15 +18,17 @@ use Illuminate\Support\Facades\File;
 class AuditPurgeCommand extends Command
 {
     protected $signature = 'audit:purge
-        {--retain=90 : Hot rows to keep (days)}
+        {--retain= : Hot rows to keep (days, defaults to System Settings log retention)}
         {--archive-retention=365 : Archive files to keep (days)}
         {--dry-run : Count only, delete nothing}';
 
-    protected $description = 'Archive activity_logs older than 90d, prune archives older than 1yr';
+    protected $description = 'Archive old activity_logs, prune archives older than 1yr';
 
     public function handle(): int
     {
-        $retain = max(1, (int) $this->option('retain'));
+        $retain = $this->option('retain') !== null
+            ? max(1, (int) $this->option('retain'))
+            : \App\Services\MaintenanceSettings::logRetentionDays();
         $archiveRetention = max(1, (int) $this->option('archive-retention'));
         $dryRun = (bool) $this->option('dry-run');
         $cutoff = now()->subDays($retain);

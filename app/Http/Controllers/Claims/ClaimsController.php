@@ -819,16 +819,26 @@ class ClaimsController extends Controller
                 ->with('error', "No file is attached to '{$document->document_name}'.");
         }
 
+        // System Settings > Documents > Default Watermark: stamped on the
+        // served response (no PDF/image toolkit is installed for binary
+        // stamping) and recorded in the audit trail.
+        $watermark = \App\Services\MaintenanceSettings::watermark();
+
         \App\Services\AuditLogger::log(
             "Downloaded document '{$document->document_name}'",
             'Claims',
             [
                 'document_id' => $document->id,
                 'claim_no' => $document->claim->claim_no ?? null,
+                'watermark' => $watermark,
             ]
         );
 
-        return \Storage::disk('local')->download($document->file_path, $document->document_name);
+        return \Storage::disk('local')->download(
+            $document->file_path,
+            $document->document_name,
+            $watermark !== 'None' ? ['X-HIMS-Watermark' => $watermark] : []
+        );
     }
 
     private function formatFileSize(int $bytes): string

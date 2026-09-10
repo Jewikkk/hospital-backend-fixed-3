@@ -824,6 +824,19 @@ class AdminController extends Controller
 
         \App\Services\AuditLogger::log('Updated system settings', 'Administration', $details, 'Info', 'Success', $request->user());
 
+        // Branding/appearance caches must reflect the new values immediately
+        // instead of waiting out the cache-lifetime setting.
+        try {
+            \Illuminate\Support\Facades\Cache::forget('auth-brand');
+            \App\Services\BillingSettings::flushCache();
+            \App\Services\NotificationSettings::flushCache();
+            \App\Services\AppearanceSettings::flushCache();
+            \App\Services\LocaleSettings::flushCache();
+            \App\Services\MaintenanceSettings::flushCache();
+        } catch (\Throwable $e) {
+            // Cache failures must never block a settings save.
+        }
+
         return back()->with('status', 'System settings saved successfully.');
     }
 

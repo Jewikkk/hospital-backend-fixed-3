@@ -28,7 +28,7 @@
     @php
         // Dynamic branding from System Settings (cached, with safe fallbacks).
         try {
-            $brandSettings = \Illuminate\Support\Facades\Cache::remember('auth-brand', 300, fn () => \Illuminate\Support\Facades\DB::table('settings')->pluck('setting_value', 'setting_key')->toArray());
+            $brandSettings = \Illuminate\Support\Facades\Cache::remember('auth-brand', \App\Services\MaintenanceSettings::cacheTtlSeconds(), fn () => \Illuminate\Support\Facades\DB::table('settings')->pluck('setting_value', 'setting_key')->toArray());
         } catch (\Throwable $e) {
             $brandSettings = [];
         }
