@@ -92,7 +92,7 @@
 
         <div class="ed-predictive-header">
             <h4><i class="fa-solid fa-wand-magic-sparkles"></i> Predictive Patient Readmission Intelligence</h4>
-            <span class="ed-model-updated">Model Last Updated: May 31, 2026 02:15 PM <i class="fa-regular fa-circle-question"></i></span>
+            <span class="ed-model-updated">Data Last Updated: {{ \Carbon\Carbon::parse($stats['model_updated'])->format('M d, Y h:i A') }} <i class="fa-regular fa-circle-question"></i></span>
         </div>
         <p class="ed-predictive-sub">AI-powered prediction of patients at risk of unplanned readmission within 30 days.</p>
 
@@ -218,8 +218,9 @@
                                 <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>
-                        <div><p>Total Expenses</p><strong>&#8369;17,680,450</strong><span class="delta orange">&#8593; 8.9% vs Apr 01 - Apr 30</span></div>
-                        <div><p>Net Income</p><strong class="green">&#8369;6,570,330</strong><span class="delta up">&#8593; 18.7% vs Apr 01 - Apr 30</span></div>
+                        @php $de = $deltas['period_expenses'] ?? 0; $dn = $deltas['period_net'] ?? 0; @endphp
+                        <div><p>Total Expenses</p><strong>&#8369;{{ number_format($stats['period_expenses'], 2) }}</strong><span class="delta orange">{{ $de >= 0 ? '&#8593;' : '&#8595;' }} {{ abs($de) }}% vs previous period</span></div>
+                        <div><p>Net Income</p><strong class="green">&#8369;{{ number_format($stats['period_net'], 2) }}</strong><span class="delta up">{{ $dn >= 0 ? '&#8593;' : '&#8595;' }} {{ abs($dn) }}% vs previous period</span></div>
                     </div>
 
                     <div class="ed-trend-chart-wrap">

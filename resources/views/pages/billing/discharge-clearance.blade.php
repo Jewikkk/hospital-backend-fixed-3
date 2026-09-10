@@ -223,7 +223,7 @@
                             Patient ID: {{ $summaryClearance->patient->patient_no ?? '-' }} &nbsp;&bull;&nbsp; Age: {{ $summaryClearance->patient->age ?? '-' }} years &nbsp;&bull;&nbsp; {{ $summaryClearance->patient->gender ?? '-' }}<br>
                             Admission No.: {{ $summaryClearance->admission->admission_no ?? '-' }} &nbsp;&nbsp; Room: {{ $summaryClearance->room ?? '-' }} (Private)<br>
                             Attending Physician: {{ $summaryClearance->attending_physician ?? '-' }}<br>
-                            Expected Discharge: {{ $summaryClearance->discharge_date ? $summaryClearance->discharge_date->format('M d, Y') : '-' }}
+                            Expected Discharge: {{ $summaryClearance?->discharge_date ? $summaryClearance->discharge_date->format('M d, Y') : '-' }}
                         </p>
                     </div>
                 </div>

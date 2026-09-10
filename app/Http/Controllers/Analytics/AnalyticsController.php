@@ -155,6 +155,13 @@ class AnalyticsController extends Controller
         $this->applyDateRange($revenueQuery, 'recorded_at', $start, $end);
         $periodRevenue = (float) $revenueQuery->sum('amount');
 
+        $expenseQuery = Financial::where('item_type', 'Expense');
+        $this->applyDateRange($expenseQuery, 'recorded_at', $start, $end);
+        $periodExpenses = (float) $expenseQuery->sum('amount');
+        $prevExpenseQuery = Financial::where('item_type', 'Expense');
+        $this->applyDateRange($prevExpenseQuery, 'recorded_at', $prevStart, $prevEnd);
+        $prevExpenses = (float) $prevExpenseQuery->sum('amount');
+
         $prevRevenueQuery = Financial::where('item_type', 'Revenue');
         $this->applyDateRange($prevRevenueQuery, 'recorded_at', $prevStart, $prevEnd);
         $prevRevenue = (float) $prevRevenueQuery->sum('amount');
@@ -165,6 +172,9 @@ class AnalyticsController extends Controller
             'readmission_rate' => $totalPatients > 0 ? round(($highRiskCount / $totalPatients) * 100, 1) : 0,
             'bed_occupancy' => $this->occupancyPct($currentInpatients),
             'insurance_approval' => $approvalRate,
+            'period_expenses' => $periodExpenses,
+            'period_net' => $periodRevenue - $periodExpenses,
+            'model_updated' => Admission::max('updated_at') ?? now(),
             'avg_length_of_stay' => $this->averageLengthOfStay($allAdmissions),
             'revenue_growth' => $prevRevenue > 0
                 ? round((($periodRevenue - $prevRevenue) / $prevRevenue) * 100, 1)
@@ -361,6 +371,8 @@ class AnalyticsController extends Controller
             'revenue_growth' => $stats['revenue_growth'],
             'insurance_approval' => round($approvalRate - $prevApprovalRate, 1),
             'satisfaction' => 0,
+            'period_expenses' => $this->pctDelta($periodExpenses, $prevExpenses),
+            'period_net' => $this->pctDelta($periodRevenue - $periodExpenses, $prevRevenue - $prevExpenses),
         ];
 
         return view('pages.analytics.executive', compact(
@@ -1176,9 +1188,11 @@ class AnalyticsController extends Controller
                 ->count();
         }
 
+        $rangeLabel = $start && $end ? $start->format('M d, Y') . ' – ' . $end->format('M d, Y') : 'All Time';
+
         return view('pages.analytics.readmission', compact(
             'stats', 'patients', 'period', 'chartLabels', 'chartReadmissions', 'chartPredicted', 'chartTotals', 'deltas',
-            'avgInterval', 'heatmap', 'cohortAges', 'cohortGender', 'cohortTotal'
+            'avgInterval', 'heatmap', 'cohortAges', 'cohortGender', 'cohortTotal', 'rangeLabel'
         ));
     }
 

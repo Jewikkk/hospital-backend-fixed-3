@@ -37,7 +37,7 @@
             <div class="pa-kpi-icon green"><i class="fa-solid fa-users"></i></div>
             <p class="pa-kpi-label">Total Registered Patients</p>
             <h3 class="pa-kpi-value">{{ number_format($stats['total_patients']) }}</h3>
-            <div class="pa-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> {{ $stats['growth'] }}% <span>vs Apr 01 - Apr 30</span></div>
+            <div class="pa-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> {{ $stats['growth'] }}% <span>vs previous period</span></div>
             <div class="pa-kpi-spark"><canvas id="sparkTotalPatients"></canvas></div>
         </div>
 

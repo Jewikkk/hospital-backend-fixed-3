@@ -201,6 +201,24 @@ class WorkflowTest extends TestCase
         $this->assertSame('Paid', $invoice->refresh()->status);
     }
 
+    public function test_all_workflow_pages_render(): void
+    {
+        $emr = $this->makeUser('Medical Records Officer');
+        $billing = $this->makeUser('Billing Officer');
+        $claims = $this->makeUser('Claims Officer');
+
+        $this->actingAs($claims)->get(route('claims.pending'))->assertOk();
+        $this->actingAs($claims)->get(route('claims.documents'))->assertOk();
+        $this->actingAs($emr)->get(route('emr.laboratory-results'))->assertOk();
+        $this->actingAs($emr)->get(route('emr.prescriptions'))->assertOk();
+        $this->actingAs($emr)->get(route('emr.patient-registry'))->assertOk();
+        $this->actingAs($emr)->get(route('emr.admission-history'))->assertOk();
+        $this->actingAs($billing)->get(route('billing.billing'))->assertOk();
+        $this->actingAs($billing)->get(route('billing.payments'))->assertOk();
+        $this->actingAs($billing)->get(route('billing.receipts'))->assertOk();
+        $this->actingAs($billing)->get(route('billing.discharge-clearance'))->assertOk();
+    }
+
     public function test_admit_and_discharge_sync_patient_status(): void
     {
         $officer = $this->makeUser('Medical Records Officer');

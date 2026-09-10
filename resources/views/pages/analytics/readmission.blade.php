@@ -31,7 +31,7 @@
         </div>
 
         <div class="ri-header-actions">
-            <span class="ri-date-range"><i class="fa-regular fa-calendar"></i> May 01, 2026 &ndash; May 31, 2026</span>
+            <span class="ri-date-range"><i class="fa-regular fa-calendar"></i> {{ $rangeLabel ?? '' }}</span>
             <div class="ri-prediction-period">
                 <span>Prediction Period</span>
                 <select class="ri-period-select"><option>30 Days</option><option>60 Days</option><option>90 Days</option></select>
