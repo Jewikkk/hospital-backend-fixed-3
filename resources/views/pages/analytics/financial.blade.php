@@ -37,7 +37,7 @@
         <div class="fa-kpi-card">
             <div class="fa-kpi-icon green"><i class="fa-solid fa-sack-dollar"></i></div>
             <p class="fa-kpi-label">Total Revenue</p>
-            <h3 class="fa-kpi-value">&#8369;{{ number_format($stats['revenue'] * 1000000) }}</h3>
+            <h3 class="fa-kpi-value">&#8369;{{ number_format($stats['revenue'], 2) }}</h3>
             @php $d = $deltas['revenue'] ?? 0; @endphp
             <div class="fa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
             <div class="fa-kpi-spark"><canvas id="sparkRevenue"></canvas></div>
@@ -46,7 +46,7 @@
         <div class="fa-kpi-card">
             <div class="fa-kpi-icon blue"><i class="fa-solid fa-file-invoice"></i></div>
             <p class="fa-kpi-label">Total Expenses</p>
-            <h3 class="fa-kpi-value">&#8369;{{ number_format($stats['expenses'] * 1000000) }}</h3>
+            <h3 class="fa-kpi-value">&#8369;{{ number_format($stats['expenses'], 2) }}</h3>
             @php $d = $deltas['expenses'] ?? 0; @endphp
             <div class="fa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
             <div class="fa-kpi-spark"><canvas id="sparkExpenses"></canvas></div>
@@ -55,7 +55,7 @@
         <div class="fa-kpi-card">
             <div class="fa-kpi-icon violet"><i class="fa-solid fa-scale-balanced"></i></div>
             <p class="fa-kpi-label">Net Income</p>
-            <h3 class="fa-kpi-value">&#8369;{{ number_format($stats['net_income'] * 1000000) }}</h3>
+            <h3 class="fa-kpi-value">&#8369;{{ number_format($stats['net_income'], 2) }}</h3>
             @php $d = $deltas['net_income'] ?? 0; @endphp
             <div class="fa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
             <div class="fa-kpi-spark"><canvas id="sparkNetIncome"></canvas></div>
@@ -65,15 +65,16 @@
             <div class="fa-kpi-icon teal"><i class="fa-regular fa-circle-check"></i></div>
             <p class="fa-kpi-label">Collection Rate</p>
             <h3 class="fa-kpi-value">{{ $stats['collection_rate'] }}%</h3>
-            <div class="fa-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 3.2 pp <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['collection_rate'] ?? 0; @endphp
+            <div class="fa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }} pp <span>vs previous period</span></div>
             <div class="fa-kpi-spark"><canvas id="sparkCollectionRate"></canvas></div>
         </div>
 
         <div class="fa-kpi-card">
             <div class="fa-kpi-icon pink"><i class="fa-regular fa-file-lines"></i></div>
             <p class="fa-kpi-label">AR Outstanding</p>
-            <h3 class="fa-kpi-value">&#8369;{{ number_format($stats['ar_outstanding'] * 1000000) }}</h3>
-            @php $d = $deltas['collection_rate'] ?? 0; @endphp
+            <h3 class="fa-kpi-value">&#8369;{{ number_format($stats['ar_outstanding'], 2) }}</h3>
+            @php $d = $deltas['ar_outstanding'] ?? 0; @endphp
             <div class="fa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
             <div class="fa-kpi-spark"><canvas id="sparkAROutstanding"></canvas></div>
         </div>
@@ -81,8 +82,8 @@
         <div class="fa-kpi-card">
             <div class="fa-kpi-icon orange"><i class="fa-solid fa-user-injured"></i></div>
             <p class="fa-kpi-label">Avg. Revenue per Patient</p>
-            <h3 class="fa-kpi-value">&#8369;{{ number_format($stats['avg_revenue'] * 1000) }}</h3>
-            @php $d = $deltas['ar_outstanding'] ?? 0; @endphp
+            <h3 class="fa-kpi-value">&#8369;{{ number_format($stats['avg_revenue'], 2) }}</h3>
+            @php $d = $deltas['avg_revenue'] ?? 0; @endphp
             <div class="fa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
             <div class="fa-kpi-spark"><canvas id="sparkAvgRevenue"></canvas></div>
         </div>
@@ -202,7 +203,7 @@
 
         <div class="fa-bottom-card">
             <div class="fa-bottom-card-header"><h4>Aging of Accounts Receivable</h4></div>
-            <p class="fa-ar-total"><span>Total AR Outstanding</span><strong>&#8369;{{ number_format($stats['ar_outstanding'] * 1000000) }}</strong></p>
+            <p class="fa-ar-total"><span>Total AR Outstanding</span><strong>&#8369;{{ number_format($stats['ar_outstanding'], 2) }}</strong></p>
             <ul class="fa-bar-list">
                 <li class="fa-bar-row"><span class="fa-bar-label">0 - 30 Days</span><div class="fa-bar-track"><span class="fa-bar-fill" style="width:100%;"></span></div><span class="fa-bar-amount">&#8369;1.26M <span class="pct">(38.7%)</span></span></li>
                 <li class="fa-bar-row"><span class="fa-bar-label">31 - 60 Days</span><div class="fa-bar-track"><span class="fa-bar-fill" style="width:67%;"></span></div><span class="fa-bar-amount">&#8369;845K <span class="pct">(26.0%)</span></span></li>

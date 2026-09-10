@@ -71,7 +71,7 @@
         <div class="ed-kpi-card">
             <div class="ed-kpi-icon teal"><i class="fa-regular fa-circle-check"></i></div>
             <p class="ed-kpi-label">Insurance Approval Rate</p>
-            <h3 class="ed-kpi-value">92.3%</h3>
+            <h3 class="ed-kpi-value">{{ $stats['insurance_approval'] }}%</h3>
             @php $d = $deltas['insurance_approval'] ?? 0; @endphp
             <div class="ed-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
             <div class="ed-kpi-spark"><canvas id="sparkApprovalRate"></canvas></div>

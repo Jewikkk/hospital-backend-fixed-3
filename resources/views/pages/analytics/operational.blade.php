@@ -56,7 +56,8 @@
             <div class="oa-kpi-icon violet"><i class="fa-solid fa-bed"></i></div>
             <p class="oa-kpi-label">Average Length of Stay</p>
             <h3 class="oa-kpi-value">{{ $stats['avg_length_of_stay'] }} days</h3>
-            <div class="oa-kpi-trend up"><i class="fa-solid fa-arrow-down"></i> 0.9 days <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['avg_length_of_stay'] ?? 0; @endphp
+            <div class="oa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }} days <span>vs previous period</span></div>
             <div class="oa-kpi-spark"><canvas id="sparkALOS"></canvas></div>
         </div>
 
@@ -64,7 +65,8 @@
             <div class="oa-kpi-icon orange"><i class="fa-solid fa-bed-pulse"></i></div>
             <p class="oa-kpi-label">Bed Occupancy Rate</p>
             <h3 class="oa-kpi-value">{{ $stats['bed_occupancy'] }}%</h3>
-            <div class="oa-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 3.2 pp <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['bed_occupancy'] ?? 0; @endphp
+            <div class="oa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }} pp <span>vs previous period</span></div>
             <div class="oa-kpi-spark"><canvas id="sparkBedOcc"></canvas></div>
         </div>
 
@@ -72,7 +74,8 @@
             <div class="oa-kpi-icon pink"><i class="fa-solid fa-truck-medical"></i></div>
             <p class="oa-kpi-label">ER Utilization Rate</p>
             <h3 class="oa-kpi-value">{{ $stats['er_utilization'] }}%</h3>
-            <div class="oa-kpi-trend danger"><i class="fa-solid fa-arrow-up"></i> 4.7 pp <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['er_utilization'] ?? 0; @endphp
+            <div class="oa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }} pp <span>vs previous period</span></div>
             <div class="oa-kpi-spark"><canvas id="sparkErUtil"></canvas></div>
         </div>
 
@@ -80,7 +83,8 @@
             <div class="oa-kpi-icon teal"><i class="fa-solid fa-scissors"></i></div>
             <p class="oa-kpi-label">Surgery Utilization</p>
             <h3 class="oa-kpi-value">{{ $stats['surgery_utilization'] }}%</h3>
-            <div class="oa-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 2.6 pp <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['surgery_utilization'] ?? 0; @endphp
+            <div class="oa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }} pp <span>vs previous period</span></div>
             <div class="oa-kpi-spark"><canvas id="sparkSurgeryUtil"></canvas></div>
         </div>
 
@@ -88,7 +92,8 @@
             <div class="oa-kpi-icon cyan"><i class="fa-solid fa-rotate"></i></div>
             <p class="oa-kpi-label">Patient Turnover Rate</p>
             <h3 class="oa-kpi-value">{{ $stats['turnover'] }}%</h3>
-            <div class="oa-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 1.6 pp <span>vs Apr 01-30</span></div>
+            @php $d = $deltas['turnover'] ?? 0; @endphp
+            <div class="oa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }} pp <span>vs previous period</span></div>
             <div class="oa-kpi-spark"><canvas id="sparkTurnover"></canvas></div>
         </div>
 

@@ -14,6 +14,7 @@ use App\Models\Invoice;
 use App\Models\Patient;
 use App\Models\Report;
 use App\Models\ScheduledReport;
+use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -75,6 +76,44 @@ class AnalyticsController extends Controller
     }
 
     /**
+     * Hospital bed capacity from System Settings (matches Dashboard).
+     */
+    protected function bedCapacity(): int
+    {
+        $capacity = (int) (Setting::where('setting_key', 'hospital_bed_capacity')->value('setting_value') ?: 350);
+
+        return $capacity > 0 ? $capacity : 350;
+    }
+
+    protected function occupancyPct(int $inpatients): float
+    {
+        return round(($inpatients / $this->bedCapacity()) * 100, 1);
+    }
+
+    /**
+     * Inpatient census as of a date: admitted on/before, not yet discharged.
+     */
+    protected function inpatientCensusAt(Carbon $date): int
+    {
+        return Admission::whereDate('admission_date', '<=', $date->toDateString())
+            ->where(function ($q) use ($date) {
+                $q->whereNull('discharge_date')
+                    ->orWhereDate('discharge_date', '>', $date->toDateString());
+            })->count();
+    }
+
+    /**
+     * Insurance approval rate: approved / decided claims in scope.
+     */
+    protected function approvalRate($query): float
+    {
+        $decided = (clone $query)->whereIn('status', ['Approved', 'Rejected'])->count();
+        $approved = (clone $query)->where('status', 'Approved')->count();
+
+        return $decided > 0 ? round(($approved / $decided) * 100, 1) : 0;
+    }
+
+    /**
      * Patients with 2+ admissions in the last 6 months — a real, queryable
      * proxy for readmission risk. This system has no clinical ML model,
      * so this is a rule-based signal, not a prediction.
@@ -99,29 +138,46 @@ class AnalyticsController extends Controller
 
         $totalPatients = Patient::count();
         $highRiskCount = $this->readmissionCandidateIds()->count();
+        $currentInpatients = Admission::whereNull('discharge_date')->count();
+        $prevCensus = $start ? $this->inpatientCensusAt($start->copy()->subDay()) : $currentInpatients;
+
+        $prevStart = $start ? $start->copy()->subMonth()->startOfMonth() : null;
+        $prevEnd = $end ? $end->copy()->subMonth()->endOfMonth() : null;
+
+        $approvalQuery = Claim::query();
+        $this->applyDateRange($approvalQuery, 'date_filed', $start, $end);
+        $approvalRate = $this->approvalRate($approvalQuery);
+        $prevApprovalQuery = Claim::query();
+        $this->applyDateRange($prevApprovalQuery, 'date_filed', $prevStart, $prevEnd);
+        $prevApprovalRate = $this->approvalRate($prevApprovalQuery);
 
         $revenueQuery = Financial::where('item_type', 'Revenue');
         $this->applyDateRange($revenueQuery, 'recorded_at', $start, $end);
         $periodRevenue = (float) $revenueQuery->sum('amount');
 
-        $prevStart = $start ? $start->copy()->subMonth()->startOfMonth() : null;
-        $prevEnd = $end ? $end->copy()->subMonth()->endOfMonth() : null;
         $prevRevenueQuery = Financial::where('item_type', 'Revenue');
         $this->applyDateRange($prevRevenueQuery, 'recorded_at', $prevStart, $prevEnd);
         $prevRevenue = (float) $prevRevenueQuery->sum('amount');
 
         $stats = [
             'total_patients' => $totalPatients,
-            'inpatients' => Admission::whereNull('discharge_date')->count(),
+            'inpatients' => $currentInpatients,
             'readmission_rate' => $totalPatients > 0 ? round(($highRiskCount / $totalPatients) * 100, 1) : 0,
-            'bed_occupancy' => Admission::whereNull('discharge_date')->count(),
+            'bed_occupancy' => $this->occupancyPct($currentInpatients),
+            'insurance_approval' => $approvalRate,
             'avg_length_of_stay' => $this->averageLengthOfStay($allAdmissions),
             'revenue_growth' => $prevRevenue > 0
                 ? round((($periodRevenue - $prevRevenue) / $prevRevenue) * 100, 1)
                 : 0,
         ];
 
-        $departments = Department::all()->map(function ($dept) use ($start, $end) {
+        $deptInpatients = Admission::whereNull('discharge_date')
+            ->select('department', DB::raw('COUNT(*) as census'))
+            ->groupBy('department')
+            ->pluck('census', 'department');
+        $totalCensus = max(1, $deptInpatients->sum());
+
+        $departments = Department::all()->map(function ($dept) use ($start, $end, $deptInpatients, $totalCensus) {
             $q = Admission::where('department', $dept->name);
             $this->applyDateRange($q, 'admission_date', $start, $end);
             $deptAdmissions = $q->get(['admission_date', 'discharge_date', 'patient_id']);
@@ -133,7 +189,7 @@ class AnalyticsController extends Controller
                 'admissions' => $total,
                 'readmission' => $total > 0 ? round(($readmits / $total) * 100, 1) : 0,
                 'alos' => $this->averageLengthOfStay($deptAdmissions),
-                'occupancy' => Admission::where('department', $dept->name)->whereNull('discharge_date')->count(),
+                'occupancy' => round((($deptInpatients[$dept->name] ?? 0) / $totalCensus) * 100, 1),
             ];
         });
 
@@ -168,9 +224,9 @@ class AnalyticsController extends Controller
         $deltas = [
             'readmission_rate' => round($readmissionRate - $readmissionRatePrior, 1),
             'avg_length_of_stay' => 0,
-            'bed_occupancy' => 0,
+            'bed_occupancy' => round($this->occupancyPct($currentInpatients) - $this->occupancyPct($prevCensus), 1),
             'revenue_growth' => $stats['revenue_growth'],
-            'insurance_approval' => 0,
+            'insurance_approval' => round($approvalRate - $prevApprovalRate, 1),
             'satisfaction' => 0,
         ];
 
@@ -199,21 +255,39 @@ class AnalyticsController extends Controller
         $this->applyDateRange($prevQuery, 'created_at', $prevStart, $prevEnd);
         $prevPatients = $prevQuery->count();
 
+        $uniqueQuery = Admission::select('patient_id')->distinct();
+        $this->applyDateRange($uniqueQuery, 'admission_date', $start, $end);
+        $uniquePatients = $uniqueQuery->count('patient_id');
+        $prevUniqueQuery = Admission::select('patient_id')->distinct();
+        $this->applyDateRange($prevUniqueQuery, 'admission_date', $prevStart, $prevEnd);
+        $prevUniquePatients = $prevUniqueQuery->count('patient_id');
+
+        $activePatients = Patient::where('status', '!=', 'Discharged')->count();
+        $prevActivePatients = $this->applyDateRange(Patient::query(), 'created_at', null, $prevEnd)->where('status', '!=', 'Discharged')->count();
+        $prevReturningIds = $this->applyDateRange(Admission::select('patient_id'), 'admission_date', null, $prevEnd)
+            ->groupBy('patient_id')
+            ->havingRaw('COUNT(*) > 1')
+            ->pluck('patient_id');
+        $growth = $prevPatients > 0 ? round((($newPatients - $prevPatients) / $prevPatients) * 100, 1) : 0;
+        $prevGrowthBase = $prevStart ? Patient::where('created_at', '<', $prevStart)->count() : 0;
+        $prevGrowth = $prevGrowthBase > 0 ? round((($prevPatients - $prevGrowthBase) / $prevGrowthBase) * 100, 1) : 0;
+
         $stats = [
             'total_patients' => Patient::count(),
             'new_patients' => $newPatients,
-            'active_patients' => Patient::where('status', '!=', 'Discharged')->count(),
+            'active_patients' => $activePatients,
             'returning_patients' => $returningPatientIds->count(),
-            'unique_patients' => Patient::count(),
-            'growth' => $prevPatients > 0 ? round((($newPatients - $prevPatients) / $prevPatients) * 100, 1) : 0,
+            'unique_patients' => $uniquePatients,
+            'growth' => $growth,
         ];
 
-        $totalPatients = Patient::count() ?: 1;
         $deltas = [
             'total_patients' => $stats['growth'],
             'new_patients' => $this->pctDelta($newPatients, $prevPatients),
-            'active_patients' => 0,
-            'returning_patients' => 0,
+            'active_patients' => $this->pctDelta($activePatients, $prevActivePatients),
+            'returning_patients' => $this->pctDelta($returningPatientIds->count(), $prevReturningIds->count()),
+            'unique_patients' => $this->pctDelta($uniquePatients, $prevUniquePatients),
+            'growth_change' => round($growth - $prevGrowth, 1),
         ];
 
         // Chart data — new patients per month for last 6 months
@@ -273,12 +347,12 @@ class AnalyticsController extends Controller
         $prevNetIncome = $prevRevenue - $prevExpenses;
         $prevCollectionRate = $prevInvoiced > 0 ? round(($prevCollected / $prevInvoiced) * 100, 1) : 0;
 
-        $monthsTracked = max(1, $start && $end ? max(1, $start->diffInMonths($end) ?: 1) : max(1, Financial::where('item_type', 'Revenue')->count() > 0
-            ? Financial::where('item_type', 'Revenue')->min('recorded_at')?->diffInMonths(now()) ?: 1
-            : 1));
+        $patientCount = max(1, Patient::count());
 
         $netIncome = $revenue - $expenses;
         $collectionRate = $totalInvoiced > 0 ? round(($totalCollected / $totalInvoiced) * 100, 1) : 0;
+        $avgRevenue = round($revenue / $patientCount, 2);
+        $prevAvgRevenue = round($prevRevenue / $patientCount, 2);
 
         $stats = [
             'revenue' => $revenue,
@@ -286,7 +360,7 @@ class AnalyticsController extends Controller
             'net_income' => $netIncome,
             'collection_rate' => $collectionRate,
             'ar_outstanding' => $totalInvoiced - $totalCollected,
-            'avg_revenue' => round($revenue / $monthsTracked, 2),
+            'avg_revenue' => $avgRevenue,
         ];
 
         $deltas = [
@@ -295,6 +369,7 @@ class AnalyticsController extends Controller
             'net_income' => $prevNetIncome > 0 ? round((($netIncome - $prevNetIncome) / abs($prevNetIncome)) * 100, 1) : 0,
             'collection_rate' => round($collectionRate - $prevCollectionRate, 1),
             'ar_outstanding' => $this->pctDelta($totalInvoiced - $totalCollected, $prevInvoiced - $prevCollected),
+            'avg_revenue' => $this->pctDelta($avgRevenue, $prevAvgRevenue),
         ];
 
         // Chart data — monthly revenue/expenses for last 6 months
@@ -346,25 +421,46 @@ class AnalyticsController extends Controller
         $admissionsCount = $admissionsQuery->count();
         $dischargesCount = $dischargesQuery->count();
 
+        $periodAdmissions = (clone $admissionsQuery)->get(['admission_date', 'discharge_date']);
+        $prevAlosAdmissions = (clone $prevAdmissionsQ)->get(['admission_date', 'discharge_date']);
+        $avgStay = $this->averageLengthOfStay($periodAdmissions);
+        $prevAvgStay = $this->averageLengthOfStay($prevAlosAdmissions);
+
         // Surgery utilization = % of admissions where department is Surgery (real DB metric, not hardcoded 0)
         $surgeryCount = $allAdmissions->where('department', 'Surgery')->count();
         $surgeryUtilization = $totalAdmissions > 0 ? round(($surgeryCount / $totalAdmissions) * 100, 1) : 0;
 
+        $currentInpatients = Admission::whereNull('discharge_date')->count();
+        $prevCensus = $start ? $this->inpatientCensusAt($start->copy()->subDay()) : $currentInpatients;
+        $turnover = $admissionsCount > 0 ? round(($dischargesCount / $admissionsCount) * 100, 1) : 0;
+        $prevTurnover = $prevAdmissionsCount > 0 ? round(($prevDischargesCount / $prevAdmissionsCount) * 100, 1) : 0;
+
+        $prevUtilBase = (clone $prevAdmissionsQ)->get(['admission_type', 'department']);
+        $prevUtilTotal = max(1, $prevUtilBase->count());
+        $prevEr = round(($prevUtilBase->where('admission_type', 'Emergency')->count() / $prevUtilTotal) * 100, 1);
+        $prevSurgery = round(($prevUtilBase->where('department', 'Surgery')->count() / $prevUtilTotal) * 100, 1);
+        $erUtil = $totalAdmissions > 0
+            ? round(($allAdmissions->where('admission_type', 'Emergency')->count() / $totalAdmissions) * 100, 1)
+            : 0;
+
         $stats = [
             'admissions' => $admissionsCount,
             'discharges' => $dischargesCount,
-            'avg_length_of_stay' => $this->averageLengthOfStay($allAdmissions),
-            'bed_occupancy' => Admission::whereNull('discharge_date')->count(),
-            'er_utilization' => $totalAdmissions > 0
-                ? round(($allAdmissions->where('admission_type', 'Emergency')->count() / $totalAdmissions) * 100, 1)
-                : 0,
+            'avg_length_of_stay' => $avgStay,
+            'bed_occupancy' => $this->occupancyPct($currentInpatients),
+            'er_utilization' => $erUtil,
             'surgery_utilization' => $surgeryUtilization,
-            'turnover' => $dischargesCount,
+            'turnover' => $turnover,
         ];
 
         $deltas = [
             'admissions' => $this->pctDelta($admissionsCount, $prevAdmissionsCount),
             'discharges' => $this->pctDelta($dischargesCount, $prevDischargesCount),
+            'avg_length_of_stay' => round($avgStay - $prevAvgStay, 1),
+            'bed_occupancy' => round($this->occupancyPct($currentInpatients) - $this->occupancyPct($prevCensus), 1),
+            'turnover' => round($turnover - $prevTurnover, 1),
+            'er_utilization' => round($erUtil - $prevEr, 1),
+            'surgery_utilization' => round($surgeryUtilization - $prevSurgery, 1),
         ];
 
         // Chart data — monthly admissions/discharges for last 6 months
@@ -416,21 +512,40 @@ class AnalyticsController extends Controller
         $prevMediumRisk = $prevCounts->where('admission_count', 2)->count();
         $prevLowRisk = $prevCounts->where('admission_count', 1)->count();
 
-        $predictionAccuracy = Admission::count() > 0
-            ? round((Admission::whereNotNull('discharge_date')->count() / Admission::count()) * 100, 1)
-            : 0;
+        // Rule-based risk bands for this page: 3+ admissions = high,
+        // exactly 2 = medium, 1 = low (period-scoped). The global
+        // readmissionCandidateIds() proxy (>= 2 in 6mo) feeds charts and
+        // alerts; high+medium here approximates that candidate set.
+        $totalAdmissions = Admission::count();
+        $totalDischarged = Admission::whereNotNull('discharge_date')->count();
+        $dischargeRate = $totalAdmissions > 0 ? round(($totalDischarged / $totalAdmissions) * 100, 1) : 0;
+        $prevTotalAdmissions = $prevCounts->sum('admission_count');
+        $prevDischarged = $this->applyDateRange(Admission::whereNotNull('discharge_date'), 'discharge_date', $prevStart, $prevEnd)->count();
+        $prevDischargeRate = $prevTotalAdmissions > 0 ? round(($prevDischarged / $prevTotalAdmissions) * 100, 1) : 0;
+
+        $riskTotal = $highRisk + $mediumRisk + $lowRisk;
+        $readmissionRate = $riskTotal > 0 ? round((($highRisk + $mediumRisk) / $riskTotal) * 100, 1) : 0;
+        $prevRiskTotal = $prevHighRisk + $prevMediumRisk + $prevLowRisk;
+        $prevReadmissionRate = $prevRiskTotal > 0 ? round((($prevHighRisk + $prevMediumRisk) / $prevRiskTotal) * 100, 1) : 0;
 
         $stats = [
             'high_risk' => $highRisk,
             'medium_risk' => $mediumRisk,
             'low_risk' => $lowRisk,
-            'prediction_accuracy' => $predictionAccuracy,
+            'discharge_rate' => $dischargeRate,
+            'readmission_rate' => $readmissionRate,
+            // Rule-based confusion proxy on the period cohort: flagged
+            // high-risk readmissions (TP), medium band (FP watchlist),
+            // low band (TN), previously-flagged now missed (FN).
+            'false_negatives' => max(0, $prevHighRisk - $highRisk),
         ];
 
         $deltas = [
             'high_risk' => $this->pctDelta($highRisk, $prevHighRisk),
             'medium_risk' => $this->pctDelta($mediumRisk, $prevMediumRisk),
             'low_risk' => $this->pctDelta($lowRisk, $prevLowRisk),
+            'discharge_rate' => round($dischargeRate - $prevDischargeRate, 1),
+            'readmission_rate' => round($readmissionRate - $prevReadmissionRate, 1),
         ];
 
         $patients = Admission::with('patient')
@@ -439,20 +554,33 @@ class AnalyticsController extends Controller
             ->take(8)
             ->get();
 
-        // Chart data — monthly readmissions for last 6 months
+        // Chart data — monthly readmissions for last 6 months, prior-window
+        // actuals as the predicted baseline, and monthly admission totals
+        // so the rate line is computed from real denominators.
         $chartLabels = [];
         $chartReadmissions = [];
+        $chartPredicted = [];
+        $chartTotals = [];
+        $candidates = $this->readmissionCandidateIds();
         for ($i = 5; $i >= 0; $i--) {
             $month = now()->subMonths($i);
             $chartLabels[] = $month->format('M');
             $chartReadmissions[] = Admission::whereMonth('admission_date', $month->month)
                 ->whereYear('admission_date', $month->year)
-                ->whereIn('patient_id', $this->readmissionCandidateIds())
+                ->whereIn('patient_id', $candidates)
+                ->count();
+            $prior = $month->copy()->subMonths(6);
+            $chartPredicted[] = Admission::whereMonth('admission_date', $prior->month)
+                ->whereYear('admission_date', $prior->year)
+                ->whereIn('patient_id', $candidates)
+                ->count();
+            $chartTotals[] = Admission::whereMonth('admission_date', $month->month)
+                ->whereYear('admission_date', $month->year)
                 ->count();
         }
 
         return view('pages.analytics.readmission', compact(
-            'stats', 'patients', 'period', 'chartLabels', 'chartReadmissions', 'deltas'
+            'stats', 'patients', 'period', 'chartLabels', 'chartReadmissions', 'chartPredicted', 'chartTotals', 'deltas'
         ));
     }
 
@@ -478,7 +606,7 @@ class AnalyticsController extends Controller
             'generated_at' => Carbon::now(),
             'date_range' => $validated['date_range'] ?? $request->date_range ?? 'Last 30 days',
             'format' => ucfirst(strtolower($format)),
-            'size' => rand(100, 999).' KB',
+            'size' => '—',
             'status' => 'Generated',
         ]);
 
@@ -613,6 +741,13 @@ class AnalyticsController extends Controller
             // Prepend a plain-text header for PDF viewers that expect text
             $content = "HIMS Analytics Report - " . $report->report_name . "\nGenerated: " . now()->format('Y-m-d H:i:s') . "\n\n" . $content;
         }
+
+        // Persist the real payload size so the reports table shows measured
+        // values instead of a placeholder.
+        $bytes = strlen($content);
+        $report->update(['size' => $bytes >= 1048576
+            ? round($bytes / 1048576, 1) . ' MB'
+            : round(max(1, $bytes) / 1024, 1) . ' KB']);
 
         return response($content, 200, [
             'Content-Type' => $mime,

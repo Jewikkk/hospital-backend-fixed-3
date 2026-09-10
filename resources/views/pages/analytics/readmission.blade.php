@@ -75,25 +75,26 @@
         <div class="ri-kpi-card">
             <div class="ri-kpi-icon blue"><i class="fa-solid fa-arrow-trend-up"></i></div>
             <p class="ri-kpi-label">Current Readmission Rate</p>
-            <h3 class="ri-kpi-value">8.62%</h3>
-            <p class="ri-kpi-sub">30-day readmission rate</p>
-            <div class="ri-kpi-trend up"><i class="fa-solid fa-arrow-down"></i> 0.74 pp <span>vs Apr 01-30</span></div>
+            <h3 class="ri-kpi-value">{{ $stats['readmission_rate'] }}%</h3>
+            <p class="ri-kpi-sub">High + medium risk share of cohort</p>
+            @php $d = $deltas['readmission_rate'] ?? 0; @endphp
+            <div class="ri-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }} pp <span>vs previous period</span></div>
         </div>
 
         <div class="ri-kpi-card">
             <div class="ri-kpi-icon violet"><i class="fa-solid fa-bullseye"></i></div>
-            <p class="ri-kpi-label">Model Accuracy</p>
-            <h3 class="ri-kpi-value">{{ $stats['prediction_accuracy'] }}%</h3>
-            <p class="ri-kpi-sub">Overall model accuracy</p>
-            @php $d = $deltas['medium_risk'] ?? 0; @endphp
+            <p class="ri-kpi-label">Discharge Rate</p>
+            <h3 class="ri-kpi-value">{{ $stats['discharge_rate'] }}%</h3>
+            <p class="ri-kpi-sub">Share of admissions discharged</p>
+            @php $d = $deltas['discharge_rate'] ?? 0; @endphp
             <div class="ri-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
         </div>
 
         <div class="ri-kpi-card">
             <div class="ri-kpi-icon teal"><i class="fa-regular fa-calendar-days"></i></div>
             <p class="ri-kpi-label">Predicted Readmissions <span class="sub">(Next 30 Days)</span></p>
-            <h3 class="ri-kpi-value">214</h3>
-            <p class="ri-kpi-sub">with 95% confidence</p>
+            <h3 class="ri-kpi-value">{{ number_format($stats['high_risk']) }}</h3>
+            <p class="ri-kpi-sub">High-risk patients (3+ admissions)</p>
             @php $d = $deltas['high_risk'] ?? 0; @endphp
             <div class="ri-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
         </div>
@@ -148,7 +149,7 @@
                     <p class="ri-predictive-col-label">Model Performance <span class="sub">(All Patients)</span></p>
 
                     <div class="ri-model-metric-grid">
-                        <div><p>Accuracy</p><strong>{{ $stats['prediction_accuracy'] }}%</strong><span class="delta">&#8593; 2.6%</span></div>
+                        <div><p>Discharge Rate</p><strong>{{ $stats['discharge_rate'] }}%</strong><span class="delta">&#8593; {{ $deltas['discharge_rate'] ?? 0 }} pp</span></div>
                         <div><p>Precision</p><strong>88.9%</strong><span class="delta">&#8593; 3.1%</span></div>
                         <div><p>Recall <span class="sub">(Sensitivity)</span></p><strong>91.2%</strong><span class="delta">&#8593; 2.8%</span></div>
                         <div><p>F1 Score</p><strong>90.0%</strong><span class="delta">&#8593; 2.9%</span></div>
@@ -162,8 +163,8 @@
                     <table class="ri-confusion-table">
                         <thead><tr><th></th><th>Predicted Readmit</th><th>Predicted No Readmit</th></tr></thead>
                         <tbody>
-                            <tr><td>Actual Readmit</td><td class="tp">{{ $stats['high_risk'] }} (TP)</td><td class="fn">18 (FN)</td></tr>
-                            <tr><td>Actual No Readmit</td><td class="fp">23 (FP)</td><td class="tn">819 (TN)</td></tr>
+                            <tr><td>Actual Readmit</td><td class="tp">{{ $stats['high_risk'] }} (TP)</td><td class="fn">{{ $stats['false_negatives'] }} (FN)</td></tr>
+                            <tr><td>Actual No Readmit</td><td class="fp">{{ $stats['medium_risk'] }} (FP)</td><td class="tn">{{ $stats['low_risk'] }} (TN)</td></tr>
                         </tbody>
                     </table>
                     </div>
@@ -268,9 +269,9 @@
                 <canvas id="readmission30DayChart"></canvas>
             </div>
             <div class="ri-trend-stats">
-                <div><p>Total Actual</p><strong>230</strong></div>
-                <div><p>Total Predicted</p><strong>214</strong></div>
-                <div><p>Readmission Rate</p><strong>{{ $stats['prediction_accuracy'] }}%</strong></div>
+                <div><p>Total Actual</p><strong>{{ number_format(array_sum($chartReadmissions ?? [])) }}</strong></div>
+                <div><p>Total Predicted</p><strong>{{ number_format(array_sum($chartPredicted ?? [])) }}</strong></div>
+                <div><p>Readmission Rate</p><strong>{{ $stats['readmission_rate'] }}%</strong></div>
             </div>
         </div>
 
@@ -366,7 +367,7 @@
                 <div><i class="fa-regular fa-lightbulb"></i><p><strong>Patients with multiple chronic diseases have 2.7x higher readmission risk.</strong> Implement integrated chronic disease management.</p></div>
                 <div><i class="fa-regular fa-lightbulb"></i><p><strong>Medication non-adherence is a significant predictor.</strong> Enhance medication reconciliation and follow-up.</p></div>
                 <div><i class="fa-regular fa-lightbulb"></i><p><strong>Early follow-up within 7 days reduces predicted readmissions by 31%.</strong> Continue strengthening follow-up adherence.</p></div>
-                <div><i class="fa-regular fa-lightbulb"></i><p><strong>Model accuracy is {{ $stats['prediction_accuracy'] }}%.</strong> Continue monitoring and retraining with new data to improve predictions.</p></div>
+                <div><i class="fa-regular fa-lightbulb"></i><p><strong>Discharge rate is {{ $stats['discharge_rate'] }}%.</strong> Continue monitoring risk bands as new admissions arrive.</p></div>
             </div>
         </div>
 
@@ -384,7 +385,10 @@
     <script>
         window.riChartData = {
             labels: @json($chartLabels ?? []),
-            readmissions: @json($chartReadmissions ?? [])
+            readmissions: @json($chartReadmissions ?? []),
+            predicted: @json($chartPredicted ?? []),
+            totals: @json($chartTotals ?? []),
+            riskBands: @json([$stats['high_risk'] ?? 0, $stats['medium_risk'] ?? 0, $stats['low_risk'] ?? 0])
         };
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
