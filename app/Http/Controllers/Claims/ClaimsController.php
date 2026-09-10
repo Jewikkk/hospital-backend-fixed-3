@@ -10,10 +10,12 @@ use App\Models\ActivityLog;
 use App\Models\Claim;
 use App\Models\ClaimDocument;
 use App\Models\Admission;
+use App\Services\BillingSettings;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 class ClaimsController extends Controller
 {
@@ -764,6 +766,50 @@ class ClaimsController extends Controller
     }
 
     /**
+     * Mark a claim document Verified (or send it back to Pending).
+     * This is the enforcement behind System Settings > Documents >
+     * "Require verification for uploaded documents" and Insurance >
+     * "Require document verification before submission".
+     */
+    public function verifyClaimDocument(Request $request, ClaimDocument $document)
+    {
+        $this->authorizeClaimsEdit();
+
+        $validated = $request->validate([
+            'status' => ['required', \Illuminate\Validation\Rule::in(['Verified', 'Pending'])],
+        ]);
+
+        $document->update(['status' => $validated['status']]);
+        $claim = $document->claim()->with('documents')->first();
+
+        \App\Services\AuditLogger::log(
+            "Marked document '{$document->document_name}' as {$validated['status']} on claim {$claim->claim_no}",
+            'Claims',
+            ['document_id' => $document->id, 'claim_id' => $claim->id, 'claim_no' => $claim->claim_no, 'status' => $validated['status']]
+        );
+
+        // System Settings > Insurance > "Auto-submit eligible claims": when the
+        // last document becomes verified, move a waiting claim to review.
+        $autoNote = '';
+        if ($validated['status'] === 'Verified'
+            && BillingSettings::autoSubmitClaims()
+            && ! BillingSettings::hasUnverifiedDocuments($claim)
+            && in_array($claim->status, ['Awaiting Requirements', 'Document Verification', 'Pending'], true)
+        ) {
+            $claim->update(['status' => 'Pending', 'next_action' => 'For Review']);
+            \App\Services\AuditLogger::log(
+                "Auto-submitted claim {$claim->claim_no} — all documents verified",
+                'Claims',
+                ['claim_id' => $claim->id, 'claim_no' => $claim->claim_no, 'status' => $claim->status]
+            );
+            $autoNote = ' All documents are now verified — claim auto-submitted for review.';
+        }
+
+        return redirect()->back()
+            ->with('success', "Document '{$document->document_name}' marked as {$validated['status']}.{$autoNote}");
+    }
+
+    /**
      * Download the physical file attached to a claim document.
      */
     public function downloadClaimDocument(Request $request, ClaimDocument $document)
@@ -878,6 +924,13 @@ class ClaimsController extends Controller
 
         $validated = $request->validated();
 
+        // System Settings > Insurance > "Require document verification before
+        // submission": block approval while any attached document is unverified.
+        $claim->loadMissing('documents');
+        if (BillingSettings::requireClaimDocVerification() && BillingSettings::hasUnverifiedDocuments($claim)) {
+            return redirect()->back()->with('error', "Claim {$claim->claim_no} cannot be approved — {$this->unverifiedDocumentCount($claim)} document(s) still need verification.");
+        }
+
         $claim->update([
             'status' => 'Approved',
             'date_approved' => now(),
@@ -887,9 +940,10 @@ class ClaimsController extends Controller
         ]);
 
         $this->logClaimAction($request, $claim, 'Approved claim');
+        $notifyNote = $this->maybeNotifyClaimStatus($claim, 'approved');
 
         return redirect()->back()
-            ->with('success', "Claim {$claim->claim_no} approved (" . number_format((float) $claim->amount_approved, 2) . ").");
+            ->with('success', "Claim {$claim->claim_no} approved (" . number_format((float) $claim->amount_approved, 2) . ").{$notifyNote}");
     }
 
     /**
@@ -921,9 +975,10 @@ class ClaimsController extends Controller
         ]);
 
         $this->logClaimAction($request, $claim, 'Rejected claim');
+        $notifyNote = $this->maybeNotifyClaimStatus($claim, 'rejected');
 
         return redirect()->back()
-            ->with('success', "Claim {$claim->claim_no} rejected — {$claim->rejection_reason}");
+            ->with('success', "Claim {$claim->claim_no} rejected — {$claim->rejection_reason}{$notifyNote}");
     }
 
     /**
@@ -950,15 +1005,50 @@ class ClaimsController extends Controller
         ]);
 
         $this->logClaimAction($request, $claim, 'Returned claim for requirements');
+        $notifyNote = $this->maybeNotifyClaimStatus($claim, 'returned for requirements');
 
         return redirect()->back()
-            ->with('success', "Claim {$claim->claim_no} returned for additional requirements.");
+            ->with('success', "Claim {$claim->claim_no} returned for additional requirements.{$notifyNote}");
     }
 
     private function authorizeClaimsEdit(): void
     {
         if (!auth()->check() || !auth()->user()->canEditModule('claims')) {
             abort(403, 'You do not have permission to modify claims.');
+        }
+    }
+
+    private function unverifiedDocumentCount(Claim $claim): int
+    {
+        $documents = $claim->relationLoaded('documents') ? $claim->documents : $claim->documents()->get(['status']);
+
+        return $documents->filter(fn ($doc) => strcasecmp((string) $doc->status, 'Verified') !== 0)->count();
+    }
+
+    /**
+     * Email the patient when System Settings > Insurance > "Notify patient on
+     * claim status change" is ON. Never throws: missing email and transport
+     * errors only skip + note.
+     */
+    private function maybeNotifyClaimStatus(Claim $claim, string $action): string
+    {
+        if (! BillingSettings::notifyClaimStatus()) {
+            return '';
+        }
+
+        try {
+            $claim->loadMissing('patient');
+            $email = trim((string) ($claim->patient->email ?? ''));
+            if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                return ' Patient email skipped (no email on file).';
+            }
+            Mail::to($email)->send(new \App\Mail\ClaimStatusChanged($claim, $action));
+
+            return " Patient notified at {$email}.";
+        } catch (\Throwable $e) {
+            report($e);
+
+            return ' Patient email skipped (mailer error).';
         }
     }
 

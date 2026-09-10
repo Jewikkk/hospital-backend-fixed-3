@@ -57,6 +57,8 @@
                         <div><label>Invoice Date</label><strong>{{ $invoice->invoice_date ? $invoice->invoice_date->format('M d, Y') : '-' }}</strong></div>
                         <div><label>Department</label><strong>{{ $invoice->department }}</strong></div>
                         <div><label>Status</label><strong>{{ $invoice->status }}</strong></div>
+                        <div><label>Payment Due</label><strong>{{ $invoice->due_date ? $invoice->due_date->format('M d, Y') : \App\Services\BillingSettings::dueDateFor($invoice->invoice_date ?? now())->format('M d, Y') }}</strong></div>
+                        <div><label>Payment Terms</label><strong>{{ \App\Services\BillingSettings::paymentTerms() }}</strong></div>
                     </div>
                 </div>
             </div>
@@ -76,6 +78,8 @@
                 <div class="cd-card-header"><h4>Financial Summary</h4></div>
                 <div class="cd-card-body">
                     <div class="cd-info-grid">
+                        <div><label>Subtotal</label><strong>&#8369;{{ number_format($invoice->items->sum('amount'), 2) }}</strong></div>
+                        <div><label>VAT ({{ $invoice->tax_rate ?? \App\Services\BillingSettings::taxRate() }}%)</label><strong>&#8369;{{ number_format($invoice->tax_amount ?? 0, 2) }}</strong></div>
                         <div><label>Total Amount</label><strong>&#8369;{{ number_format($invoice->total_amount, 2) }}</strong></div>
                         <div><label>Paid Amount</label><strong class="text-success">&#8369;{{ number_format($invoice->paid_amount, 2) }}</strong></div>
                         <div><label>Balance</label><strong class="text-danger">&#8369;{{ number_format($invoice->balance, 2) }}</strong></div>

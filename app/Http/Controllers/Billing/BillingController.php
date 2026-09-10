@@ -15,12 +15,14 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Patient;
 use App\Models\Setting;
+use App\Services\BillingSettings;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -701,7 +703,7 @@ class BillingController extends Controller
     {
         abort_unless($request->user()->canAccessModule('billing'), 403, 'You do not have access to billing.');
 
-        $query = Payment::with(['patient', 'invoice']);
+        $query = Payment::with(['patient', 'invoice.admission']);
 
         $this->applyPaymentFilters($query);
 
@@ -740,7 +742,7 @@ class BillingController extends Controller
         $payers = Payment::query()->select('payer')->distinct()->orderBy('payer')->pluck('payer');
         $departments = Invoice::query()->select('department')->distinct()->orderBy('department')->pluck('department');
 
-        $recentReceipts = Payment::with('patient')->orderByDesc('payment_date')->orderByDesc('id')->take(6)->get();
+        $recentReceipts = Payment::with(['patient', 'invoice.admission'])->orderByDesc('payment_date')->orderByDesc('id')->take(6)->get();
 
         // Compute deltas for receipts stats
         $now = Carbon::now();
@@ -812,7 +814,7 @@ class BillingController extends Controller
             'You do not have permission to export receipt data.'
         );
 
-        $query = Payment::with(['patient', 'invoice']);
+        $query = Payment::with(['patient', 'invoice.admission']);
 
         $this->applyPaymentFilters($query);
 
@@ -944,10 +946,11 @@ class BillingController extends Controller
             }
         }
 
-        $total = collect($validated['items'])->sum(fn ($item) => (float) $item['amount']);
+        $pricing = BillingSettings::computeInvoiceTotal($validated['items']);
+        $total = $pricing['total'];
         $status = $validated['status'] ?? 'Unpaid';
 
-        $invoice = DB::transaction(function () use ($validated, $total, $status) {
+        $invoice = DB::transaction(function () use ($validated, $pricing, $total, $status) {
             // Lock sequence generation inside transaction to prevent duplicate invoice_no under concurrency
             $invoiceNo = $this->nextInvoiceNo();
 
@@ -957,7 +960,10 @@ class BillingController extends Controller
                 'admission_id' => $validated['admission_id'] ?? null,
                 'department' => $validated['department'],
                 'invoice_date' => $validated['invoice_date'],
+                'due_date' => BillingSettings::dueDateFor($validated['invoice_date'])->toDateString(),
                 'total_amount' => $total,
+                'tax_rate' => $pricing['tax_rate'],
+                'tax_amount' => $pricing['tax_amount'],
                 'paid_amount' => 0,
                 'status' => $status,
             ]);
@@ -972,9 +978,11 @@ class BillingController extends Controller
             return $inv;
         });
 
-        $this->logBillingActivity($request, "Created invoice {$invoice->invoice_no} for patient #{$invoice->patient_id} (PHP " . number_format($total, 2) . ')', 'Info', json_encode(['invoice_id' => $invoice->id, 'invoice_no' => $invoice->invoice_no, 'patient_id' => $invoice->patient_id, 'total' => $total]));
+        $this->logBillingActivity($request, "Created invoice {$invoice->invoice_no} for patient #{$invoice->patient_id} (PHP " . number_format($total, 2) . ')', 'Info', json_encode(['invoice_id' => $invoice->id, 'invoice_no' => $invoice->invoice_no, 'patient_id' => $invoice->patient_id, 'subtotal' => $pricing['subtotal'], 'tax_rate' => $pricing['tax_rate'], 'tax_amount' => $pricing['tax_amount'], 'total' => $total, 'due_date' => $invoice->due_date?->toDateString()]));
 
-        return back()->with('status', "Invoice {$invoice->invoice_no} created successfully.");
+        $emailNote = $this->maybeEmailInvoice($invoice);
+
+        return back()->with('status', "Invoice {$invoice->invoice_no} created successfully (PHP " . number_format($total, 2) . ($pricing['tax_rate'] > 0 ? ", incl. {$pricing['tax_rate']}% VAT" : '') . ").{$emailNote}");
     }
 
     /**
@@ -994,10 +1002,11 @@ class BillingController extends Controller
             }
         }
 
-        $total = collect($validated['items'])->sum(fn ($item) => (float) $item['amount']);
+        $pricing = BillingSettings::computeInvoiceTotal($validated['items']);
+        $total = $pricing['total'];
 
         try {
-            DB::transaction(function () use ($invoice, $validated, $total) {
+            DB::transaction(function () use ($invoice, $validated, $pricing, $total) {
                 // Pessimistic lock — prevents concurrent payment bumping paid_amount between check and update
                 $locked = Invoice::where('id', $invoice->id)->lockForUpdate()->firstOrFail();
 
@@ -1017,7 +1026,10 @@ class BillingController extends Controller
                     'admission_id' => $validated['admission_id'] ?? null,
                     'department' => $validated['department'],
                     'invoice_date' => $validated['invoice_date'],
+                    'due_date' => BillingSettings::dueDateFor($validated['invoice_date'])->toDateString(),
                     'total_amount' => $total,
+                    'tax_rate' => $pricing['tax_rate'],
+                    'tax_amount' => $pricing['tax_amount'],
                     'status' => $status,
                 ]);
 
@@ -1071,7 +1083,10 @@ class BillingController extends Controller
                 }
 
                 $receiptNo = $this->nextReceiptNo();
-                $status = $validated['status'] ?? 'Completed';
+                // "Auto-generate receipt on full payment": ON (default) completes the
+                // receipt immediately; OFF leaves it Pending for manual confirmation.
+                // An explicit status choice in the form always wins.
+                $status = $validated['status'] ?? (BillingSettings::autoGenerateReceipt() ? 'Completed' : 'Pending');
 
                 $pay = Payment::create([
                     'receipt_no' => $receiptNo,
@@ -1481,7 +1496,8 @@ class BillingController extends Controller
      */
     private function maxExistingSequenceSuffix(string $prefix): int
     {
-        if (str_starts_with($prefix, 'INV-')) {
+        $invoicePrefix = BillingSettings::invoicePrefix();
+        if ($prefix !== '' && str_starts_with($prefix, $invoicePrefix)) {
             return (int) Invoice::withTrashed()->where('invoice_no', 'like', $prefix . '%')
                 ->get(['invoice_no'])
                 ->map(fn ($inv) => (int) substr($inv->invoice_no, strlen($prefix)))
@@ -1496,8 +1512,9 @@ class BillingController extends Controller
 
     private function nextInvoiceNo(): string
     {
-        // Format: INV-YYYY-MMDD-#### (e.g. INV-2026-0811-0007) — matches seeder's INV-2026-0711-0156 pattern
-        $prefix = 'INV-' . now()->format('Y') . '-' . now()->format('md') . '-';
+        // Format: {prefix}YYYY-MMDD-#### (default INV-2026-0811-0007).
+        // Prefix comes from System Settings > Billing > Invoice Number Prefix.
+        $prefix = BillingSettings::invoicePrefix() . now()->format('Y') . '-' . now()->format('md') . '-';
         $seq = $this->nextSequence($prefix);
         do {
             $candidate = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
@@ -1510,8 +1527,8 @@ class BillingController extends Controller
 
     private function nextReceiptNo(): string
     {
-        // Format: RCPT-YYYY-#### (e.g. RCPT-2026-0459) — matches seeder's RCPT-2026-0458 pattern
-        $prefix = 'RCPT-' . now()->format('Y') . '-';
+        // Format: {prefix}YYYY-#### (default RCPT-2026-0459) from Billing settings.
+        $prefix = BillingSettings::receiptPrefix() . now()->format('Y') . '-';
         $seq = $this->nextSequence($prefix);
         do {
             $candidate = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
@@ -1519,6 +1536,33 @@ class BillingController extends Controller
         } while (Payment::where('receipt_no', $candidate)->exists());
 
         return $candidate;
+    }
+
+    /**
+     * Email the invoice copy when System Settings > Billing >
+     * "Send invoice copy to patient email" is ON. Never throws: missing
+     * email, misconfigured mailer, and transport errors only skip + note.
+     */
+    private function maybeEmailInvoice(Invoice $invoice): string
+    {
+        if (! BillingSettings::sendInvoiceEmail()) {
+            return '';
+        }
+
+        try {
+            $invoice->loadMissing('patient');
+            $email = trim((string) ($invoice->patient->email ?? ''));
+            if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                return ' Email skipped (no patient email).';
+            }
+            Mail::to($email)->send(new \App\Mail\InvoiceCreated($invoice));
+
+            return " Emailed to {$email}.";
+        } catch (\Throwable $e) {
+            report($e);
+
+            return ' Email skipped (mailer error).';
+        }
     }
 
     private function logBillingActivity(Request $request, string $action, string $severity = 'Info', array|string|null $details = null): void

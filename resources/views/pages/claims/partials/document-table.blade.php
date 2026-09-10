@@ -39,6 +39,21 @@
                             @else
                                 <button title="No file attached" disabled><i class="fa-solid fa-download"></i></button>
                             @endif
+                            @canEdit('claims')
+                                @if ($document->status !== 'Verified')
+                                    <form method="POST" action="{{ route('claims.documents.verify', $document) }}" style="display:inline;">
+                                        @csrf
+                                        <input type="hidden" name="status" value="Verified">
+                                        <button title="Mark verified"><i class="fa-solid fa-check"></i></button>
+                                    </form>
+                                @else
+                                    <form method="POST" action="{{ route('claims.documents.verify', $document) }}" style="display:inline;">
+                                        @csrf
+                                        <input type="hidden" name="status" value="Pending">
+                                        <button title="Send back to pending"><i class="fa-solid fa-rotate-left"></i></button>
+                                    </form>
+                                @endif
+                            @endcanEdit
                         </div>
                     </td>
                 </tr>

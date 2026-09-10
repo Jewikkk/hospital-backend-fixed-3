@@ -266,7 +266,7 @@
                 <div class="rc-detail-section">
                     <h6>Received From</h6>
                     <p class="rc-received-from-name">{{ $summaryReceipt->patient->full_name }} ({{ $summaryReceipt->payer }})</p>
-                    <p style="font-size:12px;color:var(--text-secondary);">Patient ID: {{ $summaryReceipt->patient->patient_no ?? '-' }} &nbsp;&nbsp; Admission No.: {{ $summaryReceipt->invoice->admission->admission_no ?? '-' }}</p>
+                    <p style="font-size:12px;color:var(--text-secondary);">Patient ID: {{ $summaryReceipt->patient->patient_no ?? '-' }} &nbsp;&nbsp; Admission No.: {{ $summaryReceipt->invoice?->admission?->admission_no ?? '-' }}</p>
                 </div>
 
                 <div class="rc-detail-section">

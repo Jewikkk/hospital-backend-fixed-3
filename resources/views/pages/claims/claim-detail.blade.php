@@ -45,7 +45,12 @@
                         <div><label>Days Pending</label><strong>{{ $claim->days_pending ?? '-' }}</strong></div>
                         <div><label>Next Action</label><strong>{{ $claim->next_action ?? '-' }}</strong></div>
                         <div><label>Appeal Status</label><strong>{{ $claim->appeal_status ?? '-' }}</strong></div>
+                        <div><label>Submission Deadline</label><strong>{{ $claim->submissionDeadline()->format('M d, Y') }}@if($claim->isSubmissionOverdue()) <span class="cd-verify-status" style="color:#b91c1c;">Overdue</span>@endif</strong></div>
+                        <div><label>Appeal Deadline</label><strong>{{ $claim->appealDeadline()?->format('M d, Y') ?? '-' }}</strong></div>
                     </div>
+                    @if($claim->documents->count() && $claim->documents->contains(fn ($d) => strcasecmp((string) $d->status, 'Verified') !== 0))
+                        <p style="margin-top:10px;font-size:12.5px;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;padding:10px 12px;"><i class="fa-solid fa-triangle-exclamation"></i> {{ $claim->documents->filter(fn ($d) => strcasecmp((string) $d->status, 'Verified') !== 0)->count() }} document(s) still need verification — approval is blocked until all are verified.</p>
+                    @endif
                 </div>
             </div>
 

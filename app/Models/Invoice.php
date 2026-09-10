@@ -19,14 +19,20 @@ class Invoice extends Model
         'admission_id',
         'department',
         'invoice_date',
+        'due_date',
         'total_amount',
+        'tax_rate',
+        'tax_amount',
         'paid_amount',
         'status',
     ];
 
     protected $casts = [
         'invoice_date' => 'date',
+        'due_date' => 'date',
         'total_amount' => 'decimal:2',
+        'tax_rate' => 'decimal:2',
+        'tax_amount' => 'decimal:2',
         'paid_amount' => 'decimal:2',
     ];
 

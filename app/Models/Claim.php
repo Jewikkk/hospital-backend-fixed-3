@@ -59,13 +59,16 @@ class Claim extends Model
 
     /**
      * Issue #50 close-out: race-safe claim number generator for future
-     * server-side creates (post-defense SPRS/IBMS syncs). Format CLM-YYYY-####
-     * matches seeder. Uses billing_sequences with row lock + exists backstop.
+     * server-side creates (post-defense SPRS/IBMS syncs). Format comes from
+     * System Settings > Insurance > Claim Number Format (default CLM-YYYY-####).
+     * Uses billing_sequences with row lock + exists backstop.
      */
     public static function nextClaimNo(): string
     {
         return \Illuminate\Support\Facades\DB::transaction(function () {
-            $prefix = 'CLM-' . now()->format('Y') . '-';
+            $parts = \App\Services\BillingSettings::claimNumberParts();
+            $prefix = $parts['prefix'];
+            $width = $parts['width'];
             for ($attempt = 0; $attempt < 3; $attempt++) {
                 $row = \Illuminate\Support\Facades\DB::table('billing_sequences')
                     ->where('name', $prefix)->lockForUpdate()->first();
@@ -88,19 +91,49 @@ class Claim extends Model
                         continue;
                     }
                 }
-                $candidate = $prefix . str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+                $candidate = $prefix . str_pad((string) $next, $width, '0', STR_PAD_LEFT);
                 if (! static::where('claim_no', $candidate)->exists()) {
                     return $candidate;
                 }
             }
 
-            $candidate = $prefix . str_pad((string) random_int(1, 9999), 4, '0', STR_PAD_LEFT);
+            $candidate = $prefix . str_pad((string) random_int(1, 9999), $width, '0', STR_PAD_LEFT);
             while (static::where('claim_no', $candidate)->exists()) {
-                $candidate = $prefix . str_pad((string) random_int(1, 9999), 4, '0', STR_PAD_LEFT);
+                $candidate = $prefix . str_pad((string) random_int(1, 9999), $width, '0', STR_PAD_LEFT);
             }
 
             return $candidate;
         });
+    }
+
+    /**
+     * Days the claim has been waiting since filing (stored column wins).
+     */
+    public function pendingDays(): int
+    {
+        if ($this->days_pending !== null && (int) $this->days_pending > 0) {
+            return (int) $this->days_pending;
+        }
+
+        return $this->date_filed
+            ? (int) \Carbon\Carbon::parse($this->date_filed)->diffInDays(now())
+            : 0;
+    }
+
+    public function submissionDeadline(): \Carbon\Carbon
+    {
+        return \App\Services\BillingSettings::submissionDeadlineFor($this->date_filed ?? now());
+    }
+
+    public function isSubmissionOverdue(): bool
+    {
+        return in_array($this->status, ['Pending', 'For Review', 'Awaiting Requirements', 'Document Verification', 'Pending Authorization'], true)
+            && now()->greaterThan($this->submissionDeadline()->endOfDay());
+    }
+
+    public function appealDeadline(): ?\Carbon\Carbon
+    {
+        return \App\Services\BillingSettings::appealDeadlineFor($this);
     }
 
     public function documents(): HasMany

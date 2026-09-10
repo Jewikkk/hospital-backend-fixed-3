@@ -101,6 +101,7 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
         Route::get('/documents/data', [ClaimsController::class, 'documentsData'])->name('documents.data');
         Route::get('/documents/{document}/download', [ClaimsController::class, 'downloadClaimDocument'])->name('documents.download');
         Route::post('/documents', [ClaimsController::class, 'storeClaimDocument'])->name('documents.store');
+        Route::post('/documents/{document}/verify', [ClaimsController::class, 'verifyClaimDocument'])->name('documents.verify');
         Route::post('/{claim}/approve', [ClaimsController::class, 'approve'])->name('approve');
         Route::post('/{claim}/reject', [ClaimsController::class, 'reject'])->name('reject');
         Route::post('/{claim}/return', [ClaimsController::class, 'returnForRequirements'])->name('return');
