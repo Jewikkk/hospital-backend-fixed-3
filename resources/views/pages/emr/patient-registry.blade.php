@@ -370,6 +370,48 @@
     </div>
 
     @canEdit('emr')
+        <!-- Admit Patient Modal (shared; populated from the row's Admit button) -->
+        <div class="modal fade" id="admitPatientModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form action="{{ route('emr.admissions.store') }}" method="POST" id="admitPatientForm">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">Admit Patient — <span id="admitPatientName"></span></h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" name="patient_id" id="admitPatientId" value="{{ old('patient_id') }}">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Admission Date <span class="text-danger">*</span></label>
+                                <input type="date" name="admission_date" class="form-control" value="{{ old('admission_date', now()->toDateString()) }}" max="{{ now()->toDateString() }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Admission Type <span class="text-danger">*</span></label>
+                                <select name="admission_type" class="form-select" required>
+                                    @foreach (['Emergency', 'Elective', 'Observation', 'Transfer'] as $typeOption)
+                                        <option value="{{ $typeOption }}" @selected(old('admission_type') === $typeOption)>{{ $typeOption }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6"><label class="form-label">Department</label><input type="text" name="department" class="form-control" value="{{ old('department') }}" placeholder="e.g. Internal Medicine"></div>
+                            <div class="col-md-6"><label class="form-label">Diagnosis</label><input type="text" name="diagnosis" class="form-control" value="{{ old('diagnosis') }}"></div>
+                            <div class="col-md-4"><label class="form-label">Room</label><input type="text" name="room" class="form-control" value="{{ old('room') }}"></div>
+                            <div class="col-md-4"><label class="form-label">Bed</label><input type="text" name="bed" class="form-control" value="{{ old('bed') }}"></div>
+                            <div class="col-md-4"><label class="form-label">Attending Physician</label><input type="text" name="attending_physician" class="form-control" value="{{ old('attending_physician') }}"></div>
+                            <div class="col-12">
+                                <p style="font-size:12px;color:var(--text-secondary);margin:0;">A unique admission number (ADM-&hellip;) will be assigned automatically. Patients with an open admission cannot be admitted again.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" data-no-global-action>Admit Patient</button>
+                    </div>
+                </form>
+            </div>
+        </div>
         <!-- Import Patients Modal -->
         <div class="modal fade" id="importPatientsModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
@@ -406,13 +448,34 @@
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/patient-registry.js') }}"></script>
+    <script>
+        // Admit buttons live in the AJAX-reloaded table, so delegate from
+        // the document and populate the shared admit modal per row.
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest('.admit-patient-btn');
+            if (!btn) return;
+            var idInput = document.getElementById('admitPatientId');
+            var nameEl = document.getElementById('admitPatientName');
+            if (idInput) idInput.value = btn.getAttribute('data-patient-id') || '';
+            if (nameEl) {
+                var name = btn.getAttribute('data-patient-name') || '';
+                var no = btn.getAttribute('data-patient-no') || '';
+                nameEl.textContent = no ? (name + ' (' + no + ')') : name;
+            }
+            var modalEl = document.getElementById('admitPatientModal');
+            if (modalEl && window.bootstrap) {
+                new bootstrap.Modal(modalEl).show();
+            }
+        });
+    </script>
     @if ($errors->any())
     <script>
-        // If Add/Import validation failed, the page reloaded with the modal
-        // closed by default — reopen the relevant one so nothing is lost.
+        // If Add/Import/Admit validation failed, the page reloaded with the
+        // modal closed by default — reopen the relevant one so nothing is lost.
         document.addEventListener('DOMContentLoaded', function () {
             var modalEl = document.getElementById(
                 @if ($errors->has('patients_csv')) 'importPatientsModal'
+                @elseif ($errors->has('patient_id') || $errors->has('admission_date') || $errors->has('admission_type')) 'admitPatientModal'
                 @else 'addPatientModal'
                 @endif
             );

@@ -45,6 +45,7 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
         Route::post('patient-records/notes', [EmrController::class, 'storeNote'])->name('patient-records.notes.store');
         Route::get('admission-history', [EmrController::class, 'admissionHistory'])->name('admission-history');
         Route::get('admission-history/export', [EmrController::class, 'exportAdmissionHistory'])->name('admission-history.export');
+        Route::post('admissions', [EmrController::class, 'storeAdmission'])->name('admissions.store');
         Route::get('medical-history', [EmrController::class, 'medicalHistory'])->name('medical-history');
         Route::post('medical-history/conditions', [EmrController::class, 'storeCondition'])->name('medical-history.conditions.store');
         Route::post('medical-history/surgeries', [EmrController::class, 'storeSurgery'])->name('medical-history.surgeries.store');

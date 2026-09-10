@@ -239,6 +239,57 @@ class EmrController extends Controller
         return back()->with('status', "Patient {$patient->full_name} updated successfully.");
     }
 
+    /**
+     * Admit a patient: creates an Admitted stay. One active admission per
+     * patient — a second admit while one is open is rejected.
+     */
+    public function storeAdmission(Request $request)
+    {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
+        $validated = $request->validate([
+            'patient_id' => ['required', 'exists:patients,id'],
+            'admission_date' => ['required', 'date', 'before_or_equal:today'],
+            'admission_type' => ['required', \Illuminate\Validation\Rule::in(['Emergency', 'Elective', 'Observation', 'Transfer'])],
+            'diagnosis' => ['nullable', 'string', 'max:255'],
+            'department' => ['nullable', 'string', 'max:255'],
+            'room' => ['nullable', 'string', 'max:50'],
+            'bed' => ['nullable', 'string', 'max:50'],
+            'attending_physician' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $patient = \App\Models\Patient::findOrFail($validated['patient_id']);
+
+        $active = \App\Models\Admission::where('patient_id', $patient->id)
+            ->where('status', 'Admitted')
+            ->first();
+        if ($active) {
+            return back()->withErrors(['patient_id' => "Patient {$patient->full_name} is already admitted ({$active->admission_no}). Discharge first before a new admission."])->withInput();
+        }
+
+        $admission = \App\Models\Admission::create([
+            'admission_no' => \App\Models\Admission::nextAdmissionNo(),
+            'patient_id' => $patient->id,
+            'admission_date' => $validated['admission_date'],
+            'admission_type' => $validated['admission_type'],
+            'diagnosis' => $validated['diagnosis'] ?? null,
+            'department' => $validated['department'] ?? null,
+            'room' => $validated['room'] ?? null,
+            'bed' => $validated['bed'] ?? null,
+            'attending_physician' => $validated['attending_physician'] ?? null,
+            'status' => 'Admitted',
+        ]);
+
+        $this->logPatientActivity(
+            $request,
+            "Admitted patient {$patient->full_name} ({$patient->patient_no}) as {$admission->admission_no}",
+            'Info',
+            json_encode(['patient_id' => $patient->id, 'admission_id' => $admission->id, 'admission_no' => $admission->admission_no])
+        );
+
+        return back()->with('status', "Patient {$patient->full_name} admitted ({$admission->admission_no}).");
+    }
+
     public function destroyPatient(Request $request, Patient $patient)
     {
         abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');

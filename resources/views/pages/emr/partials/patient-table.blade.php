@@ -62,6 +62,7 @@
                                 <li><button type="button" class="dropdown-item" onclick="try{localStorage.setItem('emr_last_patient_id','{{ $patient->id }}');sessionStorage.setItem('emr_last_patient_id','{{ $patient->id }}');}catch(e){} window.location.href='{{ route('emr.patient-records', ['patient' => $patient->id]) }}'"><i class="fa-regular fa-eye"></i> View Patient Records</button></li>
                                 @canEdit('emr')
                                     <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#editPatientModal-{{ $patient->id }}"><i class="fa-regular fa-pen-to-square"></i> Edit Patient</button></li>
+                                    <li><button type="button" class="dropdown-item admit-patient-btn" data-patient-id="{{ $patient->id }}" data-patient-name="{{ $patient->full_name }}" data-patient-no="{{ $patient->patient_no }}"><i class="fa-solid fa-bed-pulse"></i> Admit Patient</button></li>
                                 @endcanEdit
                                 <li><button type="button" class="dropdown-item" data-no-global-action onclick="try{localStorage.setItem('emr_last_patient_id','{{ $patient->id }}');sessionStorage.setItem('emr_last_patient_id','{{ $patient->id }}');}catch(e){} window.location.href='{{ route('emr.medical-history', ['patient' => $patient->id]) }}'"><i class="fa-solid fa-notes-medical"></i> Medical History</button></li>
                                 @canEdit('emr')
