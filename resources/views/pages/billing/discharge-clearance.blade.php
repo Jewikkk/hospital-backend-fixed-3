@@ -34,6 +34,10 @@
         </div>
 
         @canEdit('billing')
+            <button type="button" class="btn-dc-outline" data-bs-toggle="modal" data-bs-target="#openClearanceModal" style="margin-right:8px;">
+                <i class="fa-solid fa-plus"></i>
+                Open Clearance
+            </button>
             @if ($summaryClearance)
                 <form action="{{ route('billing.discharge-clearance.finalize', $summaryClearance) }}" method="POST" style="display:inline;">
                     @csrf
@@ -151,7 +155,7 @@
                 <label>Status</label>
                 <select class="dc-select" name="status">
                     <option value="">All Status</option>
-                    @foreach (['Ready for Discharge', 'Waiting Billing', 'Pending Insurance', 'Pending Pharmacy', 'Pending Laboratory'] as $statusOption)
+                    @foreach (['Ready for Discharge', 'Ready for Review', 'Waiting Billing', 'Pending Insurance', 'Pending Pharmacy', 'Pending Laboratory'] as $statusOption)
                         <option value="{{ $statusOption }}" {{ request('status') === $statusOption ? 'selected' : '' }}>{{ $statusOption }}</option>
                     @endforeach
                 </select>
@@ -488,6 +492,56 @@
         </div>
 
     </div>
+
+    @canEdit('billing')
+        <!-- Open Clearance Modal -->
+        <div class="modal fade" id="openClearanceModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form action="{{ route('billing.discharge-clearance.store') }}" method="POST">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">Open Discharge Clearance</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Patient <span class="text-danger">*</span></label>
+                                <select name="patient_id" class="form-select" required>
+                                    <option value="" disabled {{ old('patient_id') ? '' : 'selected' }}>Select patient</option>
+                                    @foreach ($patients as $patientOption)
+                                        <option value="{{ $patientOption->id }}" @selected(old('patient_id') == $patientOption->id)>{{ $patientOption->patient_no }} — {{ $patientOption->first_name }} {{ $patientOption->last_name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Admission (optional)</label>
+                                <select name="admission_id" class="form-select">
+                                    <option value="">No admission linked</option>
+                                    @foreach ($openAdmissions as $admOption)
+                                        <option value="{{ $admOption->id }}" @selected(old('admission_id') == $admOption->id)>{{ $admOption->admission_no }} — {{ $admOption->patient->patient_no ?? '' }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-4"><label class="form-label">Room</label><input type="text" name="room" class="form-control" value="{{ old('room') }}"></div>
+                            <div class="col-md-4"><label class="form-label">Bed</label><input type="text" name="bed" class="form-control" value="{{ old('bed') }}"></div>
+                            <div class="col-md-4"><label class="form-label">Attending Physician</label><input type="text" name="attending_physician" class="form-control" value="{{ old('attending_physician') }}"></div>
+                            <div class="col-md-6"><label class="form-label">Discharge Date</label><input type="date" name="discharge_date" class="form-control" value="{{ old('discharge_date') }}"></div>
+                            <div class="col-12">
+                                <p style="font-size:12px;color:var(--text-secondary);margin:0;">The clearance enters the queue as Waiting Billing with all department checklists pending.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" data-no-global-action>Open Clearance</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        </div>
+    @endcanEdit
 
 @endsection
 

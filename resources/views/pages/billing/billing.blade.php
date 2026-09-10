@@ -49,7 +49,8 @@
             <div class="bill-kpi-icon green"><i class="fa-solid fa-sack-dollar"></i></div>
             <p class="bill-kpi-label">Total Revenue <span class="sub">(Today)</span></p>
             <h3 class="bill-kpi-value">&#8369;{{ number_format($stats['total_revenue_today'], 2) }}</h3>
-            <div class="bill-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 14.6% from yesterday</div>
+            @php $d = $stats['deltas']['revenue'] ?? 0; @endphp
+            <div class="bill-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% from yesterday</div>
             <div class="bill-kpi-spark"><canvas id="totalRevenueTodaySpark"></canvas></div>
         </div>
 
@@ -57,7 +58,8 @@
             <div class="bill-kpi-icon orange"><i class="fa-solid fa-hourglass-half"></i></div>
             <p class="bill-kpi-label">Outstanding Balance</p>
             <h3 class="bill-kpi-value">&#8369;{{ number_format($stats['outstanding_balance'], 2) }}</h3>
-            <div class="bill-kpi-trend orange"><i class="fa-solid fa-arrow-up"></i> 8.3% from yesterday</div>
+            @php $d = $stats['deltas']['outstanding'] ?? 0; @endphp
+            <div class="bill-kpi-trend orange"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% from yesterday</div>
             <div class="bill-kpi-spark"><canvas id="outstandingBalanceSpark"></canvas></div>
         </div>
 
@@ -65,7 +67,8 @@
             <div class="bill-kpi-icon lavender"><i class="fa-solid fa-briefcase"></i></div>
             <p class="bill-kpi-label">Invoices Generated</p>
             <h3 class="bill-kpi-value">{{ number_format($stats['invoices_generated']) }}</h3>
-            <div class="bill-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 12.1% from yesterday</div>
+            @php $d = $stats['deltas']['generated'] ?? 0; @endphp
+            <div class="bill-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% from yesterday</div>
             <div class="bill-kpi-spark"><canvas id="invoicesGeneratedSpark"></canvas></div>
         </div>
 
@@ -73,7 +76,8 @@
             <div class="bill-kpi-icon purple"><i class="fa-solid fa-file-circle-check"></i></div>
             <p class="bill-kpi-label">Paid Invoices</p>
             <h3 class="bill-kpi-value">{{ number_format($stats['paid_invoices_today']) }}</h3>
-            <div class="bill-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> 10.4% from yesterday</div>
+            @php $d = $stats['deltas']['paid'] ?? 0; @endphp
+            <div class="bill-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% from yesterday</div>
             <div class="bill-kpi-spark"><canvas id="paidInvoicesTodaySpark"></canvas></div>
         </div>
 
@@ -81,7 +85,8 @@
             <div class="bill-kpi-icon danger"><i class="fa-solid fa-triangle-exclamation"></i></div>
             <p class="bill-kpi-label">Overdue Invoices</p>
             <h3 class="bill-kpi-value danger">{{ number_format($stats['overdue_invoices']) }}</h3>
-            <div class="bill-kpi-trend danger"><i class="fa-solid fa-arrow-up"></i> 7.7% from yesterday</div>
+            @php $d = $stats['deltas']['overdue'] ?? 0; @endphp
+            <div class="bill-kpi-trend danger"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% from yesterday</div>
             <div class="bill-kpi-spark"><canvas id="overdueInvoicesTodaySpark"></canvas></div>
         </div>
 
@@ -89,7 +94,8 @@
             <div class="bill-kpi-icon teal"><i class="fa-regular fa-clock"></i></div>
             <p class="bill-kpi-label">Avg. Collection Time</p>
             <h3 class="bill-kpi-value">{{ $stats['avg_collection_time'] }} days</h3>
-            <div class="bill-kpi-trend down"><i class="fa-solid fa-arrow-down"></i> 0.3 days from yesterday</div>
+            @php $d = $stats['deltas']['collection_time'] ?? 0; @endphp
+            <div class="bill-kpi-trend {{ $d <= 0 ? 'down' : 'up' }}"><i class="fa-solid fa-arrow-{{ $d <= 0 ? 'down' : 'up' }}"></i> {{ abs($d) }} days from yesterday</div>
             <div class="bill-kpi-spark"><canvas id="avgCollectionTimeSpark"></canvas></div>
         </div>
 

@@ -94,12 +94,56 @@
                 </div>
             @endif
 
+            @canEdit('emr')
+                @if (!in_array($labRequest->status, ['Released', 'Cancelled'], true))
+                    <div class="cd-card">
+                        <div class="cd-card-header"><h4>Record Result</h4></div>
+                        <div class="cd-card-body">
+                            <form action="{{ route('emr.laboratory-results.results.store', $labRequest) }}" method="POST">
+                                @csrf
+                                <div class="row g-3">
+                                    <div class="col-md-6"><label class="form-label">Parameter <span class="text-danger">*</span></label><input type="text" name="parameter" class="form-control" value="{{ old('parameter') }}" placeholder="e.g. Hemoglobin" required></div>
+                                    <div class="col-md-6"><label class="form-label">Result <span class="text-danger">*</span></label><input type="text" name="result" class="form-control" value="{{ old('result') }}" placeholder="e.g. 13.5 g/dL" required></div>
+                                    <div class="col-md-6"><label class="form-label">Reference Range</label><input type="text" name="reference_range" class="form-control" value="{{ old('reference_range') }}" placeholder="e.g. 12.0 – 16.0 g/dL"></div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Interpretation</label>
+                                        <select name="interpretation" class="form-select">
+                                            <option value="">Not specified</option>
+                                            @foreach (['Normal', 'Low', 'High', 'Critical'] as $interpOption)
+                                                <option value="{{ $interpOption }}" @selected(old('interpretation') === $interpOption)>{{ $interpOption }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-primary mt-3" data-no-global-action><i class="fa-solid fa-plus"></i> Add Result</button>
+                            </form>
+                        </div>
+                    </div>
+                @endif
+            @endcanEdit
+
         </div>
 
         <div class="cd-sidebar">
             <div class="cd-side-card">
                 <h4>Quick Actions</h4>
                 <a href="{{ route('emr.laboratory-results') }}" class="btn-cdoc-outline full-width"><i class="fa-solid fa-arrow-left"></i> Back to Lab Results</a>
+                @canEdit('emr')
+                    @if (!in_array($labRequest->status, ['Released', 'Cancelled'], true))
+                        <form action="{{ route('emr.laboratory-results.status.update', $labRequest) }}" method="POST" style="margin-top:8px;">
+                            @csrf
+                            @method('PATCH')
+                            <input type="hidden" name="status" value="Released">
+                            <button type="submit" class="btn-cdoc-outline full-width" data-no-global-action onclick="return confirm('Release request {{ $labRequest->request_no }} with its recorded results?');"><i class="fa-solid fa-circle-check"></i> Release Results</button>
+                        </form>
+                        <form action="{{ route('emr.laboratory-results.status.update', $labRequest) }}" method="POST" style="margin-top:8px;">
+                            @csrf
+                            @method('PATCH')
+                            <input type="hidden" name="status" value="Cancelled">
+                            <button type="submit" class="btn-cdoc-outline full-width" data-no-global-action onclick="return confirm('Cancel request {{ $labRequest->request_no }}?');"><i class="fa-solid fa-ban"></i> Cancel Request</button>
+                        </form>
+                    @endif
+                @endcanEdit
             </div>
         </div>
 

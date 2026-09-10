@@ -273,10 +273,13 @@ class ClaimsController extends Controller
             'claims' => $claims,
             'stats' => $stats,
             'providers' => $this->distinctClaimValues('insurance_provider'),
-            'claimTypes' => $this->distinctClaimValues('claim_type'),
+            'claimTypes' => $this->distinctClaimValues('insurance_provider'),
             'departments' => Admission::query()->select('department')->distinct()->orderBy('department')->pluck('department'),
             'chartData' => $this->pendingChartData(),
             'deltas' => $this->computeClaimDeltas($stats, ['total_pending', 'for_review', 'awaiting', 'authorization', 'verification', 'amount_pending']),
+            'patients' => \App\Models\Patient::orderBy('last_name')->orderBy('first_name')->get(['id', 'patient_no', 'first_name', 'last_name']),
+            'admissions' => Admission::orderByDesc('admission_date')->limit(100)->get(['id', 'admission_no', 'patient_id']),
+            'defaultProvider' => BillingSettings::defaultInsuranceProvider(),
         ]);
     }
 
@@ -551,13 +554,18 @@ class ClaimsController extends Controller
         $documents = $query->orderByDesc('date_uploaded')->paginate($perPage)->withQueryString();
 
         $allDocs = ClaimDocument::with('claim.patient')->get();
+        $totalMb = round($allDocs->sum(fn ($d) => $this->parseDocSizeMb($d->size)), 1);
         $stats = [
             'total_docs' => $allDocs->count(),
             'uploaded' => $allDocs->where('status', 'Verified')->count(),
-            'file_size' => number_format($allDocs->count() * 0.245, 1),
+            'file_size' => $totalMb,
             'pending_verify' => $allDocs->where('status', 'Pending')->count(),
-            'expiring_soon' => 0,
+            'expiring_soon' => $allDocs->filter(fn ($d) => $d->date_uploaded && \App\Services\MaintenanceSettings::isExpiringSoon($d->date_uploaded))->count(),
         ];
+        $folderCounts = $allDocs->countBy('document_type');
+        $storageTop = $allDocs->groupBy('document_type')
+            ->map(fn ($docs, $type) => ['name' => $type, 'mb' => round($docs->sum(fn ($d) => $this->parseDocSizeMb($d->size)), 1)])
+            ->sortByDesc('mb')->take(4)->values();
 
         // Compute deltas for documents stats
         $now = Carbon::now();
@@ -578,6 +586,8 @@ class ClaimsController extends Controller
         ];
 
         $claims = Claim::orderByDesc('date_filed')->get(['id', 'claim_no']);
+        $uploadLimitMb = (int) (\App\Services\MaintenanceSettings::maxUploadKb() / 1024);
+        $uploadAccepts = implode(', ', array_map(fn ($e) => strtoupper($e), \App\Services\MaintenanceSettings::allowedExtensions()));
         $documentTypes = [
             'Claim Form',
             'Medical Document',
@@ -589,8 +599,15 @@ class ClaimsController extends Controller
         ];
 
         $chartData = $this->documentsChartData();
+        $storageTotalMb = max(1, $totalMb);
+        $chartData['storage'] = [
+            'labels' => $storageTop->pluck('name')->all(),
+            'data' => $storageTop->map(fn ($row) => round(($row['mb'] / $storageTotalMb) * 100, 1))->all(),
+            'used' => $totalMb,
+            'count' => $allDocs->count(),
+        ];
 
-        return view('pages.claims.documents', compact('documents', 'stats', 'claims', 'documentTypes', 'chartData', 'deltas'));
+        return view('pages.claims.documents', compact('documents', 'stats', 'claims', 'documentTypes', 'chartData', 'deltas', 'folderCounts', 'storageTop', 'uploadLimitMb', 'uploadAccepts'));
     }
 
     /**
@@ -841,6 +858,24 @@ class ClaimsController extends Controller
         );
     }
 
+    /**
+     * Parse stored size strings ("1.2 MB", "800 KB", "300 B") back to MB.
+     */
+    private function parseDocSizeMb(?string $size): float
+    {
+        if (! is_string($size) || ! preg_match('/([\d.]+)\s*(B|KB|MB|GB)/i', $size, $m)) {
+            return 0.0;
+        }
+        $value = (float) $m[1];
+
+        return match (strtoupper($m[2])) {
+            'GB' => $value * 1024,
+            'MB' => $value,
+            'KB' => $value / 1024,
+            default => $value / 1048576,
+        };
+    }
+
     private function formatFileSize(int $bytes): string
     {
         if ($bytes >= 1048576) {
@@ -918,6 +953,50 @@ class ClaimsController extends Controller
             ->distinct()
             ->orderBy($column)
             ->pluck($column);
+    }
+
+    /**
+     * File a new claim: enters the review queue as Pending. The claim
+     * number uses the configured format; the provider defaults to the
+     * System Settings default when left blank.
+     */
+    public function storeClaim(Request $request)
+    {
+        $this->authorizeClaimsEdit();
+
+        $validated = $request->validate([
+            'patient_id' => ['required', 'exists:patients,id'],
+            'admission_id' => ['nullable', 'exists:admissions,id'],
+            'insurance_provider' => ['nullable', 'string', 'max:100'],
+            'claim_type' => ['required', 'string', 'max:100'],
+            'date_filed' => ['required', 'date', 'before_or_equal:today'],
+            'amount_claimed' => ['required', 'numeric', 'min:0.01', 'max:999999999'],
+        ]);
+
+        if (! empty($validated['admission_id'])) {
+            $admission = Admission::find($validated['admission_id']);
+            if ($admission && (int) $admission->patient_id !== (int) $validated['patient_id']) {
+                return back()->withErrors(['admission_id' => 'The selected admission does not belong to the chosen patient.'])->withInput();
+            }
+        }
+
+        $claim = Claim::create([
+            'claim_no' => Claim::nextClaimNo(),
+            'patient_id' => $validated['patient_id'],
+            'admission_id' => $validated['admission_id'] ?? null,
+            'insurance_provider' => $validated['insurance_provider'] ?: BillingSettings::defaultInsuranceProvider(),
+            'claim_type' => $validated['claim_type'],
+            'date_filed' => $validated['date_filed'],
+            'amount_claimed' => (float) $validated['amount_claimed'],
+            'status' => 'Pending',
+            'next_action' => 'For Review',
+            'days_pending' => 0,
+        ]);
+
+        $this->logClaimAction($request, $claim, 'Filed claim');
+
+        return redirect()->route('claims.pending')
+            ->with('success', "Claim {$claim->claim_no} filed and queued for review.");
     }
 
     /**

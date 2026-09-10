@@ -80,8 +80,8 @@
         <div class="cdoc-kpi-card">
             <div class="cdoc-kpi-icon violet"><i class="fa-solid fa-database"></i></div>
             <p class="cdoc-kpi-label">Total File Size</p>
-            <h3 class="cdoc-kpi-value">{{ $stats['file_size'] }} GB</h3>
-            <div class="cdoc-kpi-trend up"><i class="fa-solid fa-arrow-up"></i> {{ $stats['file_size'] }} GB</div>
+            <h3 class="cdoc-kpi-value">{{ number_format($stats['file_size'], 1) }} MB</h3>
+            <div class="cdoc-kpi-trend up"><i class="fa-solid fa-database"></i> Across {{ number_format($stats['total_docs']) }} files</div>
             <div class="cdoc-kpi-spark"><canvas id="sparkFileSize"></canvas></div>
         </div>
 
@@ -192,13 +192,9 @@
 
                 <ul class="cdoc-folder-list">
                     <li class="cdoc-folder-item active"><i class="fa-solid fa-folder"></i><span class="name">All Documents</span><span class="count">{{ number_format($stats['total_docs']) }}</span></li>
-                    <li class="cdoc-folder-item"><i class="fa-solid fa-folder"></i><span class="name">Claim Forms</span><span class="count">245</span></li>
-                    <li class="cdoc-folder-item"><i class="fa-solid fa-folder"></i><span class="name">Medical Documents</span><span class="count">358</span></li>
-                    <li class="cdoc-folder-item"><i class="fa-solid fa-folder"></i><span class="name">Required Documents</span><span class="count">276</span></li>
-                    <li class="cdoc-folder-item"><i class="fa-solid fa-folder"></i><span class="name">Supporting Documents</span><span class="count">164</span></li>
-                    <li class="cdoc-folder-item"><i class="fa-solid fa-folder"></i><span class="name">Insurance Documents</span><span class="count">98</span></li>
-                    <li class="cdoc-folder-item"><i class="fa-solid fa-folder"></i><span class="name">Billing Documents</span><span class="count">65</span></li>
-                    <li class="cdoc-folder-item"><i class="fa-solid fa-folder"></i><span class="name">Authorization Documents</span><span class="count">42</span></li>
+                    @foreach ($folderCounts as $type => $count)
+                        <li class="cdoc-folder-item"><i class="fa-solid fa-folder"></i><span class="name">{{ $type }}</span><span class="count">{{ number_format($count) }}</span></li>
+                    @endforeach
                 </ul>
             </div>
 
@@ -207,25 +203,21 @@
 
                 <div class="cdoc-storage-donut-wrap">
                     <canvas id="storageDonut"></canvas>
+                    @php
+                        $storageTotal = max(0.1, $storageTop->sum('mb'));
+                        $storageDots = ['var(--primary)', '#2563EB', 'var(--pink)', 'var(--border-muted)'];
+                    @endphp
                     <div class="cdoc-donut-center" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);">
-                        <strong>{{ $stats['file_size'] }} GB</strong>
-                        <p>of 100 GB Used</p>
+                        <strong>{{ number_format($stats['file_size'], 1) }} MB</strong>
+                        <p>Across {{ number_format($stats['total_docs']) }} files</p>
                     </div>
                 </div>
 
                 <ul class="cdoc-storage-legend">
-                    <li><span class="lbl"><span class="dot" style="background:var(--primary);"></span>Claim Documents</span><strong>20.1 GB (43.9%)</strong></li>
-                    <li><span class="lbl"><span class="dot" style="background:#2563EB;"></span>Medical Documents</span><strong>12.4 GB (27.1%)</strong></li>
-                    <li><span class="lbl"><span class="dot" style="background:var(--pink);"></span>Supporting Documents</span><strong>7.6 GB (16.6%)</strong></li>
-                    <li><span class="lbl"><span class="dot" style="background:var(--border-muted);"></span>Insurance Documents</span><strong>5.7 GB (12.4%)</strong></li>
+                    @foreach ($storageTop as $row)
+                        <li><span class="lbl"><span class="dot" style="background:{{ $storageDots[$loop->index % 4] }};"></span>{{ $row['name'] }}</span><strong>{{ number_format($row['mb'], 1) }} MB ({{ round($row['mb'] / $storageTotal * 100, 1) }}%)</strong></li>
+                    @endforeach
                 </ul>
-
-                <div class="cdoc-storage-bar-track"><span class="cdoc-storage-bar-fill" style="width:45.8%;"></span></div>
-
-                <div class="cdoc-storage-footer">
-                    <span>54.2 GB Free</span>
-                    <span>100 GB Total</span>
-                </div>
             </div>
 
             <div class="cdoc-side-card">
@@ -306,7 +298,7 @@
                         </label>
                     </div>
                     <p class="cdoc-modal-hint">
-                        Accepted: PDF, JPG, PNG, DOC, DOCX &bull; Max size 5 MB. New uploads start as <strong>Pending</strong> verification.
+                        Accepted: {{ $uploadAccepts }} &bull; Max size {{ $uploadLimitMb }} MB. New uploads start as <strong>Pending</strong> verification.
                     </p>
                 </div>
                 <div class="cdoc-modal-footer">

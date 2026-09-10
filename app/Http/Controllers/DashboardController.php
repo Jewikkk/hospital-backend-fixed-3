@@ -220,17 +220,18 @@ class DashboardController extends Controller
             $netIncomeData[] = round(($weekRevenue - $weekExpense) / 1000000, 2);
         }
 
-        // Weekly admissions trend (last 6 weeks)
+        // Weekly admissions trend (last 6 weeks), split by the real
+        // admission types (Emergency vs scheduled/other).
         $admissionsLabels = [];
-        $outpatientData = [];
-        $inpatientData = [];
+        $emergencyData = [];
+        $scheduledData = [];
         for ($i = 5; $i >= 0; $i--) {
             $weekStart = Carbon::now()->subWeeks($i)->startOfWeek();
             $weekEnd = $weekStart->copy()->endOfWeek();
             $admissionsLabels[] = $weekStart->format('M d');
             $weekAdmissions = Admission::whereBetween('admission_date', [$weekStart, $weekEnd]);
-            $outpatientData[] = (clone $weekAdmissions)->where('admission_type', 'Outpatient')->count();
-            $inpatientData[] = (clone $weekAdmissions)->where('admission_type', 'Inpatient')->count();
+            $emergencyData[] = (clone $weekAdmissions)->where('admission_type', 'Emergency')->count();
+            $scheduledData[] = (clone $weekAdmissions)->where('admission_type', '!=', 'Emergency')->count();
         }
 
         // Readmission risk donut (subquery counts avoid hydrating groups).
@@ -341,8 +342,8 @@ class DashboardController extends Controller
             ],
             'admissions_trend' => [
                 'labels' => $admissionsLabels,
-                'outpatient' => $outpatientData,
-                'inpatient' => $inpatientData,
+                'emergency' => $emergencyData,
+                'scheduled' => $scheduledData,
             ],
             'readmission_donut' => [
                 'high' => $highRisk,

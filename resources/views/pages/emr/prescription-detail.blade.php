@@ -91,6 +91,22 @@
             <div class="cd-side-card">
                 <h4>Quick Actions</h4>
                 <a href="{{ route('emr.prescriptions') }}" class="btn-cdoc-outline full-width"><i class="fa-solid fa-arrow-left"></i> Back to Prescriptions</a>
+                @canEdit('emr')
+                    @if (!in_array($prescription->status, ['Dispensed', 'Cancelled'], true))
+                        <form action="{{ route('emr.prescriptions.status.update', $prescription) }}" method="POST" style="margin-top:8px;">
+                            @csrf
+                            @method('PATCH')
+                            <input type="hidden" name="status" value="Dispensed">
+                            <button type="submit" class="btn-cdoc-outline full-width" data-no-global-action onclick="return confirm('Dispense prescription {{ $prescription->rx_no }}?');"><i class="fa-solid fa-pills"></i> Dispense</button>
+                        </form>
+                        <form action="{{ route('emr.prescriptions.status.update', $prescription) }}" method="POST" style="margin-top:8px;">
+                            @csrf
+                            @method('PATCH')
+                            <input type="hidden" name="status" value="Cancelled">
+                            <button type="submit" class="btn-cdoc-outline full-width" data-no-global-action onclick="return confirm('Cancel prescription {{ $prescription->rx_no }}?');"><i class="fa-solid fa-ban"></i> Cancel</button>
+                        </form>
+                    @endif
+                @endcanEdit
             </div>
         </div>
 

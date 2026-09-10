@@ -272,6 +272,13 @@ class BillingController extends Controller
             ? round($paidInvoices->avg(fn ($i) => $i->invoice_date->diffInDays($i->updated_at)), 1)
             : 0;
 
+        $yesterday = Carbon::yesterday()->toDateString();
+        $pct = fn ($today, $yesterday) => $yesterday > 0 ? round((($today - $yesterday) / $yesterday) * 100, 1) : 0;
+        $prevPaidInvoices = Invoice::whereDate('invoice_date', $yesterday)->get(['invoice_date', 'updated_at']);
+        $prevAvgCollection = $prevPaidInvoices->where('status', 'Paid')->isNotEmpty()
+            ? round($prevPaidInvoices->where('status', 'Paid')->avg(fn ($i) => $i->invoice_date->diffInDays($i->updated_at)), 1)
+            : 0;
+
         $stats = [
             'total_revenue_today' => Payment::whereDate('payment_date', '=', today(), 'and')->sum('amount_paid'),
             'outstanding_balance' => Invoice::sum('total_amount') - Invoice::sum('paid_amount'),
@@ -279,6 +286,30 @@ class BillingController extends Controller
             'paid_invoices_today' => Invoice::whereDate('invoice_date', '=', today(), 'and')->where('status', 'Paid')->count(),
             'overdue_invoices' => Invoice::where('status', 'Overdue')->count(),
             'avg_collection_time' => $avgCollectionDays,
+            'deltas' => [
+                'revenue' => $pct(
+                    (float) Payment::whereDate('payment_date', today())->sum('amount_paid'),
+                    (float) Payment::whereDate('payment_date', $yesterday)->sum('amount_paid')
+                ),
+                'outstanding' => $pct(
+                    (float) Invoice::sum('total_amount') - (float) Invoice::sum('paid_amount'),
+                    (float) Invoice::whereDate('created_at', '<=', $yesterday . ' 23:59:59')->sum('total_amount')
+                        - (float) Invoice::whereDate('created_at', '<=', $yesterday . ' 23:59:59')->sum('paid_amount')
+                ),
+                'generated' => $pct(
+                    Invoice::whereDate('invoice_date', today())->count(),
+                    Invoice::whereDate('invoice_date', $yesterday)->count()
+                ),
+                'paid' => $pct(
+                    Invoice::whereDate('invoice_date', today())->where('status', 'Paid')->count(),
+                    Invoice::whereDate('invoice_date', $yesterday)->where('status', 'Paid')->count()
+                ),
+                'overdue' => $pct(
+                    Invoice::where('status', 'Overdue')->count(),
+                    Invoice::where('status', 'Overdue')->whereDate('updated_at', '<=', $yesterday . ' 23:59:59')->count()
+                ),
+                'collection_time' => round($avgCollectionDays - $prevAvgCollection, 1),
+            ],
             // Whole-ledger aggregates so the analytics cards stay correct
             // while the table itself is paginated/filtered.
             'total_billed' => (float) Invoice::sum('total_amount'),
@@ -596,7 +627,7 @@ class BillingController extends Controller
             });
         }
 
-        $validStatuses = ['Ready for Discharge', 'Waiting Billing', 'Pending Insurance', 'Pending Pharmacy', 'Pending Laboratory'];
+        $validStatuses = ['Ready for Discharge', 'Ready for Review', 'Waiting Billing', 'Pending Insurance', 'Pending Pharmacy', 'Pending Laboratory'];
 
         if (in_array($status, $validStatuses)) {
             $query->where('status', $status);
@@ -688,6 +719,14 @@ class BillingController extends Controller
             'cancelled_today' => $yesterdayInsurance > 0 ? round((($todayInsurance - $yesterdayInsurance) / $yesterdayInsurance) * 100, 1) : 0,
         ];
 
+        // Data for the Open Clearance modal: patients + still-admitted stays.
+        $patients = Patient::orderBy('last_name')->orderBy('first_name')->get(['id', 'patient_no', 'first_name', 'last_name']);
+        $openAdmissions = Admission::with('patient:id,patient_no,first_name,last_name')
+            ->where('status', 'Admitted')
+            ->orderByDesc('admission_date')
+            ->limit(100)
+            ->get(['id', 'admission_no', 'patient_id', 'room', 'bed', 'attending_physician']);
+
         return view('pages.billing.discharge-clearance', compact(
             'clearances',
             'stats',
@@ -695,8 +734,55 @@ class BillingController extends Controller
             'statusMix',
             'physicians',
             'departments',
-            'deltas'
+            'deltas',
+            'patients',
+            'openAdmissions'
         ));
+    }
+
+    /**
+     * Open a discharge clearance for an admitted patient. One open
+     * clearance per admission — the finalize flow closes it.
+     */
+    public function storeClearance(Request $request)
+    {
+        abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to manage discharges.');
+
+        $validated = $request->validate([
+            'patient_id' => ['required', 'exists:patients,id'],
+            'admission_id' => ['nullable', 'exists:admissions,id'],
+            'room' => ['nullable', 'string', 'max:50'],
+            'bed' => ['nullable', 'string', 'max:50'],
+            'attending_physician' => ['nullable', 'string', 'max:255'],
+            'discharge_date' => ['nullable', 'date'],
+        ]);
+
+        if (! empty($validated['admission_id'])) {
+            $admission = Admission::find($validated['admission_id']);
+            if ($admission && (int) $admission->patient_id !== (int) $validated['patient_id']) {
+                return back()->withErrors(['admission_id' => 'The selected admission does not belong to the chosen patient.'])->withInput();
+            }
+            $open = DischargeClearance::where('admission_id', $admission->id)
+                ->where('status', '!=', 'Ready for Discharge')
+                ->first();
+            if ($open) {
+                return back()->withErrors(['admission_id' => "Admission {$admission->admission_no} already has an open clearance."])->withInput();
+            }
+        }
+
+        $clearance = DischargeClearance::create([
+            'patient_id' => $validated['patient_id'],
+            'admission_id' => $validated['admission_id'] ?? null,
+            'room' => $validated['room'] ?? null,
+            'bed' => $validated['bed'] ?? null,
+            'attending_physician' => $validated['attending_physician'] ?? null,
+            'discharge_date' => $validated['discharge_date'] ?? null,
+        ]);
+        $clearance->forceFill(['status' => 'Waiting Billing', 'progress' => 0, 'last_updated' => now()])->save();
+
+        $this->logBillingActivity($request, "Opened discharge clearance for patient #{$clearance->patient_id}" . ($clearance->admission ? " ({$clearance->admission->admission_no})" : ''), 'Info', json_encode(['clearance_id' => $clearance->id, 'patient_id' => $clearance->patient_id, 'admission_id' => $clearance->admission_id]));
+
+        return back()->with('status', 'Discharge clearance opened and queued for billing review.');
     }
 
     public function receipts(Request $request)
@@ -1123,6 +1209,51 @@ class BillingController extends Controller
     }
 
     /**
+     * Complete a pending payment: applies it to the linked invoice under
+     * row lock with the same overpayment guard as storePayment.
+     */
+    public function completePayment(Request $request, Payment $payment)
+    {
+        abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to record payments.');
+
+        if ($payment->status !== 'Pending') {
+            return back()->withErrors(['status' => "Payment {$payment->receipt_no} is already {$payment->status}."]);
+        }
+
+        try {
+            DB::transaction(function () use ($payment) {
+                $locked = Payment::where('id', $payment->id)->lockForUpdate()->firstOrFail();
+                if ($locked->status !== 'Pending') {
+                    throw new \RuntimeException("Payment {$locked->receipt_no} is already {$locked->status}.");
+                }
+                $invoiceLocked = $locked->invoice_id
+                    ? Invoice::where('id', $locked->invoice_id)->lockForUpdate()->first()
+                    : null;
+                if ($invoiceLocked) {
+                    $outstanding = round((float) $invoiceLocked->total_amount - (float) $invoiceLocked->paid_amount, 2);
+                    if ((float) $locked->amount_paid > $outstanding + 0.01) {
+                        throw new \RuntimeException('Payment exceeds outstanding balance (PHP ' . number_format($outstanding, 2) . ').');
+                    }
+                    $invoiceLocked->paid_amount = round((float) $invoiceLocked->paid_amount + (float) $locked->amount_paid, 2);
+                    $balance = round((float) $invoiceLocked->total_amount - (float) $invoiceLocked->paid_amount, 2);
+                    $invoiceLocked->status = $balance <= 0.01 ? 'Paid' : 'Partially Paid';
+                    if ($balance <= 0.01) {
+                        $invoiceLocked->paid_amount = (float) $invoiceLocked->total_amount;
+                    }
+                    $invoiceLocked->save();
+                }
+                $locked->update(['status' => 'Completed']);
+            });
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['status' => $e->getMessage()]);
+        }
+
+        $this->logBillingActivity($request, "Completed payment {$payment->receipt_no}", 'Info', json_encode(['payment_id' => $payment->id, 'receipt_no' => $payment->receipt_no]));
+
+        return back()->with('status', "Payment {$payment->receipt_no} completed and applied.");
+    }
+
+    /**
      * Finalize a discharge clearance — marks it Ready for Discharge (100% progress)
      * and closes the linked admission.
      */
@@ -1203,6 +1334,8 @@ class BillingController extends Controller
                         ]);
                     }
                 }
+                // Registry mirror of the admit-time sync in storeAdmission.
+                Patient::where('id', $locked->patient_id)->update(['status' => 'Discharged']);
                 $clearance->refresh();
                 $clearance->load(['patient', 'admission']);
             });
@@ -1265,7 +1398,7 @@ class BillingController extends Controller
             'cleared_by' => $request->user()->name ?? $request->user()->email,
             'cleared_at' => now(),
         ]);
-        $item->clearance?->forceFill(['last_updated' => now()])->save();
+        $this->advanceClearanceWorkflow($item->clearance);
 
         $this->logBillingActivity($request, "Cleared {$item->type} checklist for clearance #{$item->clearance_id}", 'Info', json_encode(['item_id' => $item->id, 'clearance_id' => $item->clearance_id, 'type' => $item->type]));
 
@@ -1289,11 +1422,48 @@ class BillingController extends Controller
             'cleared_by' => null,
             'cleared_at' => null,
         ]);
-        $item->clearance?->forceFill(['last_updated' => now()])->save();
+        $this->advanceClearanceWorkflow($item->clearance);
 
         $this->logBillingActivity($request, "Reopened {$item->type} checklist for clearance #{$item->clearance_id}", 'Warning', json_encode(['item_id' => $item->id, 'clearance_id' => $item->clearance_id, 'type' => $item->type]));
 
         return back()->with('status', "{$item->type} clearance reopened as Pending.");
+    }
+
+    /**
+     * Advance a clearance along Waiting Billing → Pending Insurance →
+     * Pending Pharmacy → Pending Laboratory → Ready for Review as its
+     * department checklist items clear (or move back when reopened).
+     * Progress mirrors the cleared share; finalize takes it from there.
+     */
+    private function advanceClearanceWorkflow(?DischargeClearance $clearance): void
+    {
+        if (! $clearance || ($clearance->status === 'Ready for Discharge' && (int) $clearance->progress === 100)) {
+            return;
+        }
+
+        $items = $clearance->checklistItems()->get(['type', 'status'])->keyBy('type');
+        $waitingFor = [
+            'Billing' => 'Waiting Billing',
+            'Insurance' => 'Pending Insurance',
+            'Pharmacy' => 'Pending Pharmacy',
+            'Lab' => 'Pending Laboratory',
+        ];
+        $cleared = 0;
+        $status = 'Ready for Review';
+        foreach (DischargeChecklistItem::TYPES as $type) {
+            if (($items[$type]->status ?? null) === DischargeChecklistItem::STATUS_CLEARED) {
+                $cleared++;
+                continue;
+            }
+            $status = $waitingFor[$type];
+            break;
+        }
+
+        $clearance->forceFill([
+            'status' => $status,
+            'progress' => (int) round(($cleared / max(1, count(DischargeChecklistItem::TYPES))) * 100),
+            'last_updated' => now(),
+        ])->save();
     }
 
     /**

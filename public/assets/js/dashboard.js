@@ -76,13 +76,13 @@ if (revenueTrendCtx) {
 
 }
 
-// ---- Patient Admissions Trend (stacked bar: Outpatient / Inpatient) ----
+// ---- Patient Admissions Trend (stacked bar: Emergency / Scheduled) ----
 
 const admissionsTrendCtx = document.getElementById("admissionsTrendChart");
 
 if (admissionsTrendCtx) {
 
-    var adm = d.admissions_trend || { labels: [], outpatient: [], inpatient: [] };
+    var adm = d.admissions_trend || { labels: [], emergency: [], scheduled: [] };
 
     new Chart(admissionsTrendCtx, {
 
@@ -92,15 +92,15 @@ if (admissionsTrendCtx) {
             labels: adm.labels,
             datasets: [
                 {
-                    label: "Outpatient",
-                    data: adm.outpatient,
+                    label: "Emergency",
+                    data: adm.emergency || adm.outpatient,
                     backgroundColor: "#8FD9BE",
                     borderRadius: 4,
                     stack: "admissions"
                 },
                 {
-                    label: "Inpatient",
-                    data: adm.inpatient,
+                    label: "Scheduled & Others",
+                    data: adm.scheduled || adm.inpatient,
                     backgroundColor: "#2563EB",
                     borderRadius: 4,
                     stack: "admissions"

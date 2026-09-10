@@ -68,6 +68,14 @@
                         <div class="pay-row-actions">
                             <a href="{{ route('billing.receipts.show', $payment) }}" title="View"><i class="fa-regular fa-eye"></i></a>
                             <button title="Print"><i class="fa-solid fa-print"></i></button>
+                            @if ($payment->status === 'Pending')
+                                @canEdit('billing')
+                                    <form action="{{ route('billing.payments.complete', $payment) }}" method="POST" style="display:inline;">
+                                        @csrf
+                                        <button type="submit" title="Mark completed" data-no-global-action onclick="return confirm('Mark payment {{ $payment->receipt_no }} as completed and apply it to the invoice?');"><i class="fa-solid fa-check"></i></button>
+                                    </form>
+                                @endcanEdit
+                            @endif
                         </div>
                     </td>
                 </tr>

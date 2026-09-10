@@ -43,6 +43,93 @@ class EmrController extends Controller
         return view('pages.emr.lab-request-detail', compact('labRequest'));
     }
 
+    /**
+     * Record a result row for a lab request. The first result moves a
+     * Pending request to Processing automatically.
+     */
+    public function storeLabResult(Request $request, LaboratoryRequest $labRequest)
+    {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
+        $validated = $request->validate([
+            'parameter' => ['required', 'string', 'max:255'],
+            'result' => ['required', 'string', 'max:255'],
+            'reference_range' => ['nullable', 'string', 'max:255'],
+            'interpretation' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $result = $labRequest->results()->create($validated);
+
+        if ($labRequest->status === 'Pending') {
+            $labRequest->update(['status' => 'Processing']);
+        }
+
+        $this->logPatientActivity(
+            $request,
+            "Recorded lab result {$validated['parameter']} for request {$labRequest->request_no}",
+            'Info',
+            json_encode(['request_id' => $labRequest->id, 'request_no' => $labRequest->request_no, 'parameter' => $validated['parameter']])
+        );
+
+        return back()->with('status', "Result '{$result->parameter}' recorded for {$labRequest->request_no}.");
+    }
+
+    /**
+     * Move a lab request through Processing / Released / Cancelled.
+     * Released and Cancelled are terminal.
+     */
+    public function updateLabRequestStatus(Request $request, LaboratoryRequest $labRequest)
+    {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
+        $validated = $request->validate([
+            'status' => ['required', \Illuminate\Validation\Rule::in(['Processing', 'Released', 'Cancelled'])],
+        ]);
+
+        if (in_array($labRequest->status, ['Released', 'Cancelled'], true)) {
+            return back()->withErrors(['status' => "Request {$labRequest->request_no} is already {$labRequest->status} and cannot be reopened."]);
+        }
+
+        $labRequest->update(['status' => $validated['status']]);
+
+        $this->logPatientActivity(
+            $request,
+            "Marked lab request {$labRequest->request_no} as {$validated['status']}",
+            'Info',
+            json_encode(['request_id' => $labRequest->id, 'request_no' => $labRequest->request_no, 'status' => $validated['status']])
+        );
+
+        return back()->with('status', "Request {$labRequest->request_no} marked as {$validated['status']}.");
+    }
+
+    /**
+     * Move a prescription through Dispensed / Cancelled.
+     * Both are terminal; dispensing stamps the turnaround clock.
+     */
+    public function updatePrescriptionStatus(Request $request, Prescription $prescription)
+    {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
+        $validated = $request->validate([
+            'status' => ['required', \Illuminate\Validation\Rule::in(['Dispensed', 'Cancelled'])],
+        ]);
+
+        if (in_array($prescription->status, ['Dispensed', 'Cancelled'], true)) {
+            return back()->withErrors(['status' => "Prescription {$prescription->rx_no} is already {$prescription->status}."]);
+        }
+
+        $prescription->update(['status' => $validated['status']]);
+
+        $this->logPatientActivity(
+            $request,
+            "Marked prescription {$prescription->rx_no} as {$validated['status']}",
+            'Info',
+            json_encode(['prescription_id' => $prescription->id, 'rx_no' => $prescription->rx_no, 'status' => $validated['status']])
+        );
+
+        return back()->with('status', "Prescription {$prescription->rx_no} marked as {$validated['status']}.");
+    }
+
     public function patientRegistry()
     {
         $search = trim((string) request('search'));
@@ -279,6 +366,10 @@ class EmrController extends Controller
             'attending_physician' => $validated['attending_physician'] ?? null,
             'status' => 'Admitted',
         ]);
+
+        // Keep the registry in step: admitted patients read Inpatient with a
+        // fresh last-visit stamp (discharge flips them back — see finalize).
+        $patient->update(['status' => 'Inpatient', 'last_visit_at' => $validated['admission_date']]);
 
         $this->logPatientActivity(
             $request,
@@ -960,7 +1051,12 @@ class EmrController extends Controller
         $pendingCount = LaboratoryRequest::where('status', 'Pending')->count();
         $processingCount = LaboratoryRequest::where('status', 'Processing')->count();
         $releasedCount = LaboratoryRequest::where('status', 'Released')->count();
-        $criticalCount = LaboratoryRequest::where('priority', 'High')->where('status', '!=', 'Released')->count();
+        // Critical = urgent requests still open (same High|Urgent definition
+        // the chart uses) plus any released result read as Critical.
+        $criticalCount = LaboratoryRequest::whereIn('priority', ['High', 'Urgent'])
+            ->where('status', '!=', 'Released')->count()
+            + LaboratoryResult::where('interpretation', 'Critical')
+                ->whereHas('request', fn ($q) => $q->where('status', 'Released'))->count();
 
         $stats = [
             'total_requests' => $totalRequests,
@@ -973,6 +1069,9 @@ class EmrController extends Controller
         $patients = Patient::orderBy('last_name')->get(['id', 'first_name', 'middle_name', 'last_name', 'patient_no']);
 
         $labCharts = $this->laboratoryChartData();
+        $testCategories = LaboratoryRequest::select('test_type')->distinct()->orderBy('test_type')->pluck('test_type');
+        $recentActivities = LaboratoryRequest::with('patient:id,first_name,last_name')
+            ->orderByDesc('updated_at')->take(6)->get(['id', 'request_no', 'patient_id', 'test_type', 'status', 'updated_at']);
 
         // Dynamic preview: first request on current page, or preview_lab query param, with results
         $previewLabRequest = null;
@@ -988,7 +1087,7 @@ class EmrController extends Controller
             }
         }
 
-        return view('pages.emr.laboratory-results', compact('requests', 'stats', 'patients', 'labCharts', 'previewLabRequest'));
+        return view('pages.emr.laboratory-results', compact('requests', 'stats', 'patients', 'labCharts', 'previewLabRequest', 'testCategories', 'recentActivities'));
     }
 
     public function prescriptions()
@@ -1028,13 +1127,16 @@ class EmrController extends Controller
 
         $stats = [
             'total' => Prescription::count(),
+            'today' => Prescription::whereDate('date_prescribed', today())->count(),
             'pending_review' => Prescription::where('status', 'Pending Review')->count(),
-            'dispensed_today' => Prescription::where('status', 'Dispensed')->whereDate('date_prescribed', today())->count(),
+            'dispensed_today' => Prescription::where('status', 'Dispensed')->whereDate('updated_at', today())->count(),
             'pending' => Prescription::where('status', 'Pending')->count(),
             'cancelled' => Prescription::where('status', 'Cancelled')->count(),
         ];
 
         $patients = Patient::orderBy('last_name')->get(['id', 'first_name', 'middle_name', 'last_name', 'patient_no']);
+        $recentRxActivity = Prescription::with('patient:id,first_name,last_name')
+            ->orderByDesc('updated_at')->take(6)->get(['id', 'rx_no', 'patient_id', 'status', 'updated_at']);
 
         $rxChartData = $this->prescriptionChartData();
 
@@ -1055,6 +1157,7 @@ class EmrController extends Controller
             'rxCharts' => $rxChartData['series'],
             'avgTurnaroundMinutes' => $rxChartData['avg_turnaround_minutes'],
             'previewPrescription' => $previewPrescription,
+            'recentRxActivity' => $recentRxActivity,
         ]);
     }
 

@@ -59,9 +59,12 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
         Route::get('laboratory-results', [EmrController::class, 'laboratoryResults'])->name('laboratory-results');
         Route::get('laboratory-results/{labRequest}', [EmrController::class, 'showLabRequest'])->name('laboratory-results.show');
         Route::post('laboratory-results', [EmrController::class, 'storeLabRequest'])->name('laboratory-results.store');
+        Route::post('laboratory-results/{labRequest}/results', [EmrController::class, 'storeLabResult'])->name('laboratory-results.results.store');
+        Route::patch('laboratory-results/{labRequest}/status', [EmrController::class, 'updateLabRequestStatus'])->name('laboratory-results.status.update');
         Route::get('prescriptions', [EmrController::class, 'prescriptions'])->name('prescriptions');
         Route::get('prescriptions/{prescription}', [EmrController::class, 'showPrescription'])->name('prescriptions.show');
         Route::post('prescriptions', [EmrController::class, 'storePrescription'])->name('prescriptions.store');
+        Route::patch('prescriptions/{prescription}/status', [EmrController::class, 'updatePrescriptionStatus'])->name('prescriptions.status.update');
         Route::get('appointments', [EmrController::class, 'appointments'])->name('appointments');
         Route::get('appointments/data', [EmrController::class, 'appointmentsData'])->name('appointments.data');
         Route::post('appointments', [EmrController::class, 'storeAppointment'])->name('appointments.store');
@@ -78,8 +81,10 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
         Route::post('/invoices/{invoice}/void', [BillingController::class, 'voidInvoice'])->middleware(['throttle:5,1', 'idempotency'])->name('invoices.void');
         Route::get('/payments', [BillingController::class, 'payments'])->name('payments');
         Route::post('/payments', [BillingController::class, 'storePayment'])->middleware('idempotency')->name('payments.store');
+        Route::post('/payments/{payment}/complete', [BillingController::class, 'completePayment'])->middleware('idempotency')->name('payments.complete');
         Route::get('/payments/export', [BillingController::class, 'exportPayments'])->name('payments.export');
         Route::get('/discharge-clearance', [BillingController::class, 'dischargeClearance'])->name('discharge-clearance');
+        Route::post('/discharge-clearance', [BillingController::class, 'storeClearance'])->middleware('idempotency')->name('discharge-clearance.store');
         Route::post('/discharge-clearance/{clearance}/finalize', [BillingController::class, 'finalizeDischarge'])->middleware('idempotency')->name('discharge-clearance.finalize');
         // Issue #50 Secure Design — tracked checklist clear/reopen (idempotent: double-click safe).
         Route::post('/discharge-clearance/items/{item}/clear', [BillingController::class, 'clearChecklistItem'])->middleware('idempotency')->name('discharge-clearance.items.clear');
@@ -101,6 +106,7 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
         Route::get('/documents', [ClaimsController::class, 'documents'])->name('documents');
         Route::get('/documents/data', [ClaimsController::class, 'documentsData'])->name('documents.data');
         Route::get('/documents/{document}/download', [ClaimsController::class, 'downloadClaimDocument'])->name('documents.download');
+        Route::post('/', [ClaimsController::class, 'storeClaim'])->name('store');
         Route::post('/documents', [ClaimsController::class, 'storeClaimDocument'])->name('documents.store');
         Route::post('/documents/{document}/verify', [ClaimsController::class, 'verifyClaimDocument'])->name('documents.verify');
         Route::post('/{claim}/approve', [ClaimsController::class, 'approve'])->name('approve');

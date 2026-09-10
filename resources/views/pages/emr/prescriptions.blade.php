@@ -50,8 +50,8 @@
                     <div class="stat-icon"><i class="fa-solid fa-clipboard-list"></i></div>
                 <p class="stat-label">Prescriptions Today</p>
                 </div>
-                <h2 class="stat-value">{{ $stats['total'] }}</h2>
-                <p class="stat-delta"><i class="fa-solid fa-clipboard-list"></i> All prescriptions</p>
+                <h2 class="stat-value">{{ $stats['today'] }}</h2>
+                <p class="stat-delta"><i class="fa-solid fa-clipboard-list"></i> {{ number_format($stats['total']) }} all time</p>
                 <div class="mini-sparkline"><canvas id="rxTodaySparkline"></canvas></div>
             </div>
         </div>
@@ -84,10 +84,10 @@
             <div class="stat-card lab-kpi-card">
                 <div class="stat-card-header">
                     <div class="stat-icon lavender"><i class="fa-solid fa-pills"></i></div>
-                <p class="stat-label">Active Medications</p>
+                <p class="stat-label">Pending Prescriptions</p>
                 </div>
                 <h2 class="stat-value">{{ $stats['pending'] }}</h2>
-                <p class="stat-delta"><i class="fa-solid fa-hourglass-half"></i> Pending prescriptions</p>
+                <p class="stat-delta"><i class="fa-solid fa-hourglass-half"></i> Awaiting dispensing</p>
                 <div class="mini-sparkline"><canvas id="activeMedsSparkline"></canvas></div>
             </div>
         </div>
@@ -96,10 +96,10 @@
             <div class="stat-card lab-kpi-card">
                 <div class="stat-card-header">
                     <div class="stat-icon danger"><i class="fa-solid fa-triangle-exclamation"></i></div>
-                <p class="stat-label">Allergy Alerts</p>
+                <p class="stat-label">Cancelled Prescriptions</p>
                 </div>
                 <h2 class="stat-value text-danger">{{ $stats['cancelled'] }}</h2>
-                <p class="stat-delta danger-text"><i class="fa-solid fa-triangle-exclamation"></i> Cancelled</p>
+                <p class="stat-delta danger-text"><i class="fa-solid fa-triangle-exclamation"></i> Cancelled orders</p>
                 <div class="mini-sparkline"><canvas id="allergyAlertsSparkline"></canvas></div>
             </div>
         </div>
@@ -167,11 +167,7 @@
                 <div class="analytics-header">
                     <h4><i class="fa-regular fa-clipboard rx-header-icon"></i> Prescription List</h4>
                     <div class="rx-header-actions">
-                        <select class="analytics-filter">
-                            <option>This Week</option>
-                            <option>Last Week</option>
-                            <option>This Month</option>
-                        </select>
+                        <span class="text-muted" style="font-size:12px;">{{ $prescriptions->total() }} result(s)</span>
                     </div>
                 </div>
 
@@ -217,7 +213,7 @@
                     <div class="lab-preview-meta rx-meta-grid">
                         <span>Date: <span id="rx-preview-date">{{ $previewPrescription->date_prescribed ? $previewPrescription->date_prescribed->format('M d, Y') : '-' }}</span></span>
                         <span>Prescribed By: <span id="rx-preview-prescribed-by">{{ $previewPrescription->prescribed_by ?? '—' }}</span></span>
-                        <span>Pharmacy: Main Pharmacy</span>
+                        <span>Status: {{ $previewPrescription->status }}</span>
                     </div>
 
                     <p class="lab-section-label">Medications (<span id="rx-preview-items-count">{{ $previewPrescription->items->count() }}</span>)</p>
@@ -300,63 +296,27 @@
                     @endif
         </div>
 
-        <div class="lab-activity-strip">
+            <div class="lab-activity-strip">
 
-            <div class="lab-activity-item">
-                <div class="activity-icon blue-soft"><i class="fa-solid fa-clipboard-check"></i></div>
-                <div class="activity-text">
-                    <h6>Prescription Dispensed</h6>
-                    <p>Juan Dela Cruz</p>
-                    <span class="activity-time">10 mins ago</span>
-                </div>
+                @forelse ($recentRxActivity as $activity)
+                    <div class="lab-activity-item">
+                        <div class="activity-icon {{ $activity->status === 'Dispensed' ? 'green-soft' : ($activity->status === 'Cancelled' ? 'red-soft' : 'blue-soft') }}"><i class="fa-solid fa-prescription-bottle-medical"></i></div>
+                        <div class="activity-text">
+                            <h6>{{ $activity->rx_no }} — {{ $activity->status }}</h6>
+                            <p>{{ $activity->patient->full_name ?? '—' }}</p>
+                            <span class="activity-time">{{ $activity->updated_at ? $activity->updated_at->diffForHumans() : '' }}</span>
+                        </div>
+                    </div>
+                @empty
+                    <div class="lab-activity-item">
+                        <div class="activity-text">
+                            <h6>No prescription activity yet</h6>
+                            <p>New prescriptions will appear here.</p>
+                        </div>
+                    </div>
+                @endforelse
+
             </div>
-
-            <div class="lab-activity-item">
-                <div class="activity-icon blue-soft"><i class="fa-regular fa-clipboard"></i></div>
-                <div class="activity-text">
-                    <h6>Prescription Created</h6>
-                    <p>Maria Reyes</p>
-                    <span class="activity-time">25 mins ago</span>
-                </div>
-            </div>
-
-            <div class="lab-activity-item">
-                <div class="activity-icon orange-soft"><i class="fa-solid fa-hourglass-half"></i></div>
-                <div class="activity-text">
-                    <h6>Pending Review</h6>
-                    <p>Pedro Gomez</p>
-                    <span class="activity-time">35 mins ago</span>
-                </div>
-            </div>
-
-            <div class="lab-activity-item">
-                <div class="activity-icon red-soft"><i class="fa-solid fa-triangle-exclamation"></i></div>
-                <div class="activity-text">
-                    <h6>Allergy Alert Triggered</h6>
-                    <p>Liza Garcia</p>
-                    <span class="activity-time">48 mins ago</span>
-                </div>
-            </div>
-
-            <div class="lab-activity-item">
-                <div class="activity-icon purple-soft"><i class="fa-solid fa-pen-to-square"></i></div>
-                <div class="activity-text">
-                    <h6>Medication Updated</h6>
-                    <p>Michael Tan</p>
-                    <span class="activity-time">1 hour ago</span>
-                </div>
-            </div>
-
-            <div class="lab-activity-item">
-                <div class="activity-icon green-soft"><i class="fa-solid fa-circle-check"></i></div>
-                <div class="activity-text">
-                    <h6>Prescription Completed</h6>
-                    <p>Ana Lopez</p>
-                    <span class="activity-time">2 hours ago</span>
-                </div>
-            </div>
-
-        </div>
     </div>
 
     @canEdit('emr')

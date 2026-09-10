@@ -106,7 +106,7 @@
                 <label class="lab-filter-label">Test Category</label>
                 <select class="lab-filter-field" name="test_type">
                     <option value="">All Categories</option>
-                    @foreach (['Complete Blood Count', 'Blood Chemistry', 'Urinalysis', 'Lipid Profile', 'Microbiology'] as $category)
+                    @foreach ($testCategories as $category)
                         <option value="{{ $category }}" @selected(request('test_type') === $category)>{{ $category }}</option>
                     @endforeach
                 </select>
@@ -116,7 +116,7 @@
                 <label class="lab-filter-label">Status</label>
                 <select class="lab-filter-field" name="status">
                     <option value="">All Status</option>
-                    @foreach (['Pending', 'Processing', 'Released'] as $s)
+                    @foreach (['Pending', 'Processing', 'Released', 'Cancelled'] as $s)
                         <option value="{{ $s }}" @selected(request('status') === $s)>{{ $s }}</option>
                     @endforeach
                 </select>
@@ -358,63 +358,27 @@
             <a href="{{ route('admin.activity-logs') }}" class="card-link-more small-link">View All Activities</a>
         </div>
 
-        <div class="lab-activity-strip">
+            <div class="lab-activity-strip">
 
-            <div class="lab-activity-item">
-                <div class="activity-icon green-soft"><i class="fa-solid fa-flask"></i></div>
-                <div class="activity-text">
-                    <h6>CBC Result Released</h6>
-                    <p>Juan Dela Cruz</p>
-                    <span class="activity-time">10 mins ago</span>
-                </div>
+                @forelse ($recentActivities as $activity)
+                    <div class="lab-activity-item">
+                        <div class="activity-icon {{ $activity->status === 'Released' ? 'green-soft' : ($activity->status === 'Cancelled' ? 'red-soft' : 'blue-soft') }}"><i class="fa-solid fa-flask"></i></div>
+                        <div class="activity-text">
+                            <h6>{{ $activity->test_type }} — {{ $activity->status }}</h6>
+                            <p>{{ $activity->patient->full_name ?? '—' }}</p>
+                            <span class="activity-time">{{ $activity->updated_at ? $activity->updated_at->diffForHumans() : '' }}</span>
+                        </div>
+                    </div>
+                @empty
+                    <div class="lab-activity-item">
+                        <div class="activity-text">
+                            <h6>No laboratory activity yet</h6>
+                            <p>New requests will appear here.</p>
+                        </div>
+                    </div>
+                @endforelse
+
             </div>
-
-            <div class="lab-activity-item">
-                <div class="activity-icon purple-soft"><i class="fa-solid fa-file-medical"></i></div>
-                <div class="activity-text">
-                    <h6>Blood Chemistry Uploaded</h6>
-                    <p>Pedro Gomez</p>
-                    <span class="activity-time">18 mins ago</span>
-                </div>
-            </div>
-
-            <div class="lab-activity-item">
-                <div class="activity-icon blue-soft"><i class="fa-solid fa-vial-circle-check"></i></div>
-                <div class="activity-text">
-                    <h6>Urinalysis Verified</h6>
-                    <p>Maria Reyes</p>
-                    <span class="activity-time">35 mins ago</span>
-                </div>
-            </div>
-
-            <div class="lab-activity-item">
-                <div class="activity-icon red-soft"><i class="fa-solid fa-triangle-exclamation"></i></div>
-                <div class="activity-text">
-                    <h6>Critical Result Sent</h6>
-                    <p>Lito Ramirez</p>
-                    <span class="activity-time">52 mins ago</span>
-                </div>
-            </div>
-
-            <div class="lab-activity-item">
-                <div class="activity-icon orange-soft"><i class="fa-solid fa-droplet"></i></div>
-                <div class="activity-text">
-                    <h6>Lipid Profile Completed</h6>
-                    <p>Ana Lopez</p>
-                    <span class="activity-time">1 hour ago</span>
-                </div>
-            </div>
-
-            <div class="lab-activity-item">
-                <div class="activity-icon green-soft"><i class="fa-solid fa-bacterium"></i></div>
-                <div class="activity-text">
-                    <h6>Microbiology Result Released</h6>
-                    <p>Ramon Cruz</p>
-                    <span class="activity-time">1 hour ago</span>
-                </div>
-            </div>
-
-        </div>
     </div>
 
     @canEdit('emr')
