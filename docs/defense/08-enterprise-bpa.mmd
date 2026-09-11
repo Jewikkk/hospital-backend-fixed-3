@@ -1,0 +1,114 @@
+%% =============================================================================
+%% IHIMS Enterprise BPA — All Levels, Team 10 Highlighted
+%% Team 10 = ADMINISTRATION, FINANCE & HEALTHCARE INTELLIGENCE
+%%         = EMRS + BDMS + HICS + HADS + SAS (this repo: hospital-backend-fixed-3)
+%% Render: paste each section separately into https://mermaid.live, export PNG for slides
+%% Source map: Image 1 (capstone section map, 7 black headers) + README.md §2-§5
+%% =============================================================================
+
+%% ---------- LEVEL 0 : Enterprise Value Chain (L0) ----------
+%% Paste from here to "class L0_PAT" for L0 slide
+flowchart LR
+    L0_SUP[Suppliers / Vendors<br/>Pharma, Equipment] --> L0_IHIMS
+    L0_PAT[Patients / Walk-in / ER] --> L0_IHIMS
+    L0_PAY[Payers<br/>PhilHealth / HMO / Self-pay] --> L0_IHIMS
+    L0_REG[Regulators<br/>DOH / BIR] --> L0_IHIMS
+
+    subgraph L0_IHIMS [IHIMS Enterprise Value Chain - L0]
+        direction LR
+        L0_GOV[1. GOVERN<br/>HRMS + Admin/SAS] --> L0_RES[2. RESOURCE<br/>Finance-Core + Supply + Fleet]
+        L0_RES --> L0_CARE[3. CARE DELIVERY<br/>Patient Access + Diagnostics]
+        L0_CARE --> L0_REV[4. REVENUE & INTELLIGENCE<br/>TEAM 10 ★]
+        L0_REV -. Feedback: analytics,<br/>audit, staffing needs .-> L0_GOV
+    end
+
+    L0_IHIMS --> L0_OUT[Outcomes<br/>Treated patient +<br/>Clean claim + Posted GL +<br/>Executive insight]
+
+    classDef team10 fill:#FFE600,stroke:#000,stroke-width:4px,color:#000
+    class L0_REV team10
+
+%% ---------- LEVEL 1 : Business Domains (L1, Image 1 map) ----------
+%% Paste separately for L1 slide
+flowchart TB
+    subgraph L1_ALL [IHIMS L1 - Business Domains - Image 1 map]
+        direction TB
+        L1_HR[HRMS / HCM<br/>Recruit, Core HR, Workforce,<br/>Performance, Payroll]
+        L1_FIN[FINANCIAL MGMT<br/>TRANSACTION CORE<br/>GL/AP/AR/Disburse/Collect/<br/>Budget/Cash/Report/Tax]
+        L1_SCM[Supply Chain & Inventory<br/>SWS / Inventory / PSM /<br/>Vendor / PO / DTRS]
+        L1_FLEET[Fleet & Transportation<br/>FVM / VRDS / Driver /<br/>Fuel / TCAO / Route / App]
+        L1_ACCESS[Patient Access & Care<br/>SPRS / ASS / TOCS /<br/>EERTS / IBMS]
+        L1_CLIN[Diagnostics & Clinical<br/>LIS / RIS / PMS /<br/>SORS / DNMS]
+        L1_T10[TEAM 10 ★ ADMIN,<br/>FINANCE & HEALTHCARE<br/>INTELLIGENCE<br/>EMRS / BDMS / HICS /<br/>HADS / SAS]
+    end
+    L1_HR --> L1_FIN
+    L1_FIN --> L1_SCM
+    L1_SCM --> L1_FLEET
+    L1_FLEET --> L1_ACCESS
+    L1_ACCESS --> L1_CLIN
+    L1_CLIN --> L1_T10
+    L1_T10 -. GL posting .-> L1_FIN
+    L1_T10 -. analytics / audit .-> L1_HR
+
+    classDef team10 fill:#FFE600,stroke:#000,stroke-width:4px,color:#000
+    classDef core fill:#D6E4F0,stroke:#333,stroke-width:1px
+    class L1_T10 team10
+    class L1_HR,L1_FIN,L1_SCM,L1_FLEET,L1_ACCESS,L1_CLIN core
+
+%% ---------- LEVEL 2-3 : Integration Spotlight - TEAM 10 AS HUB ----------
+%% Paste separately for Integration slide - THIS IS THE HIGHLIGHT SLIDE
+flowchart TB
+    subgraph UPSTREAM [UPSTREAM - Data needed from other teams]
+        direction TB
+        SPRS[Team 5: Patient Registration<br/>Provides: Patient demographics + Patient No]
+        IBMS[Team 5: Inpatient & Bed Mgmt<br/>Provides: Admission details + Admission No]
+        LIS[Team 6: Laboratory<br/>Provides: Lab order + test result]
+        PMS[Team 6: Pharmacy<br/>Provides: Prescribed medicines + billable items]
+        HRMS[Team 1: Human Resources<br/>Provides: Employee / Physician master + department]
+        ASS[Team 5: Appointment & ER Triage<br/>Provides: Appointment / triage details]
+    end
+
+    subgraph T10 [TEAM 10 HUB - Admin, Finance & Healthcare Intelligence]
+        direction TB
+        EMRS[EMRS<br/>Maintains patient record<br/>Needs: Patient No, Admission No,<br/>lab / prescription data]
+        BDMS[BDMS<br/>Bills, collects, clears discharge<br/>Needs: Admission No + chargeable items<br/>Transfers: Invoice, Receipt, clearance]
+        HICS[HICS<br/>Files and decides claims<br/>Needs: Finalized bill<br/>Transfers: Claim + decision + payout]
+        HADS[HADS ★<br/>Produces executive insight<br/>Needs: Record + bill + claim data<br/>Transfers: Reports, risk flags]
+        SAS[SAS<br/>Controls access + audits - internal only]
+        EMRS --> BDMS
+        BDMS --> HICS
+        EMRS --> HADS
+        BDMS --> HADS
+        HICS --> HADS
+        SAS -. guards .-> EMRS
+        SAS -. guards .-> BDMS
+        SAS -. guards .-> HICS
+        SAS -. guards .-> HADS
+    end
+
+    subgraph DOWNSTREAM [DOWNSTREAM - Data transferred to other teams]
+        direction TB
+        GL[Team 2: Financial Management<br/>Receives: Billed / collected amounts<br/>+ Invoice / Receipt / Claim No]
+        BEDREL[Team 5: Bed Management<br/>Receives: Bed vacancy notice<br/>+ Admission No + clearance]
+        EXEC[Executives / Regulators<br/>Receives: Reports, SOA, exports]
+    end
+
+    SPRS -->|Patient demographics + Patient No| EMRS
+    IBMS -->|Admission details + Admission No| EMRS
+    IBMS -->|Admission details + Admission No| BDMS
+    LIS -->|Lab order + result| EMRS
+    PMS -->|Prescription data| EMRS
+    PMS -->|Billable items| BDMS
+    HRMS -->|Physician / employee + dept| EMRS
+    HRMS -->|Employee master| SAS
+    ASS -->|Appointment / triage| EMRS
+    BDMS -->|Billed / collected + Invoice / Receipt No| GL
+    BDMS -->|Bed vacancy + Admission No| BEDREL
+    HADS -->|Reports, SOA, insight| EXEC
+    HICS -->|Claim + payout| GL
+
+    classDef team10 fill:#FFE600,stroke:#000,stroke-width:4px,color:#000
+    classDef upstream fill:#E8F5E9,stroke:#333
+    classDef downstream fill:#E3F2FD,stroke:#333
+    class EMRS,BDMS,HICS,HADS,SAS,T10 team10
+    class SPRS,IBMS,LIS,PMS,HRMS,ASS,UPSTREAM upstream
+    class GL,BEDREL,EXEC,DOWNSTREAM downstream

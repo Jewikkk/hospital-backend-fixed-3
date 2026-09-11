@@ -1,0 +1,45 @@
+%% BPA TO-BE swimlanes — paste into Mermaid Live, export PNG for slides
+flowchart TB
+    subgraph EMR[EMR — Med Records / Physician / Nurse]
+        R[Register patient P-] --> A[Admit ADM-]
+        A --> C[Chart: vitals + med history + notes]
+        C --> L[Lab request → result]
+        C --> X[Prescription → dispense]
+        C --> AP[Appointment]
+    end
+    subgraph REV[BDMS — Billing / Cashier]
+        I[Invoice INV- idempotent] --> P[Payment]
+        P --> RC[Receipt RCPT-]
+        RC --> DC[Discharge clearance: auto 4-checklist]
+        DC --> CL[Clear / reopen items]
+        CL --> F[Finalize discharge]
+        F --> N[Notify patient]
+        I --> LED[Ledger + SOA]
+    end
+    subgraph CLM[HICS — Claims Officer]
+        FC[File claim CLM-] --> AT[Attach documents]
+        AT --> V[Verify documents]
+        V --> RV[Review]
+        RV --> APR[Approve]
+        RV --> REJ[Reject]
+        RV --> RET[Return for requirements]
+    end
+    subgraph HADS[HADS — Analyst / Dept Head ★]
+        AG[Aggregate admissions + conditions + meds] --> SC[Score readmission 0-100]
+        SC --> FLAG[Flag High ≥70 / Med 30-69 / Low]
+        FLAG --> REC[Recommend action + predicted date]
+        REC --> MON[Monitor high-risk table]
+        MON --> REP[Schedule + export report]
+    end
+    subgraph SAS[SAS — System Admin]
+        U[Self-register → Unassigned/Pending] --> PR[Promote role]
+        PR --> RBAC[RBAC + active + timeout gate]
+        RBAC --> AUD[Audit hash-chain log]
+        AUD --> BK[Backup AES-256 + restore]
+    end
+    A --> I
+    F --> FC
+    C --> AG
+    P --> AG
+    V --> AG
+    AUD -.-> MON

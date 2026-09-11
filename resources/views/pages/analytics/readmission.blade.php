@@ -130,45 +130,41 @@
                 </div>
 
                 <div class="ri-predictive-col">
-                    <p class="ri-predictive-col-label">Top Predictive Factors <span class="sub">(Feature Importance)</span></p>
+                    <p class="ri-predictive-col-label">Top Predictive Factors <span class="sub">(Live — share of risk points)</span></p>
                     <ul class="ri-factor-bar-list">
-                        <li><span class="name">Previous Admissions</span><div class="track"><span class="fill" style="width:100%;"></span></div><span class="pct">22.7%</span></li>
-                        <li><span class="name">Length of Stay</span><div class="track"><span class="fill" style="width:81%;"></span></div><span class="pct">18.3%</span></li>
-                        <li><span class="name">Age</span><div class="track"><span class="fill" style="width:62%;"></span></div><span class="pct">14.1%</span></li>
-                        <li><span class="name">Chronic Diseases</span><div class="track"><span class="fill" style="width:52%;"></span></div><span class="pct">11.8%</span></li>
-                        <li><span class="name">Diabetes</span><div class="track"><span class="fill" style="width:38%;"></span></div><span class="pct">8.6%</span></li>
-                        <li><span class="name">Heart Failure</span><div class="track"><span class="fill" style="width:27%;"></span></div><span class="pct">6.2%</span></li>
-                        <li><span class="name">Hypertension</span><div class="track"><span class="fill" style="width:20%;"></span></div><span class="pct">4.6%</span></li>
-                        <li><span class="name">Medication Compliance</span><div class="track"><span class="fill" style="width:14%;"></span></div><span class="pct">3.1%</span></li>
-                        <li><span class="name">Insurance Status</span><div class="track"><span class="fill" style="width:12%;"></span></div><span class="pct">2.7%</span></li>
-                        <li><span class="name">Follow-up Compliance</span><div class="track"><span class="fill" style="width:9%;"></span></div><span class="pct">2.1%</span></li>
+                        @forelse (($featureImportance ?? []) as $f)
+                            <li><span class="name">{{ $f['name'] }}</span><div class="track"><span class="fill" style="width:{{ min(100, max(4, $f['pct'] * 4)) }}%;"></span></div><span class="pct">{{ $f['pct'] }}%</span></li>
+                        @empty
+                        <li><span class="name">Previous Admissions</span><div class="track"><span class="fill" style="width:100%;"></span></div><span class="pct">—</span></li>
+                        @endforelse
                     </ul>
+                    <p class="ri-model-updated-note" style="margin-top:8px;">Weights: prior stays 30 · chronic 15 · age 15 · LOS 12 · 30-day history 12 · emergency 10 · polypharmacy 6. Fully explainable — see Model Card.</p>
                 </div>
 
                 <div class="ri-predictive-col wide">
-                    <p class="ri-predictive-col-label">Model Performance <span class="sub">(All Patients)</span></p>
+                    <p class="ri-predictive-col-label">Model Performance <span class="sub">(Live — 30-day ground truth)</span></p>
 
                     <div class="ri-model-metric-grid">
                         <div><p>Discharge Rate</p><strong>{{ $stats['discharge_rate'] }}%</strong><span class="delta">&#8593; {{ $deltas['discharge_rate'] ?? 0 }} pp</span></div>
-                        <div><p>Precision</p><strong>88.9%</strong><span class="delta">&#8593; 3.1%</span></div>
-                        <div><p>Recall <span class="sub">(Sensitivity)</span></p><strong>91.2%</strong><span class="delta">&#8593; 2.8%</span></div>
-                        <div><p>F1 Score</p><strong>90.0%</strong><span class="delta">&#8593; 2.9%</span></div>
-                        <div><p>ROC-AUC</p><strong>0.94</strong><span class="delta">&#8593; 0.02</span></div>
-                        <div><p>Specificity</p><strong>97.3%</strong><span class="delta">&#8593; 1.7%</span></div>
+                        <div><p>Precision</p><strong>{{ ($modelMetrics['precision'] ?? 0) }}%</strong><span class="delta">TP / (TP+FP)</span></div>
+                        <div><p>Recall <span class="sub">(Sensitivity)</span></p><strong>{{ ($modelMetrics['recall'] ?? 0) }}%</strong><span class="delta">TP / (TP+FN)</span></div>
+                        <div><p>F1 Score</p><strong>{{ ($modelMetrics['f1'] ?? 0) }}%</strong><span class="delta">live</span></div>
+                        <div><p>Accuracy</p><strong>{{ ($modelMetrics['accuracy'] ?? 0) }}%</strong><span class="delta">live</span></div>
+                        <div><p>Specificity</p><strong>{{ ($modelMetrics['specificity'] ?? 0) }}%</strong><span class="delta">TN / (TN+FP)</span></div>
                     </div>
 
-                    <p class="ri-predictive-col-label" style="margin-top:16px;">Confusion Matrix <span class="sub">(All Patients)</span></p>
+                    <p class="ri-predictive-col-label" style="margin-top:16px;">Confusion Matrix <span class="sub">(Score ≥70 vs 30-day gap)</span></p>
 
                     <div class="table-responsive">
                     <table class="ri-confusion-table">
                         <thead><tr><th></th><th>Predicted Readmit</th><th>Predicted No Readmit</th></tr></thead>
                         <tbody>
-                            <tr><td>Actual Readmit</td><td class="tp">{{ $stats['high_risk'] }} (TP)</td><td class="fn">{{ $stats['false_negatives'] }} (FN)</td></tr>
-                            <tr><td>Actual No Readmit</td><td class="fp">{{ $stats['medium_risk'] }} (FP)</td><td class="tn">{{ $stats['low_risk'] }} (TN)</td></tr>
+                            <tr><td>Actual Readmit</td><td class="tp">{{ ($modelMetrics['tp'] ?? $stats['high_risk']) }} (TP)</td><td class="fn">{{ ($modelMetrics['fn'] ?? $stats['false_negatives']) }} (FN)</td></tr>
+                            <tr><td>Actual No Readmit</td><td class="fp">{{ ($modelMetrics['fp'] ?? $stats['medium_risk']) }} (FP)</td><td class="tn">{{ ($modelMetrics['tn'] ?? $stats['low_risk']) }} (TN)</td></tr>
                         </tbody>
                     </table>
                     </div>
-                    <p class="ri-confusion-note">Positive Class: Will be Readmitted within 30 days</p>
+                    <p class="ri-confusion-note">Positive Class: score ≥70 AND readmit gap ≤30 days. Rule-based, fully auditable — no black-box claims.</p>
                 </div>
 
             </div>
@@ -181,32 +177,32 @@
                 <h4>Clinical Insights</h4>
 
                 <div class="ri-insight-block">
-                    <p class="ri-insight-block-title">Top High-Risk Diagnoses</p>
+                    <p class="ri-insight-block-title">Top High-Risk Diagnoses <span class="sub">(Live)</span></p>
                     <ul class="ri-diag-list">
-                        <li><span>Heart Failure</span><strong>24.7% (46)</strong></li>
-                        <li><span>Pneumonia</span><strong>18.3% (34)</strong></li>
-                        <li><span>COPD</span><strong>12.4% (23)</strong></li>
-                        <li><span>Diabetes Mellitus</span><strong>9.7% (18)</strong></li>
-                        <li><span>Stroke</span><strong>7.5% (14)</strong></li>
+                        @forelse (($topHighRiskDiagnoses ?? []) as $d)
+                            <li><span>{{ $d['name'] }}</span><strong>{{ $d['pct'] }}% ({{ $d['count'] }})</strong></li>
+                        @empty
+                            <li><span>No at-risk diagnoses yet</span><strong>—</strong></li>
+                        @endforelse
                     </ul>
                     <a href="{{ route('analytics.readmission') }}" class="ri-view-all">View all</a>
                 </div>
 
                 <div class="ri-insight-block">
-                    <p class="ri-insight-block-title">Top Departments by Readmission Rate</p>
+                    <p class="ri-insight-block-title">Top Departments by Readmission Rate <span class="sub">(Live)</span></p>
                     <ul class="ri-diag-list">
-                        <li><span>Cardiology</span><strong>14.2%</strong></li>
-                        <li><span>Pulmonology</span><strong>12.6%</strong></li>
-                        <li><span>Internal Medicine</span><strong>9.8%</strong></li>
-                        <li><span>Nephrology</span><strong>8.9%</strong></li>
-                        <li><span>Geriatrics</span><strong>8.1%</strong></li>
+                        @forelse (($topDeptRates ?? []) as $d)
+                            <li><span>{{ $d['name'] }}</span><strong>{{ $d['rate'] }}%</strong></li>
+                        @empty
+                            <li><span>No department data yet</span><strong>—</strong></li>
+                        @endforelse
                     </ul>
                 </div>
 
                 <div class="ri-insight-block">
-                    <p class="ri-insight-block-title">Average Readmission Interval</p>
-                    <p class="ri-avg-interval"><strong>22.4 Days</strong></p>
-                    <p class="ri-avg-interval-sub">Median: 16 Days <a href="{{ route('analytics.readmission') }}" class="ri-view-all">View details</a></p>
+                    <p class="ri-insight-block-title">Average Readmission Interval <span class="sub">(Live)</span></p>
+                    <p class="ri-avg-interval"><strong>{{ $avgInterval ?? 0 }} Days</strong></p>
+                    <p class="ri-avg-interval-sub">Median: {{ $medianInterval ?? 0 }} Days <a href="{{ route('analytics.readmission') }}" class="ri-view-all">View details</a></p>
                 </div>
 
                 <div class="ri-insight-block">
@@ -245,11 +241,11 @@
                             <td>{{ $admission->patient->full_name ?? '--' }}</td>
                             <td>{{ $admission->patient->age ?? '--' }}</td>
                             <td>{{ $admission->diagnosis ?? '--' }}</td>
-                            <td><span class="ri-risk-pill {{ $row['stays'] >= 3 ? 'high' : 'medium' }}">{{ $row['stays'] }} stays</span></td>
-                            <td>{{ $row['last_discharge'] ? \Carbon\Carbon::parse($row['last_discharge'])->addDays((int) round($avgInterval))->format('M d, Y') : '—' }}</td>
+                            <td><span class="ri-risk-pill {{ ($row['risk_score'] ?? 0) >= 70 ? 'high' : (($row['risk_score'] ?? 0) >= 30 ? 'medium' : 'low') }}">{{ $row['risk_score'] ?? $row['stays'] }} / 100 ({{ $row['stays'] }} stays)</span>@if(!empty($row['top_factors']))<br><small style="color:#64748B;">{{ implode(' · ', $row['top_factors']) }}</small>@endif</td>
+                            <td>{{ isset($row['predicted_date']) && $row['predicted_date'] ? \Carbon\Carbon::parse($row['predicted_date'])->format('M d, Y') : ($row['last_discharge'] ? \Carbon\Carbon::parse($row['last_discharge'])->addDays((int) round($avgInterval ?? 30))->format('M d, Y') : '—') }}</td>
                             <td>{{ $admission->attending_physician ?? '--' }}</td>
                             <td>{{ $admission->department ?? '--' }}</td>
-                            <td>{{ $row['stays'] >= 3 ? 'Schedule follow-up' : 'Monitor' }}</td>
+                            <td>{{ $row['recommended_action'] ?? ($row['stays'] >= 3 ? 'Schedule follow-up' : 'Monitor') }}</td>
                             <td><span class="ri-status-pill {{ Str::lower($admission->status) }}">{{ $admission->status }}</span></td>
                         </tr>
                     @empty
@@ -380,8 +376,8 @@
     </div>
 
     <div class="ri-footer-bar">
-        <span>Model Version: RI-Model v2.3.1</span>
-        <span>Last Trained: {{ now()->format('M d, Y h:i A') }}</span>
+        <span>Model Version: {{ $modelVersion ?? 'RI-Model v2.4.0-rule-based' }}</span>
+        <span>Last Trained: {{ now()->format('M d, Y h:i A') }} (rule-based, recomputed live)</span>
         <span class="right">Predictions are based on historical data and should be used as a decision support tool, not a definitive clinical judgment. <i class="fa-regular fa-circle-question"></i></span>
     </div>
 

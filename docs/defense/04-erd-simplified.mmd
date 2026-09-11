@@ -1,0 +1,46 @@
+%% Simplified ERD for slides (full: docs/erd/hospital-erd.mmd). Paste into Mermaid Live.
+erDiagram
+    PATIENTS ||--o{ ADMISSIONS : has
+    PATIENTS ||--o{ PATIENT_CONDITIONS : has
+    PATIENTS ||--o{ PATIENT_MEDICATIONS : takes
+    PATIENTS ||--o{ INVOICES : billed
+    PATIENTS ||--o{ CLAIMS : files
+    PATIENTS ||--o{ VITAL_SIGNS : records
+    PATIENTS ||--o{ LABORATORY_REQUESTS : orders
+    PATIENTS ||--o{ PRESCRIPTIONS : prescribed
+    ADMISSIONS ||--o{ INVOICES : generates
+    ADMISSIONS ||--o{ DISCHARGE_CLEARANCES : requires
+    DISCHARGE_CLEARANCES ||--o{ DISCHARGE_CHECKLIST_ITEMS : checklist
+    INVOICES ||--o{ INVOICE_ITEMS : contains
+    INVOICES ||--o{ PAYMENTS : paid_by
+    CLAIMS ||--o{ CLAIM_DOCUMENTS : attaches
+    LABORATORY_REQUESTS ||--o{ LABORATORY_RESULTS : yields
+    PRESCRIPTIONS ||--o{ PRESCRIPTION_ITEMS : contains
+    USERS ||--o{ ACTIVITY_LOGS : writes
+    PATIENTS {
+        string patient_no
+        string full_name
+        date birth_date
+        string gender
+        string status
+    }
+    ADMISSIONS {
+        string admission_no
+        date admission_date
+        date discharge_date
+        string admission_type
+        string department
+        string diagnosis
+    }
+    INVOICES {
+        string invoice_no
+        decimal total_amount
+        decimal paid_amount
+        string status
+    }
+    CLAIMS {
+        string claim_no
+        string insurance_provider
+        decimal amount_claimed
+        string status
+    }

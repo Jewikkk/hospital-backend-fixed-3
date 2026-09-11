@@ -15,6 +15,7 @@ use App\Models\Patient;
 use App\Models\Report;
 use App\Models\ScheduledReport;
 use App\Models\Setting;
+use App\Services\ReadmissionRiskService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -114,9 +115,10 @@ class AnalyticsController extends Controller
     }
 
     /**
-     * Patients with 2+ admissions in the last 6 months — a real, queryable
-     * proxy for readmission risk. This system has no clinical ML model,
-     * so this is a rule-based signal, not a prediction.
+     * Patients with 2+ admissions in the last 6 months — utilization proxy
+     * for readmission pressure. The per-patient PREDICTIVE score lives in
+     * ReadmissionRiskService::scorePatient() (0-100, explainable factors);
+     * this proxy feeds charts/alerts that need a simple cohort definition.
      */
     protected function readmissionCandidateIds()
     {
@@ -1190,9 +1192,64 @@ class AnalyticsController extends Controller
 
         $rangeLabel = $start && $end ? $start->format('M d, Y') . ' – ' . $end->format('M d, Y') : 'All Time';
 
+        // ---- Predictive Patient Readmission Risk (main HADS feature) ----
+        // Transparent 0-100 score per patient via ReadmissionRiskService.
+        // Cohort counts above stay as the utilization proxy (test-stable);
+        // scores below power the monitoring table, factors, and metrics.
+        $cohortAvg = $avgInterval > 0 ? (float) $avgInterval : ReadmissionRiskService::cohortAvgInterval();
+        $scorePoolIds = $cohortIds->merge($monitorIds)->unique()->take(300);
+        $scorePool = Patient::whereIn('id', $scorePoolIds)->get();
+        if ($scorePool->isEmpty()) {
+            $scorePool = Patient::orderByDesc('id')->limit(50)->get();
+        }
+        $scored = ReadmissionRiskService::scoreMany($scorePool, $cohortAvg)->values()->all();
+        $featureImportance = ReadmissionRiskService::featureImportance($scored);
+        $actualMap = ReadmissionRiskService::actual30dMap();
+        $modelMetrics = ReadmissionRiskService::evaluate($scored, $actualMap);
+        $modelVersion = ReadmissionRiskService::MODEL_VERSION;
+        $medianInterval = $intervals->isNotEmpty() ? $intervals->sort()->values()[ (int) floor($intervals->count() / 2) ] : 0;
+
+        // Live top diagnoses among at-risk cohort (replaces sample list).
+        $candidateAdmissions = Admission::whereIn('patient_id', $cohortIds)->whereNotNull('diagnosis')->where('diagnosis', '!=', '')->get(['diagnosis']);
+        $candidateTotal = max(1, $candidateAdmissions->count());
+        $topHighRiskDiagnoses = $candidateAdmissions->countBy(fn ($a) => trim((string) $a->diagnosis))->sortDesc()->take(5)
+            ->map(fn ($c, $d) => ['name' => $d, 'count' => $c, 'pct' => round($c / $candidateTotal * 100, 1)])->values()->all();
+
+        // Live top departments by candidate rate.
+        $deptRates = [];
+        foreach (Admission::select('department')->distinct()->pluck('department') as $deptName) {
+            if (! $deptName) {
+                continue;
+            }
+            $deptIds = Admission::where('department', $deptName)->distinct()->pluck('patient_id');
+            $deptTotal = max(1, $deptIds->count());
+            $deptCandidates = $deptIds->intersect($cohortIds)->count();
+            $deptRates[] = ['name' => $deptName, 'rate' => round($deptCandidates / $deptTotal * 100, 1), 'count' => $deptCandidates];
+        }
+        usort($deptRates, fn ($a, $b) => $b['rate'] <=> $a['rate']);
+        $topDeptRates = array_slice($deptRates, 0, 5);
+
+        // Enrich monitoring rows with predictive score + action.
+        $scoreByPatient = collect($scored)->keyBy('patient_id');
+        $patients = $patients->map(function ($row) use ($scoreByPatient, $cohortAvg) {
+            $pid = $row['admission']->patient_id ?? null;
+            $s = $pid ? $scoreByPatient->get($pid) : null;
+            if (! $s && $pid && $row['admission']->patient) {
+                $s = ReadmissionRiskService::scorePatient($row['admission']->patient, $cohortAvg);
+            }
+            $row['risk_score'] = $s['score'] ?? ($row['stays'] >= 3 ? 78 : 55);
+            $row['risk_band'] = $s['band'] ?? ($row['stays'] >= 3 ? 'High' : 'Medium');
+            $row['predicted_date'] = $s['predicted_date'] ?? ($row['last_discharge'] ? Carbon::parse($row['last_discharge'])->addDays((int) round($cohortAvg))->toDateString() : null);
+            $row['recommended_action'] = $s['action'] ?? ($row['stays'] >= 3 ? 'Schedule follow-up within 7 days + med reconciliation' : 'Monitor + post-discharge call within 14 days');
+            $row['top_factors'] = $s ? collect($s['factors'])->sortDesc()->take(2)->keys()->all() : [];
+
+            return $row;
+        })->sortByDesc('risk_score')->take(8);
+
         return view('pages.analytics.readmission', compact(
             'stats', 'patients', 'period', 'chartLabels', 'chartReadmissions', 'chartPredicted', 'chartTotals', 'deltas',
-            'avgInterval', 'heatmap', 'cohortAges', 'cohortGender', 'cohortTotal', 'rangeLabel'
+            'avgInterval', 'medianInterval', 'heatmap', 'cohortAges', 'cohortGender', 'cohortTotal', 'rangeLabel',
+            'featureImportance', 'modelMetrics', 'modelVersion', 'topHighRiskDiagnoses', 'topDeptRates'
         ));
     }
 

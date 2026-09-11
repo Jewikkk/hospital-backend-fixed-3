@@ -1,0 +1,13 @@
+%% Activity: discharge clearance. Paste into Mermaid Live.
+flowchart TB
+    START([Admission active]) --> INV[Create invoice INV-]
+    INV --> PAY[Record payment]
+    PAY --> RCPT[Issue receipt RCPT-]
+    RCPT --> CLR[Open clearance: auto-create 4 items<br/>Billing / Insurance / Pharmacy / Lab]
+    CLR --> LOOP{All 4 cleared?}
+    LOOP -- No --> ACT[Clear item by dept]
+    ACT --> LOOP
+    LOOP -- Yes --> FIN[Finalize discharge]
+    FIN --> NOTIFY[Notify patient]
+    FIN --> DISCH[Set admission Discharged]
+    ACT -.->|reopen if error| CLR

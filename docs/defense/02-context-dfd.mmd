@@ -1,0 +1,23 @@
+%% DFD Level 0 — Context. Paste into Mermaid Live.
+flowchart TB
+    PAT([Patient / Guardian])
+    STAFF([Hospital Staff: Med Records, Physician, Nurse, Billing, Claims, Analyst])
+    ADMIN([System / Hospital Admin])
+    SPRS([SPRS — Patient Access<br/>POST-DEFENSE dashed])
+    IBMS([IBMS — Bed Management<br/>POST-DEFENSE dashed])
+    GL([FIN-CORE General Ledger<br/>POST-DEFENSE dashed])
+    PHIC([PhilHealth / HMO])
+    HUB((ADMIN-FINANCE &<br/>HEALTHCARE INTELLIGENCE<br/>this system))
+
+    PAT -->|registration, history, payments| HUB
+    HUB -->|receipts, SOA, discharge status, follow-up| PAT
+    STAFF -->|chart, invoice, claim, report requests| HUB
+    HUB -->|registry, ledger, claims status, dashboards, risk flags| STAFF
+    ADMIN -->|users/roles, settings, backup| HUB
+    HUB -->|audit logs, backups, KPIs| ADMIN
+    SPRS -.->|POST /api/emr/patients/sync| HUB
+    IBMS -.->|POST /api/billing/admissions/sync| HUB
+    HUB -.->|POST /api/beds/release| IBMS
+    HUB -.->|POST /api/gl/journal-entries| GL
+    HUB -->|claim + documents| PHIC
+    PHIC -->|adjudication| HUB

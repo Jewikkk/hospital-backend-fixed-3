@@ -1,0 +1,17 @@
+%% Sequence: predictive readmission (main feature). Paste into Mermaid Live.
+sequenceDiagram
+    actor Staff as Physician / Analyst
+    participant UI as Readmission Intelligence page
+    participant CTRL as AnalyticsController::readmission
+    participant SVC as ReadmissionRiskService
+    participant DB as patients + admissions + conditions + meds
+    Staff->>UI: Open Readmission Intelligence
+    UI->>CTRL: GET /analytics/readmission
+    CTRL->>DB: Load candidate + inpatient cohorts
+    CTRL->>SVC: scoreMany(pool, cohortAvg)
+    SVC->>DB: admissions 12mo, age, LOS, emergency, chronic, 30d gap, meds
+    SVC-->>CTRL: score 0-100 + band + factors + predicted date + action
+    CTRL->>SVC: featureImportance(scored) + evaluate(scored, 30d truth)
+    SVC-->>CTRL: live factor % + precision/recall/F1/accuracy
+    CTRL-->>UI: KPIs + donut + monitoring table + trend + heatmap
+    UI-->>Staff: Flag High ≥70 → follow-up ≤7d

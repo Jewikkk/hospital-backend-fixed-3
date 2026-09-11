@@ -1,0 +1,46 @@
+%% DFD Level 1 — 5 processes + datastores. Paste into Mermaid Live.
+flowchart TB
+    subgraph EXT[External entities]
+        P([Patient])
+        S([Staff])
+        AD([Admin])
+        PH([PhilHealth/HMO])
+    end
+    subgraph SYS[This system]
+        P1((1.0 EMRS<br/>registry + chart))
+        P2((2.0 BDMS<br/>invoice + clearance))
+        P3((3.0 HICS<br/>claims))
+        P4((4.0 HADS ★<br/>analytics + risk score))
+        P5((5.0 SAS<br/>RBAC + audit + backup))
+    end
+    subgraph DS[Datastores]
+        D1[(D1 patients + satellites)]
+        D2[(D2 admissions + labs + Rx)]
+        D3[(D3 invoices + payments + clearances)]
+        D4[(D4 claims + documents)]
+        D5[(D5 reports + logs + settings)]
+    end
+    P --> P1
+    P1 --> D1
+    P1 --> D2
+    D2 --> P2
+    P2 --> D3
+    D3 --> P3
+    P3 --> D4
+    D4 --> PH
+    PH --> P3
+    D1 --> P4
+    D2 --> P4
+    D3 --> P4
+    D4 --> P4
+    P4 --> D5
+    P4 --> S
+    S --> P1
+    S --> P2
+    S --> P3
+    AD --> P5
+    P5 --> D5
+    P5 -.-> P1
+    P5 -.-> P2
+    P5 -.-> P3
+    P5 -.-> P4
