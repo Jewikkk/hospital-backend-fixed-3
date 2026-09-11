@@ -22,7 +22,9 @@
     <div class="dash-header-row">
         <div>
             <h1 class="dash-title">Welcome back, {{ auth()->user()->name ?? 'Administrator' }}</h1>
-            <p class="dash-subheading">Administration, Finance &amp; Healthcare Intelligence Dashboard</p>
+            <p class="dash-subheading">Administration, Finance &amp; Healthcare Intelligence Dashboard
+                <span class="dash-role-badge">{{ auth()->user()->role ?? '' }}</span>
+            </p>
             <p class="dash-subtitle">Real-time overview of hospital operations, financials, and predictive insights.</p>
             <p class="breadcrumb"><span class="current">Dashboard</span></p>
         </div>
@@ -68,9 +70,13 @@
         <div class="dash-kpi-card">
             <div class="dash-kpi-icon green"><i class="fa-solid fa-peso-sign"></i></div>
             <p class="dash-kpi-label">Daily Revenue</p>
-            <h3 class="dash-kpi-value">&#8369;{{ number_format($stats['daily_revenue']) }}</h3>
+            <h3 class="dash-kpi-value">{{ \App\Services\PiiMasker::formatMoneyTotal($stats['daily_revenue'] ?? 0, $moneyLevel ?? 'none') }}</h3>
+            @if(($moneyLevel ?? 'none') === 'none')
+                <p class="dash-kpi-sub">Restricted for clinical roles</p>
+            @else
             @php($t = $trend($deltas['daily_revenue'], 'from yesterday'))
             <div class="dash-kpi-trend {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</div>
+            @endif
             <div class="dash-kpi-spark"><canvas id="dailyRevenueSparkline"></canvas></div>
         </div>
 
@@ -102,7 +108,7 @@
             <div class="dash-kpi-icon danger"><i class="fa-solid fa-file-circle-exclamation"></i></div>
             <p class="dash-kpi-label">Overdue Invoices</p>
             <h3 class="dash-kpi-value danger">{{ number_format($kpi2['overdue_count'] ?? 0) }}</h3>
-            <p class="dash-kpi-sub">&#8369;{{ number_format($kpi2['overdue_amount'] ?? 0) }} overdue</p>
+            <p class="dash-kpi-sub">{{ \App\Services\PiiMasker::formatMoneyTotal($kpi2['overdue_amount'] ?? 0, $moneyLevel ?? 'none') }} overdue</p>
             @php($t = $trend($kpi2Deltas['overdue'] ?? 0, 'from last month'))
             <div class="dash-kpi-trend {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</div>
             <div class="dash-kpi-spark"><canvas id="overdueSparkline"></canvas></div>
@@ -152,6 +158,7 @@
                 <div class="dash-analytics-header">
                     <h4>Revenue Trend <span class="sub">(This Month)</span></h4>
                 </div>
+                @if(($moneyLevel ?? 'none') === 'full')
                 <ul class="dash-chart-legend">
                     <li><span class="dot" style="background:var(--primary)"></span> Revenue</li>
                     <li><span class="dot" style="background:var(--danger-red)"></span> Expenses</li>
@@ -160,6 +167,10 @@
                 <div class="dash-chart-wrap">
                     <canvas id="revenueTrendChart"></canvas>
                 </div>
+                @else
+                <p class="dash-action-empty">Revenue chart restricted — totals only for your role.</p>
+                <div class="dash-chart-wrap" aria-hidden="true" style="display:none;"><canvas id="revenueTrendChart"></canvas></div>
+                @endif
             </div>
         </div>
 
@@ -290,7 +301,11 @@
                 <div class="dash-overview-icon green-soft"><i class="fa-solid fa-sack-dollar"></i></div>
                 <div>
                     <p class="dash-overview-label">Billing Collection Rate</p>
+                    @if(($moneyLevel ?? 'none') === 'none')
+                        <h3 class="dash-overview-value">— Restricted</h3>
+                    @else
                     <h3 class="dash-overview-value">{{ $overview['billing_collection_rate'] }}%</h3>
+                    @endif
                     @php($t = $trend($overviewDeltas['collection_rate'], 'from last month'))
                     <p class="dash-overview-delta {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</p>
                 </div>
@@ -300,7 +315,7 @@
                 <div class="dash-overview-icon red-soft"><i class="fa-solid fa-file-invoice-dollar"></i></div>
                 <div>
                     <p class="dash-overview-label">Outstanding Balance</p>
-                    <h3 class="dash-overview-value">&#8369;{{ number_format($overview['outstanding_balance']) }}</h3>
+                    <h3 class="dash-overview-value">{{ \App\Services\PiiMasker::formatMoneyTotal($overview['outstanding_balance'] ?? 0, $moneyLevel ?? 'none') }}</h3>
                     @php($t = $trend($overviewDeltas['outstanding_balance'], 'from last month'))
                     <p class="dash-overview-delta {{ $t['dir'] }}"><i class="fa-solid fa-arrow-{{ $t['dir'] === 'up' ? 'up' : ($t['dir'] === 'down' ? 'down' : 'minus') }}"></i> {{ $t['label'] }}</p>
                 </div>
@@ -340,7 +355,7 @@
                             <strong>{{ $inv->invoice_no }}</strong>
                             <p>{{ $inv->patient ? $inv->patient->first_name . ' ' . $inv->patient->last_name : '—' }} &bull; {{ $inv->invoice_date ? $inv->invoice_date->format('M d, Y') : '—' }}</p>
                         </div>
-                        <span class="dash-action-amt danger">&#8369;{{ number_format((float) $inv->total_amount - (float) $inv->paid_amount, 2) }}</span>
+                        <span class="dash-action-amt danger">{{ \App\Services\PiiMasker::maskMoneyRow((float) $inv->total_amount - (float) $inv->paid_amount, $moneyLevel ?? 'none') }}</span>
                     </div>
                 @empty
                     <p class="dash-action-empty">No overdue invoices. 🎉</p>
@@ -378,7 +393,7 @@
                             <strong>{{ $claim->claim_no }}</strong>
                             <p>{{ $claim->patient ? $claim->patient->first_name . ' ' . $claim->patient->last_name : '—' }} &bull; filed {{ $claim->date_filed ? $claim->date_filed->format('M d, Y') : '—' }}</p>
                         </div>
-                        <span class="dash-action-amt">&#8369;{{ number_format((float) $claim->amount_claimed, 2) }}</span>
+                        <span class="dash-action-amt">{{ \App\Services\PiiMasker::maskMoneyRow((float) $claim->amount_claimed, $moneyLevel ?? 'none') }}</span>
                     </div>
                 @empty
                     <p class="dash-action-empty">No aging claims. 🎉</p>
@@ -491,6 +506,7 @@
                         <option>This Year</option>
                     </select>
                 </div>
+                @if(($moneyLevel ?? 'none') === 'full')
                 <ul class="dash-chart-legend">
                     <li><span class="dot" style="background:var(--primary)"></span> Revenue</li>
                     <li><span class="dot" style="background:var(--danger-red)"></span> Expenses</li>
@@ -499,6 +515,10 @@
                 <div class="dash-chart-wrap">
                     <canvas id="financialOverviewChart"></canvas>
                 </div>
+                @else
+                <p class="dash-action-empty">Financial chart restricted — totals only for your role.</p>
+                <div class="dash-chart-wrap" aria-hidden="true" style="display:none;"><canvas id="financialOverviewChart"></canvas></div>
+                @endif
                 <a href="{{ route('analytics.financial') }}" class="dash-link-more mt-3 d-inline-flex">View Financial Analytics <i class="fa-solid fa-arrow-right"></i></a>
             </div>
         </div>
@@ -523,7 +543,9 @@
                             <li><i class="fa-solid fa-circle-check"></i> Readmission rate changed by {{ abs($insightReadmission) }}% {{ $insightReadmission >= 0 ? 'this' : 'last' }} month.</li>
                             <li><i class="fa-solid fa-circle-check"></i> Insurance approval rate is {{ $insightInsurance }}%.</li>
                             <li><i class="fa-solid fa-circle-check"></i> Average length of stay is {{ $insightAlos }} days.</li>
+                            @if(($moneyLevel ?? 'none') !== 'none')
                             <li><i class="fa-solid fa-circle-check"></i> Billing collection rate is {{ $insightRevenue }}%.</li>
+                            @endif
                             <li><i class="fa-solid fa-circle-check"></i> High-risk patients changed by {{ abs($insightHighRisk) }}% from last month.</li>
                         </ul>
                     </div>

@@ -13,6 +13,7 @@ use App\Models\LaboratoryRequest;
 use App\Models\Patient;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\PiiMasker;
 
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,30 @@ class DashboardController extends Controller
 {
     public function index()
     {
+        $user = auth()->user();
+        $role = $user->role ?? '';
+        $isClinical = in_array($role, PiiMasker::CLINICAL_MONEY_BLIND_ROLES, true);
+        $isRevenue = in_array($role, ['Billing Officer', 'Cashier / Finance Officer', 'Claims Officer'], true);
+        $isLeadership = in_array($role, ['System Administrator', 'Hospital Administrator', 'Department Head', 'Data Analyst'], true);
+        $moneyLevel = PiiMasker::moneyLevel($user);
+
+        // Honor Admin > System Settings > Default Dashboard (kept setting, now wired).
+        // Fail open to the unified landing; never redirect if target module is inaccessible.
+        try {
+            $defaultDashboard = Setting::where('setting_key', 'default_dashboard')->value('setting_value');
+            $dashboardTarget = match ($defaultDashboard) {
+                'EMR Dashboard' => $user->canAccessModule('emr') ? 'emr.patient-registry' : null,
+                'Billing Dashboard' => $user->canAccessModule('billing') ? 'billing.billing' : null,
+                'Analytics Dashboard' => $user->canAccessModule('analytics') ? 'analytics.executive' : null,
+                default => null, // Executive Dashboard (or unset) = this unified landing
+            };
+            if ($dashboardTarget !== null) {
+                return redirect()->route($dashboardTarget);
+            }
+        } catch (\Throwable $e) {
+            // Settings table missing/unreachable — stay on dashboard.
+        }
+
         $pendingStatuses = ['Pending', 'For Review', 'Awaiting Requirements', 'Document Verification', 'Pending Authorization'];
 
         $totalPatients = Patient::count();
@@ -371,6 +396,18 @@ class DashboardController extends Controller
             ],
         ];
 
+        // Money is stripped from chart JSON for non-full viewers so peso
+        // values can't leak via view-source. Totals stay in PHP vars for
+        // rounded display; breakdowns/charts render as masked placeholders.
+        if ($moneyLevel !== 'full') {
+            $zero7 = [0, 0, 0, 0, 0, 0, 0];
+            $zero6 = [0, 0, 0, 0, 0, 0];
+            $chartData['revenue_trend']['revenue'] = $zero6;
+            $chartData['revenue_trend']['expenses'] = $zero6;
+            $chartData['revenue_trend']['net_income'] = $zero6;
+            $chartData['sparks']['revenue'] = $zero7;
+        }
+
         // --- Action Center (top 5 each, eager-loaded for blade links) ---
         $actionOverdue = Invoice::with('patient:id,patient_no,first_name,middle_name,last_name')
             ->where('status', 'Overdue')
@@ -409,7 +446,7 @@ class DashboardController extends Controller
             'stats', 'overview', 'deltas', 'overviewDeltas', 'chartData',
             'kpi2', 'kpi2Deltas',
             'actionOverdue', 'actionDischarge', 'actionAgingClaims', 'actionCriticalLabs', 'actionHighRisk',
-            'sysHealth'
+            'sysHealth', 'moneyLevel', 'role', 'isClinical', 'isRevenue', 'isLeadership'
         ));
     }
 
