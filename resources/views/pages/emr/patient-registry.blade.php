@@ -395,8 +395,47 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-md-6"><label class="form-label">Department</label><input type="text" name="department" class="form-control" value="{{ old('department') }}" placeholder="e.g. Internal Medicine"></div>
-                            <div class="col-md-6"><label class="form-label">Diagnosis</label><input type="text" name="diagnosis" class="form-control" value="{{ old('diagnosis') }}"></div>
+                            <div class="col-md-6"><label class="form-label">Department</label>
+                                <select class="form-select" data-combo-select="admitDepartment" data-required="0">
+                                    <option value="">Select department...</option>
+                                    <option value="Internal Medicine">Internal Medicine</option>
+                                    <option value="Pediatrics">Pediatrics</option>
+                                    <option value="Surgery">Surgery</option>
+                                    <option value="OB-Gyne">OB-Gyne</option>
+                                    <option value="Cardiology">Cardiology</option>
+                                    <option value="Orthopedics">Orthopedics</option>
+                                    <option value="Neurology">Neurology</option>
+                                    <option value="Emergency Medicine">Emergency Medicine</option>
+                                    <option value="ICU / Critical Care">ICU / Critical Care</option>
+                                    <option value="Laboratory">Laboratory</option>
+                                    <option value="Radiology">Radiology</option>
+                                    <option value="Outpatient (OPD)">Outpatient (OPD)</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="department" id="admitDepartment" class="form-control mt-2" value="{{ old('department') }}" placeholder="Specify department..." style="display:none;">
+                            </div>
+                            <div class="col-md-6"><label class="form-label">Diagnosis</label>
+                                <select class="form-select" data-combo-select="admitDiagnosis" data-required="0">
+                                    <option value="">Select diagnosis...</option>
+                                    <option value="Hypertension">Hypertension</option>
+                                    <option value="Type 2 Diabetes Mellitus">Type 2 Diabetes Mellitus</option>
+                                    <option value="Community-Acquired Pneumonia">Community-Acquired Pneumonia</option>
+                                    <option value="Acute Gastroenteritis">Acute Gastroenteritis</option>
+                                    <option value="Dengue Fever">Dengue Fever</option>
+                                    <option value="Asthma Exacerbation">Asthma Exacerbation</option>
+                                    <option value="Urinary Tract Infection">Urinary Tract Infection</option>
+                                    <option value="COPD Exacerbation">COPD Exacerbation</option>
+                                    <option value="Acute Coronary Syndrome">Acute Coronary Syndrome</option>
+                                    <option value="Stroke">Stroke</option>
+                                    <option value="Chronic Kidney Disease">Chronic Kidney Disease</option>
+                                    <option value="Pulmonary Tuberculosis">Pulmonary Tuberculosis</option>
+                                    <option value="Typhoid Fever">Typhoid Fever</option>
+                                    <option value="Cellulitis">Cellulitis</option>
+                                    <option value="Gastritis">Gastritis</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="diagnosis" id="admitDiagnosis" class="form-control mt-2" value="{{ old('diagnosis') }}" placeholder="Specify diagnosis..." style="display:none;">
+                            </div>
                             <div class="col-md-4"><label class="form-label">Room</label><input type="text" name="room" class="form-control" value="{{ old('room') }}"></div>
                             <div class="col-md-4"><label class="form-label">Bed</label><input type="text" name="bed" class="form-control" value="{{ old('bed') }}"></div>
                             <div class="col-md-4"><label class="form-label">Attending Physician</label><input type="text" name="attending_physician" class="form-control" value="{{ old('attending_physician') }}"></div>

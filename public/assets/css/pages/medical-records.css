@@ -404,19 +404,59 @@
 
     border-radius:14px;
 
-    padding:8px;
+    padding:8px 8px 10px;
 
     margin-bottom:22px;
 
     overflow-x:auto;
 
+    overflow-y:hidden;
+
     flex-wrap:nowrap;
+
+    max-width:100%;
+
+    -webkit-overflow-scrolling:touch;
+
+    scrollbar-width:thin;
+
+    scrollbar-color:var(--border-input) transparent;
 
 }
 
 .mh-tabs::-webkit-scrollbar{
 
-    height:4px;
+    height:8px;
+
+}
+
+.mh-tabs::-webkit-scrollbar-track{
+
+    background:transparent;
+
+    border-radius:999px;
+
+    margin:0 8px;
+
+}
+
+.mh-tabs::-webkit-scrollbar-thumb{
+
+    background:var(--border-input);
+
+    border-radius:999px;
+
+}
+
+.mh-tabs::-webkit-scrollbar-thumb:hover{
+
+    background:var(--text-light);
+
+}
+
+.mh-tabs .nav-item{
+
+    flex:0 0 auto;
 
 }
 
@@ -443,6 +483,8 @@
     font-size:14px;
 
     white-space:nowrap;
+
+    flex-shrink:0;
 
     transition:.2s;
 

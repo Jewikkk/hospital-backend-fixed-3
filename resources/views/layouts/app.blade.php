@@ -95,6 +95,76 @@
     <!-- Main JS -->
     <script src="{{ asset('assets/js/app.js') }}"></script>
 
+    {{-- Global "dropdown + Other" combo behavior for modal forms (all modules).
+        Pattern: a real <select data-combo-select="inputId"> (with the native
+        arrow, like every other dropdown) ending in an "Other (please specify)"
+        choice, paired with <input id="inputId" name="field"> that appears only
+        when Other is picked. Typing stays possible via the Other box. --}}
+    <script>
+    (function () {
+        function comboInput(sel) { return document.getElementById(sel.getAttribute('data-combo-select')); }
+        function syncRequired(sel, input) {
+            var req = sel.getAttribute('data-required') === '1';
+            if (sel.value === '__other') {
+                sel.removeAttribute('required');
+                if (req) input.setAttribute('required', '');
+                else input.removeAttribute('required');
+            } else {
+                input.removeAttribute('required');
+                if (req) sel.setAttribute('required', '');
+                else sel.removeAttribute('required');
+            }
+        }
+        function paint(sel, keepValue) {
+            var input = comboInput(sel);
+            if (!input) return;
+            if (sel.value === '__other') {
+                input.style.display = '';
+            } else {
+                if (!keepValue) input.value = sel.value;
+                input.style.display = 'none';
+            }
+            syncRequired(sel, input);
+        }
+        function initOne(sel) {
+            var input = comboInput(sel);
+            if (!input) return;
+            var cur = (input.value || '').trim();
+            var found = false;
+            if (cur !== '') {
+                for (var i = 0; i < sel.options.length; i++) {
+                    if (sel.options[i].value !== '__other' && sel.options[i].value === cur) { sel.selectedIndex = i; found = true; break; }
+                }
+                if (!found) {
+                    for (var j = 0; j < sel.options.length; j++) {
+                        if (sel.options[j].value === '__other') { sel.selectedIndex = j; break; }
+                    }
+                }
+            }
+            paint(sel, true);
+        }
+        function initAll(root) {
+            (root || document).querySelectorAll('[data-combo-select]').forEach(initOne);
+        }
+        window.initComboSelects = initAll;
+        document.addEventListener('change', function (e) {
+            var sel = e.target && e.target.closest ? e.target.closest('[data-combo-select]') : null;
+            if (!sel) return;
+            var input = comboInput(sel);
+            if (!input) return;
+            if (sel.value === '__other') {
+                input.style.display = '';
+                input.value = '';
+                syncRequired(sel, input);
+                input.focus();
+            } else {
+                paint(sel, false);
+            }
+        });
+        document.addEventListener('DOMContentLoaded', function () { initAll(document); });
+    })();
+    </script>
+
 </body>
 
 </html>

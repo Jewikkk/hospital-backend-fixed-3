@@ -858,7 +858,26 @@
                         <div class="row g-3">
                             <div class="col-md-12">
                                 <label class="form-label">Condition Name <span class="text-danger">*</span></label>
-                                <input type="text" name="condition" class="form-control" placeholder="e.g. Hypertension" required>
+                                <select class="form-select" data-combo-select="mhCondition" data-required="1" required>
+                                    <option value="">Select condition...</option>
+                                    <option value="Hypertension">Hypertension</option>
+                                    <option value="Type 2 Diabetes Mellitus">Type 2 Diabetes Mellitus</option>
+                                    <option value="Asthma">Asthma</option>
+                                    <option value="COPD">COPD</option>
+                                    <option value="Chronic Kidney Disease">Chronic Kidney Disease</option>
+                                    <option value="Ischemic Heart Disease">Ischemic Heart Disease</option>
+                                    <option value="Heart Failure">Heart Failure</option>
+                                    <option value="Atrial Fibrillation">Atrial Fibrillation</option>
+                                    <option value="Stroke">Stroke</option>
+                                    <option value="Epilepsy">Epilepsy</option>
+                                    <option value="Arthritis">Arthritis</option>
+                                    <option value="Gout">Gout</option>
+                                    <option value="Hyperlipidemia">Hyperlipidemia</option>
+                                    <option value="Thyroid Disorder">Thyroid Disorder</option>
+                                    <option value="Pulmonary Tuberculosis">Pulmonary Tuberculosis</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="condition" id="mhCondition" class="form-control mt-2" placeholder="Specify condition..." style="display:none;">
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label">Diagnosis Date</label>
@@ -909,7 +928,23 @@
                         <div class="row g-3">
                             <div class="col-md-12">
                                 <label class="form-label">Surgery / Procedure <span class="text-danger">*</span></label>
-                                <input type="text" name="procedure" class="form-control" placeholder="e.g. Appendectomy" required>
+                                <select class="form-select" data-combo-select="mhProcedure" data-required="1" required>
+                                    <option value="">Select procedure...</option>
+                                    <option value="Appendectomy">Appendectomy</option>
+                                    <option value="Cholecystectomy">Cholecystectomy</option>
+                                    <option value="Cesarean Section">Cesarean Section</option>
+                                    <option value="Hernia Repair">Hernia Repair</option>
+                                    <option value="Cataract Extraction">Cataract Extraction</option>
+                                    <option value="Tonsillectomy">Tonsillectomy</option>
+                                    <option value="Hysterectomy">Hysterectomy</option>
+                                    <option value="Thyroidectomy">Thyroidectomy</option>
+                                    <option value="Fracture Fixation (ORIF)">Fracture Fixation (ORIF)</option>
+                                    <option value="Wound Debridement">Wound Debridement</option>
+                                    <option value="Colonoscopy with Polypectomy">Colonoscopy with Polypectomy</option>
+                                    <option value="Dialysis Access Creation">Dialysis Access Creation</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="procedure" id="mhProcedure" class="form-control mt-2" placeholder="Specify procedure..." style="display:none;">
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label">Surgery Date <span class="text-danger">*</span></label>
@@ -921,7 +956,18 @@
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label">Facility</label>
-                                <input type="text" name="facility" class="form-control" placeholder="e.g. St. Luke's Medical Center">
+                                <select class="form-select" data-combo-select="mhFacility" data-required="0">
+                                    <option value="">Select facility...</option>
+                                    <option value="This Hospital — Main OR">This Hospital — Main OR</option>
+                                    <option value="This Hospital — OPD Clinic">This Hospital — OPD Clinic</option>
+                                    <option value="St. Luke's Medical Center">St. Luke's Medical Center</option>
+                                    <option value="Philippine General Hospital">Philippine General Hospital</option>
+                                    <option value="Makati Medical Center">Makati Medical Center</option>
+                                    <option value="Asian Hospital and Medical Center">Asian Hospital and Medical Center</option>
+                                    <option value="Other Hospital / Clinic">Other Hospital / Clinic</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="facility" id="mhFacility" class="form-control mt-2" placeholder="Specify facility..." style="display:none;">
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Notes</label>
@@ -952,11 +998,40 @@
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label">Allergen <span class="text-danger">*</span></label>
-                                <input type="text" name="allergen" class="form-control" placeholder="e.g. Penicillin" required>
+                                <select class="form-select" data-combo-select="mhAllergen" data-required="1" required>
+                                    <option value="">Select allergen...</option>
+                                    <option value="Penicillin">Penicillin</option>
+                                    <option value="Amoxicillin">Amoxicillin</option>
+                                    <option value="Sulfa Drugs">Sulfa Drugs</option>
+                                    <option value="Aspirin">Aspirin</option>
+                                    <option value="Ibuprofen">Ibuprofen</option>
+                                    <option value="Tramadol">Tramadol</option>
+                                    <option value="Seafood / Shellfish">Seafood / Shellfish</option>
+                                    <option value="Peanuts">Peanuts</option>
+                                    <option value="Eggs">Eggs</option>
+                                    <option value="Latex">Latex</option>
+                                    <option value="Contrast Dye">Contrast Dye</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="allergen" id="mhAllergen" class="form-control mt-2" placeholder="Specify allergen..." style="display:none;">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Reaction <span class="text-danger">*</span></label>
-                                <input type="text" name="reaction" class="form-control" placeholder="e.g. Skin rash, anaphylaxis" required>
+                                <select class="form-select" data-combo-select="mhReaction" data-required="1" required>
+                                    <option value="">Select reaction...</option>
+                                    <option value="Skin Rash">Skin Rash</option>
+                                    <option value="Hives">Hives</option>
+                                    <option value="Itching">Itching</option>
+                                    <option value="Swelling of Lips / Face">Swelling of Lips / Face</option>
+                                    <option value="Difficulty Breathing">Difficulty Breathing</option>
+                                    <option value="Anaphylaxis">Anaphylaxis</option>
+                                    <option value="Nausea / Vomiting">Nausea / Vomiting</option>
+                                    <option value="Dizziness">Dizziness</option>
+                                    <option value="Diarrhea">Diarrhea</option>
+                                    <option value="Fever">Fever</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="reaction" id="mhReaction" class="form-control mt-2" placeholder="Specify reaction..." style="display:none;">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Severity</label>
@@ -995,15 +1070,69 @@
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label">Medication <span class="text-danger">*</span></label>
-                                <input type="text" name="medication" class="form-control" placeholder="e.g. Metformin" required>
+                                <select class="form-select" data-combo-select="mhMedication" data-required="1" required>
+                                    <option value="">Select medication...</option>
+                                    <option value="Amoxicillin">Amoxicillin</option>
+                                    <option value="Azithromycin">Azithromycin</option>
+                                    <option value="Cefuroxime">Cefuroxime</option>
+                                    <option value="Metformin">Metformin</option>
+                                    <option value="Losartan">Losartan</option>
+                                    <option value="Amlodipine">Amlodipine</option>
+                                    <option value="Atorvastatin">Atorvastatin</option>
+                                    <option value="Omeprazole">Omeprazole</option>
+                                    <option value="Paracetamol">Paracetamol</option>
+                                    <option value="Ibuprofen">Ibuprofen</option>
+                                    <option value="Salbutamol">Salbutamol</option>
+                                    <option value="Montelukast">Montelukast</option>
+                                    <option value="Insulin Glargine">Insulin Glargine</option>
+                                    <option value="Furosemide">Furosemide</option>
+                                    <option value="Aspirin">Aspirin</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="medication" id="mhMedication" class="form-control mt-2" placeholder="Specify medication..." style="display:none;">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Dosage <span class="text-danger">*</span></label>
-                                <input type="text" name="dosage" class="form-control" placeholder="e.g. 500mg" required>
+                                <select class="form-select" data-combo-select="mhDosage" data-required="1" required>
+                                    <option value="">Select dosage...</option>
+                                    <option value="5mg">5mg</option>
+                                    <option value="10mg">10mg</option>
+                                    <option value="20mg">20mg</option>
+                                    <option value="25mg">25mg</option>
+                                    <option value="50mg">50mg</option>
+                                    <option value="100mg">100mg</option>
+                                    <option value="250mg">250mg</option>
+                                    <option value="500mg">500mg</option>
+                                    <option value="1g">1g</option>
+                                    <option value="5mL">5mL</option>
+                                    <option value="10mL">10mL</option>
+                                    <option value="1 tablet">1 tablet</option>
+                                    <option value="2 tablets">2 tablets</option>
+                                    <option value="1 capsule">1 capsule</option>
+                                    <option value="1 puff">1 puff</option>
+                                    <option value="1 vial">1 vial</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="dosage" id="mhDosage" class="form-control mt-2" placeholder="Specify dosage..." style="display:none;">
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label">Frequency <span class="text-danger">*</span></label>
-                                <input type="text" name="frequency" class="form-control" placeholder="e.g. Twice daily" required>
+                                <select class="form-select" data-combo-select="mhFrequency" data-required="1" required>
+                                    <option value="">Select frequency...</option>
+                                    <option value="Once Daily (OD)">Once Daily (OD)</option>
+                                    <option value="Twice Daily (BID)">Twice Daily (BID)</option>
+                                    <option value="Three Times Daily (TID)">Three Times Daily (TID)</option>
+                                    <option value="Every 6 Hours">Every 6 Hours</option>
+                                    <option value="Every 8 Hours">Every 8 Hours</option>
+                                    <option value="Every 12 Hours">Every 12 Hours</option>
+                                    <option value="Once Weekly">Once Weekly</option>
+                                    <option value="As Needed (PRN)">As Needed (PRN)</option>
+                                    <option value="Before Meals">Before Meals</option>
+                                    <option value="After Meals">After Meals</option>
+                                    <option value="At Bedtime">At Bedtime</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="frequency" id="mhFrequency" class="form-control mt-2" placeholder="Specify frequency..." style="display:none;">
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label">Start Date <span class="text-danger">*</span></label>
@@ -1050,15 +1179,54 @@
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label">Condition <span class="text-danger">*</span></label>
-                                <input type="text" name="condition" class="form-control" placeholder="e.g. Diabetes" required>
+                                <select class="form-select" data-combo-select="fhCondition" data-required="1" required>
+                                    <option value="">Select condition...</option>
+                                    <option value="Hypertension">Hypertension</option>
+                                    <option value="Type 2 Diabetes Mellitus">Type 2 Diabetes Mellitus</option>
+                                    <option value="Asthma">Asthma</option>
+                                    <option value="COPD">COPD</option>
+                                    <option value="Chronic Kidney Disease">Chronic Kidney Disease</option>
+                                    <option value="Ischemic Heart Disease">Ischemic Heart Disease</option>
+                                    <option value="Heart Failure">Heart Failure</option>
+                                    <option value="Stroke">Stroke</option>
+                                    <option value="Hyperlipidemia">Hyperlipidemia</option>
+                                    <option value="Pulmonary Tuberculosis">Pulmonary Tuberculosis</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="condition" id="fhCondition" class="form-control mt-2" placeholder="Specify condition..." style="display:none;">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Family Member <span class="text-danger">*</span></label>
-                                <input type="text" name="family_member" class="form-control" placeholder="e.g. Father" required>
+                                <select class="form-select" data-combo-select="fhMember" data-required="1" required>
+                                    <option value="">Select family member...</option>
+                                    <option value="Father">Father</option>
+                                    <option value="Mother">Mother</option>
+                                    <option value="Brother">Brother</option>
+                                    <option value="Sister">Sister</option>
+                                    <option value="Paternal Grandfather">Paternal Grandfather</option>
+                                    <option value="Paternal Grandmother">Paternal Grandmother</option>
+                                    <option value="Maternal Grandfather">Maternal Grandfather</option>
+                                    <option value="Maternal Grandmother">Maternal Grandmother</option>
+                                    <option value="Uncle">Uncle</option>
+                                    <option value="Aunt">Aunt</option>
+                                    <option value="Spouse">Spouse</option>
+                                    <option value="Child">Child</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="family_member" id="fhMember" class="form-control mt-2" placeholder="Specify family member..." style="display:none;">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Relation <span class="text-danger">*</span></label>
-                                <input type="text" name="relation" class="form-control" placeholder="e.g. Paternal" required>
+                                <select class="form-select" data-combo-select="fhRelation" data-required="1" required>
+                                    <option value="">Select relation...</option>
+                                    <option value="Paternal">Paternal</option>
+                                    <option value="Maternal">Maternal</option>
+                                    <option value="Both Sides">Both Sides</option>
+                                    <option value="First-Degree">First-Degree</option>
+                                    <option value="Second-Degree">Second-Degree</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="relation" id="fhRelation" class="form-control mt-2" placeholder="Specify relation..." style="display:none;">
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Notes</label>
@@ -1089,7 +1257,24 @@
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label">Vaccine <span class="text-danger">*</span></label>
-                                <input type="text" name="vaccine" class="form-control" placeholder="e.g. COVID-19 Vaccine" required>
+                                <select class="form-select" data-combo-select="mhVaccine" data-required="1" required>
+                                    <option value="">Select vaccine...</option>
+                                    <option value="BCG">BCG</option>
+                                    <option value="Hepatitis B">Hepatitis B</option>
+                                    <option value="Pentavalent (DPT-HepB-HiB)">Pentavalent (DPT-HepB-HiB)</option>
+                                    <option value="Oral Polio (OPV)">Oral Polio (OPV)</option>
+                                    <option value="Inactivated Polio (IPV)">Inactivated Polio (IPV)</option>
+                                    <option value="MMR">MMR</option>
+                                    <option value="Varicella">Varicella</option>
+                                    <option value="COVID-19">COVID-19</option>
+                                    <option value="Influenza">Influenza</option>
+                                    <option value="Pneumococcal">Pneumococcal</option>
+                                    <option value="HPV">HPV</option>
+                                    <option value="Tetanus Toxoid">Tetanus Toxoid</option>
+                                    <option value="Typhoid">Typhoid</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="vaccine" id="mhVaccine" class="form-control mt-2" placeholder="Specify vaccine..." style="display:none;">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Status</label>
@@ -1142,15 +1327,55 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Occupation</label>
-                                <input type="text" name="occupation" class="form-control" placeholder="e.g. Office Employee" value="{{ old('occupation', $socialHistory->occupation ?? '') }}">
+                                <select class="form-select" data-combo-select="shOccupation" data-required="0">
+                                    <option value="">Select occupation...</option>
+                                    <option value="Office Employee">Office Employee</option>
+                                    <option value="Teacher">Teacher</option>
+                                    <option value="Nurse">Nurse</option>
+                                    <option value="Driver">Driver</option>
+                                    <option value="Vendor">Vendor</option>
+                                    <option value="Farmer">Farmer</option>
+                                    <option value="Student">Student</option>
+                                    <option value="Housewife / Househusband">Housewife / Househusband</option>
+                                    <option value="Seafarer">Seafarer</option>
+                                    <option value="OFW">OFW</option>
+                                    <option value="Business Owner">Business Owner</option>
+                                    <option value="Retired">Retired</option>
+                                    <option value="Unemployed">Unemployed</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="occupation" id="shOccupation" class="form-control mt-2" placeholder="Specify occupation..." value="{{ old('occupation', $socialHistory->occupation ?? '') }}" style="display:none;">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Living Situation</label>
-                                <input type="text" name="living_situation" class="form-control" placeholder="e.g. Lives with spouse and 2 children" value="{{ old('living_situation', $socialHistory->living_situation ?? '') }}">
+                                <select class="form-select" data-combo-select="shLiving" data-required="0">
+                                    <option value="">Select living situation...</option>
+                                    <option value="Lives Alone">Lives Alone</option>
+                                    <option value="Lives with Spouse">Lives with Spouse</option>
+                                    <option value="Lives with Spouse and Children">Lives with Spouse and Children</option>
+                                    <option value="Lives with Family">Lives with Family</option>
+                                    <option value="Lives with Parents">Lives with Parents</option>
+                                    <option value="Lives with Relatives">Lives with Relatives</option>
+                                    <option value="Boarding House / Dormitory">Boarding House / Dormitory</option>
+                                    <option value="Nursing Home">Nursing Home</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="living_situation" id="shLiving" class="form-control mt-2" placeholder="Specify living situation..." value="{{ old('living_situation', $socialHistory->living_situation ?? '') }}" style="display:none;">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Education</label>
-                                <input type="text" name="education" class="form-control" placeholder="e.g. College Graduate" value="{{ old('education', $socialHistory->education ?? '') }}">
+                                <select class="form-select" data-combo-select="shEducation" data-required="0">
+                                    <option value="">Select education...</option>
+                                    <option value="Elementary Graduate">Elementary Graduate</option>
+                                    <option value="High School Graduate">High School Graduate</option>
+                                    <option value="Senior High Graduate">Senior High Graduate</option>
+                                    <option value="College Graduate">College Graduate</option>
+                                    <option value="Vocational / TESDA">Vocational / TESDA</option>
+                                    <option value="Postgraduate">Postgraduate</option>
+                                    <option value="No Formal Education">No Formal Education</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="education" id="shEducation" class="form-control mt-2" placeholder="Specify education..." value="{{ old('education', $socialHistory->education ?? '') }}" style="display:none;">
                             </div>
                         </div>
                     </div>
@@ -1178,19 +1403,59 @@
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label">Smoking Status</label>
-                                <input type="text" name="smoking_status" class="form-control" placeholder="e.g. Former Smoker (Quit 2015)" value="{{ old('smoking_status', $lifestyle->smoking_status ?? '') }}">
+                                <select class="form-select" data-combo-select="lsSmoking" data-required="0">
+                                    <option value="">Select smoking status...</option>
+                                    <option value="Never Smoked">Never Smoked</option>
+                                    <option value="Former Smoker">Former Smoker</option>
+                                    <option value="Current Smoker — Occasional">Current Smoker — Occasional</option>
+                                    <option value="Current Smoker — Daily">Current Smoker — Daily</option>
+                                    <option value="Vape / E-cigarette User">Vape / E-cigarette User</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="smoking_status" id="lsSmoking" class="form-control mt-2" placeholder="Specify smoking status..." value="{{ old('smoking_status', $lifestyle->smoking_status ?? '') }}" style="display:none;">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Alcohol Use</label>
-                                <input type="text" name="alcohol_use" class="form-control" placeholder="e.g. Occasional, social drinking" value="{{ old('alcohol_use', $lifestyle->alcohol_use ?? '') }}">
+                                <select class="form-select" data-combo-select="lsAlcohol" data-required="0">
+                                    <option value="">Select alcohol use...</option>
+                                    <option value="Never Drinks">Never Drinks</option>
+                                    <option value="Occasional / Social Drinking">Occasional / Social Drinking</option>
+                                    <option value="Moderate — Weekly">Moderate — Weekly</option>
+                                    <option value="Heavy — Frequent">Heavy — Frequent</option>
+                                    <option value="Former Drinker (Quit)">Former Drinker (Quit)</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="alcohol_use" id="lsAlcohol" class="form-control mt-2" placeholder="Specify alcohol use..." value="{{ old('alcohol_use', $lifestyle->alcohol_use ?? '') }}" style="display:none;">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Exercise</label>
-                                <input type="text" name="exercise" class="form-control" placeholder="e.g. 3x per week, brisk walking" value="{{ old('exercise', $lifestyle->exercise ?? '') }}">
+                                <select class="form-select" data-combo-select="lsExercise" data-required="0">
+                                    <option value="">Select exercise habit...</option>
+                                    <option value="None / Sedentary">None / Sedentary</option>
+                                    <option value="Light — 1-2x per week">Light — 1-2x per week</option>
+                                    <option value="Moderate — 3-4x per week">Moderate — 3-4x per week</option>
+                                    <option value="Active — Daily">Active — Daily</option>
+                                    <option value="Brisk Walking">Brisk Walking</option>
+                                    <option value="Jogging / Running">Jogging / Running</option>
+                                    <option value="Gym / Strength Training">Gym / Strength Training</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="exercise" id="lsExercise" class="form-control mt-2" placeholder="Specify exercise habit..." value="{{ old('exercise', $lifestyle->exercise ?? '') }}" style="display:none;">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Diet</label>
-                                <input type="text" name="diet" class="form-control" placeholder="e.g. Low-salt, low-sugar diabetic diet" value="{{ old('diet', $lifestyle->diet ?? '') }}">
+                                <select class="form-select" data-combo-select="lsDiet" data-required="0">
+                                    <option value="">Select diet...</option>
+                                    <option value="Balanced Diet">Balanced Diet</option>
+                                    <option value="Low-Salt Diet">Low-Salt Diet</option>
+                                    <option value="Low-Sugar / Diabetic Diet">Low-Sugar / Diabetic Diet</option>
+                                    <option value="Low-Fat Diet">Low-Fat Diet</option>
+                                    <option value="High-Protein Diet">High-Protein Diet</option>
+                                    <option value="Vegetarian">Vegetarian</option>
+                                    <option value="Irregular Meals">Irregular Meals</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="diet" id="lsDiet" class="form-control mt-2" placeholder="Specify diet..." value="{{ old('diet', $lifestyle->diet ?? '') }}" style="display:none;">
                             </div>
                         </div>
                     </div>
