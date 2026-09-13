@@ -135,7 +135,7 @@
 
 <div class="sidebar-footer">
     <a href="{{ route('analytics.reports') }}" class="btn-export"><i class="fa-solid fa-file-export"></i> Export Report</a>
+    <a href="#" class="btn-logout" onclick="event.preventDefault(); if (confirm('Are you sure you want to log out?')) { document.getElementById('logout-form').submit(); }"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
     <a href="mailto:support@citycare.hospital.com" title="Contact support: support@citycare.hospital.com"><i class="fa-regular fa-circle-question"></i> Support</a>
-    <a href="#" class="btn-logout" onclick="event.preventDefault(); document.getElementById('logout-form').submit();"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
     <form id="logout-form" method="POST" action="{{ route('logout') }}" class="d-none">@csrf</form>
 </div>

@@ -34,7 +34,8 @@
         </div>
 
         @canEdit('billing')
-            <button type="button" class="btn-dc-outline" data-bs-toggle="modal" data-bs-target="#openClearanceModal" style="margin-right:8px;">
+        <div class="dc-header-actions">
+            <button type="button" class="btn-dc-outline" data-bs-toggle="modal" data-bs-target="#openClearanceModal">
                 <i class="fa-solid fa-plus"></i>
                 Open Clearance
             </button>
@@ -53,6 +54,7 @@
                     Finalize Discharge
                 </button>
             @endif
+        </div>
         @endcanEdit
     </div>
 

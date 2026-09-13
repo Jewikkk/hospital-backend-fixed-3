@@ -39,6 +39,13 @@
     margin:0;
 }
 
+.dc-header-actions{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex-wrap:wrap;
+}
+
 .dc-auto-badge{
     display:inline-flex;
     align-items:center;
