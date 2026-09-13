@@ -193,6 +193,9 @@ html{
 /* ---- Dark interface theme ---- */
 
 html[data-theme="dark"]{
+    /* Lets the browser render native controls (select arrows,
+       date pickers, scrollbars, option popups) for a dark UI. */
+    color-scheme: dark;
     /* Every module card/surface uses background:var(--white) (~180
        declarations), so remapping this one token themes all modules
        at once. Text on colored backgrounds uses --on-primary. */
@@ -326,6 +329,66 @@ html[data-theme="dark"] .form-control:disabled,
 html[data-theme="dark"] .form-select:disabled{
     background-color: var(--bg-soft);
     color: var(--text-light);
+}
+
+/* Bootstrap 5 renders .form-select's dropdown arrow as a dark SVG
+   background-image (--bs-form-select-bg-img). This app themes via
+   html[data-theme="dark"] (not Bootstrap's data-bs-theme), so the
+   dark chevron stays on the dark input background and looks
+   invisible in every modal form. Swap to Bootstrap's own light
+   chevron for dark mode. background-color above preserves the image. */
+html[data-theme="dark"] .form-select{
+    --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23adb5bd' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+}
+
+/* Modal + custom native selects (lab-filter-field, cdoc-modal-field,
+   analytics-filter, *-select, .ss-input, reports modal-box select)
+   use the OS arrow, which follows color-scheme (set on
+   html[data-theme="dark"] above). Keep their dark surfaces readable
+   and style the option popup where the browser allows it. */
+html[data-theme="dark"] select option{
+    background-color: var(--bg-card);
+    color: var(--text-primary);
+}
+
+html[data-theme="dark"] .modal select,
+html[data-theme="dark"] .modal-box select{
+    color: var(--text-primary);
+    border-color: var(--border-input);
+}
+
+/* Custom Reports "Schedule Report" modal uses hardcoded light colors
+   inline in the blade file. Theme it so the form (incl. its Frequency
+   dropdown arrow, covered by color-scheme above) matches dark mode. */
+html[data-theme="dark"] .modal-box{
+    background: var(--bg-card);
+    color: var(--text-primary);
+    border: 1px solid var(--border-card);
+}
+
+html[data-theme="dark"] .modal-box h3{
+    color: var(--text-dark);
+}
+
+html[data-theme="dark"] .modal-box input,
+html[data-theme="dark"] .modal-box select{
+    background-color: var(--bg-soft);
+    border-color: var(--border-input);
+    color: var(--text-primary);
+}
+
+html[data-theme="dark"] .modal-box .btn-modal{
+    background: var(--bg-soft);
+    border-color: var(--border-input);
+    color: var(--text-primary);
+}
+
+/* Validation states inside modals (e.g. Add User form) use hardcoded
+   light backgrounds that would clash with the light dark-mode chevron.
+   Give the invalid state a dark tint so the arrow stays visible. */
+html[data-theme="dark"] #addUserForm .form-select.is-invalid,
+html[data-theme="dark"] #addUserForm .form-control.is-invalid{
+    background-color: color-mix(in srgb, var(--danger-red) 18%, #131E2E);
 }
 
 /* Native date/calendar pickers + scrollbars follow the dark scheme. */
