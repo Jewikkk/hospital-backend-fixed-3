@@ -241,6 +241,9 @@
 
             <div class="dc-detail-section">
                 <h6>Tracked Department Clearances <span class="dc-auto-badge" title="finalizeDischarge blocks while any item is Pending">enforced</span></h6>
+                @if ($summaryClearance && ($balanceSettled[$summaryClearance->patient_id] ?? false) && $summaryClearance->status !== 'Ready for Discharge')
+                    <p class="dc-checklist-detail"><span class="dc-check-status cleared"><i class="fa-solid fa-circle-check"></i> Balance settled — ready to clear. Invoices are fully paid; department clearance itself stays manual.</span></p>
+                @endif
 
                 @if ($summaryClearance && $summaryClearance->checklistItems->isNotEmpty())
                     <ul class="dc-checklist">

@@ -326,13 +326,13 @@
                         <p class="bill-revenue-stat-value">&#8369;{{ number_format($stats['total_revenue_today'], 2) }}</p>
                     </div>
                     <div>
-                        <p class="bill-fact-label">Total Collections</p>
+                        <p class="bill-fact-label">Total Collections (invoice)</p>
                         <p class="bill-revenue-stat-value">&#8369;{{ number_format($stats['total_collected'], 2) }}</p>
                     </div>
                     <div>
-                        <p class="bill-fact-label">Collection Rate</p>
-                        <p class="bill-revenue-stat-value green">{{ $stats['total_billed'] > 0 ? number_format(($stats['total_collected'] / $stats['total_billed']) * 100, 1) : 0 }}%</p>
-                        <div class="bill-rate-bar-track"><div class="bill-rate-bar-fill" style="width:{{ $stats['total_billed'] > 0 ? ($stats['total_collected'] / $stats['total_billed']) * 100 : 0 }}%;"></div></div>
+                        <p class="bill-fact-label">Collection Rate (of billed)</p>
+                        <p class="bill-revenue-stat-value green">{{ number_format($stats['collection_rate_invoice'], 1) }}%</p>
+                        <div class="bill-rate-bar-track"><div class="bill-rate-bar-fill" style="width:{{ $stats['collection_rate_invoice'] }}%;"></div></div>
                     </div>
                 </div>
 
@@ -546,7 +546,7 @@
                                 <select name="invoice_id" class="form-select">
                                     <option value="">No invoice linked</option>
                                     @foreach ($unpaidInvoices as $invOption)
-                                        <option value="{{ $invOption->id }}" @selected(old('invoice_id') == $invOption->id)>{{ $invOption->invoice_no }} — {{ number_format($invOption->total_amount - $invOption->paid_amount, 2) }} outstanding ({{ $invOption->status }})</option>
+                                        <option value="{{ $invOption->id }}" @selected(old('invoice_id') == $invOption->id)>{{ $invOption->invoice_no }} — {{ number_format($invOption->balance, 2) }} outstanding ({{ $invOption->status }})</option>
                                     @endforeach
                                 </select>
                             </div>

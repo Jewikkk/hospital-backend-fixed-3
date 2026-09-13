@@ -9,19 +9,9 @@
 @section('content')
 
     @php
-        $byDept = $invoices->groupBy('department')->map(fn ($g) => [
-            'name' => $g->first()->department,
-            'billed' => $g->sum('total_amount'),
-            'collected' => $g->sum('paid_amount'),
-            'outstanding' => $g->sum('total_amount') - $g->sum('paid_amount'),
-            'count' => $g->count(),
-        ])->sortByDesc('billed')->values();
-
-        $grandBilled = $invoices->sum('total_amount');
-        $grandCollected = $invoices->sum('paid_amount');
-        $grandOutstanding = $invoices->sum('total_amount') - $invoices->sum('paid_amount');
-        $grandCount = $invoices->count();
-
+        // Dept breakdown + grand totals come from the controller (single
+        // source, invoice lens: billed / invoice-paid). Kept here only for
+        // the top-patients listing.
         $topPatients = $invoices->sortByDesc(fn ($i) => $i->balance)->take(5);
     @endphp
 
@@ -68,7 +58,7 @@
         <div class="br-kpi-card">
             <div class="br-kpi-top">
                 <div class="br-kpi-icon blue"><i class="fa-solid fa-sack-dollar"></i></div>
-                <p class="br-kpi-label">Total Collections <br>(This Month)</p>
+                <p class="br-kpi-label">Total Collected (invoice) <br>(This Month)</p>
             </div>
             <h3 class="br-kpi-value">&#8369;{{ number_format($grandCollected, 2) }}</h3>
             @php $d = $deltas['total_collected'] ?? 0; @endphp
@@ -90,9 +80,9 @@
         <div class="br-kpi-card">
             <div class="br-kpi-top">
                 <div class="br-kpi-icon purple"><i class="fa-regular fa-file-lines"></i></div>
-                <p class="br-kpi-label">Refunds <br>(This Month)</p>
+                <p class="br-kpi-label">Reversals (refunds + voids) <br>(This Month)</p>
             </div>
-            <h3 class="br-kpi-value">&#8369;{{ number_format($invoices->where('status', 'Refunded')->sum('total_amount'), 2) }}</h3>
+            <h3 class="br-kpi-value">&#8369;{{ number_format($grandReversals, 2) }}</h3>
             @php $d = $deltas['invoices_generated'] ?? 0; @endphp
             <div class="br-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
             <div class="br-kpi-spark"><canvas id="sparkRefunds"></canvas></div>

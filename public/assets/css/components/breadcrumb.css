@@ -16,8 +16,13 @@
     flex-wrap:wrap;
     gap:8px;
     font-size:13px;
+    line-height:1.6;
     color:var(--text-light);
-    margin:0;
+    /* Breathing room: gap from the <h1> above and the
+       subtitle / KPI strip below. Per-page header rows
+       add their own bottom margin on top of this. */
+    margin:10px 0 2px;
+    padding-bottom:2px;
 }
 
 .breadcrumb a{

@@ -41,9 +41,6 @@
 
         <div class="rc-header-actions">
             <button class="btn-rc-outline" data-print-target="#rc-details-printable" data-print-title="OFFICIAL RECEIPT"><i class="fa-solid fa-print"></i> Print Receipt</button>
-            @canEdit('billing')
-                <button class="btn-rc-primary" data-bs-toggle="modal" data-bs-target="#recordPaymentModalReceipts"><i class="fa-solid fa-plus"></i> Record Payment</button>
-            @endcanEdit
         </div>
     </div>
 
@@ -254,10 +251,18 @@
             <p class="rc-official-title">Official Receipt</p>
 
             @if ($summaryReceipt)
+                @php
+                    $rcIsReversal = $summaryReceipt->status === 'Refunded';
+                    $rcReversalLabel = $rcIsReversal ? ($summaryReceipt->payment_method === 'Void' ? ' — Void' : ' — Refund') : '';
+                    $rcInvoiceLabel = $summaryReceipt->invoice->invoice_no ?? '-';
+                    if ($summaryReceipt->invoice && $summaryReceipt->invoice->trashed()) {
+                        $rcInvoiceLabel .= ' (Voided)';
+                    }
+                @endphp
                 <div class="rc-detail-section">
                     <div class="rc-receipt-title-row">
                         <span class="rc-receipt-no">{{ $summaryReceipt->receipt_no }}</span>
-                        <span class="rc-status-pill {{ $statusClass($summaryReceipt->status) }}">{{ $summaryReceipt->status }}</span>
+                        <span class="rc-status-pill {{ $statusClass($summaryReceipt->status) }}">{{ $summaryReceipt->status }}{{ $rcReversalLabel }}</span>
                     </div>
                     <div class="rc-detail-row"><span>Date Issued</span><span class="value">{{ $summaryReceipt->payment_date->format('M d, Y h:i A') }}</span></div>
                     <div class="rc-detail-row"><span>OR Type</span><span class="value">Official Receipt</span></div>
@@ -271,7 +276,7 @@
 
                 <div class="rc-detail-section">
                     <h6>Payment Details</h6>
-                    <div class="rc-detail-row"><span>Invoice No.</span><span class="value">{{ $summaryReceipt->invoice->invoice_no ?? '-' }}</span></div>
+                    <div class="rc-detail-row"><span>Invoice No.</span><span class="value">{{ $rcInvoiceLabel }}</span></div>
                     <div class="rc-detail-row"><span>Payment Method</span><span class="value">{{ $summaryReceipt->payment_method }}</span></div>
                     <div class="rc-detail-row"><span>Payer Type</span><span class="value">{{ $summaryReceipt->payer }}</span></div>
                 </div>
@@ -320,22 +325,22 @@
                 <div class="rc-trend-stat">
                     <span class="icon green"><i class="fa-solid fa-arrow-trend-up"></i></span>
                     <div>
-                        <p>Total Receipts</p>
+                        <p>Total Amount (Collected)</p>
                         <strong>&#8369;{{ number_format($stats['month_amount'], 2) }}</strong>
                     </div>
                 </div>
                 <div class="rc-trend-stat">
                     <span class="icon red"><i class="fa-solid fa-rotate-left"></i></span>
                     <div>
-                        <p>Total Refunds</p>
+                        <p>Total Reversals</p>
                         <strong class="red">&#8369;{{ number_format($stats['refunds'], 2) }}</strong>
                     </div>
                 </div>
                 <div class="rc-trend-stat">
                     <span class="icon blue"><i class="fa-solid fa-sack-dollar"></i></span>
                     <div>
-                        <p>Net Collections</p>
-                        <strong>&#8369;{{ number_format(max($stats['month_amount'] - $stats['refunds'], 0), 2) }}</strong>
+                        <p>Net Collected</p>
+                        <strong>&#8369;{{ number_format($stats['net_collected'], 2) }}</strong>
                     </div>
                 </div>
             </div>
@@ -434,93 +439,10 @@
         </div>
     </div>
 
-    @canEdit('billing')
-        <!-- Record Payment Modal (Receipts page) -->
-        <div class="modal fade" id="recordPaymentModalReceipts" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <form action="{{ route('billing.payments.store') }}" method="POST">
-                    @csrf
-                    <div class="modal-header">
-                        <h5 class="modal-title">Record Payment</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body">
-                        <div class="row g-3">
-                            <div class="col-12">
-                                <label class="form-label">Patient <span class="text-danger">*</span></label>
-                                <select name="patient_id" class="form-select" required>
-                                    <option value="" disabled {{ old('patient_id') ? '' : 'selected' }}>Select patient</option>
-                                    @foreach ($patients as $patientOption)
-                                        <option value="{{ $patientOption->id }}" @selected(old('patient_id') == $patientOption->id)>{{ $patientOption->patient_no }} — {{ $patientOption->first_name }} {{ $patientOption->last_name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="col-12">
-                                <label class="form-label">Invoice (optional)</label>
-                                <select name="invoice_id" class="form-select">
-                                    <option value="">No invoice linked</option>
-                                    @foreach ($unpaidInvoices as $invOption)
-                                        <option value="{{ $invOption->id }}" @selected(old('invoice_id') == $invOption->id)>{{ $invOption->invoice_no }} — ₱{{ number_format($invOption->total_amount - $invOption->paid_amount, 2) }} outstanding</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">Payment Date <span class="text-danger">*</span></label>
-                                <input type="date" name="payment_date" class="form-control" value="{{ old('payment_date', now()->format('Y-m-d')) }}" required>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">Payment Method <span class="text-danger">*</span></label>
-                                <select name="payment_method" class="form-select" required>
-                                    @foreach (['Cash', 'GCash', 'Maya', 'Credit Card', 'BDO Bank', 'Bank Transfer', 'PhilHealth'] as $pm)
-                                        <option value="{{ $pm }}" @selected(old('payment_method') == $pm)>{{ $pm }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">Payer</label>
-                                <select name="payer" class="form-select">
-                                    @foreach (['Patient', 'HMO – Maxicare', 'Insurance – PhilHealth', 'Insurance'] as $payerOpt)
-                                        <option value="{{ $payerOpt }}" @selected(old('payer') == $payerOpt)>{{ $payerOpt }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">Amount Paid <span class="text-danger">*</span></label>
-                                <input type="number" step="0.01" min="0.01" name="amount_paid" class="form-control" value="{{ old('amount_paid') }}" required>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">Status</label>
-                                <select name="status" class="form-select">
-                                    @foreach (['Completed', 'Pending', 'Refunded'] as $st)
-                                        <option value="{{ $st }}" @selected(old('status', 'Completed') === $st)>{{ $st }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-primary" data-no-global-action>Record Payment</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    @endcanEdit
-    </div>
-
 @endsection
 
 @push('scripts')
     <script>window.receiptsChartData = @json(array_merge($receiptsCharts, ['methodDonut' => $methodBreakdown]));</script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/receipts.js') }}"></script>
-    @if ($errors->any())
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            var m = document.getElementById('recordPaymentModalReceipts');
-            if (m && window.bootstrap) new bootstrap.Modal(m).show();
-        });
-    </script>
-    @endif
 @endpush

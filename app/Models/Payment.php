@@ -7,6 +7,30 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Payment extends Model
 {
+    public const STATUS_COMPLETED = 'Completed';
+    public const STATUS_PENDING = 'Pending';
+    public const STATUS_REFUNDED = 'Refunded';
+
+    /**
+     * Money lens: only Completed payments count as collected revenue.
+     * Pending rows are listed but excluded from money sums; Refunded
+     * rows are labeled reversals (listed, excluded from money sums).
+     */
+    public function scopeCollected($query)
+    {
+        return $query->where('status', self::STATUS_COMPLETED);
+    }
+
+    public function scopeReversals($query)
+    {
+        return $query->where('status', self::STATUS_REFUNDED);
+    }
+
+    public function scopePending($query)
+    {
+        return $query->where('status', self::STATUS_PENDING);
+    }
+
     protected $fillable = [
         'receipt_no',
         'invoice_id',

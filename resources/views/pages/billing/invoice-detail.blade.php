@@ -79,7 +79,14 @@
                 <div class="cd-card-body">
                     <div class="cd-info-grid">
                         <div><label>Subtotal</label><strong>{{ \App\Services\LocaleSettings::money($invoice->items->sum('amount')) }}</strong></div>
-                        <div><label>VAT ({{ $invoice->tax_rate ?? \App\Services\BillingSettings::taxRate() }}%)</label><strong>{{ \App\Services\LocaleSettings::money($invoice->tax_amount ?? 0) }}</strong></div>
+                        @php
+                            // Stored VAT (written on create/update). Older rows backfilled
+                            // by migration treat the total as VAT-inclusive; if tax is
+                            // still null, derive the same VAT-inclusive share for display.
+                            $vatRate = $invoice->tax_rate ?? \App\Services\BillingSettings::taxRate();
+                            $vatAmount = $invoice->tax_amount ?? ($vatRate > 0 ? round((float) $invoice->total_amount * $vatRate / (100 + $vatRate), 2) : 0.0);
+                        @endphp
+                        <div><label>VAT ({{ $vatRate }}%)</label><strong>{{ \App\Services\LocaleSettings::money($vatAmount) }}</strong></div>
                         <div><label>Total Amount</label><strong>{{ \App\Services\LocaleSettings::money($invoice->total_amount) }}</strong></div>
                         <div><label>Paid Amount</label><strong class="text-success">{{ \App\Services\LocaleSettings::money($invoice->paid_amount) }}</strong></div>
                         <div><label>Balance</label><strong class="text-danger">{{ \App\Services\LocaleSettings::money($invoice->balance) }}</strong></div>

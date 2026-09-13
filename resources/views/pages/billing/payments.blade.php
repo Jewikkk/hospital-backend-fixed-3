@@ -232,13 +232,21 @@
             </div>
 
             @if ($summaryPayment)
+                @php
+                    $sumIsReversal = $summaryPayment->status === 'Refunded';
+                    $sumReversalLabel = $sumIsReversal ? ($summaryPayment->payment_method === 'Void' ? ' — Void' : ' — Refund') : '';
+                    $sumInvoiceLabel = $summaryPayment->invoice->invoice_no ?? '-';
+                    if ($summaryPayment->invoice && $summaryPayment->invoice->trashed()) {
+                        $sumInvoiceLabel .= ' (Voided)';
+                    }
+                @endphp
                 <div class="pay-detail-section">
                     <div class="pay-receipt-title-row">
                         <span class="pay-receipt-no">{{ $summaryPayment->receipt_no }}</span>
-                        <span class="pay-status-pill {{ $statusClass($summaryPayment->status) }}">{{ $summaryPayment->status }}</span>
+                        <span class="pay-status-pill {{ $statusClass($summaryPayment->status) }}">{{ $summaryPayment->status }}{{ $sumReversalLabel }}</span>
                     </div>
                     <div class="pay-linked-invoice-row">
-                        <span style="font-size:12px;color:var(--text-secondary);">Linked Invoice: <strong style="color:var(--text-dark);">{{ $summaryPayment->invoice->invoice_no ?? '-' }}</strong></span>
+                        <span style="font-size:12px;color:var(--text-secondary);">Linked Invoice: <strong style="color:var(--text-dark);">{{ $sumInvoiceLabel }}</strong></span>
                         <a href="{{ route('billing.billing') }}">View Invoice</a>
                     </div>
                 </div>
@@ -329,15 +337,15 @@
                 <div class="pay-collections-stat">
                     <span class="icon blue"><i class="fa-solid fa-sack-dollar"></i></span>
                     <div>
-                        <p>Net Collections</p>
-                        <strong>&#8369;{{ number_format(max($stats['collections'] - $stats['refunds'], 0), 2) }}</strong>
+                        <p>Net Collections (Completed)</p>
+                        <strong>&#8369;{{ number_format($stats['net_collected'], 2) }}</strong>
                     </div>
                 </div>
             </div>
 
             <div class="pay-collection-rate">
                 <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);">
-                    <span>Collection Rate</span>
+                    <span>Collection Rate (of billed)</span>
                     <strong style="color:var(--text-dark);">{{ $stats['collection_rate'] }}%</strong>
                 </div>
                 <div class="pay-collection-rate-bar"><span style="width:{{ $stats['collection_rate'] }}%;"></span></div>
@@ -464,7 +472,7 @@
                                 <select name="invoice_id" class="form-select">
                                     <option value="">No invoice linked</option>
                                     @foreach ($unpaidInvoices as $invOption)
-                                        <option value="{{ $invOption->id }}" @selected(old('invoice_id') == $invOption->id)>{{ $invOption->invoice_no }} — ₱{{ number_format($invOption->total_amount - $invOption->paid_amount, 2) }} outstanding</option>
+                                        <option value="{{ $invOption->id }}" @selected(old('invoice_id') == $invOption->id)>{{ $invOption->invoice_no }} — ₱{{ number_format($invOption->balance, 2) }} outstanding</option>
                                     @endforeach
                                 </select>
                             </div>

@@ -61,7 +61,7 @@
                         <div class="pct">{{ $clearance->progress }}%</div>
                         <div class="dc-progress-track"><span class="dc-progress-fill" style="width:{{ $clearance->progress }}%;"></span></div>
                     </td>
-                    <td><span class="dc-status-pill {{ $dcStatusClass($clearance->status) }}">{{ $clearance->status }}</span></td>
+                    <td><span class="dc-status-pill {{ $dcStatusClass($clearance->status) }}">{{ $clearance->status }}</span>@if (($balanceSettled[$clearance->patient_id] ?? false) && $clearance->status !== 'Ready for Discharge')<br><span class="dc-check-status cleared" title="All invoices for this patient are settled. Clearance itself stays manual."><i class="fa-solid fa-circle-check"></i> Balance settled — ready to clear</span>@endif</td>
                     <td>{{ $clearance->last_updated?->format('M d, Y') ?? '-' }}<br><span class="dc-cell-sub">{{ $clearance->last_updated?->format('h:i A') ?? '' }}</span></td>
                     <td>
                         <div class="dc-row-actions">

@@ -7,12 +7,29 @@
     // standalone for AJAX table refreshes.
     $rcMethodBadge = static function ($method) {
         $m = Str::lower($method);
+        if (Str::contains($m, 'void')) { return ['void', 'fa-ban']; }
         if (Str::contains($m, 'gcash')) { return ['gcash', 'fa-wallet']; }
         if (Str::contains($m, 'maya')) { return ['maya', 'fa-mobile-screen']; }
         if (Str::contains($m, 'philhealth')) { return ['philhealth', 'fa-hand-holding-medical']; }
         if (Str::contains($m, 'card')) { return ['card', 'fa-credit-card']; }
         if (Str::contains($m, 'bank') || Str::contains($m, 'bdo')) { return ['bdo', 'fa-building-columns']; }
         return ['cash', 'fa-money-bill'];
+    };
+
+    // Reversal rows stay visible but labeled (see payment-table note).
+    $rcInvoiceLabel = static function ($receipt) {
+        $no = $receipt->invoice->invoice_no ?? null;
+        if ($no && $receipt->invoice && $receipt->invoice->trashed()) {
+            return $no . ' (Voided)';
+        }
+        return $no ?? '-';
+    };
+
+    $rcReversalLabel = static function ($receipt) {
+        if ($receipt->status !== 'Refunded') {
+            return '';
+        }
+        return $receipt->payment_method === 'Void' ? ' — Void' : ' — Refund';
     };
 
     $currentPage = $receipts->currentPage();
@@ -62,13 +79,13 @@
                             <a href="{{ route('billing.receipts.show', $receipt) }}" class="rc-receipt-link">{{ $receipt->receipt_no }}</a>
                         </div>
                     </td>
-                    <td>{{ $receipt->invoice->invoice_no ?? '-' }}</td>
+                    <td>{{ $rcInvoiceLabel($receipt) }}</td>
                     <td>{{ $receipt->patient->full_name }}</td>
                     <td>{{ $receipt->payment_date->format('M d, Y') }}<br><small style="color:var(--text-light);">{{ $receipt->payment_date->format('h:i A') }}</small></td>
                     <td><span class="rc-method-chip {{ $rcMethodBadge($receipt->payment_method)[0] }}"><span class="dot"><i class="fa-solid {{ $rcMethodBadge($receipt->payment_method)[1] }}"></i></span> {{ $receipt->payment_method }}</span></td>
                     <td>{{ $receipt->payer }}</td>
                     <td>&#8369;{{ number_format($receipt->amount_paid, 2) }}</td>
-                    <td><span class="rc-status-pill {{ $statusClass($receipt->status) }}">{{ $receipt->status }}</span></td>
+                    <td><span class="rc-status-pill {{ $statusClass($receipt->status) }}">{{ $receipt->status }}{{ $rcReversalLabel($receipt) }}</span></td>
                     <td>
                         <div class="rc-row-actions">
                             <a href="{{ route('billing.receipts.show', $receipt) }}" title="View"><i class="fa-regular fa-eye"></i></a>

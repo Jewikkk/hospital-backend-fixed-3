@@ -77,6 +77,30 @@ body.sidebar-collapsed .main-content{
 }
 
 /* ======================================================
+   PAGE HEADER RHYTHM — global minimums
+   Every page follows: Title -> Breadcrumb -> Subtitle
+   -> KPI strip. Page stylesheets define exact values;
+   these minimums only protect pages / partials that
+   forget their own spacing. Page CSS loads after this
+   file, so explicit per-page rules still win.
+====================================================== */
+
+.page-content [class$="-header-row"],
+.page-content .page-header-row{
+    margin-bottom:14px;
+}
+
+.page-content [class$="-subtitle"],
+.page-content .dashboard-subtitle{
+    margin-bottom:30px;
+    line-height:1.55;
+}
+
+.page-content [class$="-kpi-strip"]{
+    margin-bottom:28px;
+}
+
+/* ======================================================
    PRINT
    Many action buttons across the app now trigger
    window.print() (see the global button handler in

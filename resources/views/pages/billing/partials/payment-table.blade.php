@@ -7,12 +7,31 @@
     // standalone for AJAX table refreshes.
     $payMethodBadge = static function ($method) {
         $m = Str::lower($method);
+        if (Str::contains($m, 'void')) { return ['void', 'fa-ban']; }
         if (Str::contains($m, 'gcash')) { return ['gcash', 'fa-wallet']; }
         if (Str::contains($m, 'maya')) { return ['maya', 'fa-mobile-screen']; }
         if (Str::contains($m, 'philhealth')) { return ['philhealth', 'fa-hand-holding-medical']; }
         if (Str::contains($m, 'card')) { return ['card', 'fa-credit-card']; }
         if (Str::contains($m, 'bank') || Str::contains($m, 'bdo')) { return ['bdo', 'fa-building-columns']; }
         return ['cash', 'fa-money-bill'];
+    };
+
+    // Reversal rows stay visible but labeled: void reversals point at a
+    // soft-deleted invoice (shown with a Voided qualifier), refund
+    // reversals keep their invoice link with a Refund qualifier.
+    $payInvoiceLabel = static function ($payment) {
+        $no = $payment->invoice->invoice_no ?? null;
+        if ($no && $payment->invoice && $payment->invoice->trashed()) {
+            return $no . ' (Voided)';
+        }
+        return $no ?? '-';
+    };
+
+    $payReversalLabel = static function ($payment) {
+        if ($payment->status !== 'Refunded') {
+            return '';
+        }
+        return $payment->payment_method === 'Void' ? ' — Void' : ' — Refund';
     };
 
     $currentPage = $payments->currentPage();
@@ -57,13 +76,13 @@
             @forelse ($payments as $payment)
                 <tr data-receipt="{{ $payment->receipt_no }}">
                     <td><a href="{{ route('billing.receipts.show', $payment) }}" class="pay-receipt-link">{{ $payment->receipt_no }}</a></td>
-                    <td>{{ $payment->invoice->invoice_no ?? '-' }}</td>
+                    <td>{{ $payInvoiceLabel($payment) }}</td>
                     <td>{{ $payment->patient->full_name }}</td>
                     <td>{{ $payment->payment_date->format('M d, Y') }}<br><small style="color:var(--text-light);">{{ $payment->payment_date->format('h:i A') }}</small></td>
                     <td><span class="pay-method-chip {{ $payMethodBadge($payment->payment_method)[0] }}"><span class="dot"><i class="fa-solid {{ $payMethodBadge($payment->payment_method)[1] }}"></i></span> {{ $payment->payment_method }}</span></td>
                     <td>{{ $payment->payer }}</td>
                     <td>&#8369;{{ number_format($payment->amount_paid, 2) }}</td>
-                    <td><span class="pay-status-pill {{ $statusClass($payment->status) }}">{{ $payment->status }}</span></td>
+                    <td><span class="pay-status-pill {{ $statusClass($payment->status) }}">{{ $payment->status }}{{ $payReversalLabel($payment) }}</span></td>
                     <td>
                         <div class="pay-row-actions">
                             <a href="{{ route('billing.receipts.show', $payment) }}" title="View"><i class="fa-regular fa-eye"></i></a>

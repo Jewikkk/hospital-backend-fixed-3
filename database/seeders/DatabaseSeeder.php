@@ -363,6 +363,11 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($invoices as $i) {
+            // Seeded totals are VAT-inclusive (same convention as the VAT
+            // backfill migration): tax is the 12% share inside the total,
+            // so totals/paid/statuses stay exactly as listed.
+            $seedTotal = (float) $i[5];
+            $seedTax = round($seedTotal * 12 / 112, 2);
             $inv = Invoice::create([
                 'invoice_no' => $i[0],
                 'patient_id' => $i[1],
@@ -370,6 +375,8 @@ class DatabaseSeeder extends Seeder
                 'department' => $i[3],
                 'invoice_date' => $i[4],
                 'total_amount' => $i[5],
+                'tax_rate' => 12,
+                'tax_amount' => $seedTax,
                 'paid_amount' => $i[6],
                 'status' => $i[7],
             ]);

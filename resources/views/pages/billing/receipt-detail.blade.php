@@ -26,6 +26,15 @@
         </div>
     </div>
 
+    @php
+        $isReversal = $payment->status === 'Refunded';
+        $isVoidReversal = $isReversal && $payment->payment_method === 'Void';
+        $reversalLabel = $isVoidReversal ? ' — Void' : ($isReversal ? ' — Refund' : '');
+        $linkedInvoiceLabel = $payment->invoice
+            ? $payment->invoice->invoice_no . ($payment->invoice->trashed() ? ' (Voided)' : '')
+            : '-';
+    @endphp
+
     <div class="cd-detail-grid">
 
         <div class="cd-main-col">
@@ -33,15 +42,18 @@
             <div class="cd-card">
                 <div class="cd-card-header">
                     <h4>Receipt Information</h4>
-                    <span class="cd-status-pill {{ Str::lower($payment->status) }}">{{ $payment->status }}</span>
+                    <span class="cd-status-pill {{ Str::lower($payment->status) }}">{{ $payment->status }}{{ $reversalLabel }}</span>
                 </div>
                 <div class="cd-card-body">
                     <div class="cd-info-grid">
                         <div><label>Receipt Number</label><strong>{{ $payment->receipt_no }}</strong></div>
                         <div><label>Payment Date</label><strong>{{ \App\Services\LocaleSettings::formatDate($payment->payment_date) }}</strong></div>
                         <div><label>Payment Method</label><strong>{{ $payment->payment_method }}</strong></div>
-                        <div><label>Status</label><strong>{{ $payment->status }}</strong></div>
+                        <div><label>Status</label><strong>{{ $payment->status }}{{ $reversalLabel }}</strong></div>
                     </div>
+                    @if ($isReversal)
+                        <p class="text-muted" style="margin:12px 0 0;">This receipt is a {{ $isVoidReversal ? 'void' : 'refund' }} reversal. It stays listed for audit but is excluded from collection totals.</p>
+                    @endif
                 </div>
             </div>
 
@@ -61,7 +73,7 @@
                 <div class="cd-card-body">
                     <div class="cd-info-grid">
                         <div><label>Amount Paid</label><strong class="text-success">{{ \App\Services\LocaleSettings::money($payment->amount_paid) }}</strong></div>
-                        <div><label>Linked Invoice</label><strong>{{ $payment->invoice ? $payment->invoice->invoice_no : '-' }}</strong></div>
+                        <div><label>Linked Invoice</label><strong>{{ $linkedInvoiceLabel }}</strong></div>
                         @if ($payment->invoice)
                             <div><label>Invoice Total</label><strong>{{ \App\Services\LocaleSettings::money($payment->invoice->total_amount) }}</strong></div>
                             <div><label>Invoice Balance</label><strong>{{ \App\Services\LocaleSettings::money($payment->invoice->balance) }}</strong></div>
@@ -76,7 +88,7 @@
             <div class="cd-side-card">
                 <h4>Quick Actions</h4>
                 <a href="{{ route('billing.receipts') }}" class="btn-cdoc-outline full-width"><i class="fa-solid fa-arrow-left"></i> Back to Receipts</a>
-                @if ($payment->invoice)
+                @if ($payment->invoice && !$payment->invoice->trashed())
                     <a href="{{ route('billing.invoices.show', $payment->invoice) }}" class="btn-cdoc-outline full-width"><i class="fa-solid fa-file-invoice"></i> View Invoice</a>
                 @endif
             </div>

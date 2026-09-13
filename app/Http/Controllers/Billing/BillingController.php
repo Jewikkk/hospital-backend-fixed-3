@@ -69,11 +69,16 @@ class BillingController extends Controller
             ->get()
             ->map(fn ($pay) => [
                 'date' => $pay->payment_date,
-                'type' => 'Payment',
+                'type' => $pay->status === Payment::STATUS_REFUNDED
+                    ? 'Reversal (' . ($pay->payment_method === 'Void' ? 'Void' : 'Refund') . ')'
+                    : 'Payment',
                 'reference' => $pay->receipt_no,
                 'description' => 'Payment via ' . $pay->payment_method . ($pay->payer ? " ({$pay->payer})" : ''),
                 'debit' => 0.0,
-                'credit' => (float) $pay->amount_paid,
+                // Collected lens: only Completed payments credit the
+                // ledger. Pending rows and Refunded reversals stay
+                // visible with their status badge but credit 0.
+                'credit' => $pay->status === Payment::STATUS_COMPLETED ? (float) $pay->amount_paid : 0.0,
                 'status' => $pay->status,
                 'model' => $pay,
             ]);
@@ -138,11 +143,16 @@ class BillingController extends Controller
             ->get()
             ->map(fn ($pay) => [
                 'date' => $pay->payment_date,
-                'type' => 'Payment',
+                'type' => $pay->status === Payment::STATUS_REFUNDED
+                    ? 'Reversal (' . ($pay->payment_method === 'Void' ? 'Void' : 'Refund') . ')'
+                    : 'Payment',
                 'reference' => $pay->receipt_no,
                 'description' => 'Payment via ' . $pay->payment_method,
                 'debit' => 0.0,
-                'credit' => (float) $pay->amount_paid,
+                // Collected lens: only Completed payments credit the
+                // statement. Pending rows and Refunded reversals stay
+                // visible with their status badge but credit 0.
+                'credit' => $pay->status === Payment::STATUS_COMPLETED ? (float) $pay->amount_paid : 0.0,
                 'status' => $pay->status,
             ]);
 
@@ -187,7 +197,7 @@ class BillingController extends Controller
     {
         // Object-level authorization via InvoicePolicy when the receipt is
         // linked to an invoice; otherwise module-level access + audit.
-        $payment->loadMissing('invoice');
+        $payment->loadMissing(['invoice' => fn ($q) => $q->withTrashed()]);
         if ($payment->invoice) {
             Gate::authorize('view', $payment->invoice);
         } else {
@@ -198,7 +208,7 @@ class BillingController extends Controller
             );
         }
 
-        $payment->load(['patient', 'invoice']);
+        $payment->load(['patient', 'invoice' => fn ($q) => $q->withTrashed()]);
         // Issue #50 Secure Design — audit receipt views.
         $this->logBillingActivity($request, "Viewed receipt {$payment->receipt_no}", 'Info', json_encode(['payment_id' => $payment->id, 'receipt_no' => $payment->receipt_no]));
 
@@ -280,10 +290,10 @@ class BillingController extends Controller
             : 0;
 
         $stats = [
-            // Refunded rows are reversals (original + reversal share the same
-            // amount), so revenue sums always exclude them — otherwise issuing
-            // a refund would inflate revenue instead of reducing it.
-            'total_revenue_today' => Payment::where('status', '!=', 'Refunded')->whereDate('payment_date', '=', today(), 'and')->sum('amount_paid'),
+            // Money lens: only Completed payments count as collected.
+            // Pending rows are listed but excluded; Refunded rows are
+            // labeled reversals (listed, excluded from money sums).
+            'total_revenue_today' => Payment::collected()->whereDate('payment_date', '=', today(), 'and')->sum('amount_paid'),
             'outstanding_balance' => Invoice::sum('total_amount') - Invoice::sum('paid_amount'),
             'invoices_generated' => Invoice::whereDate('invoice_date', '=', today(), 'and')->count(),
             'paid_invoices_today' => Invoice::whereDate('invoice_date', '=', today(), 'and')->where('status', 'Paid')->count(),
@@ -291,8 +301,8 @@ class BillingController extends Controller
             'avg_collection_time' => $avgCollectionDays,
             'deltas' => [
                 'revenue' => $pct(
-                    (float) Payment::where('status', '!=', 'Refunded')->whereDate('payment_date', today())->sum('amount_paid'),
-                    (float) Payment::where('status', '!=', 'Refunded')->whereDate('payment_date', $yesterday)->sum('amount_paid')
+                    (float) Payment::collected()->whereDate('payment_date', today())->sum('amount_paid'),
+                    (float) Payment::collected()->whereDate('payment_date', $yesterday)->sum('amount_paid')
                 ),
                 'outstanding' => $pct(
                     (float) Invoice::sum('total_amount') - (float) Invoice::sum('paid_amount'),
@@ -314,9 +324,21 @@ class BillingController extends Controller
                 'collection_time' => round($avgCollectionDays - $prevAvgCollection, 1),
             ],
             // Whole-ledger aggregates so the analytics cards stay correct
-            // while the table itself is paginated/filtered.
+            // while the table itself is paginated/filtered. Two labeled
+            // lenses: invoice lens (billed / invoice-paid, matches the
+            // discharge finalize gate) and payment lens (collected =
+            // Completed payments only).
             'total_billed' => (float) Invoice::sum('total_amount'),
             'total_collected' => (float) Invoice::sum('paid_amount'),
+            'total_invoice_paid' => (float) Invoice::sum('paid_amount'),
+            'total_collected_payments' => (float) Payment::collected()->sum('amount_paid'),
+            'total_reversals' => (float) Payment::reversals()->sum('amount_paid'),
+            'collection_rate_invoice' => (float) Invoice::sum('total_amount') > 0
+                ? round((float) Invoice::sum('paid_amount') / (float) Invoice::sum('total_amount') * 100, 1)
+                : 0,
+            'collection_rate_payments' => (float) Invoice::sum('total_amount') > 0
+                ? round((float) Payment::collected()->sum('amount_paid') / (float) Invoice::sum('total_amount') * 100, 1)
+                : 0,
         ];
 
         $departments = Invoice::query()
@@ -373,7 +395,10 @@ class BillingController extends Controller
     {
         abort_unless($request->user()->canAccessModule('billing'), 403, 'You do not have access to billing.');
 
-        $query = Payment::with(['patient', 'invoice']);
+        // Invoice is eager-loaded withTrashed for display only (voided
+        // invoices stay out of money sums/joins; their invoice_no is
+        // still shown labeled as voided on reversal rows).
+        $query = Payment::with(['patient', 'invoice' => fn ($q) => $q->withTrashed()]);
 
         $this->applyPaymentFilters($query);
 
@@ -391,23 +416,31 @@ class BillingController extends Controller
             : 0;
 
         $totalBilled = (float) Invoice::sum('total_amount');
-        $totalCollected = (float) Invoice::sum('paid_amount');
+        $totalInvoicePaid = (float) Invoice::sum('paid_amount');
+        $totalCollectedPayments = (float) Payment::collected()->sum('amount_paid');
 
         $stats = [
-            // Money KPIs exclude Refunded reversal rows (see billing() note);
-            // refunds have their own dedicated stat lines below.
-            'collections' => Payment::where('status', '!=', 'Refunded')->whereDate('payment_date', today())->sum('amount_paid'),
+            // Money lens: Completed payments only. Pending rows are
+            // listed but excluded; Refunded rows are labeled reversals
+            // (listed, excluded from money sums, own stat lines below).
+            'collections' => Payment::collected()->whereDate('payment_date', today())->sum('amount_paid'),
             'success' => Payment::whereDate('payment_date', today())->where('status', 'Completed')->count(),
             'pending' => Payment::where('status', 'Pending')->count(),
-            'refunds' => Payment::where('status', 'Refunded')->sum('amount_paid'),
-            'average' => Payment::where('status', '!=', 'Refunded')->avg('amount_paid'),
+            'refunds' => Payment::reversals()->sum('amount_paid'),
+            'average' => Payment::collected()->avg('amount_paid'),
             'processing' => $avgProcessingMinutes,
-            'collection_rate' => $totalBilled > 0 ? round(($totalCollected / $totalBilled) * 100, 1) : 0,
+            'collection_rate' => $totalBilled > 0 ? round(($totalInvoicePaid / $totalBilled) * 100, 1) : 0,
+            'collection_rate_invoice' => $totalBilled > 0 ? round(($totalInvoicePaid / $totalBilled) * 100, 1) : 0,
+            'collection_rate_payments' => $totalBilled > 0 ? round(($totalCollectedPayments / $totalBilled) * 100, 1) : 0,
             // Whole-ledger totals so the analytics cards stay correct
             // while the table itself is paginated/filtered.
-            'total_collected' => (float) Payment::where('status', '!=', 'Refunded')->sum('amount_paid'),
-            'total_refunds' => (float) Payment::where('status', 'Refunded')->sum('amount_paid'),
+            'total_collected' => $totalCollectedPayments,
+            'total_invoice_paid' => $totalInvoicePaid,
+            'total_refunds' => (float) Payment::reversals()->sum('amount_paid'),
+            'net_collected' => $totalCollectedPayments,
             'payment_count' => Payment::count(),
+            'collected_count' => Payment::collected()->count(),
+            'reversals_count' => Payment::reversals()->count(),
         ];
 
         $paymentsCharts = $this->paymentsChartSeries();
@@ -418,7 +451,7 @@ class BillingController extends Controller
         $deptBreakdown = Invoice::query()
             ->join('payments', function ($join) {
                 $join->on('payments.invoice_id', '=', 'invoices.id')
-                    ->where('payments.status', '!=', 'Refunded');
+                    ->where('payments.status', '=', 'Completed');
             })
             ->selectRaw("COALESCE(invoices.department, 'Unassigned') AS department, SUM(payments.amount_paid) AS amount")
             ->groupBy('department')
@@ -436,8 +469,8 @@ class BillingController extends Controller
         $yesterdayStart = Carbon::yesterday()->startOfDay();
         $yesterdayEnd = Carbon::yesterday()->endOfDay();
 
-        $todayReceived = (float) Payment::where('payment_date', '>=', $today)->where('status', '!=', 'Refunded')->sum('amount_paid');
-        $yesterdayReceived = (float) Payment::whereBetween('payment_date', [$yesterdayStart, $yesterdayEnd])->where('status', '!=', 'Refunded')->sum('amount_paid');
+        $todayReceived = (float) Payment::collected()->where('payment_date', '>=', $today)->sum('amount_paid');
+        $yesterdayReceived = (float) Payment::collected()->whereBetween('payment_date', [$yesterdayStart, $yesterdayEnd])->sum('amount_paid');
 
         $todaySuccessful = Payment::where('payment_date', '>=', $today)->where('status', 'Completed')->count();
         $yesterdaySuccessful = Payment::whereBetween('payment_date', [$yesterdayStart, $yesterdayEnd])->where('status', 'Completed')->count();
@@ -445,11 +478,11 @@ class BillingController extends Controller
         $todayPending = Payment::where('payment_date', '>=', $today)->where('status', 'Pending')->count();
         $yesterdayPending = Payment::whereBetween('payment_date', [$yesterdayStart, $yesterdayEnd])->where('status', 'Pending')->count();
 
-        $todayRefunds = (float) Payment::where('payment_date', '>=', $today)->where('status', 'Refunded')->sum('amount_paid');
-        $yesterdayRefunds = (float) Payment::whereBetween('payment_date', [$yesterdayStart, $yesterdayEnd])->where('status', 'Refunded')->sum('amount_paid');
+        $todayRefunds = (float) Payment::reversals()->where('payment_date', '>=', $today)->sum('amount_paid');
+        $yesterdayRefunds = (float) Payment::reversals()->whereBetween('payment_date', [$yesterdayStart, $yesterdayEnd])->sum('amount_paid');
 
-        $todayCount = Payment::where('payment_date', '>=', $today)->count();
-        $yesterdayCount = Payment::whereBetween('payment_date', [$yesterdayStart, $yesterdayEnd])->count();
+        $todayCount = Payment::collected()->where('payment_date', '>=', $today)->count();
+        $yesterdayCount = Payment::collected()->whereBetween('payment_date', [$yesterdayStart, $yesterdayEnd])->count();
         $todayAvg = $todayCount > 0 ? $todayReceived / $todayCount : 0;
         $yesterdayAvg = $yesterdayCount > 0 ? $yesterdayReceived / $yesterdayCount : 0;
 
@@ -497,7 +530,7 @@ class BillingController extends Controller
             'You do not have permission to export payment data.'
         );
 
-        $query = Payment::with(['patient', 'invoice']);
+        $query = Payment::with(['patient', 'invoice' => fn ($q) => $q->withTrashed()]);
 
         $this->applyPaymentFilters($query);
 
@@ -516,13 +549,20 @@ class BillingController extends Controller
 
             fputcsv($handle, [
                 'Receipt No', 'Invoice No', 'Patient No', 'Patient Name', 'Payment Date',
-                'Payment Method', 'Payer', 'Amount Paid', 'Status',
+                'Payment Method', 'Payer', 'Amount Paid', 'Status', 'Reversal Type',
             ]);
 
             foreach ($payments as $payment) {
+                $invoiceLabel = $payment->invoice->invoice_no ?? '-';
+                if ($payment->invoice && $payment->invoice->trashed()) {
+                    $invoiceLabel .= ' (Voided)';
+                }
+                $reversalType = $payment->status !== Payment::STATUS_REFUNDED
+                    ? ''
+                    : ($payment->payment_method === 'Void' ? 'Void' : 'Refund');
                 fputcsv($handle, [
                     $payment->receipt_no,
-                    $payment->invoice->invoice_no ?? '-',
+                    $invoiceLabel,
                     $payment->patient->patient_no ?? '',
                     $payment->patient->full_name ?? '',
                     $payment->payment_date?->format('Y-m-d'),
@@ -530,6 +570,7 @@ class BillingController extends Controller
                     $payment->payer,
                     number_format((float) $payment->amount_paid, 2, '.', ''),
                     $payment->status,
+                    $reversalType,
                 ]);
             }
 
@@ -656,8 +697,14 @@ class BillingController extends Controller
 
         $clearances = $query->orderByDesc('last_updated')->paginate(10)->withQueryString();
 
+        // Settlement hint (read-only): per-patient invoice balance for the
+        // current page, so rows can show "Balance settled — ready to clear"
+        // without auto-advancing the manual checklist workflow. Same
+        // invoice lens as the finalize gate (billed - paid <= 0.01).
+        $balanceSettled = $this->settlementMapForClearances($clearances);
+
         if ($request->ajax()) {
-            return view('pages.billing.partials.discharge-clearance-table', compact('clearances'))->render();
+            return view('pages.billing.partials.discharge-clearance-table', compact('clearances', 'balanceSettled'))->render();
         }
 
         // Real proxy: avg hours between record creation and last update
@@ -734,6 +781,7 @@ class BillingController extends Controller
 
         return view('pages.billing.discharge-clearance', compact(
             'clearances',
+            'balanceSettled',
             'stats',
             'dischargeCharts',
             'statusMix',
@@ -794,7 +842,9 @@ class BillingController extends Controller
     {
         abort_unless($request->user()->canAccessModule('billing'), 403, 'You do not have access to billing.');
 
-        $query = Payment::with(['patient', 'invoice.admission']);
+        // withTrashed invoice: display-only, so voided invoice numbers
+        // render labeled instead of '-'.
+        $query = Payment::with(['patient', 'invoice' => fn ($q) => $q->withTrashed(), 'invoice.admission']);
 
         $this->applyPaymentFilters($query);
 
@@ -805,12 +855,16 @@ class BillingController extends Controller
         }
 
         $stats = [
+            // Listed counts include every receipt row; money sums use the
+            // collected lens (Completed only). Reversals stay visible and
+            // labeled via their Refunded status, excluded from money.
             'issued' => Payment::whereDate('payment_date', today())->count(),
-            'total_amount' => Payment::whereDate('payment_date', today())->sum('amount_paid'),
+            'total_amount' => Payment::collected()->whereDate('payment_date', today())->sum('amount_paid'),
             'month_receipts' => Payment::whereMonth('payment_date', now()->month)->count(),
-            'month_amount' => Payment::whereMonth('payment_date', now()->month)->sum('amount_paid'),
-            'refunds' => Payment::where('status', 'Refunded')->sum('amount_paid'),
-            'average' => Payment::avg('amount_paid'),
+            'month_amount' => Payment::collected()->whereMonth('payment_date', now()->month)->sum('amount_paid'),
+            'refunds' => Payment::reversals()->sum('amount_paid'),
+            'average' => Payment::collected()->avg('amount_paid'),
+            'net_collected' => Payment::collected()->whereMonth('payment_date', now()->month)->sum('amount_paid'),
         ];
 
         $receiptsCharts = $this->receiptsChartSeries();
@@ -821,7 +875,7 @@ class BillingController extends Controller
         $deptBreakdown = Invoice::query()
             ->join('payments', function ($join) {
                 $join->on('payments.invoice_id', '=', 'invoices.id')
-                    ->where('payments.status', '!=', 'Refunded');
+                    ->where('payments.status', '=', 'Completed');
             })
             ->selectRaw("COALESCE(invoices.department, 'Unassigned') AS department, SUM(payments.amount_paid) AS amount")
             ->groupBy('department')
@@ -842,12 +896,14 @@ class BillingController extends Controller
         $endOfLastMonth = $now->copy()->subMonth()->endOfMonth();
         $issuedThisMonth = Payment::where('payment_date', '>=', $startOfMonth)->count();
         $issuedLastMonth = Payment::whereBetween('payment_date', [$startOfLastMonth, $endOfLastMonth])->count();
-        $amountThisMonth = (float) Payment::where('payment_date', '>=', $startOfMonth)->sum('amount_paid');
-        $amountLastMonth = (float) Payment::whereBetween('payment_date', [$startOfLastMonth, $endOfLastMonth])->sum('amount_paid');
-        $refundsThisMonth = (float) Payment::where('status', 'Refunded')->where('payment_date', '>=', $startOfMonth)->sum('amount_paid');
-        $refundsLastMonth = (float) Payment::where('status', 'Refunded')->whereBetween('payment_date', [$startOfLastMonth, $endOfLastMonth])->sum('amount_paid');
-        $avgThisMonth = $issuedThisMonth > 0 ? $amountThisMonth / $issuedThisMonth : 0;
-        $avgLastMonth = $issuedLastMonth > 0 ? $amountLastMonth / $issuedLastMonth : 0;
+        $amountThisMonth = (float) Payment::collected()->where('payment_date', '>=', $startOfMonth)->sum('amount_paid');
+        $amountLastMonth = (float) Payment::collected()->whereBetween('payment_date', [$startOfLastMonth, $endOfLastMonth])->sum('amount_paid');
+        $refundsThisMonth = (float) Payment::reversals()->where('payment_date', '>=', $startOfMonth)->sum('amount_paid');
+        $refundsLastMonth = (float) Payment::reversals()->whereBetween('payment_date', [$startOfLastMonth, $endOfLastMonth])->sum('amount_paid');
+        $collectedCountThisMonth = Payment::collected()->where('payment_date', '>=', $startOfMonth)->count();
+        $collectedCountLastMonth = Payment::collected()->whereBetween('payment_date', [$startOfLastMonth, $endOfLastMonth])->count();
+        $avgThisMonth = $collectedCountThisMonth > 0 ? $amountThisMonth / $collectedCountThisMonth : 0;
+        $avgLastMonth = $collectedCountLastMonth > 0 ? $amountLastMonth / $collectedCountLastMonth : 0;
 
         // Today vs yesterday deltas
         $yesterday = Carbon::yesterday();
@@ -855,8 +911,8 @@ class BillingController extends Controller
         $yesterdayEnd = $yesterday->copy()->endOfDay();
         $todayIssued = Payment::whereDate('payment_date', today())->count();
         $yesterdayIssued = Payment::whereBetween('payment_date', [$yesterdayStart, $yesterdayEnd])->count();
-        $todayAmount = (float) Payment::whereDate('payment_date', today())->sum('amount_paid');
-        $yesterdayAmount = (float) Payment::whereBetween('payment_date', [$yesterdayStart, $yesterdayEnd])->sum('amount_paid');
+        $todayAmount = (float) Payment::collected()->whereDate('payment_date', today())->sum('amount_paid');
+        $yesterdayAmount = (float) Payment::collected()->whereBetween('payment_date', [$yesterdayStart, $yesterdayEnd])->sum('amount_paid');
 
         $deltas = [
             'issued_today' => $yesterdayIssued > 0 ? round((($todayIssued - $yesterdayIssued) / $yesterdayIssued) * 100, 1) : 0,
@@ -869,13 +925,6 @@ class BillingController extends Controller
             'average' => $avgLastMonth > 0 ? round((($avgThisMonth - $avgLastMonth) / $avgLastMonth) * 100, 1) : 0,
         ];
 
-        // Data for Record Payment modal (also on receipts page)
-        $patients = Patient::orderBy('last_name')->orderBy('first_name')->get(['id', 'patient_no', 'first_name', 'middle_name', 'last_name']);
-        $unpaidInvoices = Invoice::whereIn('status', ['Unpaid', 'Partially Paid', 'Overdue'])
-            ->orderByDesc('invoice_date')
-            ->limit(100)
-            ->get(['id', 'invoice_no', 'patient_id', 'total_amount', 'paid_amount', 'status']);
-
         return view('pages.billing.receipts', compact(
             'receipts',
             'stats',
@@ -886,9 +935,7 @@ class BillingController extends Controller
             'methods',
             'payers',
             'departments',
-            'deltas',
-            'patients',
-            'unpaidInvoices'
+            'deltas'
         ));
     }
 
@@ -905,7 +952,7 @@ class BillingController extends Controller
             'You do not have permission to export receipt data.'
         );
 
-        $query = Payment::with(['patient', 'invoice.admission']);
+        $query = Payment::with(['patient', 'invoice' => fn ($q) => $q->withTrashed(), 'invoice.admission']);
 
         $this->applyPaymentFilters($query);
 
@@ -924,13 +971,20 @@ class BillingController extends Controller
 
             fputcsv($handle, [
                 'Receipt No', 'Invoice No', 'Patient No', 'Patient Name', 'Payment Date',
-                'Payment Method', 'Payer', 'Amount Paid', 'Status',
+                'Payment Method', 'Payer', 'Amount Paid', 'Status', 'Reversal Type',
             ]);
 
             foreach ($receipts as $receipt) {
+                $invoiceLabel = $receipt->invoice->invoice_no ?? '-';
+                if ($receipt->invoice && $receipt->invoice->trashed()) {
+                    $invoiceLabel .= ' (Voided)';
+                }
+                $reversalType = $receipt->status !== Payment::STATUS_REFUNDED
+                    ? ''
+                    : ($receipt->payment_method === 'Void' ? 'Void' : 'Refund');
                 fputcsv($handle, [
                     $receipt->receipt_no,
-                    $receipt->invoice->invoice_no ?? '-',
+                    $invoiceLabel,
                     $receipt->patient->patient_no ?? '',
                     $receipt->patient->full_name ?? '',
                     $receipt->payment_date?->format('Y-m-d'),
@@ -938,6 +992,7 @@ class BillingController extends Controller
                     $receipt->payer,
                     number_format((float) $receipt->amount_paid, 2, '.', ''),
                     $receipt->status,
+                    $reversalType,
                 ]);
             }
 
@@ -956,13 +1011,20 @@ class BillingController extends Controller
         $byDept = $invoices->groupBy('department')->map(fn ($g) => [
             'name' => $g->first()->department ?? 'Unassigned',
             'billed' => $g->sum('total_amount'),
+            // Invoice lens (renamed): paid amounts posted to invoices.
+            // Matches the discharge finalize gate (outstanding = billed - paid).
             'collected' => $g->sum('paid_amount'),
+            'invoice_paid' => $g->sum('paid_amount'),
             'outstanding' => $g->sum('total_amount') - $g->sum('paid_amount'),
             'count' => $g->count(),
         ])->sortByDesc('billed')->values();
 
         $grandBilled = (float) $invoices->sum('total_amount');
         $grandCollected = (float) $invoices->sum('paid_amount');
+        $grandInvoicePaid = $grandCollected;
+        // Payment lens: Completed payments only (reversals excluded, listed separately).
+        $grandCollectedPayments = (float) Payment::collected()->sum('amount_paid');
+        $grandReversals = (float) Payment::reversals()->sum('amount_paid');
 
         // Donut palettes are shared with billing-reports.js legends.
         $deptPalette = ['#0AA66A', '#2563EB', '#F59E0B', '#7C5CFC', '#E0538A', '#0AA6C9', '#94A3B8'];
@@ -985,8 +1047,8 @@ class BillingController extends Controller
         $endOfLastMonth = $now->copy()->subMonth()->endOfMonth();
         $billedThisMonth = (float) Invoice::where('invoice_date', '>=', $startOfMonth)->sum('total_amount');
         $billedLastMonth = (float) Invoice::whereBetween('invoice_date', [$startOfLastMonth, $endOfLastMonth])->sum('total_amount');
-        $collectedThisMonth = (float) Payment::where('payment_date', '>=', $startOfMonth)->sum('amount_paid');
-        $collectedLastMonth = (float) Payment::whereBetween('payment_date', [$startOfLastMonth, $endOfLastMonth])->sum('amount_paid');
+        $collectedThisMonth = (float) Payment::collected()->where('payment_date', '>=', $startOfMonth)->sum('amount_paid');
+        $collectedLastMonth = (float) Payment::collected()->whereBetween('payment_date', [$startOfLastMonth, $endOfLastMonth])->sum('amount_paid');
         $invoicesThisMonth = Invoice::where('invoice_date', '>=', $startOfMonth)->count();
         $invoicesLastMonth = Invoice::whereBetween('invoice_date', [$startOfLastMonth, $endOfLastMonth])->count();
         $outstandingThisMonth = $billedThisMonth - $collectedThisMonth;
@@ -1010,6 +1072,9 @@ class BillingController extends Controller
             'byDept' => $byDept,
             'grandBilled' => $grandBilled,
             'grandCollected' => $grandCollected,
+            'grandInvoicePaid' => $grandInvoicePaid,
+            'grandCollectedPayments' => $grandCollectedPayments,
+            'grandReversals' => $grandReversals,
             'grandOutstanding' => $grandBilled - $grandCollected,
             'grandCount' => $invoices->count(),
             'payerMix' => $reportsCharts['payerDonut'],
@@ -1369,6 +1434,41 @@ class BillingController extends Controller
             - (float) Invoice::where('patient_id', $patientId)->sum('paid_amount'),
             2
         );
+    }
+
+    /**
+     * Page-scoped settlement map for the discharge-clearance list:
+     * [patient_id => true when invoice balance <= 0.01]. One grouped
+     * query (no N+1). Read-only hint data only — the checklist workflow
+     * stays fully manual; finalizeDischarge() keeps the authoritative
+     * locked balance check.
+     */
+    private function settlementMapForClearances($clearances): array
+    {
+        $patientIds = collect($clearances instanceof \Illuminate\Contracts\Pagination\Paginator
+            ? $clearances->items()
+            : $clearances)
+            ->map(fn ($c) => $c->patient_id ?? null)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        if (empty($patientIds)) {
+            return [];
+        }
+
+        $balances = Invoice::whereIn('patient_id', $patientIds)
+            ->selectRaw('patient_id, SUM(total_amount) - SUM(paid_amount) AS bal')
+            ->groupBy('patient_id')
+            ->pluck('bal', 'patient_id');
+
+        $settled = [];
+        foreach ($patientIds as $id) {
+            $settled[$id] = round((float) ($balances[$id] ?? 0), 2) <= 0.01;
+        }
+
+        return $settled;
     }
 
     /**
@@ -1873,8 +1973,7 @@ class BillingController extends Controller
 
         $palette = ['#0AA66A', '#2563EB', '#F59E0B', '#7C5CFC', '#0AA6C9'];
 
-        $groups = Payment::query()
-            ->where('status', '!=', 'Refunded')
+        $groups = Payment::collected()
             ->selectRaw("COALESCE(`{$column}`, 'Unknown') AS slice_name, SUM(amount_paid) AS slice_total")
             ->groupBy('slice_name')
             ->orderByDesc('slice_total')
@@ -1966,7 +2065,7 @@ class BillingController extends Controller
         $windowStart = Carbon::parse(array_key_first($dates))->startOfDay();
 
         $collections = $this->emptySeries($dates);
-        Payment::where('status', '!=', 'Refunded')->get(['payment_date', 'amount_paid'])->each(function ($payment) use (&$collections) {
+        Payment::collected()->get(['payment_date', 'amount_paid'])->each(function ($payment) use (&$collections) {
             $key = $payment->payment_date?->toDateString();
             if ($key !== null && isset($collections[$key])) {
                 $collections[$key] += (float) $payment->amount_paid;
@@ -2005,7 +2104,7 @@ class BillingController extends Controller
 
         // Running outstanding balance across the window (billed - collected).
         $billedRunning = (float) Invoice::where('invoice_date', '<', $windowStart->toDateString())->sum('total_amount');
-        $collectedRunning = (float) Payment::where('payment_date', '<', $windowStart->toDateString())->sum('amount_paid');
+        $collectedRunning = (float) Payment::collected()->where('payment_date', '<', $windowStart->toDateString())->sum('amount_paid');
 
         $outstanding = [];
         foreach (array_keys($dates) as $key) {
@@ -2050,9 +2149,10 @@ class BillingController extends Controller
                     return;
                 }
 
-                // Refunded rows are reversals tracked in $refunds below —
-                // excluding them here keeps collections/average real money in.
-                if ($payment->status !== 'Refunded') {
+                // Collected lens: Completed payments only. Pending rows are
+                // listed but excluded; Refunded rows are labeled reversals
+                // tracked in $refunds below.
+                if ($payment->status === 'Completed') {
                     $collections[$key] += (float) $payment->amount_paid;
                     $amountSum[$key] += (float) $payment->amount_paid;
                     $amountCount[$key]++;
@@ -2107,9 +2207,13 @@ class BillingController extends Controller
                 }
 
                 $issued[$key]++;
-                $amount[$key] += (float) $payment->amount_paid;
-                $amountSum[$key] += (float) $payment->amount_paid;
-                $amountCount[$key]++;
+                // Money arms use the collected lens (Completed only);
+                // reversals stay visible in lists, excluded from money.
+                if ($payment->status === 'Completed') {
+                    $amount[$key] += (float) $payment->amount_paid;
+                    $amountSum[$key] += (float) $payment->amount_paid;
+                    $amountCount[$key]++;
+                }
 
                 if ($payment->status === 'Refunded') {
                     $refunds[$key] += (float) $payment->amount_paid;
@@ -2237,7 +2341,10 @@ class BillingController extends Controller
                     return;
                 }
 
-                $collected[$key] += (float) $payment->amount_paid;
+                // Collected lens: Completed only; reversals labeled below.
+                if ($payment->status === 'Completed') {
+                    $collected[$key] += (float) $payment->amount_paid;
+                }
 
                 if ($payment->status === 'Refunded') {
                     $refunds[$key] += (float) $payment->amount_paid;
@@ -2245,7 +2352,7 @@ class BillingController extends Controller
             });
 
         $billedRunning = (float) Invoice::where('invoice_date', '<', $windowStart->toDateString())->sum('total_amount');
-        $collectedRunning = (float) Payment::where('payment_date', '<', $windowStart->toDateString())->sum('amount_paid');
+        $collectedRunning = (float) Payment::collected()->where('payment_date', '<', $windowStart->toDateString())->sum('amount_paid');
 
         $outstanding = [];
         $rate = [];

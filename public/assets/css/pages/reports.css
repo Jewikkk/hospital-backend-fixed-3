@@ -1,6 +1,6 @@
-/* ======================================================
-   INSURANCE CLAIMS — PENDING CLAIMS
-   (self-contained page stylesheet — same structural
+﻿/* ======================================================
+   INSURANCE CLAIMS â€” PENDING CLAIMS
+   (self-contained page stylesheet â€” same structural
    pattern as payments.css / discharge-clearance.css:
    every component used on this page is namespaced with a
    "rp-" prefix and fully defined here, using the shared
@@ -26,7 +26,7 @@
     align-items:flex-start;
     flex-wrap:wrap;
     gap:16px;
-    margin-bottom:6px;
+    margin-bottom:14px;
 }
 
 .rp-title-row{
@@ -34,6 +34,7 @@
     align-items:center;
     gap:12px;
     flex-wrap:wrap;
+    margin-bottom:10px;
 }
 
 .rp-title{
@@ -58,7 +59,8 @@
 .rp-subtitle{
     color:var(--text-secondary);
     font-size:14px;
-    margin-bottom:24px;
+    margin-bottom:30px;
+    line-height:1.55;
 }
 
 .rp-header-actions{
@@ -131,15 +133,15 @@
 .rp-kpi-strip{
     display:grid;
     grid-template-columns:repeat(6, minmax(0, 1fr));
-    gap:18px;
-    margin-bottom:22px;
+    gap:20px;
+    margin-bottom:28px;
 }
 
 .rp-kpi-card{
     background:var(--bg-card);
     border:1px solid var(--border-card);
     border-radius:16px;
-    padding:18px;
+    padding:20px;
     min-width:0;
     overflow:hidden;
     transition:.25s;
@@ -158,7 +160,7 @@
     align-items:center;
     justify-content:center;
     font-size:14px;
-    margin-bottom:10px;
+    margin-bottom:12px;
 }
 
 .rp-kpi-icon.purple{ background:var(--purple-bg); color:var(--purple); }
@@ -171,14 +173,15 @@
 .rp-kpi-label{
     font-size:13px;
     color:var(--text-secondary);
-    margin-bottom:6px;
+    margin-bottom:8px;
+    line-height:1.45;
 }
 
 .rp-kpi-value{
     font-size:22px;
     font-weight:700;
     color:var(--text-dark);
-    margin-bottom:8px;
+    margin-bottom:10px;
     white-space:nowrap;
 }
 
@@ -204,7 +207,7 @@
     position:relative;
     width:100%;
     height:32px;
-    margin-top:10px;
+    margin-top:12px;
 }
 
 .rp-kpi-spark canvas{
@@ -941,8 +944,8 @@
 
 /* ==========================================
    RESPONSIVE
-   14-inch laptop range (~1440–1536px viewport) is the
-   primary target — the base rules above already hold up
+   14-inch laptop range (~1440â€“1536px viewport) is the
+   primary target â€” the base rules above already hold up
    at that width. Breakpoints below only adjust narrower
    tablets/phones.
 ========================================== */
@@ -1015,7 +1018,7 @@
 }
 
 /* ======================================================
-   CLAIMS DASHBOARD — additional components
+   CLAIMS DASHBOARD â€” additional components
    (main grid, chart cards, gauge, pipeline, activities,
    quick actions, AI insights)
 ====================================================== */
@@ -1608,7 +1611,7 @@
 }
 
 /* ======================================================
-   REPORTS — additional components
+   REPORTS â€” additional components
 ====================================================== */
 
 .rp-filters{
