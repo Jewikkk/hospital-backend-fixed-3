@@ -1,5 +1,5 @@
 ﻿/* ======================================================
-   MODAL.CSS — Global modal / backdrop fixes
+   MODAL.CSS — Global modal / backdrop / dropdown fixes
    Loaded on every page via app.css.
 ====================================================== */
 
@@ -25,4 +25,22 @@
     left: 0;
     width: auto;
     height: auto;
+}
+
+/* ---- Global dropdown-choice density (all modules) ----
+   Standard native <select> popups stay as-is (no size/listbox tricks, no
+   input or modal layout changes) — only the choice rows are made compact
+   so long lists take less vertical space. Note: popup height itself is
+   OS-rendered and ignores max-height; tighter rows = shorter popup.
+   Bootstrap row-action menus get a scroll cap (does not affect inputs). */
+select option {
+    padding: 4px 10px;
+    font-size: 13px;
+    line-height: 1.35;
+}
+
+.dropdown-menu {
+    max-height: 240px !important;
+    overflow-y: auto !important;
+    scrollbar-width: thin;
 }
