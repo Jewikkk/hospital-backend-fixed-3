@@ -337,7 +337,9 @@
     padding:11px 14px;
     font-size:13.5px;
     color:var(--text-primary);
-    background:var(--white);
+    /* background-color (not shorthand) so Bootstrap's
+       .form-select chevron background-image is preserved. */
+    background-color:var(--white);
 }
 
 .apt-booking-form .form-control:focus,
