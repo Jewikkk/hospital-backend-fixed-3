@@ -38,6 +38,9 @@
 /* @import url('components/forms.css'); */
 /* @import url('components/tables.css'); */
 @import url('components/modal.css');
+/* NOTE: components/dropdown-enhance.css is NOT imported here — it is linked
+   explicitly AFTER @stack('styles') in layouts/app.blade.php so the global
+   select unify + centered-list rules win over per-page *-select styles. */
 /* @import url('components/badges.css'); */
 /* @import url('components/alerts.css'); */
 /* @import url('components/charts.css'); */

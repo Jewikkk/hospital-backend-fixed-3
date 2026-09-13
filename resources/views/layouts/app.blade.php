@@ -52,11 +52,19 @@
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 
+    <!-- Tom Select (searchable capped dropdowns for all single-selects, see dropdown-enhance.js) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tom-select@2.6.2/dist/css/tom-select.bootstrap5.min.css">
+
     <!-- Main CSS -->
     <link rel="stylesheet" href="{{ asset('assets/css/app.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/css/print.css') }}">
 
     @stack('styles')
+
+    {{-- Global dropdown unify (native selects + Tom Select theme, centered
+        lists). Linked AFTER page styles so the one current style wins over
+        every per-page *-select / *-filter variant. --}}
+    <link rel="stylesheet" href="{{ asset('assets/css/components/dropdown-enhance.css') }}">
 </head>
 
 <body class="{{ $ssBodyClasses }}">
@@ -94,6 +102,10 @@
     <script src="{{ asset('assets/js/print.js') }}"></script>
     <!-- Main JS -->
     <script src="{{ asset('assets/js/app.js') }}"></script>
+
+    {{-- Tom Select + progressive enhancement (all single-select dropdowns, searchable, scroll-capped) --}}
+    <script src="https://cdn.jsdelivr.net/npm/tom-select@2.6.2/dist/js/tom-select.complete.min.js"></script>
+    <script src="{{ asset('assets/js/dropdown-enhance.js') }}"></script>
 
     {{-- Global "dropdown + Other" combo behavior for modal forms (all modules).
         Pattern: a real <select data-combo-select="inputId"> (with the native

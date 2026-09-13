@@ -446,7 +446,15 @@
         if ((hasIcon("fa-arrows-rotate") || hasIcon("fa-rotate-left")) && (has("reset") || has("clear") || label === "")) {
             var container = btn.closest(".pay-filters, .bill-filters, .dc-filters, .rc-filters, .br-filters, .lab-filter-card, .filter-grid, form") || document;
             container.querySelectorAll("input[type=text], input[type=number], input:not([type])").forEach(function (i) { i.value = ""; });
-            container.querySelectorAll("select").forEach(function (s) { s.selectedIndex = 0; });
+            container.querySelectorAll("select").forEach(function (s) {
+                if (s.tomselect) {
+                    // Enhanced (Tom Select) list: reset silently (original <select> is
+                    // synced, no events) — the submit below reloads the data.
+                    var emptyOpt = s.querySelector('option[value=""]');
+                    var fallback = (s.options[0] && s.options[0].value) || "";
+                    s.tomselect.setValue([emptyOpt ? "" : fallback], true);
+                } else { s.selectedIndex = 0; }
+            });
             // Trigger reload on AJAX pages
             var form = btn.closest("form");
             if (form) {

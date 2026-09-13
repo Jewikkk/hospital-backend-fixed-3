@@ -1,0 +1,282 @@
+/* ======================================================
+   DROPDOWN-ENHANCE.CSS — Tom Select theme alignment
+   Loaded globally via layouts/app.blade.php, AFTER the Tom Select
+   bootstrap5 theme AND after all per-page styles. Keeps the closed
+   control visually identical to the app's native inputs and caps the
+   open choice list to a scrollable centered floating panel.
+   ALL single-select dropdowns render as floating lists via
+   dropdown-enhance.js; the GLOBAL UNIFY block below keeps the same
+   look for the native fallback (CDN fail, disabled, singleton,
+   opt-out) so the caret never goes missing anywhere.
+====================================================== */
+
+/* ---- Wrapper: strip leaked native-input styling ----
+   Tom Select copies the original <select>'s classes onto its wrapper,
+   so Bootstrap's .form-select chevron (background-image) and custom
+   input borders/padding would render a SECOND time around the control.
+   Reset the wrapper so only the .ts-control below is visible.
+   NOTE: no width forcing here — the wrapper is a block-level flex box
+   so it naturally fills its column like a native width:100% select,
+   while auto-width selects (e.g. Show-entries small) keep shrinking
+   via their own copied classes. */
+body .ts-wrapper {
+    position: relative;
+    max-width: 100%;
+    background: none !important;
+    background-image: none !important;
+    border: none !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+}
+
+/* Inline (main-page) panel: lives INSIDE .ts-wrapper, placed right under
+   its field, so it scrolls WITH the field — never drifts.
+   It is a centered floating panel: content-sized, at least as wide as
+   the field, capped at 90vw/520px, horizontally centered on the field.
+   Scoped to wrapper descendants on purpose: body-parented (modal) panels
+   are positioned + centered by dropdown-enhance.js and must not match. */
+.ts-wrapper .ts-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    min-width: 100%;
+    max-width: min(90vw, 520px);
+    box-sizing: border-box;
+    margin-top: 4px;
+    z-index: 1050;
+}
+
+/* ---- Closed control: pixel-match the native app inputs below ----
+   Same bg / border / radius / padding / font / chevron / focus ring as
+   the GLOBAL UNIFY native <select> block, so short (native) and long
+   (Tom Select) lists look identical when closed.
+   NOTE: the Tom Select bootstrap5 theme paints its own caret as a
+   background-image on .ts-control. We override it here with the same
+   #94A3B8 SVG the native selects use (!important beats the theme's
+   padding-right / border:none / background:transparent !important
+   rules). There is deliberately NO ::after caret — the theme has none
+   and adding one renders a SECOND chevron next to the background one
+   (the duplicate caret seen in Prescriptions). */
+body .ts-wrapper.single .ts-control {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    background-color: var(--bg-soft) !important;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2394A3B8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 13px center !important;
+    background-size: 10px auto !important;
+    border: 1px solid var(--border-input) !important;
+    border-radius: 10px !important;
+    padding: 10px 34px 10px 14px !important;
+    font-size: 13.5px !important;
+    line-height: 1.4 !important;
+    color: var(--text-primary) !important;
+    box-shadow: none !important;
+    min-height: 0 !important;
+}
+
+/* Kill any stray caret pseudo-element so only the background SVG above
+   is visible — this is the duplicate-caret fix (theme + custom ::after
+   rendered two chevrons). Covers both :after / ::after spellings. */
+body .ts-wrapper.single .ts-control::after,
+body .ts-wrapper.single .ts-control:after,
+body .ts-wrapper.single > .ts-control::after,
+body .ts-wrapper.single > .ts-control:after {
+    content: none !important;
+    display: none !important;
+    border: none !important;
+    background: none !important;
+}
+
+body .ts-wrapper.single.focus .ts-control,
+body .ts-wrapper.single.dropdown-active .ts-control {
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 0 3px var(--primary-soft, rgba(37, 99, 235, 0.12)) !important;
+    outline: none !important;
+}
+
+body .ts-wrapper.single.input-active .ts-control {
+    background-color: var(--bg-soft) !important;
+    color: var(--text-primary) !important;
+}
+
+/* ---- Caret must survive EVERY control state ----
+   The bootstrap5 theme uses !important background shorthands on some
+   state combos (e.g. .form-select/.form-control + .input-active clear
+   the background, which wipes background-image to none). Re-assert the
+   same chevron on all single-control states so the caret never goes
+   missing, whatever classes Tom Select copied onto the wrapper. */
+body .ts-wrapper.single.focus .ts-control,
+body .ts-wrapper.single.dropdown-active .ts-control,
+body .ts-wrapper.single.input-active .ts-control,
+body .ts-wrapper.single.has-items .ts-control,
+body .ts-wrapper.single.disabled .ts-control,
+body .ts-wrapper.single .ts-control:focus-within {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2394A3B8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 13px center !important;
+    background-size: 10px auto !important;
+}
+
+/* Disabled closed control: same caret, muted like a native disabled
+   select (Tom Select adds .disabled; native :disabled covered below). */
+body .ts-wrapper.single.disabled .ts-control {
+    opacity: .65 !important;
+    cursor: not-allowed !important;
+}
+
+.ts-control > input,
+.ts-control > input:focus {
+    font-size: 13.5px;
+    color: var(--text-primary);
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    min-width: 4rem;
+}
+
+.ts-control .item {
+    color: var(--text-primary);
+}
+
+.ts-control .ts-placeholder {
+    color: var(--text-light);
+}
+
+/* ---- Open panel: capped + scrollable, never full-screen ---- */
+.ts-dropdown {
+    background: var(--bg-card);
+    border: 1px solid var(--border-card);
+    border-radius: 12px;
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+    z-index: 2055; /* above Bootstrap modal (1055) since dropdownParent is body */
+    margin-top: 4px;
+}
+
+.ts-dropdown .ts-dropdown-content {
+    max-height: 232px; /* ~8 compact rows, then scroll */
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding: 4px;
+}
+
+.ts-dropdown .option {
+    padding: 7px 12px;
+    font-size: 13px;
+    line-height: 1.35;
+    color: var(--text-primary);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.ts-dropdown .option.active {
+    background: var(--primary-light);
+    color: var(--text-dark);
+}
+
+.ts-dropdown .option.selected {
+    font-weight: 600;
+}
+
+.ts-dropdown .no-results {
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--text-light);
+}
+
+/* ======================================================
+   GLOBAL UNIFY — EVERY native single-select dropdown matches the Tom
+   Select closed control above (same bg, border, radius, padding, font,
+   chevron, focus ring). Covers all naming variants in one rule:
+   .form-select, .lab-filter-field, .analytics-filter, .ss-input /
+   .ss-select, every *-select / *-filter / *-period-select, modal +
+   modal-box selects, AND bare <select> with no class (e.g. reports
+   Schedule modal Frequency). This file loads AFTER the per-page
+   stylesheets (see layouts/app.blade.php), so these rules win over
+   the scattered page variants. !important is deliberate.
+   Excluded (not dropdowns): [multiple], size>1 listboxes, Tom Select's
+   own hidden original (.ts-hidden-accessible), options inside the
+   floating panel, and validation states (.is-valid/.is-invalid) so
+   error tints keep working.
+   The gray (#94A3B8) chevron reads on both light and dark surfaces,
+   so no dark-mode swap is needed.
+   ====================================================== */
+body select:not([multiple]):not([size]):not(.ts-hidden-accessible):not(.is-invalid):not(.is-valid),
+body select[size="1"]:not(.ts-hidden-accessible):not(.is-invalid):not(.is-valid) {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    background-color: var(--bg-soft) !important;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2394A3B8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 13px center !important;
+    background-size: 10px auto !important;
+    border: 1px solid var(--border-input) !important;
+    border-radius: 10px !important;
+    padding: 10px 34px 10px 14px !important;
+    font-size: 13.5px !important;
+    line-height: 1.4 !important;
+    color: var(--text-primary) !important;
+    box-shadow: none !important;
+    cursor: pointer;
+    max-width: 100%;
+}
+
+/* Hide the legacy IE/Edge native arrow so only our SVG shows. */
+body select:not([multiple])::-ms-expand {
+    display: none !important;
+}
+
+body select:not([multiple]):not([size]):not(.ts-hidden-accessible):not(.is-invalid):not(.is-valid):focus,
+body select[size="1"]:not(.ts-hidden-accessible):not(.is-invalid):not(.is-valid):focus {
+    outline: none !important;
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 0 3px var(--primary-soft, rgba(37, 99, 235, 0.12)) !important;
+}
+
+body select:not([multiple]):not([size]):disabled {
+    opacity: .65 !important;
+    cursor: not-allowed !important;
+}
+
+/* Native option rows: same density as the Tom Select list
+   (the OS popup ignores max-height, but tighter rows keep it
+   short and consistent; dark surfaces come from variables.css). */
+body select option {
+    padding: 7px 12px;
+    font-size: 13px;
+    line-height: 1.35;
+}
+
+/* ---- Dark mode: same tokens as native option styling ----
+   Caret SVG re-asserted with !important so it survives the theme's
+   dark background shorthands (same gray reads on dark surfaces). */
+html[data-theme="dark"] body .ts-wrapper.single .ts-control {
+    background-color: var(--bg-soft) !important;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2394A3B8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 13px center !important;
+    background-size: 10px auto !important;
+    border-color: var(--border-input) !important;
+    color: var(--text-primary) !important;
+}
+
+html[data-theme="dark"] .ts-control > input {
+    color: var(--text-primary);
+}
+
+html[data-theme="dark"] .ts-dropdown {
+    background: var(--bg-card);
+    border-color: var(--border-card);
+}
+
+html[data-theme="dark"] .ts-dropdown .option {
+    color: var(--text-primary);
+}
+
+html[data-theme="dark"] .ts-dropdown .option.active {
+    background: var(--bg-soft);
+    color: var(--primary);
+}
