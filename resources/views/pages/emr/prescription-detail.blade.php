@@ -93,6 +93,14 @@
                 <a href="{{ route('emr.prescriptions') }}" class="btn-cdoc-outline full-width"><i class="fa-solid fa-arrow-left"></i> Back to Prescriptions</a>
                 @canEdit('emr')
                     @if (!in_array($prescription->status, ['Dispensed', 'Cancelled'], true))
+                        @if ($prescription->status === 'Pending')
+                            <form action="{{ route('emr.prescriptions.status.update', $prescription) }}" method="POST" style="margin-top:8px;">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="status" value="Pending Review">
+                                <button type="submit" class="btn-cdoc-outline full-width" data-no-global-action onclick="return confirm('Submit prescription {{ $prescription->rx_no }} for pharmacy review?');"><i class="fa-solid fa-clipboard-check"></i> Submit for Review</button>
+                            </form>
+                        @endif
                         <form action="{{ route('emr.prescriptions.status.update', $prescription) }}" method="POST" style="margin-top:8px;">
                             @csrf
                             @method('PATCH')

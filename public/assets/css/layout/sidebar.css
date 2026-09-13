@@ -294,6 +294,58 @@ transition:max-height .28s ease;
 
 }
 
+/* The generic .sidebar-footer a rule (0,1,1) beats plain .btn-export
+   (0,1,0) and turned the green button's label muted. Re-assert the
+   on-primary label with higher specificity so Export always reads
+   white-on-green. */
+.sidebar-footer a.btn-export{
+
+    justify-content:center;
+
+    color:var(--on-primary);
+
+}
+
+.sidebar-footer a.btn-export:hover{
+
+    color:var(--on-primary);
+
+    filter:brightness(.94);
+
+}
+
+/* Logout as an explicit danger-outline action so it no longer looks
+   like the plain Support link next to it. */
+.sidebar-footer a.btn-logout{
+
+    justify-content:center;
+
+    color:var(--danger-red);
+
+    border:1px solid var(--danger-red);
+
+    background:var(--danger-bg);
+
+    border-radius:12px;
+
+    padding:11px;
+
+    font-weight:600;
+
+    transition:.2s;
+
+}
+
+.sidebar-footer a.btn-logout:hover{
+
+    background:var(--danger-red);
+
+    border-color:var(--danger-red);
+
+    color:#fff;
+
+}
+
 /* ==========================================
    Custom Scrollbar
 ========================================== */

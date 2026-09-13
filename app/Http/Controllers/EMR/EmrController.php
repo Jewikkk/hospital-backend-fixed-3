@@ -103,19 +103,26 @@ class EmrController extends Controller
     }
 
     /**
-     * Move a prescription through Dispensed / Cancelled.
-     * Both are terminal; dispensing stamps the turnaround clock.
+     * Move a prescription through Pending Review / Dispensed / Cancelled.
+     * Dispensed and Cancelled are terminal; dispensing stamps the
+     * turnaround clock. Pending Review is the pharmacy handoff between
+     * a newly written (Pending) prescription and dispensing — without it
+     * the Pending Review KPI/filter/chart can never move.
      */
     public function updatePrescriptionStatus(Request $request, Prescription $prescription)
     {
         abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
 
         $validated = $request->validate([
-            'status' => ['required', \Illuminate\Validation\Rule::in(['Dispensed', 'Cancelled'])],
+            'status' => ['required', \Illuminate\Validation\Rule::in(['Pending Review', 'Dispensed', 'Cancelled'])],
         ]);
 
         if (in_array($prescription->status, ['Dispensed', 'Cancelled'], true)) {
             return back()->withErrors(['status' => "Prescription {$prescription->rx_no} is already {$prescription->status}."]);
+        }
+
+        if ($prescription->status === 'Pending Review' && $validated['status'] === 'Pending Review') {
+            return back()->withErrors(['status' => "Prescription {$prescription->rx_no} is already pending review."]);
         }
 
         $prescription->update(['status' => $validated['status']]);

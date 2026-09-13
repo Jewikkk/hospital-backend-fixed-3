@@ -14,45 +14,51 @@
 
     @php
         $notifInApp = \App\Services\NotificationSettings::inApp();
-        $recentNotifs = \App\Services\NotificationSettings::bellItems(3);
+        $recentNotifs = \App\Services\NotificationSettings::bellItems(5);
         $unreadCount = \App\Services\NotificationSettings::badgeCount();
     @endphp
-    <div class="nav-dropdown-wrap" style="position:relative;">
+    <div class="nav-dropdown-wrap">
         <button class="nav-btn" id="notifBellBtn" data-no-global-action aria-label="Notifications" title="Notifications">
-            <i class="fa-regular fa-bell"></i>
+            <i class="fa-regular fa-bell" id="notifBellIcon"></i>
             @if($unreadCount > 0)
-                <span class="nav-badge">{{ min($unreadCount, 9) }}</span>
+                <span class="nav-badge" id="notifBadge">{{ min($unreadCount, 9) }}</span>
             @endif
+            <span class="nav-live-dot" id="notifLiveDot" title="Live notifications" hidden></span>
         </button>
-        <div class="nav-dropdown" id="notifDropdown" style="display:none;position:absolute;right:0;top:44px;width:320px;background:#fff;border:1px solid var(--border-lighter,#e5e7eb);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,0.12);z-index:1050;padding:12px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <strong style="font-size:13px;">Notifications</strong>
-                <a href="{{ route('admin.activity-logs') }}" style="font-size:11px;color:var(--primary,#0AA66A);">View all</a>
+        <div class="nav-dropdown" id="notifDropdown" data-live-url="{{ route('notifications.live') }}">
+            <div class="nav-dropdown-header">
+                <strong class="nav-dropdown-title">Notifications <span class="nav-live-pill" id="notifLivePill" title="Auto-refreshes every 30 seconds">Live</span></strong>
+                <a href="{{ route('admin.activity-logs') }}" class="nav-dropdown-link">View all</a>
             </div>
-            @if(!$notifInApp)
-                <p style="margin:8px 0;font-size:12px;color:#64748b;">In-app notifications are disabled in System Settings.</p>
-            @else
-                @forelse($recentNotifs as $notif)
-                    <div style="padding:8px 0;border-bottom:1px solid #f1f5f9;">
-                        <p style="margin:0;font-size:12px;font-weight:600;color:#1e293b;">{{ $notif->action }}</p>
-                        <small style="color:#64748b;">{{ $notif->module }} • {{ $notif->logged_at ? \Carbon\Carbon::parse($notif->logged_at)->diffForHumans() : '' }}</small>
-                    </div>
-                @empty
-                    <p style="margin:8px 0;font-size:12px;color:#64748b;">No new notifications.</p>
-                @endforelse
-                <p style="margin:8px 0 0;font-size:11px;color:#94a3b8;">You have {{ $unreadCount }} pending claims requiring review.</p>
+            <div id="notifLiveList">
+                @if(!$notifInApp)
+                    <p class="nav-dropdown-empty" id="notifDisabledMsg">In-app notifications are disabled in System Settings.</p>
+                @else
+                    @forelse($recentNotifs as $notif)
+                        <div class="nav-dropdown-item">
+                            <p>{{ $notif->action }}</p>
+                            <small>{{ $notif->module }} • {{ $notif->logged_at ? \Carbon\Carbon::parse($notif->logged_at)->diffForHumans() : '' }}</small>
+                        </div>
+                    @empty
+                        <p class="nav-dropdown-empty">No new notifications.</p>
+                    @endforelse
+                @endif
+            </div>
+            @if($notifInApp)
+                <p class="nav-dropdown-foot" id="notifLiveFoot">You have {{ $unreadCount }} pending claims requiring review.</p>
             @endif
+            <p class="nav-dropdown-updated" id="notifUpdatedAt" hidden></p>
         </div>
     </div>
-    <div class="nav-dropdown-wrap" style="position:relative;">
+    <div class="nav-dropdown-wrap">
         <button class="nav-btn" id="notifMailBtn" data-no-global-action aria-label="Messages" title="Messages">
             <i class="fa-regular fa-envelope"></i>
         </button>
-        <div class="nav-dropdown" id="mailDropdown" style="display:none;position:absolute;right:0;top:44px;width:300px;background:#fff;border:1px solid var(--border-lighter,#e5e7eb);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,0.12);z-index:1050;padding:16px;text-align:center;">
-            <i class="fa-regular fa-envelope" style="font-size:24px;color:#94a3b8;margin-bottom:8px;display:block;"></i>
-            <p style="margin:0;font-size:13px;font-weight:600;">No new messages</p>
-            <small style="color:#64748b;">Messages from patients and staff will appear here.</small><br>
-            <a href="{{ route('admin.activity-logs') }}" style="font-size:12px;color:var(--primary,#0AA66A);margin-top:8px;display:inline-block;">View activity logs</a>
+        <div class="nav-dropdown nav-dropdown-center" id="mailDropdown" style="width:300px;">
+            <i class="fa-regular fa-envelope"></i>
+            <p>No new messages</p>
+            <small>Messages from patients and staff will appear here.</small><br>
+            <a href="{{ route('admin.activity-logs') }}" class="nav-dropdown-link" style="margin-top:8px;display:inline-block;">View activity logs</a>
         </div>
     </div>
 
@@ -65,6 +71,13 @@
     </div>
 
 </div>
+<style>
+.nav-live-dot{position:absolute;bottom:2px;right:2px;width:8px;height:8px;border-radius:50%;background:#22c55e;border:2px solid var(--bg-card, #fff);}
+.nav-live-pill{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;background:#dcfce7;color:#15803d;border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:middle;}
+.nav-dropdown-updated{margin:6px 0 0;font-size:10px;color:var(--text-light);}
+#notifBellBtn.bell-pulse #notifBellIcon{animation:bellRing .6s ease;}
+@keyframes bellRing{0%{transform:rotate(0)}20%{transform:rotate(14deg)}40%{transform:rotate(-12deg)}60%{transform:rotate(8deg)}80%{transform:rotate(-6deg)}100%{transform:rotate(0)}}
+</style>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     function toggleDropdown(btnId, dropdownId, otherId) {
@@ -77,6 +90,7 @@ document.addEventListener('DOMContentLoaded', function() {
             var isHidden = dd.style.display === 'none' || dd.style.display === '';
             if (other) other.style.display = 'none';
             dd.style.display = isHidden ? 'block' : 'none';
+            if (isHidden && dropdownId === 'notifDropdown') refreshNotifications();
         });
     }
     toggleDropdown('notifBellBtn', 'notifDropdown', 'mailDropdown');
@@ -87,5 +101,105 @@ document.addEventListener('DOMContentLoaded', function() {
         if (a) a.style.display = 'none';
         if (b) b.style.display = 'none';
     });
+
+    // ---- Live notification bell (polling, no page reload) ----
+    var dropdown = document.getElementById('notifDropdown');
+    var bellBtn = document.getElementById('notifBellBtn');
+    var liveUrl = dropdown ? dropdown.getAttribute('data-live-url') : null;
+    var lastSignature = null;
+    var pollTimer = null;
+    var POLL_MS = 30000;
+
+    function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function renderBadge(count, inApp) {
+        var existing = document.getElementById('notifBadge');
+        if (!inApp || !count || count <= 0) {
+            if (existing) existing.remove();
+            return;
+        }
+        var label = count > 9 ? '9' : String(count);
+        if (existing) {
+            if (existing.textContent !== label) existing.textContent = label;
+        } else if (bellBtn) {
+            var span = document.createElement('span');
+            span.className = 'nav-badge';
+            span.id = 'notifBadge';
+            span.textContent = label;
+            bellBtn.appendChild(span);
+        }
+    }
+
+    function renderList(items, inApp, pendingCount) {
+        var list = document.getElementById('notifLiveList');
+        if (!list) return;
+        if (!inApp) {
+            list.innerHTML = '<p class="nav-dropdown-empty" id="notifDisabledMsg">In-app notifications are disabled in System Settings.</p>';
+            var footGone = document.getElementById('notifLiveFoot');
+            if (footGone) footGone.remove();
+            return;
+        }
+        if (!items || items.length === 0) {
+            list.innerHTML = '<p class="nav-dropdown-empty">No new notifications.</p>';
+        } else {
+            list.innerHTML = items.map(function (n) {
+                var meta = escapeHtml(n.module || '');
+                if (n.time_ago) meta += (meta ? ' • ' : '') + escapeHtml(n.time_ago);
+                return '<div class="nav-dropdown-item"><p>' + escapeHtml(n.action || '') + '</p><small>' + meta + '</small></div>';
+            }).join('');
+        }
+        var foot = document.getElementById('notifLiveFoot');
+        var footText = 'You have ' + pendingCount + ' pending claims requiring review.';
+        if (foot) {
+            foot.textContent = footText;
+        } else {
+            var p = document.createElement('p');
+            p.className = 'nav-dropdown-foot';
+            p.id = 'notifLiveFoot';
+            p.textContent = footText;
+            list.after(p);
+        }
+    }
+
+    function pulseBell() {
+        if (!bellBtn) return;
+        bellBtn.classList.remove('bell-pulse');
+        void bellBtn.offsetWidth;
+        bellBtn.classList.add('bell-pulse');
+    }
+
+    function refreshNotifications() {
+        if (!liveUrl || document.hidden) return;
+        fetch(liveUrl, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (data) {
+                if (!data) return;
+                var dot = document.getElementById('notifLiveDot');
+                if (dot) dot.hidden = false;
+                renderBadge(data.badge, data.in_app);
+                renderList(data.items || [], data.in_app, data.pending_claims || 0);
+                var sig = (data.in_app ? '1' : '0') + '|' + (data.badge || 0) + '|' + ((data.items || []).map(function (n) { return n.action + '@' + n.logged_at; }).join(';'));
+                if (lastSignature !== null && sig !== lastSignature) pulseBell();
+                lastSignature = sig;
+                var updated = document.getElementById('notifUpdatedAt');
+                if (updated) {
+                    updated.hidden = false;
+                    updated.textContent = 'Updated just now';
+                }
+            })
+            .catch(function () { /* bell keeps last server-rendered state on failure */ });
+    }
+
+    if (liveUrl) {
+        refreshNotifications();
+        pollTimer = setInterval(refreshNotifications, POLL_MS);
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) refreshNotifications();
+        });
+    }
 });
 </script>

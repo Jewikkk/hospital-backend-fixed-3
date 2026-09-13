@@ -92,6 +92,54 @@ class AnalyticsController extends Controller
     }
 
     /**
+     * Real collections revenue. Reads the Financial ledger first (aligns
+     * with it once populated); falls back to Invoice paid_amount so that
+     * recording a payment always moves analytics revenue. The financials
+     * table has no writer yet, so without the fallback every revenue
+     * KPI/chart would sit at zero no matter how many payments land.
+     * Same fallback pattern as DashboardController's revenue trend.
+     */
+    protected function revenueBetween(?Carbon $start, ?Carbon $end): float
+    {
+        $financial = (float) $this->applyDateRange(
+            Financial::where('item_type', 'Revenue'), 'recorded_at', $start, $end
+        )->sum('amount');
+        if ($financial != 0) {
+            return $financial;
+        }
+
+        return (float) $this->applyDateRange(
+            Invoice::query(), 'invoice_date', $start, $end
+        )->sum('paid_amount');
+    }
+
+    protected function revenueOnDay(Carbon $day): float
+    {
+        $financial = (float) Financial::where('item_type', 'Revenue')
+            ->whereDate('recorded_at', $day)->sum('amount');
+        if ($financial != 0) {
+            return $financial;
+        }
+
+        return (float) Invoice::whereDate('invoice_date', $day)->sum('paid_amount');
+    }
+
+    protected function revenueInMonth(Carbon $month): float
+    {
+        $financial = (float) Financial::where('item_type', 'Revenue')
+            ->whereMonth('recorded_at', $month->month)
+            ->whereYear('recorded_at', $month->year)
+            ->sum('amount');
+        if ($financial != 0) {
+            return $financial;
+        }
+
+        return (float) Invoice::whereMonth('invoice_date', $month->month)
+            ->whereYear('invoice_date', $month->year)
+            ->sum('paid_amount');
+    }
+
+    /**
      * Inpatient census as of a date: admitted on/before, not yet discharged.
      */
     protected function inpatientCensusAt(Carbon $date): int
@@ -153,9 +201,9 @@ class AnalyticsController extends Controller
         $this->applyDateRange($prevApprovalQuery, 'date_filed', $prevStart, $prevEnd);
         $prevApprovalRate = $this->approvalRate($prevApprovalQuery);
 
-        $revenueQuery = Financial::where('item_type', 'Revenue');
-        $this->applyDateRange($revenueQuery, 'recorded_at', $start, $end);
-        $periodRevenue = (float) $revenueQuery->sum('amount');
+        // Real collections revenue (Financial ledger first, Invoice
+        // paid_amount fallback so payments always move this number).
+        $periodRevenue = $this->revenueBetween($start, $end);
 
         $expenseQuery = Financial::where('item_type', 'Expense');
         $this->applyDateRange($expenseQuery, 'recorded_at', $start, $end);
@@ -164,9 +212,7 @@ class AnalyticsController extends Controller
         $this->applyDateRange($prevExpenseQuery, 'recorded_at', $prevStart, $prevEnd);
         $prevExpenses = (float) $prevExpenseQuery->sum('amount');
 
-        $prevRevenueQuery = Financial::where('item_type', 'Revenue');
-        $this->applyDateRange($prevRevenueQuery, 'recorded_at', $prevStart, $prevEnd);
-        $prevRevenue = (float) $prevRevenueQuery->sum('amount');
+        $prevRevenue = $this->revenueBetween($prevStart, $prevEnd);
 
         $stats = [
             'total_patients' => $totalPatients,
@@ -334,7 +380,7 @@ class AnalyticsController extends Controller
                 return $this->averageLengthOfStay($done);
             }),
             'bedOccupancy' => $spark(fn ($day) => $this->occupancyPct($this->inpatientCensusAt($day))),
-            'revenueGrowth' => $spark(fn ($day) => (float) Financial::where('item_type', 'Revenue')->whereDate('recorded_at', $day)->sum('amount')),
+            'revenueGrowth' => $spark(fn ($day) => $this->revenueOnDay($day)),
             'approvalRate' => $spark(function ($day) {
                 $decided = Claim::whereDate('date_filed', $day)->whereIn('status', ['Approved', 'Rejected'])->count();
                 $approved = Claim::whereDate('date_filed', $day)->where('status', 'Approved')->count();
@@ -351,10 +397,7 @@ class AnalyticsController extends Controller
         for ($i = 5; $i >= 0; $i--) {
             $month = now()->subMonths($i);
             $chartLabels[] = $month->format('M');
-            $chartRevenue[] = (float) Financial::where('item_type', 'Revenue')
-                ->whereMonth('recorded_at', $month->month)
-                ->whereYear('recorded_at', $month->year)
-                ->sum('amount');
+            $chartRevenue[] = $this->revenueInMonth($month);
             $chartExpenses[] = (float) Financial::where('item_type', 'Expense')
                 ->whereMonth('recorded_at', $month->month)
                 ->whereYear('recorded_at', $month->year)
@@ -663,12 +706,12 @@ class AnalyticsController extends Controller
         $period = $request->input('period', 'this_month');
         [$start, $end] = $this->getDateRange($period);
 
-        $revenueQuery = Financial::where('item_type', 'Revenue');
         $expenseQuery = Financial::where('item_type', 'Expense');
-        $this->applyDateRange($revenueQuery, 'recorded_at', $start, $end);
         $this->applyDateRange($expenseQuery, 'recorded_at', $start, $end);
 
-        $revenue = (float) $revenueQuery->sum('amount');
+        // Real collections revenue (Financial ledger first, Invoice
+        // paid_amount fallback so payments always move this number).
+        $revenue = $this->revenueBetween($start, $end);
         $expenses = (float) $expenseQuery->sum('amount');
 
         $invoiceQuery = Invoice::query();
@@ -679,11 +722,9 @@ class AnalyticsController extends Controller
         // Previous period for deltas
         $prevStart = $start ? $start->copy()->subMonth()->startOfMonth() : null;
         $prevEnd = $end ? $end->copy()->subMonth()->endOfMonth() : null;
-        $prevRevenueQ = Financial::where('item_type', 'Revenue');
         $prevExpenseQ = Financial::where('item_type', 'Expense');
-        $this->applyDateRange($prevRevenueQ, 'recorded_at', $prevStart, $prevEnd);
         $this->applyDateRange($prevExpenseQ, 'recorded_at', $prevStart, $prevEnd);
-        $prevRevenue = (float) $prevRevenueQ->sum('amount');
+        $prevRevenue = $this->revenueBetween($prevStart, $prevEnd);
         $prevExpenses = (float) $prevExpenseQ->sum('amount');
 
         $prevInvoiceQ = Invoice::query();
@@ -727,10 +768,7 @@ class AnalyticsController extends Controller
         for ($i = 11; $i >= 0; $i--) {
             $month = now()->subMonths($i);
             $chartLabels[] = $month->format('M');
-            $chartRevenue[] = (float) Financial::where('item_type', 'Revenue')
-                ->whereMonth('recorded_at', $month->month)
-                ->whereYear('recorded_at', $month->year)
-                ->sum('amount');
+            $chartRevenue[] = $this->revenueInMonth($month);
             $chartExpenses[] = (float) Financial::where('item_type', 'Expense')
                 ->whereMonth('recorded_at', $month->month)
                 ->whereYear('recorded_at', $month->year)
@@ -820,9 +858,9 @@ class AnalyticsController extends Controller
             return $out;
         };
         $sparks = [
-            'revenue' => $spark(fn ($day) => (float) Financial::where('item_type', 'Revenue')->whereDate('recorded_at', $day)->sum('amount')),
+            'revenue' => $spark(fn ($day) => $this->revenueOnDay($day)),
             'expenses' => $spark(fn ($day) => (float) Financial::where('item_type', 'Expense')->whereDate('recorded_at', $day)->sum('amount')),
-            'netIncome' => $spark(fn ($day) => (float) Financial::where('item_type', 'Revenue')->whereDate('recorded_at', $day)->sum('amount') - (float) Financial::where('item_type', 'Expense')->whereDate('recorded_at', $day)->sum('amount')),
+            'netIncome' => $spark(fn ($day) => $this->revenueOnDay($day) - (float) Financial::where('item_type', 'Expense')->whereDate('recorded_at', $day)->sum('amount')),
             'collectionRate' => $spark(function ($day) {
                 $inv = (float) Invoice::whereDate('created_at', $day)->sum('total_amount');
                 $paid = (float) Invoice::whereDate('created_at', $day)->sum('paid_amount');
@@ -833,7 +871,7 @@ class AnalyticsController extends Controller
             'avgRevenue' => $spark(function ($day) {
                 $patients = Patient::whereDate('created_at', '<=', $day->toDateString())->count();
 
-                return $patients > 0 ? round(((float) Financial::where('item_type', 'Revenue')->whereDate('recorded_at', $day)->sum('amount')) / $patients, 2) : 0;
+                return $patients > 0 ? round($this->revenueOnDay($day) / $patients, 2) : 0;
             }),
         ];
 

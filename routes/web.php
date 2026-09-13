@@ -6,6 +6,7 @@ use App\Http\Controllers\Billing\BillingController;
 use App\Http\Controllers\Claims\ClaimsController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EMR\EmrController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -29,6 +30,9 @@ Route::post('/csp-report', function (Request $request) {
 Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // Live notification bell (polled JSON — same source as server-rendered bell).
+    Route::get('/notifications/live', [NotificationController::class, 'live'])->name('notifications.live');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

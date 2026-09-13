@@ -42,7 +42,8 @@ class NotificationSettingsTest extends TestCase
         $response = $this->actingAs($admin)->get(route('dashboard'));
         $response->assertOk();
         $response->assertSee('In-app notifications are disabled');
-        $response->assertDontSee('nav-badge');
+        // Check for the rendered badge element (not the JS/CSS that powers live polling).
+        $response->assertDontSee('<span class="nav-badge"', false);
     }
 
     public function test_security_trigger_filters_critical_logs_from_bell(): void
@@ -129,5 +130,30 @@ class NotificationSettingsTest extends TestCase
 
         $this->set('sms_notifications', '1');
         $this->assertTrue(NotificationSettings::sendSms('+630000000000', 'hello'));
+    }
+
+    public function test_live_endpoint_returns_bell_payload(): void
+    {
+        $admin = $this->makeUser('System Administrator');
+        $action = 'LIVE-PROBE-' . uniqid();
+        ActivityLog::create([
+            'action' => $action,
+            'module' => 'Authentication',
+            'severity' => 'Info',
+            'status' => 'Success',
+        ]);
+
+        $response = $this->actingAs($admin)->getJson(route('notifications.live'));
+        $response->assertOk();
+        $response->assertJsonStructure([
+            'in_app', 'badge', 'pending_claims', 'items', 'fetched_at',
+        ]);
+        $response->assertJson(['in_app' => true]);
+        $this->assertStringContainsString($action, $response->getContent());
+
+        $this->set('in_app_notifications', '0');
+        $this->actingAs($admin)->getJson(route('notifications.live'))
+            ->assertOk()
+            ->assertJson(['in_app' => false, 'badge' => 0, 'items' => []]);
     }
 }

@@ -280,7 +280,10 @@ class BillingController extends Controller
             : 0;
 
         $stats = [
-            'total_revenue_today' => Payment::whereDate('payment_date', '=', today(), 'and')->sum('amount_paid'),
+            // Refunded rows are reversals (original + reversal share the same
+            // amount), so revenue sums always exclude them — otherwise issuing
+            // a refund would inflate revenue instead of reducing it.
+            'total_revenue_today' => Payment::where('status', '!=', 'Refunded')->whereDate('payment_date', '=', today(), 'and')->sum('amount_paid'),
             'outstanding_balance' => Invoice::sum('total_amount') - Invoice::sum('paid_amount'),
             'invoices_generated' => Invoice::whereDate('invoice_date', '=', today(), 'and')->count(),
             'paid_invoices_today' => Invoice::whereDate('invoice_date', '=', today(), 'and')->where('status', 'Paid')->count(),
@@ -288,8 +291,8 @@ class BillingController extends Controller
             'avg_collection_time' => $avgCollectionDays,
             'deltas' => [
                 'revenue' => $pct(
-                    (float) Payment::whereDate('payment_date', today())->sum('amount_paid'),
-                    (float) Payment::whereDate('payment_date', $yesterday)->sum('amount_paid')
+                    (float) Payment::where('status', '!=', 'Refunded')->whereDate('payment_date', today())->sum('amount_paid'),
+                    (float) Payment::where('status', '!=', 'Refunded')->whereDate('payment_date', $yesterday)->sum('amount_paid')
                 ),
                 'outstanding' => $pct(
                     (float) Invoice::sum('total_amount') - (float) Invoice::sum('paid_amount'),
@@ -391,11 +394,13 @@ class BillingController extends Controller
         $totalCollected = (float) Invoice::sum('paid_amount');
 
         $stats = [
-            'collections' => Payment::whereDate('payment_date', today())->sum('amount_paid'),
+            // Money KPIs exclude Refunded reversal rows (see billing() note);
+            // refunds have their own dedicated stat lines below.
+            'collections' => Payment::where('status', '!=', 'Refunded')->whereDate('payment_date', today())->sum('amount_paid'),
             'success' => Payment::whereDate('payment_date', today())->where('status', 'Completed')->count(),
             'pending' => Payment::where('status', 'Pending')->count(),
             'refunds' => Payment::where('status', 'Refunded')->sum('amount_paid'),
-            'average' => Payment::avg('amount_paid'),
+            'average' => Payment::where('status', '!=', 'Refunded')->avg('amount_paid'),
             'processing' => $avgProcessingMinutes,
             'collection_rate' => $totalBilled > 0 ? round(($totalCollected / $totalBilled) * 100, 1) : 0,
             // Whole-ledger totals so the analytics cards stay correct
@@ -1869,6 +1874,7 @@ class BillingController extends Controller
         $palette = ['#0AA66A', '#2563EB', '#F59E0B', '#7C5CFC', '#0AA6C9'];
 
         $groups = Payment::query()
+            ->where('status', '!=', 'Refunded')
             ->selectRaw("COALESCE(`{$column}`, 'Unknown') AS slice_name, SUM(amount_paid) AS slice_total")
             ->groupBy('slice_name')
             ->orderByDesc('slice_total')
@@ -1960,7 +1966,7 @@ class BillingController extends Controller
         $windowStart = Carbon::parse(array_key_first($dates))->startOfDay();
 
         $collections = $this->emptySeries($dates);
-        Payment::get(['payment_date', 'amount_paid'])->each(function ($payment) use (&$collections) {
+        Payment::where('status', '!=', 'Refunded')->get(['payment_date', 'amount_paid'])->each(function ($payment) use (&$collections) {
             $key = $payment->payment_date?->toDateString();
             if ($key !== null && isset($collections[$key])) {
                 $collections[$key] += (float) $payment->amount_paid;
@@ -2044,9 +2050,13 @@ class BillingController extends Controller
                     return;
                 }
 
-                $collections[$key] += (float) $payment->amount_paid;
-                $amountSum[$key] += (float) $payment->amount_paid;
-                $amountCount[$key]++;
+                // Refunded rows are reversals tracked in $refunds below —
+                // excluding them here keeps collections/average real money in.
+                if ($payment->status !== 'Refunded') {
+                    $collections[$key] += (float) $payment->amount_paid;
+                    $amountSum[$key] += (float) $payment->amount_paid;
+                    $amountCount[$key]++;
+                }
 
                 if ($payment->status === 'Completed') {
                     $success[$key]++;
