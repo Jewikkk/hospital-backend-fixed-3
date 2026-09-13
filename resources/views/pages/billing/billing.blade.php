@@ -477,7 +477,28 @@
                                     @php $oldItems = old('items', [['description' => '', 'amount' => '']]); @endphp
                                     @foreach ($oldItems as $idx => $item)
                                         <div class="row g-2 mb-2 invoice-item-row">
-                                            <div class="col-7"><input type="text" name="items[{{ $idx }}][description]" class="form-control" placeholder="Description (e.g. Room & Board)" value="{{ $item['description'] ?? '' }}" required></div>
+                                            <div class="col-7">
+                                                <select class="form-select" data-combo-select="invDesc{{ $idx }}" data-required="1" required>
+                                                    <option value="">Select item...</option>
+                                                    <option value="Room & Board">Room &amp; Board</option>
+                                                    <option value="Laboratory Charges">Laboratory Charges</option>
+                                                    <option value="Pharmacy / Medicines">Pharmacy / Medicines</option>
+                                                    <option value="Professional Fee — Doctor">Professional Fee — Doctor</option>
+                                                    <option value="Professional Fee — Surgeon">Professional Fee — Surgeon</option>
+                                                    <option value="Anesthesia Fee">Anesthesia Fee</option>
+                                                    <option value="Operating Room Fee">Operating Room Fee</option>
+                                                    <option value="Emergency Room Fee">Emergency Room Fee</option>
+                                                    <option value="Radiology / Imaging">Radiology / Imaging</option>
+                                                    <option value="Dialysis">Dialysis</option>
+                                                    <option value="Physical Therapy">Physical Therapy</option>
+                                                    <option value="Medical Supplies">Medical Supplies</option>
+                                                    <option value="PhilHealth Deduction">PhilHealth Deduction</option>
+                                                    <option value="Senior Citizen Discount">Senior Citizen Discount</option>
+                                                    <option value="Miscellaneous">Miscellaneous</option>
+                                                    <option value="__other">Other (please specify)</option>
+                                                </select>
+                                                <input type="text" name="items[{{ $idx }}][description]" id="invDesc{{ $idx }}" class="form-control mt-2" placeholder="Specify item..." value="{{ $item['description'] ?? '' }}" style="display:none;">
+                                            </div>
                                             <div class="col-4"><input type="number" step="0.01" min="0.01" name="items[{{ $idx }}][amount]" class="form-control" placeholder="Amount" value="{{ $item['amount'] ?? '' }}" required></div>
                                             <div class="col-1 d-flex align-items-center"><button type="button" class="btn btn-outline-danger btn-sm remove-item-btn" title="Remove" data-no-global-action><i class="fa-solid fa-xmark"></i></button></div>
                                         </div>
@@ -594,12 +615,21 @@
             // Invoice line-items: add / remove rows
             var container = document.getElementById('invoiceItemsContainer');
             var addBtn = document.getElementById('addInvoiceItemBtn');
+            var BILL_ITEMS = ['Room & Board','Laboratory Charges','Pharmacy / Medicines','Professional Fee \u2014 Doctor','Professional Fee \u2014 Surgeon','Anesthesia Fee','Operating Room Fee','Emergency Room Fee','Radiology / Imaging','Dialysis','Physical Therapy','Medical Supplies','PhilHealth Deduction','Senior Citizen Discount','Miscellaneous'];
+            var billSeq = 100;
+            function billDescCombo(uid, idx) {
+                var opts = '<option value="">Select item...</option>' + BILL_ITEMS.map(function (v) {
+                    return '<option value="' + v + '">' + v + '</option>';
+                }).join('') + '<option value="__other">Other (please specify)</option>';
+                return '<select class="form-select" data-combo-select="' + uid + '" data-required="1" required>' + opts + '</select>'
+                    + '<input type="text" name="items[' + idx + '][description]" id="' + uid + '" class="form-control mt-2" placeholder="Specify item..." style="display:none;">';
+            }
             if (container && addBtn) {
                 addBtn.addEventListener('click', function() {
                     var idx = container.querySelectorAll('.invoice-item-row').length;
                     var row = document.createElement('div');
                     row.className = 'row g-2 mb-2 invoice-item-row';
-                    row.innerHTML = '<div class="col-7"><input type="text" name="items['+idx+'][description]" class="form-control" placeholder="Description" required></div>'
+                    row.innerHTML = '<div class="col-7">' + billDescCombo('invDescNew' + (billSeq++), idx) + '</div>'
                         + '<div class="col-4"><input type="number" step="0.01" min="0.01" name="items['+idx+'][amount]" class="form-control" placeholder="Amount" required></div>'
                         + '<div class="col-1 d-flex align-items-center"><button type="button" class="btn btn-outline-danger btn-sm remove-item-btn" title="Remove" data-no-global-action><i class="fa-solid fa-xmark"></i></button></div>';
                     container.appendChild(row);

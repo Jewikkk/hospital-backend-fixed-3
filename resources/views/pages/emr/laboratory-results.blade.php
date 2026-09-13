@@ -420,7 +420,23 @@
                             </div>
                             <div class="col-md-4">
                                 <label class="lab-filter-label">Department</label>
-                                <input type="text" name="department" class="lab-filter-field" placeholder="e.g. Internal Medicine">
+                                <select class="lab-filter-field" data-combo-select="labDepartment" data-required="0">
+                                    <option value="">Select department...</option>
+                                    <option value="Internal Medicine">Internal Medicine</option>
+                                    <option value="Pediatrics">Pediatrics</option>
+                                    <option value="Surgery">Surgery</option>
+                                    <option value="OB-Gyne">OB-Gyne</option>
+                                    <option value="Cardiology">Cardiology</option>
+                                    <option value="Orthopedics">Orthopedics</option>
+                                    <option value="Neurology">Neurology</option>
+                                    <option value="Emergency Medicine">Emergency Medicine</option>
+                                    <option value="ICU / Critical Care">ICU / Critical Care</option>
+                                    <option value="Laboratory">Laboratory</option>
+                                    <option value="Radiology">Radiology</option>
+                                    <option value="Outpatient (OPD)">Outpatient (OPD)</option>
+                                    <option value="__other">Other (please specify)</option>
+                                </select>
+                                <input type="text" name="department" id="labDepartment" class="lab-filter-field mt-2" placeholder="Specify department..." style="display:none;">
                             </div>
                             <div class="col-md-4">
                                 <label class="lab-filter-label">Requested By</label>

@@ -363,19 +363,101 @@
                         <div id="medicationRows">
                             <div class="row g-2 mb-2 medication-row">
                                 <div class="col-md-3">
-                                    <input type="text" name="items[0][medication]" class="lab-filter-field" placeholder="Medication" required>
+                                    <select class="lab-filter-field" data-combo-select="rxMed0" data-required="1" required>
+                                        <option value="">Medication...</option>
+                                        <option value="Amoxicillin">Amoxicillin</option>
+                                        <option value="Azithromycin">Azithromycin</option>
+                                        <option value="Cefuroxime">Cefuroxime</option>
+                                        <option value="Metformin">Metformin</option>
+                                        <option value="Losartan">Losartan</option>
+                                        <option value="Amlodipine">Amlodipine</option>
+                                        <option value="Atorvastatin">Atorvastatin</option>
+                                        <option value="Omeprazole">Omeprazole</option>
+                                        <option value="Paracetamol">Paracetamol</option>
+                                        <option value="Ibuprofen">Ibuprofen</option>
+                                        <option value="Salbutamol">Salbutamol</option>
+                                        <option value="Montelukast">Montelukast</option>
+                                        <option value="Insulin Glargine">Insulin Glargine</option>
+                                        <option value="Furosemide">Furosemide</option>
+                                        <option value="Aspirin">Aspirin</option>
+                                        <option value="__other">Other (please specify)</option>
+                                    </select>
+                                    <input type="text" name="items[0][medication]" id="rxMed0" class="lab-filter-field mt-2" placeholder="Specify medication..." style="display:none;">
                                 </div>
                                 <div class="col-md-2">
-                                    <input type="text" name="items[0][dosage]" class="lab-filter-field" placeholder="Dosage" required>
+                                    <select class="lab-filter-field" data-combo-select="rxDos0" data-required="1" required>
+                                        <option value="">Dosage...</option>
+                                        <option value="5mg">5mg</option>
+                                        <option value="10mg">10mg</option>
+                                        <option value="20mg">20mg</option>
+                                        <option value="25mg">25mg</option>
+                                        <option value="50mg">50mg</option>
+                                        <option value="100mg">100mg</option>
+                                        <option value="250mg">250mg</option>
+                                        <option value="500mg">500mg</option>
+                                        <option value="1g">1g</option>
+                                        <option value="5mL">5mL</option>
+                                        <option value="10mL">10mL</option>
+                                        <option value="1 tablet">1 tablet</option>
+                                        <option value="2 tablets">2 tablets</option>
+                                        <option value="1 capsule">1 capsule</option>
+                                        <option value="1 puff">1 puff</option>
+                                        <option value="1 vial">1 vial</option>
+                                        <option value="__other">Other (please specify)</option>
+                                    </select>
+                                    <input type="text" name="items[0][dosage]" id="rxDos0" class="lab-filter-field mt-2" placeholder="Specify dosage..." style="display:none;">
                                 </div>
                                 <div class="col-md-2">
-                                    <input type="text" name="items[0][route]" class="lab-filter-field" placeholder="Route">
+                                    <select class="lab-filter-field" data-combo-select="rxRoute0" data-required="0">
+                                        <option value="">Route...</option>
+                                        <option value="Oral">Oral</option>
+                                        <option value="Intravenous (IV)">Intravenous (IV)</option>
+                                        <option value="Intramuscular (IM)">Intramuscular (IM)</option>
+                                        <option value="Subcutaneous">Subcutaneous</option>
+                                        <option value="Topical">Topical</option>
+                                        <option value="Sublingual">Sublingual</option>
+                                        <option value="Inhalation">Inhalation</option>
+                                        <option value="Rectal">Rectal</option>
+                                        <option value="Eye Drops">Eye Drops</option>
+                                        <option value="Ear Drops">Ear Drops</option>
+                                        <option value="Nasal Spray">Nasal Spray</option>
+                                        <option value="__other">Other (please specify)</option>
+                                    </select>
+                                    <input type="text" name="items[0][route]" id="rxRoute0" class="lab-filter-field mt-2" placeholder="Specify route..." style="display:none;">
                                 </div>
                                 <div class="col-md-2">
-                                    <input type="text" name="items[0][frequency]" class="lab-filter-field" placeholder="Frequency">
+                                    <select class="lab-filter-field" data-combo-select="rxFreq0" data-required="0">
+                                        <option value="">Frequency...</option>
+                                        <option value="Once Daily (OD)">Once Daily (OD)</option>
+                                        <option value="Twice Daily (BID)">Twice Daily (BID)</option>
+                                        <option value="Three Times Daily (TID)">Three Times Daily (TID)</option>
+                                        <option value="Every 6 Hours">Every 6 Hours</option>
+                                        <option value="Every 8 Hours">Every 8 Hours</option>
+                                        <option value="Every 12 Hours">Every 12 Hours</option>
+                                        <option value="Once Weekly">Once Weekly</option>
+                                        <option value="As Needed (PRN)">As Needed (PRN)</option>
+                                        <option value="Before Meals">Before Meals</option>
+                                        <option value="After Meals">After Meals</option>
+                                        <option value="At Bedtime">At Bedtime</option>
+                                        <option value="__other">Other (please specify)</option>
+                                    </select>
+                                    <input type="text" name="items[0][frequency]" id="rxFreq0" class="lab-filter-field mt-2" placeholder="Specify frequency..." style="display:none;">
                                 </div>
                                 <div class="col-md-2">
-                                    <input type="text" name="items[0][duration]" class="lab-filter-field" placeholder="Duration">
+                                    <select class="lab-filter-field" data-combo-select="rxDur0" data-required="0">
+                                        <option value="">Duration...</option>
+                                        <option value="3 days">3 days</option>
+                                        <option value="5 days">5 days</option>
+                                        <option value="7 days">7 days</option>
+                                        <option value="10 days">10 days</option>
+                                        <option value="14 days">14 days</option>
+                                        <option value="21 days">21 days</option>
+                                        <option value="30 days">30 days</option>
+                                        <option value="Until Finished">Until Finished</option>
+                                        <option value="Maintenance / Continuing">Maintenance / Continuing</option>
+                                        <option value="__other">Other (please specify)</option>
+                                    </select>
+                                    <input type="text" name="items[0][duration]" id="rxDur0" class="lab-filter-field mt-2" placeholder="Specify duration..." style="display:none;">
                                 </div>
                                 <div class="col-md-1">
                                     <button type="button" class="btn-lab-reset remove-med-row" style="padding:6px 10px;font-size:12px;" title="Remove"><i class="fa-solid fa-xmark"></i></button>
@@ -405,16 +487,30 @@
     <script>
         (function () {
             var idx = 1;
+            var comboSeq = 100;
+            var RX_MEDICATIONS = ['Amoxicillin','Azithromycin','Cefuroxime','Metformin','Losartan','Amlodipine','Atorvastatin','Omeprazole','Paracetamol','Ibuprofen','Salbutamol','Montelukast','Insulin Glargine','Furosemide','Aspirin'];
+            var RX_DOSAGES = ['5mg','10mg','20mg','25mg','50mg','100mg','250mg','500mg','1g','5mL','10mL','1 tablet','2 tablets','1 capsule','1 puff','1 vial'];
+            var RX_ROUTES = ['Oral','Intravenous (IV)','Intramuscular (IM)','Subcutaneous','Topical','Sublingual','Inhalation','Rectal','Eye Drops','Ear Drops','Nasal Spray'];
+            var RX_FREQUENCIES = ['Once Daily (OD)','Twice Daily (BID)','Three Times Daily (TID)','Every 6 Hours','Every 8 Hours','Every 12 Hours','Once Weekly','As Needed (PRN)','Before Meals','After Meals','At Bedtime'];
+            var RX_DURATIONS = ['3 days','5 days','7 days','10 days','14 days','21 days','30 days','Until Finished','Maintenance / Continuing'];
+            function rxCombo(field, list, placeholder, uid, req) {
+                var opts = '<option value="">' + placeholder + '...</option>' + list.map(function (v) {
+                    return '<option value="' + v + '">' + v + '</option>';
+                }).join('') + '<option value="__other">Other (please specify)</option>';
+                return '<select class="lab-filter-field" data-combo-select="' + uid + '" data-required="' + (req ? '1' : '0') + '"' + (req ? ' required' : '') + '>' + opts + '</select>'
+                    + '<input type="text" name="items[' + idx + '][' + field + ']" id="' + uid + '" class="lab-filter-field mt-2" placeholder="Specify ' + placeholder.toLowerCase() + '..." style="display:none;">';
+            }
             document.getElementById("addMedRow").addEventListener("click", function () {
                 var container = document.getElementById("medicationRows");
                 var row = document.createElement("div");
                 row.className = "row g-2 mb-2 medication-row";
+                var u = 'rxN' + (comboSeq++);
                 row.innerHTML =
-                    '<div class="col-md-3"><input type="text" name="items[' + idx + '][medication]" class="lab-filter-field" placeholder="Medication" required></div>' +
-                    '<div class="col-md-2"><input type="text" name="items[' + idx + '][dosage]" class="lab-filter-field" placeholder="Dosage" required></div>' +
-                    '<div class="col-md-2"><input type="text" name="items[' + idx + '][route]" class="lab-filter-field" placeholder="Route"></div>' +
-                    '<div class="col-md-2"><input type="text" name="items[' + idx + '][frequency]" class="lab-filter-field" placeholder="Frequency"></div>' +
-                    '<div class="col-md-2"><input type="text" name="items[' + idx + '][duration]" class="lab-filter-field" placeholder="Duration"></div>' +
+                    '<div class="col-md-3">' + rxCombo('medication', RX_MEDICATIONS, 'Medication', u + 'Med', true) + '</div>' +
+                    '<div class="col-md-2">' + rxCombo('dosage', RX_DOSAGES, 'Dosage', u + 'Dos', true) + '</div>' +
+                    '<div class="col-md-2">' + rxCombo('route', RX_ROUTES, 'Route', u + 'Route', false) + '</div>' +
+                    '<div class="col-md-2">' + rxCombo('frequency', RX_FREQUENCIES, 'Frequency', u + 'Freq', false) + '</div>' +
+                    '<div class="col-md-2">' + rxCombo('duration', RX_DURATIONS, 'Duration', u + 'Dur', false) + '</div>' +
                     '<div class="col-md-1"><button type="button" class="btn-lab-reset remove-med-row" style="padding:6px 10px;font-size:12px;" title="Remove"><i class="fa-solid fa-xmark"></i></button></div>';
                 container.appendChild(row);
                 idx++;
