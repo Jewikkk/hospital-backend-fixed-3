@@ -87,6 +87,8 @@ document.addEventListener("DOMContentLoaded", function () {
                 // Ignore stale responses that arrived after a newer request.
                 if (requestId !== loadCounter) return;
                 tableWrap.innerHTML = html;
+                // Keep the display panel highlight in step after the table re-renders.
+                try { highlightSelectedRow(); } catch (e) {}
             })
             .catch(function () {})
             .finally(function () {
@@ -157,6 +159,8 @@ document.addEventListener("DOMContentLoaded", function () {
         var contact = row.dataset.contact || "";
         var email = row.dataset.email || "";
         var address = row.dataset.address || "";
+        var blood = row.dataset.bloodType || row.dataset.bloodtype || "";
+        var emergency = row.dataset.emergency || "";
         var lastVisit = row.dataset.lastVisit || "";
         var initials = row.dataset.initials || initialsFromName(fullName);
         var patientId = row.dataset.patientId || "";
@@ -169,6 +173,8 @@ document.addEventListener("DOMContentLoaded", function () {
         var contactEl = document.getElementById("pr-summary-contact");
         var emailEl = document.getElementById("pr-summary-email");
         var addressEl = document.getElementById("pr-summary-address");
+        var bloodEl = document.getElementById("pr-summary-blood");
+        var emergencyEl = document.getElementById("pr-summary-emergency");
         var lastVisitEl = document.getElementById("pr-summary-lastvisit");
         var viewBtn = document.getElementById("pr-view-full-btn");
 
@@ -189,6 +195,8 @@ document.addEventListener("DOMContentLoaded", function () {
         if (contactEl) contactEl.textContent = contact || '-';
         if (emailEl) emailEl.textContent = email || '-';
         if (addressEl) addressEl.textContent = address || '-';
+        if (bloodEl) bloodEl.textContent = blood || '-';
+        if (emergencyEl) emergencyEl.textContent = emergency || '-';
         if (lastVisitEl) lastVisitEl.textContent = lastVisit || '-';
         if (viewBtn) {
             if (patientId) {
@@ -202,6 +210,59 @@ document.addEventListener("DOMContentLoaded", function () {
         // persist for sidebar return
         try { if(patientId){ localStorage.setItem('emr_last_patient_id', patientId); sessionStorage.setItem('emr_last_patient_id', patientId); } }catch(e){}
     }
+
+    // ---- Live summary refresh: same Patient source as records/history ----
+    // NOTE: base path lives here (not in the HTML) so read-only users never
+    // see a mutating-looking URL in the page source.
+    function summaryBase() {
+        return "patients";
+    }
+
+    function applySummaryJson(d) {
+        if (!d || !d.id) return;
+        var fake = { dataset: {
+            patientId: String(d.id || ""),
+            fullName: d.full_name || "",
+            patientNo: d.patient_no || "",
+            status: d.status || "",
+            age: d.age != null ? String(d.age) : "",
+            gender: d.gender || "",
+            contact: d.contact || "",
+            email: d.email || "",
+            address: d.address || "",
+            bloodType: d.blood_type || "",
+            emergency: d.emergency_contact || "",
+            lastVisit: d.last_visit || "",
+            initials: d.initials || ""
+        } };
+        updatePatientSummary(fake);
+        var card = document.getElementById("patientSummaryCard");
+        if (card) card.setAttribute("data-summary-id", String(d.id));
+    }
+
+    function refreshSummaryPanel(patientId) {
+        if (!patientId) return;
+        fetch(summaryBase() + "/" + encodeURIComponent(patientId) + "/summary", {
+            headers: { "Accept": "application/json", "X-Requested-With": "XMLHttpRequest" }
+        })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) { if (d) applySummaryJson(d); })
+            .catch(function () {});
+    }
+
+    function highlightSelectedRow() {
+        var card = document.getElementById("patientSummaryCard");
+        var id = card ? card.getAttribute("data-summary-id") : "";
+        if (!id) return;
+        var row = document.querySelector('.patient-table tbody tr[data-patient-id="' + id + '"]');
+        if (row) {
+            document.querySelectorAll(".patient-table tbody tr.row-selected").forEach(function (r) { r.classList.remove("row-selected"); });
+            row.classList.add("row-selected");
+        }
+    }
+
+    // Exposed so an edit modal (or future AJAX save) can refresh the panel instantly.
+    window.refreshPatientSummary = refreshSummaryPanel;
 
     document.addEventListener("click", function (e) {
 
@@ -220,6 +281,20 @@ document.addEventListener("DOMContentLoaded", function () {
         try { localStorage.setItem('pr_last_selected', JSON.stringify(Object.assign({}, row.dataset))); sessionStorage.setItem('pr_last_selected', JSON.stringify(Object.assign({}, row.dataset))); } catch(e){}
 
     });
+
+    // ?summary=<id> (create/update redirect) wins: fetch fresh JSON so the
+    // panel reflects the edit even if the table page/filter moved.
+    try {
+        var summaryParam = new URLSearchParams(window.location.search).get("summary");
+        var cardEl = document.getElementById("patientSummaryCard");
+        var cardId = cardEl ? cardEl.getAttribute("data-summary-id") : "";
+        var targetId = summaryParam || cardId;
+        if (targetId) {
+            refreshSummaryPanel(targetId);
+            if (cardEl) cardEl.setAttribute("data-summary-id", targetId);
+        }
+        highlightSelectedRow();
+    } catch (e) {}
 
     // Restore last selected summary when returning to page (even after leave)
     try {

@@ -140,11 +140,11 @@
                 <div class="visit-summary-grid">
                     <div>
                         <p class="fact-label">Chief Complaint</p>
-                        <p class="fact-value">Severe headache, dizziness and elevated blood pressure</p>
+                        <p class="fact-value">{{ $latestAdmission->diagnosis ?? ($conditions->first()->condition ?? '—') }}</p>
                     </div>
                     <div>
                         <p class="fact-label">Diagnosis</p>
-                        <p class="fact-value">Hypertension, Type 2 Diabetes Mellitus</p>
+                        <p class="fact-value">{{ $conditions->isNotEmpty() ? $conditions->pluck('condition')->implode(', ') : ($latestAdmission->diagnosis ?? '—') }}</p>
                     </div>
                     <div>
                         <p class="fact-label">Status</p>
@@ -152,11 +152,11 @@
                     </div>
                     <div>
                         <p class="fact-label">Condition</p>
-                        <span class="status stable">Stable</span>
+                        <span class="status stable">{{ $latestAdmission ? $latestAdmission->status : '—' }}</span>
                     </div>
                     <div>
                         <p class="fact-label">Discharge Plan</p>
-                        <p class="fact-value">July 13, 2026 (Expected)</p>
+                        <p class="fact-value">{{ $latestAdmission && $latestAdmission->discharge_date ? $latestAdmission->discharge_date->format('F d, Y') : ($latestAdmission ? 'Admitted — no discharge date set' : '—') }}</p>
                     </div>
                 </div>
             </div>
@@ -171,55 +171,24 @@
 
                         <ul class="visit-timeline">
 
-                            <li>
-                                <span class="timeline-icon blue"><i class="fa-regular fa-square-check"></i></span>
-                                <div class="timeline-content">
-                                    <h6>Admission</h6>
-                                    <p class="timeline-datetime">July 10, 2026 &nbsp;09:30 AM</p>
-                                    <p class="timeline-desc">Patient admitted to the hospital</p>
-                                </div>
-                                <span class="timeline-doctor">Dr. Maria Santos</span>
-                            </li>
-
-                            <li>
-                                <span class="timeline-icon blue"><i class="fa-regular fa-clock"></i></span>
-                                <div class="timeline-content">
-                                    <h6>Initial Assessment</h6>
-                                    <p class="timeline-datetime">July 10, 2026 &nbsp;10:15 AM</p>
-                                    <p class="timeline-desc">Initial assessment and vital signs recorded</p>
-                                </div>
-                                <span class="timeline-doctor">Dr. Maria Santos</span>
-                            </li>
-
-                            <li>
-                                <span class="timeline-icon blue"><i class="fa-solid fa-vial"></i></span>
-                                <div class="timeline-content">
-                                    <h6>Laboratory Tests</h6>
-                                    <p class="timeline-datetime">July 10, 2026 &nbsp;11:00 AM</p>
-                                    <p class="timeline-desc">Blood works and urine tests ordered</p>
-                                </div>
-                                <span class="timeline-doctor">Dr. Maria Santos</span>
-                            </li>
-
-                            <li>
-                                <span class="timeline-icon orange"><i class="fa-solid fa-circle-check"></i></span>
-                                <div class="timeline-content">
-                                    <h6>Diagnostic Confirmed</h6>
-                                    <p class="timeline-datetime">July 10, 2026 &nbsp;02:30 PM</p>
-                                    <p class="timeline-desc">Hypertension, Type 2 Diabetes Mellitus</p>
-                                </div>
-                                <span class="timeline-doctor">Dr. Maria Santos</span>
-                            </li>
-
-                            <li class="last">
-                                <span class="timeline-icon red"><i class="fa-solid fa-suitcase-medical"></i></span>
-                                <div class="timeline-content">
-                                    <h6>Treatment Started</h6>
-                                    <p class="timeline-datetime">July 10, 2026 &nbsp;03:00 PM</p>
-                                    <p class="timeline-desc">Medication and treatment plan initiated</p>
-                                </div>
-                                <span class="timeline-doctor">Dr. Maria Santos</span>
-                            </li>
+                            @forelse ($admissions->take(5) as $admission)
+                                <li @if($loop->last) class="last" @endif>
+                                    <span class="timeline-icon blue"><i class="fa-regular fa-square-check"></i></span>
+                                    <div class="timeline-content">
+                                        <h6>Admission — {{ $admission->admission_no }}</h6>
+                                        <p class="timeline-datetime">{{ $admission->admission_date ? $admission->admission_date->format('F d, Y h:i A') : '-' }}</p>
+                                        <p class="timeline-desc">{{ $admission->diagnosis ?? ($admission->department ?? $admission->admission_type) }}</p>
+                                    </div>
+                                    <span class="timeline-doctor">{{ $admission->attending_physician ?? '—' }}</span>
+                                </li>
+                            @empty
+                                <li class="last">
+                                    <div class="timeline-content">
+                                        <h6>No visits recorded</h6>
+                                        <p class="timeline-desc">Admissions for this patient will appear here.</p>
+                                    </div>
+                                </li>
+                            @endforelse
 
                         </ul>
 
@@ -287,12 +256,12 @@
                             <ul class="kv-list">
                                 <li><span>Date of Birth</span><strong>{{ $patient->birth_date ? $patient->birth_date->format('F d, Y') . ' (' . $patient->age . ')' : '-' }}</strong></li>
                                 <li><span>Gender</span><strong>{{ $patient->gender }}</strong></li>
-                                <li><span>Civil Status</span><strong>Married</strong></li>
-                                <li><span>Occupation</span><strong>Office Worker</strong></li>
-                                <li><span>Nationality</span><strong>Filipino</strong></li>
-                                <li><span>Religion</span><strong>Catholic</strong></li>
-                                <li><span>PhilHealth ID</span><strong>12-345678901-2</strong></li>
-                                <li><span>Emergency Contact</span><strong>@canEdit('emr'){{ $patient->emergency_contact }}@else{{ \App\Services\PiiMasker::maskPhone($patient->emergency_contact) }}@endcanEdit</strong></li>
+                                <li><span>Blood Type</span><strong>{{ $patient->blood_type ?? '—' }}</strong></li>
+                                <li><span>Civil Status</span><strong>{{ $socialHistory->marital_status ?? '—' }}</strong></li>
+                                <li><span>Occupation</span><strong>{{ $socialHistory->occupation ?? '—' }}</strong></li>
+                                <li><span>Contact Number</span><strong>@canEdit('emr'){{ $patient->contact_number ?? '—' }}@else{{ $patient->contact_number ? \App\Services\PiiMasker::maskPhone($patient->contact_number) : '—' }}@endcanEdit</strong></li>
+                                <li><span>Emergency Contact</span><strong>@canEdit('emr'){{ $patient->emergency_contact ?? '—' }}@else{{ $patient->emergency_contact ? \App\Services\PiiMasker::maskPhone($patient->emergency_contact) : '—' }}@endcanEdit</strong></li>
+                                <li><span>Address</span><strong>@canEdit('emr'){{ $patient->address ?? '—' }}@else — @endcanEdit</strong></li>
                             </ul>
                         </div>
 
@@ -302,27 +271,17 @@
                                 <a href="#" class="card-link-more small-link" data-goto-tab="medical-history">View All</a>
                             </div>
                             <ul class="recent-visits-list">
-                                <li>
-                                    <div class="rv-top">
-                                        <strong>July 10, 2026 &ndash; Present</strong>
-                                        <span class="pill pill-green">Inpatient</span>
-                                    </div>
-                                    <p>Hypertension, Type 2 Diabetes Mellitus</p>
-                                </li>
-                                <li>
-                                    <div class="rv-top">
-                                        <strong>May 15 &ndash; May 17, 2026</strong>
-                                        <span class="pill pill-blue">Outpatient</span>
-                                    </div>
-                                    <p>Upper Respiratory Infection</p>
-                                </li>
-                                <li>
-                                    <div class="rv-top">
-                                        <strong>March 03, 2026</strong>
-                                        <span class="pill pill-blue">Outpatient</span>
-                                    </div>
-                                    <p>Follow-up Checkup</p>
-                                </li>
+                                @forelse ($admissions->take(3) as $admission)
+                                    <li>
+                                        <div class="rv-top">
+                                            <strong>{{ $admission->admission_date ? $admission->admission_date->format('M d, Y') : '-' }}@if($admission->discharge_date) &ndash; {{ $admission->discharge_date->format('M d, Y') }}@else &ndash; Present @endif</strong>
+                                            <span class="pill {{ $admission->status === 'Admitted' ? 'pill-green' : 'pill-blue' }}">{{ $admission->status === 'Admitted' ? $patient->status : $admission->status }}</span>
+                                        </div>
+                                        <p>{{ $admission->diagnosis ?? ($admission->department ?? 'Admission ' . $admission->admission_no) }}</p>
+                                    </li>
+                                @empty
+                                    <li><p class="m-0">No recorded visits yet.</p></li>
+                                @endforelse
                             </ul>
                         </div>
 
@@ -430,34 +389,17 @@
                     <h4>Visit History</h4>
                 </div>
                 <ul class="recent-visits-list">
-                    <li>
-                        <div class="rv-top">
-                            <strong>July 10, 2026 &ndash; Present</strong>
-                            <span class="pill pill-green">Inpatient</span>
-                        </div>
-                        <p>Hypertension, Type 2 Diabetes Mellitus &bull; Dr. Maria Santos</p>
-                    </li>
-                    <li>
-                        <div class="rv-top">
-                            <strong>May 15 &ndash; May 17, 2026</strong>
-                            <span class="pill pill-blue">Outpatient</span>
-                        </div>
-                        <p>Upper Respiratory Infection &bull; Dr. Maria Santos</p>
-                    </li>
-                    <li>
-                        <div class="rv-top">
-                            <strong>March 03, 2026</strong>
-                            <span class="pill pill-blue">Outpatient</span>
-                        </div>
-                        <p>Follow-up Checkup &bull; Dr. Maria Santos</p>
-                    </li>
-                    <li>
-                        <div class="rv-top">
-                            <strong>September 18, 2025</strong>
-                            <span class="pill pill-blue">Outpatient</span>
-                        </div>
-                        <p>Annual Physical Examination &bull; Dr. R. Gomez</p>
-                    </li>
+                    @forelse ($admissions as $admission)
+                        <li>
+                            <div class="rv-top">
+                                <strong>{{ $admission->admission_date ? $admission->admission_date->format('M d, Y') : '-' }}@if($admission->discharge_date) &ndash; {{ $admission->discharge_date->format('M d, Y') }}@else &ndash; Present @endif</strong>
+                                <span class="pill {{ $admission->status === 'Admitted' ? 'pill-green' : 'pill-blue' }}">{{ $admission->status }}</span>
+                            </div>
+                            <p>{{ $admission->diagnosis ?? ($admission->department ?? 'Admission ' . $admission->admission_no) }}@if($admission->attending_physician) &bull; {{ $admission->attending_physician }}@endif</p>
+                        </li>
+                    @empty
+                        <li><p class="m-0">No admission history yet.</p></li>
+                    @endforelse
                 </ul>
             </div>
 
@@ -476,18 +418,18 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr>
-                                <td>Hypertension</td>
-                                <td>Father</td>
-                                <td>Pedro Dela Cruz</td>
-                                <td><span class="pill pill-blue">Deceased</span></td>
-                            </tr>
-                            <tr>
-                                <td>Type 2 Diabetes</td>
-                                <td>Mother</td>
-                                <td>Anna Dela Cruz</td>
-                                <td><span class="pill pill-green">Alive</span></td>
-                            </tr>
+                            @forelse ($familyHistory as $family)
+                                <tr>
+                                    <td>{{ $family->condition }}</td>
+                                    <td>{{ $family->relation }}</td>
+                                    <td>{{ $family->family_member }}</td>
+                                    <td>{{ $family->notes ?? '—' }}</td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="4" class="text-center">No family history recorded.</td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
@@ -527,15 +469,15 @@
                     </div>
                     <div>
                         <p class="fact-label">Weight</p>
-                        <p class="fact-value">78 kg</p>
+                        <p class="fact-value">—</p>
                     </div>
                     <div>
                         <p class="fact-label">Height</p>
-                        <p class="fact-value">170 cm</p>
+                        <p class="fact-value">—</p>
                     </div>
                     <div>
                         <p class="fact-label">BMI</p>
-                        <p class="fact-value">27.0 (Overweight)</p>
+                        <p class="fact-value">—</p>
                     </div>
                 </div>
             </div>
@@ -599,22 +541,31 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr>
-                                <td>Essential Hypertension</td>
-                                <td>I10</td>
-                                <td><span class="pill pill-blue">Primary</span></td>
-                                <td>Dr. Maria Santos</td>
-                                <td>Jul 10, 2026</td>
-                                <td><span class="pill pill-green">Confirmed</span></td>
-                            </tr>
-                            <tr>
-                                <td>Type 2 Diabetes Mellitus</td>
-                                <td>E11.9</td>
-                                <td><span class="pill pill-orange">Secondary</span></td>
-                                <td>Dr. Maria Santos</td>
-                                <td>Jul 10, 2026</td>
-                                <td><span class="pill pill-green">Confirmed</span></td>
-                            </tr>
+                            @if($conditions->isNotEmpty())
+                                @foreach ($conditions as $condition)
+                                    <tr>
+                                        <td>{{ $condition->condition }}</td>
+                                        <td>—</td>
+                                        <td><span class="pill pill-blue">{{ $condition->status }}</span></td>
+                                        <td>{{ $latestAdmission->attending_physician ?? '—' }}</td>
+                                        <td>{{ $condition->diagnosis_date ? $condition->diagnosis_date->format('M d, Y') : '-' }}</td>
+                                        <td><span class="pill {{ $pill($condition->status) }}">{{ $condition->status }}</span></td>
+                                    </tr>
+                                @endforeach
+                            @elseif($latestAdmission && $latestAdmission->diagnosis)
+                                <tr>
+                                    <td>{{ $latestAdmission->diagnosis }}</td>
+                                    <td>—</td>
+                                    <td><span class="pill pill-blue">{{ $latestAdmission->admission_no }}</span></td>
+                                    <td>{{ $latestAdmission->attending_physician ?? '—' }}</td>
+                                    <td>{{ $latestAdmission->admission_date ? $latestAdmission->admission_date->format('M d, Y') : '-' }}</td>
+                                    <td><span class="pill pill-green">{{ $latestAdmission->status }}</span></td>
+                                </tr>
+                            @else
+                                <tr>
+                                    <td colspan="6" class="text-center">No diagnosis recorded.</td>
+                                </tr>
+                            @endif
                         </tbody>
                     </table>
                 </div>
@@ -625,8 +576,15 @@
                     <h4>Clinical Assessment</h4>
                 </div>
                 <div class="important-note-box">
-                    <p>Patient presented with severe headache, dizziness, and elevated blood pressure. Assessment confirms poorly controlled hypertension in the context of existing Type 2 Diabetes Mellitus. Treatment plan initiated with antihypertensive medication and blood glucose monitoring.</p>
-                    <p class="note-meta">Dr. Maria Santos &nbsp;&bull;&nbsp; July 10, 2026, 02:30 PM</p>
+                    @if($notes->isNotEmpty())
+                        <p>{{ $notes->first()->note }}</p>
+                        <p class="note-meta">{{ $notes->first()->authored_by ? $notes->first()->authored_by . ' &nbsp;&bull;&nbsp; ' : '' }}{{ $notes->first()->created_at ? $notes->first()->created_at->format('F d, Y, h:i A') : '' }}</p>
+                    @elseif($latestAdmission && $latestAdmission->diagnosis)
+                        <p>{{ $latestAdmission->diagnosis }}{{ $latestAdmission->department ? ' — ' . $latestAdmission->department : '' }}</p>
+                        <p class="note-meta">{{ $latestAdmission->attending_physician ? $latestAdmission->attending_physician . ' &nbsp;&bull;&nbsp; ' : '' }}{{ $latestAdmission->admission_date ? $latestAdmission->admission_date->format('F d, Y') : '' }}</p>
+                    @else
+                        <p>No clinical assessment recorded yet.</p>
+                    @endif
                 </div>
             </div>
 
@@ -651,41 +609,19 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr>
-                                <td>Fasting Blood Sugar</td>
-                                <td>142 mg/dL</td>
-                                <td>70 &ndash; 100 mg/dL</td>
-                                <td>Jul 10, 2026</td>
-                                <td><span class="pill pill-orange">High</span></td>
-                            </tr>
-                            <tr>
-                                <td>HbA1c</td>
-                                <td>7.8%</td>
-                                <td>&lt; 5.7%</td>
-                                <td>Jul 10, 2026</td>
-                                <td><span class="pill pill-red">High</span></td>
-                            </tr>
-                            <tr>
-                                <td>Total Cholesterol</td>
-                                <td>215 mg/dL</td>
-                                <td>&lt; 200 mg/dL</td>
-                                <td>Jul 10, 2026</td>
-                                <td><span class="pill pill-orange">High</span></td>
-                            </tr>
-                            <tr>
-                                <td>Creatinine</td>
-                                <td>0.9 mg/dL</td>
-                                <td>0.6 &ndash; 1.2 mg/dL</td>
-                                <td>Jul 10, 2026</td>
-                                <td><span class="pill pill-green">Normal</span></td>
-                            </tr>
-                            <tr>
-                                <td>Complete Blood Count</td>
-                                <td>Within normal limits</td>
-                                <td>&mdash;</td>
-                                <td>Jul 10, 2026</td>
-                                <td><span class="pill pill-green">Normal</span></td>
-                            </tr>
+                            @forelse ($labRequests as $labRequest)
+                                <tr>
+                                    <td>{{ $labRequest->test_type }}</td>
+                                    <td>{{ $labRequest->request_no }}</td>
+                                    <td>—</td>
+                                    <td>{{ $labRequest->date_requested ? $labRequest->date_requested->format('M d, Y') : '-' }}</td>
+                                    <td><span class="pill {{ $pill($labRequest->status) }}">{{ $labRequest->status }}</span></td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="5" class="text-center">No laboratory requests recorded.</td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
@@ -755,30 +691,20 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr>
-                                <td>RX-2026-0071</td>
-                                <td>Jul 11, 2026 09:15 AM</td>
-                                <td>Dr. Maria Santos</td>
-                                <td>Main Pharmacy</td>
-                                <td><span class="pill pill-green">Dispensed</span></td>
-                                <td><a href="{{ route('emr.prescriptions') }}" class="card-link-more small-link">View</a></td>
-                            </tr>
-                            <tr>
-                                <td>RX-2026-0058</td>
-                                <td>May 15, 2026 02:20 PM</td>
-                                <td>Dr. Maria Santos</td>
-                                <td>Main Pharmacy</td>
-                                <td><span class="pill pill-green">Dispensed</span></td>
-                                <td><a href="{{ route('emr.prescriptions') }}" class="card-link-more small-link">View</a></td>
-                            </tr>
-                            <tr>
-                                <td>RX-2026-0033</td>
-                                <td>Mar 03, 2026 10:05 AM</td>
-                                <td>Dr. Maria Santos</td>
-                                <td>Main Pharmacy</td>
-                                <td><span class="pill pill-orange">Pending Review</span></td>
-                                <td><a href="{{ route('emr.prescriptions') }}" class="card-link-more small-link">View</a></td>
-                            </tr>
+                            @forelse ($prescriptions as $prescription)
+                                <tr>
+                                    <td>{{ $prescription->rx_no }}</td>
+                                    <td>{{ $prescription->date_prescribed ? $prescription->date_prescribed->format('M d, Y') : '-' }}</td>
+                                    <td>{{ $prescription->prescribed_by ?? '—' }}</td>
+                                    <td>—</td>
+                                    <td><span class="pill {{ $pill($prescription->status) }}">{{ $prescription->status }}</span></td>
+                                    <td><a href="{{ route('emr.prescriptions.show', $prescription) }}" class="card-link-more small-link">View</a></td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="6" class="text-center">No prescriptions recorded.</td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>

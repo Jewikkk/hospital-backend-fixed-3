@@ -225,7 +225,51 @@ class EmrController extends Controller
         $summaryPatient = Patient::orderByDesc('created_at')->first();
         $recentPatients = Patient::orderByDesc('created_at')->limit(3)->get();
 
+        // Keep the display panel on the patient the user actually touched:
+        // explicit ?summary= wins, then the last-viewed session id, then the
+        // newest registration. Without this, editing an older row would snap
+        // the panel back to the newest patient after the reload.
+        $summaryId = request('summary') ?? session('last_patient_id') ?? session('emr_last_patient_id');
+        if ($summaryId && ($explicit = Patient::find($summaryId))) {
+            $summaryPatient = $explicit;
+        }
+
         return view('pages.emr.patient-registry', compact('patients', 'stats', 'summaryPatient', 'recentPatients'));
+    }
+
+    /**
+     * Live JSON for the registry Patient Summary panel. Same Patient model
+     * fields the patient-records and medical-history banners render from,
+     * so an edit is reflected in the panel without a full page reload.
+     * PII masking mirrors the blade (@canEdit('emr')).
+     */
+    public function patientSummary(Patient $patient)
+    {
+        abort_unless(auth()->user()->canAccessModule('emr'), 403, 'You do not have access to patient records.');
+
+        $canEdit = auth()->user()->canEditModule('emr');
+        $maskPhone = fn ($v) => $v ? \App\Services\PiiMasker::maskPhone($v) : '-';
+        $maskEmail = fn ($v) => $v ? \App\Services\PiiMasker::maskEmail($v) : '-';
+
+        $initials = collect(explode(' ', $patient->full_name))->take(2)
+            ->map(fn ($w) => strtoupper(mb_substr($w, 0, 1)))->implode('') ?: '--';
+
+        return response()->json([
+            'id' => $patient->id,
+            'full_name' => $patient->full_name,
+            'initials' => $initials,
+            'patient_no' => $patient->patient_no,
+            'status' => $patient->status,
+            'age' => $patient->age,
+            'gender' => $patient->gender,
+            'blood_type' => $patient->blood_type ?? '-',
+            'birth_date' => $patient->birth_date ? $patient->birth_date->format('M d, Y') : '-',
+            'contact' => $canEdit ? ($patient->contact_number ?? '-') : ($patient->contact_number ? $maskPhone($patient->contact_number) : '-'),
+            'email' => $canEdit ? ($patient->email ?? '-') : ($patient->email ? $maskEmail($patient->email) : '-'),
+            'address' => $canEdit ? ($patient->address ?? '-') : '—',
+            'emergency_contact' => $canEdit ? ($patient->emergency_contact ?? '-') : ($patient->emergency_contact ? $maskPhone($patient->emergency_contact) : '-'),
+            'last_visit' => $patient->last_visit_at ? $patient->last_visit_at->format('M d, Y') : '-',
+        ]);
     }
 
     protected function validatedPatientData(StorePatientRequest $request): array
@@ -307,7 +351,10 @@ class EmrController extends Controller
             json_encode(['patient_id' => $patient->id, 'patient_no' => $patient->patient_no, 'name' => $patient->full_name])
         );
 
-        return back()->with('status', "Patient {$patient->full_name} registered successfully.");
+        session(['last_patient_id' => $patient->id, 'emr_last_patient_id' => $patient->id]);
+
+        return redirect()->route('emr.patient-registry', ['summary' => $patient->id])
+            ->with('status', "Patient {$patient->full_name} registered successfully.");
     }
 
     public function updatePatient(StorePatientRequest $request, Patient $patient)
@@ -330,7 +377,10 @@ class EmrController extends Controller
             json_encode(['patient_id' => $patient->id, 'patient_no' => $patient->patient_no, 'name' => $patient->full_name, 'changed_fields' => $changed])
         );
 
-        return back()->with('status', "Patient {$patient->full_name} updated successfully.");
+        session(['last_patient_id' => $patient->id, 'emr_last_patient_id' => $patient->id]);
+
+        return redirect()->route('emr.patient-registry', ['summary' => $patient->id])
+            ->with('status', "Patient {$patient->full_name} updated successfully.");
     }
 
     /**
@@ -561,8 +611,15 @@ class EmrController extends Controller
         $medications = PatientMedication::where('patient_id', $patient->id)->get();
         $notes = PatientNote::where('patient_id', $patient->id)->orderByDesc('created_at')->get();
         $latestAdmission = Admission::where('patient_id', $patient->id)->orderByDesc('admission_date')->first();
+        // Same identity/clinical sources the registry summary panel and the
+        // medical-history page render from — keeps all three views in step.
+        $admissions = Admission::where('patient_id', $patient->id)->orderByDesc('admission_date')->get();
+        $prescriptions = Prescription::where('patient_id', $patient->id)->orderByDesc('date_prescribed')->get();
+        $familyHistory = PatientFamilyHistory::where('patient_id', $patient->id)->get();
+        $socialHistory = PatientSocialHistory::where('patient_id', $patient->id)->first();
+        $labRequests = LaboratoryRequest::where('patient_id', $patient->id)->orderByDesc('date_requested')->get();
 
-        return view('pages.emr.patient-records', compact('patient', 'conditions', 'allergies', 'vitals', 'medications', 'notes', 'latestAdmission'));
+        return view('pages.emr.patient-records', compact('patient', 'conditions', 'allergies', 'vitals', 'medications', 'notes', 'latestAdmission', 'admissions', 'prescriptions', 'familyHistory', 'socialHistory', 'labRequests'));
     }
 
     public function storeNote(Request $request)

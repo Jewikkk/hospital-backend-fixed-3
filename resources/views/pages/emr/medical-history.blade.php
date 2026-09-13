@@ -309,13 +309,19 @@
                         <div class="mh-notes-header">
                             <h5><i class="fa-regular fa-note-sticky"></i> Important Notes</h5>
                         </div>
-                        <div class="mh-notes-body">
-                            <p>Patient has a history of hypertension and diabetes. Monitor blood pressure and blood sugar levels regularly. Advise low-salt diet and regular exercise.</p>
-                        </div>
-                        <div class="mh-notes-footer">
-                            <strong>Added by:</strong> Dr. Maria Santos<br>
-                            <strong>Date:</strong> July 10, 2026 10:15 AM
-                        </div>
+                        @if($notes->isNotEmpty())
+                            <div class="mh-notes-body">
+                                <p>{{ $notes->first()->note }}</p>
+                            </div>
+                            <div class="mh-notes-footer">
+                                <strong>Added by:</strong> {{ $notes->first()->authored_by ?? 'Unknown' }}<br>
+                                <strong>Date:</strong> {{ $notes->first()->created_at ? $notes->first()->created_at->format('F d, Y h:i A') : '-' }}
+                            </div>
+                        @else
+                            <div class="mh-notes-body">
+                                <p>No clinical notes yet. Add one from the Notes tab.</p>
+                            </div>
+                        @endif
                     </div>
                 </div>
 

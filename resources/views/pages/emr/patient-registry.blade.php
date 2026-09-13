@@ -192,7 +192,7 @@
         </div>
 
         <div class="col-xl-3">
-            <div class="analytics-card h-100 patient-summary-card">
+            <div class="analytics-card h-100 patient-summary-card" id="patientSummaryCard" data-summary-id="{{ $summaryPatient->id ?? '' }}">
 
                 <div class="analytics-header">
                     <h4>Patient Summary</h4>
@@ -218,6 +218,8 @@
                     <li><div class="ps-label">Contact Number</div><div class="ps-value" id="pr-summary-contact">@canEdit('emr'){{ $summaryPatient->contact_number ?? '-' }}@else{{ $summaryPatient ? \App\Services\PiiMasker::maskPhone($summaryPatient->contact_number) : '-' }}@endcanEdit</div></li>
                     <li><div class="ps-label">Email Address</div><div class="ps-value" id="pr-summary-email">@canEdit('emr'){{ $summaryPatient->email ?? '-' }}@else{{ $summaryPatient ? \App\Services\PiiMasker::maskEmail($summaryPatient->email) : '-' }}@endcanEdit</div></li>
                     <li><div class="ps-label">Address</div><div class="ps-value" id="pr-summary-address">@canEdit('emr'){{ $summaryPatient->address ?? '-' }}@else — @endcanEdit</div></li>
+                    <li><div class="ps-label">Blood Type</div><div class="ps-value" id="pr-summary-blood">{{ $summaryPatient->blood_type ?? '-' }}</div></li>
+                    <li><div class="ps-label">Emergency Contact</div><div class="ps-value" id="pr-summary-emergency">@canEdit('emr'){{ $summaryPatient->emergency_contact ?? '-' }}@else{{ $summaryPatient && $summaryPatient->emergency_contact ? \App\Services\PiiMasker::maskPhone($summaryPatient->emergency_contact) : '-' }}@endcanEdit</div></li>
                     <li><div class="ps-label">Last Visit</div><div class="ps-value" id="pr-summary-lastvisit">{{ $summaryPatient && $summaryPatient->last_visit_at ? $summaryPatient->last_visit_at->format('M d, Y') : '-' }}</div></li>
                 </ul>
 
