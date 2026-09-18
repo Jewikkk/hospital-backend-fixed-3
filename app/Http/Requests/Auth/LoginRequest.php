@@ -43,7 +43,12 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        // Privacy: persistent "remember me" logins are disabled. All web
+        // sessions are session-only and expire per SESSION_LIFETIME /
+        // SESSION_EXPIRE_ON_CLOSE. The second Auth::attempt argument is
+        // deliberately hardcoded to false — any posted `remember` field
+        // (e.g. from a cached form) is ignored.
+        if (! Auth::attempt($this->only('email', 'password'), false)) {
             $lockoutMinutes = (int)(Setting::where('setting_key','account_lockout_duration')->value('setting_value') ?? 30);
             RateLimiter::hit($this->throttleKey(), $lockoutMinutes * 60);
 

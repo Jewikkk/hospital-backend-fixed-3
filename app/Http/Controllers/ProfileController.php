@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Services\MfaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,9 +17,16 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): View
     {
-        return view('profile.edit', [
-            'user' => $request->user(),
-        ]);
+        // MFA enrollment/management lives here (Profile), not on a
+        // standalone page — see profile.partials.mfa-form.
+        return view('profile.edit', array_merge(
+            ['user' => $request->user()],
+            MfaService::viewData(
+                $request->user(),
+                $request->session()->get('mfa:totp_secret'),
+                $request->session()->pull('mfa:fresh_codes', []),
+            ),
+        ));
     }
 
     /**

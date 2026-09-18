@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -68,6 +69,70 @@ class PasswordResetTest extends TestCase
             $response
                 ->assertSessionHasNoErrors()
                 ->assertRedirect(route('login'));
+
+            return true;
+        });
+    }
+
+    public function test_reset_fails_when_email_does_not_match_token(): void
+    {
+        Notification::fake();
+
+        $user = User::factory()->create();
+
+        $this->post('/forgot-password', ['email' => $user->email]);
+
+        Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
+            $response = $this->post('/reset-password', [
+                'token' => $notification->token,
+                'email' => 'someone-else@example.com',
+                'password' => 'Hims-Str0ng-Test!9',
+                'password_confirmation' => 'Hims-Str0ng-Test!9',
+            ]);
+
+            $response->assertSessionHasErrors('email');
+
+            // Original password still works — nothing was changed.
+            $this->assertTrue(Hash::check('password', $user->fresh()->password));
+
+            return true;
+        });
+    }
+
+    public function test_reset_revokes_api_tokens_and_authenticates_with_new_password(): void
+    {
+        Notification::fake();
+
+        $user = User::factory()->create();
+        $oldToken = $user->createToken('test-device')->plainTextToken;
+
+        $this->assertDatabaseCount('personal_access_tokens', 1);
+
+        $this->post('/forgot-password', ['email' => $user->email]);
+
+        Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user, $oldToken) {
+            $response = $this->post('/reset-password', [
+                'token' => $notification->token,
+                'email' => $user->email,
+                'password' => 'Hims-Str0ng-Test!9',
+                'password_confirmation' => 'Hims-Str0ng-Test!9',
+            ]);
+
+            $response->assertSessionHasNoErrors()->assertRedirect(route('login'));
+
+            $fresh = $user->fresh();
+            $this->assertTrue(Hash::check('Hims-Str0ng-Test!9', $fresh->password));
+            $this->assertFalse(Hash::check('password', $fresh->password));
+
+            // Bearer sessions must not survive a reset.
+            $this->assertDatabaseCount('personal_access_tokens', 0);
+
+            // New password authenticates via the login screen.
+            $this->post('/login', [
+                'email' => $user->email,
+                'password' => 'Hims-Str0ng-Test!9',
+            ]);
+            $this->assertAuthenticatedAs($fresh);
 
             return true;
         });

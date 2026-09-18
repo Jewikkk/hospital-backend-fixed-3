@@ -11,6 +11,10 @@ use Illuminate\Support\Facades\Route;
 // since login endpoints are the highest-value brute-force target.
 Route::post('/token', [TokenController::class, 'store'])->middleware('throttle:10,1');
 
+// Pre-auth email-code issuance for MFA-enrolled email-method API users
+// (same credentials check; include the emailed code as mfa_code in /token).
+Route::post('/mfa/send-code', [TokenController::class, 'sendCode'])->middleware('throttle:5,1');
+
 Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
     Route::delete('/token', [TokenController::class, 'destroy']);

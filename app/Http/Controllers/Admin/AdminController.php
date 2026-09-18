@@ -165,9 +165,9 @@ class AdminController extends Controller
                 'time' => $log->logged_at->diffForHumans(),
             ]);
 
-        // Security summary stats
+        // Security summary stats (real MFA enrollment, not the legacy label).
         $securityStats = [
-            'mfa_enabled' => User::where('mfa', '!=', 'Disabled')->count(),
+            'mfa_enabled' => User::whereNotNull('two_factor_confirmed_at')->count(),
             'failed_logins_today' => ActivityLog::where('status', 'Failed')->whereDate('logged_at', today())->count(),
             'active_sessions' => User::where('status', 'Active')->count(),
         ];
@@ -376,6 +376,21 @@ class AdminController extends Controller
         );
 
         return back()->with('status', "{$user->name} is now {$newStatus}.");
+    }
+
+    /**
+     * Admin MFA reset: wipes enrollment (TOTP secret, recovery codes,
+     * email codes). The user can re-enroll anytime from Profile > MFA.
+     * Cannot reset your own MFA while logged in — use Profile > MFA instead.
+     */
+    public function resetMfa(Request $request, User $user): RedirectResponse
+    {
+        abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
+        abort_if($user->id === $request->user()->id, 403, 'To change your own MFA, use Profile > Multi-Factor Authentication.');
+
+        \App\Services\MfaService::resetFor($user, $request->user());
+
+        return back()->with('status', "MFA reset for {$user->name}.");
     }
 
     public function destroyUser(Request $request, User $user): RedirectResponse
@@ -608,7 +623,7 @@ class AdminController extends Controller
         return response()->json(['html' => $html, 'pagination' => $pagination]);
     }
 
-    public function systemSettings(): View
+    public function systemSettings(Request $request): View
     {
         $settings = Setting::pluck('setting_value', 'setting_key')->toArray();
 
@@ -655,7 +670,24 @@ class AdminController extends Controller
             $lastUpdated = null;
         }
 
-        return view('pages.admin.system-settings', compact('settings', 'statusInfo', 'rolesCount', 'permissionCount', 'lastUpdated'));
+        // MFA Management card: enrollment stats + per-user lookup/reset.
+        // Search runs only when queried so the page stays cheap by default.
+        $mfaStats = [
+            'enrolled' => User::whereNotNull('two_factor_confirmed_at')->count(),
+            'total' => User::count(),
+        ];
+        $mfaSearch = trim((string) $request->query('mfa_search', ''));
+        $mfaUsers = [];
+        if ($mfaSearch !== '') {
+            $like = '%'.str_replace(['%', '_', '\\'], '', $mfaSearch).'%';
+            $mfaUsers = User::where(function ($q) use ($like) {
+                $q->where('name', 'like', $like)
+                    ->orWhere('email', 'like', $like)
+                    ->orWhere('emp_id', 'like', $like);
+            })->orderBy('name')->limit(10)->get();
+        }
+
+        return view('pages.admin.system-settings', compact('settings', 'statusInfo', 'rolesCount', 'permissionCount', 'lastUpdated', 'mfaStats', 'mfaUsers', 'mfaSearch'));
     }
 
     public function storeSystemSettings(Request $request): RedirectResponse
@@ -684,6 +716,8 @@ class AdminController extends Controller
             'ip_restriction' => ['nullable', Rule::in(['Disabled','Enabled'])],
             'ip_whitelist' => ['nullable', 'string', 'max:1000', 'regex:/^[0-9a-zA-Z\.\,\s\/:]+$/'],
             'password_min_length' => ['nullable', Rule::in(['6','7','8','9','10','11','12','13','14'])],
+            'mfa_email_code_ttl' => ['nullable', Rule::in(['5','10','15','30'])],
+            'mfa_allowed_methods' => ['nullable', Rule::in(['totp,email', 'totp', 'email'])],
             'password_expiration_days' => ['nullable', Rule::in(['0','30','60','90','180'])],
             'password_prevent_reuse' => ['nullable', Rule::in(['0','1','2','3','4','5','6','7','8','9','10'])],
             'audit_log_retention_days' => ['nullable', Rule::in(['30','90','180','365'])],
@@ -741,7 +775,8 @@ class AdminController extends Controller
         $toggleKeys = [
             'feature_emr', 'feature_billing', 'feature_insurance_claims', 'feature_analytics',
             'feature_readmission', 'feature_notifications', 'feature_api_access',
-            'mfa_required_admins', 'mfa_required_clinical', 'sso_enabled', 'remember_device',
+            'mfa_required_all', 'mfa_required_admins', 'mfa_required_clinical',
+            'mfa_admin_totp_only', 'sso_enabled', 'remember_device',
             'email_notifications', 'sms_notifications', 'in_app_notifications', 'daily_digest',
             'notify_security_events', 'notify_readmission_alerts', 'notify_backup_failures', 'notify_low_storage',
             'auto_generate_receipt', 'send_invoice_email',
@@ -757,6 +792,7 @@ class AdminController extends Controller
             [
                 'default_dashboard', 'items_per_page',
                 'session_timeout', 'max_login_attempts',
+                'mfa_allowed_methods', 'mfa_email_code_ttl',
                 'hospital_type', 'hospital_bed_capacity', 'hospital_tin',
                 'hospital_philhealth_no', 'hospital_doh_license_no', 'hospital_license_expiry',
                 'idle_session_timeout', 'max_concurrent_sessions', 'account_lockout_duration',
@@ -854,6 +890,8 @@ class AdminController extends Controller
             'hospital_tin' => 'hospital', 'hospital_philhealth_no' => 'hospital',
             'hospital_doh_license_no' => 'hospital', 'hospital_license_expiry' => 'hospital',
             'mfa_required_admins' => 'security', 'mfa_required_clinical' => 'security',
+            'mfa_required_all' => 'security', 'mfa_admin_totp_only' => 'security',
+            'mfa_allowed_methods' => 'security', 'mfa_email_code_ttl' => 'security',
             'sso_enabled' => 'security', 'remember_device' => 'security',
             'idle_session_timeout' => 'security', 'max_concurrent_sessions' => 'security',
             'account_lockout_duration' => 'security', 'ip_restriction' => 'security', 'ip_whitelist' => 'security',

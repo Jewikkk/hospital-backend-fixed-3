@@ -21,7 +21,7 @@ use Laravel\Sanctum\HasApiTokens;
  * themselves 'System Administrator'.
  */
 #[Fillable(['name', 'email', 'password', 'emp_id', 'department', 'mfa', 'last_login_at'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
@@ -111,8 +111,15 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'two_factor_confirmed_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /** Real MFA state — the legacy `mfa` string is only a display label. */
+    public function hasEnabledMfa(): bool
+    {
+        return $this->two_factor_confirmed_at !== null;
     }
 
     /**

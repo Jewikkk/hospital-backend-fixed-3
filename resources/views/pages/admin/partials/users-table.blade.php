@@ -36,7 +36,7 @@
                     <td>{{ $user->department }}</td>
                     <td>{{ $user->email }}</td>
                     <td>@if ($user->last_login_at){{ $user->last_login_at->format('M d, Y') }}<br><small>{{ $user->last_login_at->format('h:i A') }}</small>@else-@endif</td>
-                    <td>@if ($user->mfa)<span class="ur-mfa-pill enabled"><i class="fa-solid fa-circle-check"></i> Enabled</span>@else<span class="ur-mfa-pill disabled"><i class="fa-regular fa-circle"></i> Disabled</span>@endif</td>
+                    <td>@if ($user->two_factor_confirmed_at)<span class="ur-mfa-pill enabled"><i class="fa-solid fa-circle-check"></i> Enabled</span>@else<span class="ur-mfa-pill disabled"><i class="fa-regular fa-circle"></i> Disabled</span>@endif</td>
                     <td><span class="ur-status-pill {{ Str::lower($user->status) }}">{{ $user->status }}</span></td>
                     <td>
                         @canEdit('admin')
@@ -47,6 +47,7 @@
                                     @method('PATCH')
                                     <button type="submit" title="{{ $user->status === 'Locked' ? 'Unlock' : 'Lock' }}" data-no-global-action><i class="fa-solid {{ $user->status === 'Locked' ? 'fa-lock-open' : 'fa-lock' }}"></i></button>
                                 </form>
+                                {{-- MFA resets live in System Settings > User & Security > MFA Management; the MFA column here is display-only. --}}
                                 <form action="{{ route('admin.users.destroy', $user) }}" method="POST" style="display:inline;" onsubmit="return confirm(@js('Permanently delete '.$user->name.'\'s account? This cannot be undone.'));">
                                     @csrf
                                     @method('DELETE')

@@ -56,7 +56,7 @@
     <div class="ss-main-grid">
 
         <nav class="ss-nav">
-            <button class="ss-nav-item active" data-ss-tab="general" type="button">
+            <button class="ss-nav-item{{ ($mfaSearch ?? '') !== '' ? '' : ' active' }}" data-ss-tab="general" type="button">
                 <span class="icon"><i class="fa-solid fa-sliders"></i></span>
                 <span class="text"><strong>General Settings</strong><small>Basic system information and preferences</small></span>
                 <i class="fa-solid fa-chevron-right"></i>
@@ -66,7 +66,7 @@
                 <span class="text"><strong>Hospital Information</strong><small>Hospital profile and contact details</small></span>
                 <i class="fa-solid fa-chevron-right"></i>
             </button>
-            <button class="ss-nav-item" data-ss-tab="security" type="button">
+            <button class="ss-nav-item{{ ($mfaSearch ?? '') !== '' ? ' active' : '' }}" data-ss-tab="security" type="button">
                 <span class="icon"><i class="fa-solid fa-user-lock"></i></span>
                 <span class="text"><strong>User &amp; Security</strong><small>Authentication, password policy, session</small></span>
                 <i class="fa-solid fa-chevron-right"></i>
@@ -148,7 +148,7 @@
                 </div>
             </div>
 
-            <div class="ss-panel active" id="ss-panel-general">
+            <div class="ss-panel{{ ($mfaSearch ?? '') !== '' ? '' : ' active' }}" id="ss-panel-general">
 
                 <div class="ss-panel-grid">
 
@@ -288,7 +288,7 @@
                         <h4>Security Settings</h4>
                         <p class="ss-panel-sub">Configure security and access control settings.</p>
                         <ul class="ss-kv-list">
-                            <li><i class="fa-solid fa-fingerprint"></i><span>Two-Factor Authentication (MFA)</span><strong>{{ ($settings['mfa_required_admins'] ?? '1') == '1' ? 'Required for Admins' : 'Optional' }}</strong></li>
+                            <li><i class="fa-solid fa-fingerprint"></i><span>Two-Factor Authentication (MFA)</span><strong>{{ ($settings['mfa_required_all'] ?? '1') == '1' ? 'Required for all users' : ((($settings['mfa_required_admins'] ?? '1') == '1') ? 'Required for Admins' : 'Optional') }}</strong></li>
                             <li><i class="fa-solid fa-lock"></i><span>Account Lockout Duration</span><strong>{{ $settings['account_lockout_duration'] ?? '30' }} minutes</strong></li>
                             <li><i class="fa-regular fa-clock"></i><span>Idle Session Timeout</span><strong>{{ $settings['idle_session_timeout'] ?? '30' }} minutes</strong></li>
                             <li><i class="fa-solid fa-network-wired"></i><span>IP Restriction</span><strong>{{ $settings['ip_restriction'] ?? 'Disabled' }}</strong></li>
@@ -349,16 +349,72 @@
                 </div>
             </div>
 
-            <div class="ss-panel" id="ss-panel-security">
+            <div class="ss-panel{{ ($mfaSearch ?? '') !== '' ? ' active' : '' }}" id="ss-panel-security">
                 <div class="ss-panel-grid ss-security-grid">
                     <div class="ss-panel-card">
                         <h4>Authentication</h4>
                         <ul class="ss-feature-list">
+                            <li><div><strong>Require MFA for all users</strong><span>Everyone must enroll (role-based methods)</span></div><label class="ss-switch"><input type="checkbox" name="mfa_required_all" value="1" {{ old('mfa_required_all', $settings['mfa_required_all'] ?? '1') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
                             <li><div><strong>Require MFA for Administrators</strong><span>Mandatory two-factor authentication</span></div><label class="ss-switch"><input type="checkbox" name="mfa_required_admins" value="1" {{ old('mfa_required_admins', $settings['mfa_required_admins'] ?? '1') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
-                            <li><div><strong>Require MFA for Clinical Staff</strong><span>Applies to physicians and nurses</span></div><label class="ss-switch"><input type="checkbox" name="mfa_required_clinical" value="1" {{ old('mfa_required_clinical', $settings['mfa_required_clinical'] ?? '0') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
+                            <li><div><strong>Require MFA for Clinical Staff</strong><span>Applies to physicians and nurses</span></div><label class="ss-switch"><input type="checkbox" name="mfa_required_clinical" value="1" {{ old('mfa_required_clinical', $settings['mfa_required_clinical'] ?? '1') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
+                            <li><div><strong>Admins must use authenticator app</strong><span>Admins cannot use email codes as primary method</span></div><label class="ss-switch"><input type="checkbox" name="mfa_admin_totp_only" value="1" {{ old('mfa_admin_totp_only', $settings['mfa_admin_totp_only'] ?? '1') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
                             <li><div><strong>Single Sign-On (SSO)</strong><span>Allow login via hospital SSO provider</span></div><label class="ss-switch"><input type="checkbox" name="sso_enabled" value="1" {{ old('sso_enabled', $settings['sso_enabled'] ?? '0') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
-                            <li><div><strong>Remember Device (30 days)</strong><span>Skip MFA on trusted devices</span></div><label class="ss-switch"><input type="checkbox" name="remember_device" value="1" {{ old('remember_device', $settings['remember_device'] ?? '1') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
+                            <li><div><strong>Remember Device (30 days)</strong><span>Not recommended — keep off for shared workstations</span></div><label class="ss-switch"><input type="checkbox" name="remember_device" value="1" {{ old('remember_device', $settings['remember_device'] ?? '0') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
                         </ul>
+                        <div class="ss-form-grid one-col" style="margin-top:12px;">
+                            <div class="ss-form-field">
+                                <label>Methods non-admin users may choose</label>
+                                <select class="ss-input" name="mfa_allowed_methods">
+                                    <option value="totp,email" {{ old('mfa_allowed_methods', $settings['mfa_allowed_methods'] ?? 'totp,email') === 'totp,email' ? 'selected' : '' }}>Authenticator app or email codes</option>
+                                    <option value="totp" {{ old('mfa_allowed_methods', $settings['mfa_allowed_methods'] ?? 'totp,email') === 'totp' ? 'selected' : '' }}>Authenticator app only</option>
+                                    <option value="email" {{ old('mfa_allowed_methods', $settings['mfa_allowed_methods'] ?? 'totp,email') === 'email' ? 'selected' : '' }}>Email codes only</option>
+                                </select>
+                            </div>
+                            <div class="ss-form-field">
+                                <label>Email code expiry</label>
+                                <select class="ss-input" name="mfa_email_code_ttl">
+                                    @foreach(['5' => '5 minutes','10' => '10 minutes','15' => '15 minutes','30' => '30 minutes'] as $mins => $label)
+                                        <option value="{{ $mins }}" {{ old('mfa_email_code_ttl', $settings['mfa_email_code_ttl'] ?? '10') == $mins ? 'selected' : '' }}>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="ss-panel-card">
+                        <h4>MFA Management</h4>
+                        <p class="ss-panel-sub">Enrollment status and per-user MFA resets. Policy toggles live in the Authentication card above.</p>
+                        <ul class="ss-kv-list">
+                            <li><i class="fa-solid fa-fingerprint"></i><span>Enrolled users</span><strong>{{ number_format($mfaStats['enrolled'] ?? 0) }} of {{ number_format($mfaStats['total'] ?? 0) }}</strong></li>
+                            <li><i class="fa-solid fa-user-clock"></i><span>Not yet enrolled</span><strong>{{ number_format(max(0, ($mfaStats['total'] ?? 0) - ($mfaStats['enrolled'] ?? 0))) }}</strong></li>
+                        </ul>
+                        <div class="ss-form-grid one-col" style="margin-top:12px;">
+                            <div class="ss-form-field">
+                                <label>Find user (name, email, or employee ID)</label>
+                                <input class="ss-input" type="search" name="mfa_search" value="{{ $mfaSearch ?? '' }}" placeholder="e.g. Reyes, ana@hospital.com, EMP-0007" form="mfa-search-form">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn-ss-primary" form="mfa-search-form"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+                        @if (($mfaSearch ?? '') !== '')
+                            @forelse ($mfaUsers ?? [] as $mfaUser)
+                                <div class="ss-form-field" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border, #e5e7eb);">
+                                    <strong>{{ $mfaUser->name }}</strong>
+                                    <span>{{ $mfaUser->email }} &middot; {{ $mfaUser->role ?? 'Unassigned' }}</span>
+                                    <span>
+                                        @if ($mfaUser->two_factor_confirmed_at)
+                                            MFA: {{ $mfaUser->mfa_method === 'email' ? 'Email codes' : 'Authenticator app' }}
+                                            ({{ \App\Services\MfaService::remainingRecoveryCodes($mfaUser) }} recovery codes left)
+                                        @else
+                                            MFA: Not enrolled
+                                        @endif
+                                    </span>
+                                    @if ($mfaUser->two_factor_confirmed_at && $mfaUser->id !== auth()->id())
+                                        <button type="submit" class="btn-ss-outline" form="mfa-reset-{{ $mfaUser->id }}" onclick="return confirm(@js('Reset MFA for '.$mfaUser->name.'? They will need to enroll again.'));">Reset MFA</button>
+                                    @endif
+                                </div>
+                            @empty
+                                <p class="ss-panel-sub" style="margin-top:12px;">No users match &ldquo;{{ $mfaSearch }}&rdquo;.</p>
+                            @endforelse
+                        @endif
                     </div>
                     <div class="ss-panel-card">
                         <h4>Invoice Void PIN</h4>
@@ -772,6 +828,15 @@
     </div>
 
     </form>
+
+    {{-- MFA Management card forms (kept outside the settings POST form — nested forms are invalid HTML). --}}
+    <form id="mfa-search-form" method="GET" action="{{ route('admin.system-settings') }}"></form>
+    @foreach ($mfaUsers ?? [] as $mfaUser)
+        <form id="mfa-reset-{{ $mfaUser->id }}" method="POST" action="{{ route('admin.users.mfa.reset', $mfaUser) }}">
+            @csrf
+            @method('DELETE')
+        </form>
+    @endforeach
 
 @endsection
 

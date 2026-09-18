@@ -1,11 +1,19 @@
 <x-guest-layout>
-    <div class="auth-error-box">
-        @if ($errors->any())
-            {{ $errors->first() }}
-        @endif
-    </div>
+    @if ($errors->any())
+        <div class="auth-error-box show" role="alert">
+            <ul style="margin:0;padding-left:18px;">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
-    <x-auth-session-status class="auth-error-box" :status="session('status')" />
+    @if (session('status'))
+        <div class="auth-success-box show" role="status">
+            {{ session('status') }}
+        </div>
+    @endif
 
     <form method="POST" action="{{ route('password.email') }}" novalidate>
         @csrf

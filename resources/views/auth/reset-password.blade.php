@@ -1,9 +1,13 @@
 <x-guest-layout>
-    <div class="auth-error-box">
-        @if ($errors->any())
-            {{ $errors->first() }}
-        @endif
-    </div>
+    @if ($errors->any())
+        <div class="auth-error-box show" role="alert">
+            <ul style="margin:0;padding-left:18px;">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     <form method="POST" action="{{ route('password.store') }}" novalidate>
         @csrf
@@ -28,6 +32,7 @@
                     <input type="password" class="auth-input" id="password" name="password" placeholder="Enter your new password" autocomplete="new-password" required>
                 </div>
             </div>
+            <small class="auth-hint">{{ \App\Services\PasswordPolicy::message() }} Compromised passwords are rejected.</small>
         </div>
 
         <div class="auth-field">

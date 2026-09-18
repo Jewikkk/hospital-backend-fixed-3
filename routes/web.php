@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Analytics\AnalyticsController;
+use App\Http\Controllers\Auth\MfaSetupController;
 use App\Http\Controllers\Billing\BillingController;
 use App\Http\Controllers\Claims\ClaimsController;
 use App\Http\Controllers\DashboardController;
@@ -27,6 +28,8 @@ Route::post('/csp-report', function (Request $request) {
 // 'active' rejects Pending/Locked accounts even though they can log in;
 // applied to every authenticated route below, before module-level RBAC.
 // 'session.timeout' enforces User & Security > Idle Session Timeout.
+// NOTE: MFA enrollment is opt-in from the user's Profile page — there is
+// no post-login enrollment gate, so no module is ever blocked by MFA.
 Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -37,6 +40,17 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    // MFA enrollment lives on the user's Profile page
+    // (profile.partials.mfa-form) and is opt-in — logging in never forces
+    // enrollment, so MFA never blocks module navigation.
+    Route::get('/mfa/setup', fn () => redirect()->route('profile.edit'))->name('mfa.setup');
+    Route::post('/profile/mfa/totp', [MfaSetupController::class, 'setupTotp'])->middleware('throttle:10,1')->name('mfa.setup.totp');
+    Route::post('/profile/mfa/totp/confirm', [MfaSetupController::class, 'confirmTotp'])->middleware('throttle:5,1')->name('mfa.setup.totp.confirm');
+    Route::post('/profile/mfa/email/send', [MfaSetupController::class, 'sendEmailCode'])->middleware('throttle:5,1')->name('mfa.setup.email.send');
+    Route::post('/profile/mfa/email/confirm', [MfaSetupController::class, 'confirmEmail'])->middleware('throttle:5,1')->name('mfa.setup.email.confirm');
+    Route::post('/profile/mfa/recovery-codes/regenerate', [MfaSetupController::class, 'regenerateCodes'])->middleware('throttle:5,1')->name('mfa.recovery-codes.regenerate');
+    Route::post('/profile/mfa/disable', [MfaSetupController::class, 'disable'])->middleware('throttle:5,1')->name('mfa.disable');
 
     // Electronic Medical Records — Physicians, Nurses, Admins
     Route::prefix('emr')->name('emr.')->middleware('module:emr')->group(function () {
@@ -148,6 +162,7 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
         Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
         Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('users.update');
         Route::patch('/users/{user}/toggle-lock', [AdminController::class, 'toggleLock'])->name('users.toggle-lock');
+        Route::delete('/users/{user}/mfa', [AdminController::class, 'resetMfa'])->name('users.mfa.reset');
         Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
         Route::get('/activity-logs', [AdminController::class, 'activityLogs'])->name('activity-logs');
         Route::get('/activity-logs/data', [AdminController::class, 'activityLogsData'])->name('activity-logs.data');

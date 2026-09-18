@@ -745,10 +745,15 @@ class DatabaseSeeder extends Seeder
             ['feature_api_access', '1', 'features'],
             ['feature_maintenance_mode', '0', 'features'],
             // Security
+            ['mfa_required_all', '1', 'security'],
             ['mfa_required_admins', '1', 'security'],
-            ['mfa_required_clinical', '0', 'security'],
+            ['mfa_required_clinical', '1', 'security'],
+            ['mfa_admin_totp_only', '1', 'security'],
+            ['mfa_allowed_methods', 'totp,email', 'security'],
+            ['mfa_email_code_ttl', '10', 'security'],
             ['sso_enabled', '0', 'security'],
-            ['remember_device', '1', 'security'],
+            // Privacy: no 30-day MFA/device bypass on shared workstations.
+            ['remember_device', '0', 'security'],
             ['idle_session_timeout', '30', 'security'],
             ['max_concurrent_sessions', '3', 'security'],
             ['account_lockout_duration', '30', 'security'],

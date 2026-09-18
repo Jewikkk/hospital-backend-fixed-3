@@ -30,10 +30,7 @@
             </div>
         </div>
 
-        <div class="auth-forgot-row">
-            <label class="auth-checkbox">
-                <input type="checkbox" name="remember" checked> Remember me
-            </label>
+        <div class="auth-forgot-row" style="justify-content:flex-end;">
             @if (Route::has('password.request'))
                 <a href="{{ route('password.request') }}" class="auth-link">Forgot password?</a>
             @endif

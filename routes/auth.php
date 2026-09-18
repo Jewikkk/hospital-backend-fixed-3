@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
+use App\Http\Controllers\Auth\MfaChallengeController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
@@ -37,6 +38,19 @@ Route::middleware('guest')->group(function () {
     Route::post('reset-password', [NewPasswordController::class, 'store'])
         ->middleware('throttle:5,1')
         ->name('password.store');
+
+    // MFA challenge (second login step for enrolled users). Session holds
+    // only mfa:pending_user_id — the user is logged out until they verify.
+    Route::get('mfa/challenge', [MfaChallengeController::class, 'show'])
+        ->name('mfa.challenge');
+
+    Route::post('mfa/challenge', [MfaChallengeController::class, 'verify'])
+        ->middleware('throttle:5,1')
+        ->name('mfa.challenge.verify');
+
+    Route::post('mfa/challenge/send-code', [MfaChallengeController::class, 'sendCode'])
+        ->middleware('throttle:5,1')
+        ->name('mfa.challenge.send-code');
 });
 
 Route::middleware('auth')->group(function () {
