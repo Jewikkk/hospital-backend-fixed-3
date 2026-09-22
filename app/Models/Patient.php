@@ -5,9 +5,15 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Patient extends Model
 {
+    // Archive workflow — patients are NEVER hard-deleted (medical
+    // retention). Soft-delete hides them from every default query;
+    // restore brings them back with full history intact.
+    use SoftDeletes;
+
     protected $fillable = [
         'patient_no',
         'first_name',

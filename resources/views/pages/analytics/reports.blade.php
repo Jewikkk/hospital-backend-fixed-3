@@ -204,8 +204,8 @@
                                                     <button class="rp-schedule-toggle" data-id="{{ $schedule->id }}" title="{{ $schedule->status === 'Active' ? 'Pause' : 'Resume' }}">
                                                         <i class="fa-solid {{ $schedule->status === 'Active' ? 'fa-pause' : 'fa-play' }}"></i>
                                                     </button>
-                                                    <button class="rp-schedule-delete danger" data-id="{{ $schedule->id }}" title="Delete">
-                                                        <i class="fa-solid fa-trash"></i>
+                                                    <button class="rp-schedule-delete danger" data-id="{{ $schedule->id }}" title="Archive">
+                                                        <i class="fa-solid fa-box-archive"></i>
                                                     </button>
                                                 </div>
                                             @endcanEdit

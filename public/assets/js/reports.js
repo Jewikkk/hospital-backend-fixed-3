@@ -190,17 +190,17 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     // ==========================================
-    // Schedule delete
+    // Schedule archive (soft delete — restorable from Analytics > Archive)
     // ==========================================
     document.addEventListener("click", function (e) {
         var deleteBtn = e.target.closest(".rp-schedule-delete");
         if (!deleteBtn) return;
         var id = deleteBtn.getAttribute("data-id");
         if (!id) return;
-        if (!confirm("Delete this scheduled report?")) return;
+        if (!confirm("Archive this scheduled report? It can be restored from Analytics > Archive.")) return;
 
-        fetch(urls.scheduleBase + "/" + id, {
-            method: "DELETE",
+        fetch(urls.scheduleBase + "/" + id + "/archive", {
+            method: "POST",
             headers: {
                 "X-CSRF-TOKEN": csrfToken,
                 "Accept": "application/json"
@@ -209,13 +209,13 @@ document.addEventListener("DOMContentLoaded", function () {
         .then(function (res) { return res.json(); })
         .then(function (data) {
             if (data.success) {
-                HIMS.toast("Schedule deleted.", { type: "success" });
+                HIMS.toast("Schedule archived.", { type: "success" });
                 var row = deleteBtn.closest("tr");
                 if (row) row.remove();
             }
         })
         .catch(function () {
-            HIMS.toast("Error deleting schedule.", { type: "danger" });
+            HIMS.toast("Error archiving schedule.", { type: "danger" });
         });
     });
 

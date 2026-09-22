@@ -58,7 +58,11 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
         Route::get('patients/{patient}/summary', [EmrController::class, 'patientSummary'])->name('patients.summary');
         Route::post('patients', [EmrController::class, 'storePatient'])->name('patients.store');
         Route::put('patients/{patient}', [EmrController::class, 'updatePatient'])->name('patients.update');
-        Route::delete('patients/{patient}', [EmrController::class, 'destroyPatient'])->name('patients.destroy');
+        // Archive workflow — patients are NEVER hard-deleted (medical
+        // retention): no force-delete route exists for this entity.
+        Route::post('patients/{patient}/archive', [EmrController::class, 'archivePatient'])->name('patients.archive');
+        Route::post('archive/patients/{patient}/restore', [EmrController::class, 'restorePatient'])->withTrashed()->name('patients.restore');
+        Route::get('archive', [EmrController::class, 'archivedPatients'])->name('archive');
         Route::post('patients/import', [EmrController::class, 'importPatients'])->name('patients.import');
         Route::get('patient-records', [EmrController::class, 'patientRecords'])->name('patient-records');
         Route::post('patient-records/notes', [EmrController::class, 'storeNote'])->name('patient-records.notes.store');
@@ -98,6 +102,11 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
         Route::get('/invoices/{invoice}', [BillingController::class, 'showInvoice'])->name('invoices.show');
         // Issue #50 Secure Design — void requires supervisor PIN (throttled like login).
         Route::post('/invoices/{invoice}/void', [BillingController::class, 'voidInvoice'])->middleware(['throttle:5,1', 'idempotency'])->name('invoices.void');
+        // Archive workflow — invoices are archive-only (financial retention):
+        // voided invoices are listed on the archive page; un-void requires
+        // the same supervisor PIN + reason as voiding. No force-delete route.
+        Route::get('/archive', [BillingController::class, 'archivedInvoices'])->name('archive');
+        Route::post('/archive/invoices/{invoice}/restore', [BillingController::class, 'restoreInvoice'])->withTrashed()->middleware(['throttle:5,1', 'idempotency'])->name('invoices.restore');
         Route::get('/payments', [BillingController::class, 'payments'])->name('payments');
         Route::post('/payments', [BillingController::class, 'storePayment'])->middleware('idempotency')->name('payments.store');
         Route::post('/payments/{payment}/complete', [BillingController::class, 'completePayment'])->middleware('idempotency')->name('payments.complete');
@@ -150,7 +159,12 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
         Route::get('/reports/{report}/download', [AnalyticsController::class, 'downloadReport'])->name('reports.download');
         Route::post('/reports/schedule', [AnalyticsController::class, 'storeSchedule'])->name('reports.schedule.store');
         Route::put('/reports/schedule/{schedule}', [AnalyticsController::class, 'updateSchedule'])->name('reports.schedule.update');
-        Route::delete('/reports/schedule/{schedule}', [AnalyticsController::class, 'destroySchedule'])->name('reports.schedule.destroy');
+        // Archive workflow — soft delete + restore; force-delete is
+        // System Administrator only (password + reason step-up, throttled).
+        Route::post('/reports/schedule/{schedule}/archive', [AnalyticsController::class, 'archiveSchedule'])->name('reports.schedule.archive');
+        Route::post('/archive/reports/schedule/{schedule}/restore', [AnalyticsController::class, 'restoreSchedule'])->withTrashed()->name('reports.schedule.restore');
+        Route::delete('/archive/reports/schedule/{schedule}', [AnalyticsController::class, 'forceDeleteSchedule'])->withTrashed()->middleware('throttle:5,1')->name('reports.schedule.force-delete');
+        Route::get('/archive', [AnalyticsController::class, 'archivedSchedules'])->name('archive');
         Route::patch('/reports/schedule/{schedule}/toggle', [AnalyticsController::class, 'toggleScheduleStatus'])->name('reports.schedule.toggle');
     });
 
@@ -163,7 +177,12 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
         Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('users.update');
         Route::patch('/users/{user}/toggle-lock', [AdminController::class, 'toggleLock'])->name('users.toggle-lock');
         Route::delete('/users/{user}/mfa', [AdminController::class, 'resetMfa'])->name('users.mfa.reset');
-        Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
+        // Archive workflow — soft delete + restore; force-delete is
+        // System Administrator only (password + reason step-up, throttled).
+        Route::post('/users/{user}/archive', [AdminController::class, 'archiveUser'])->name('users.archive');
+        Route::post('/archive/users/{user}/restore', [AdminController::class, 'restoreUser'])->withTrashed()->name('users.restore');
+        Route::delete('/archive/users/{user}', [AdminController::class, 'forceDeleteUser'])->withTrashed()->middleware('throttle:5,1')->name('users.force-delete');
+        Route::get('/archive', [AdminController::class, 'archivedUsers'])->name('archive');
         Route::get('/activity-logs', [AdminController::class, 'activityLogs'])->name('activity-logs');
         Route::get('/activity-logs/data', [AdminController::class, 'activityLogsData'])->name('activity-logs.data');
         Route::get('/system-settings', [AdminController::class, 'systemSettings'])->name('system-settings');

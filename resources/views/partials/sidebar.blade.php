@@ -45,6 +45,7 @@
             <li><a class="submenu-item {{ $route === 'emr.medical-history' ? 'active' : '' }}" href="{{ route('emr.medical-history') }}" title="Select a patient in the registry to view their medical history">Medical History</a></li>
             <li><a class="submenu-item {{ $route === 'emr.laboratory-results' ? 'active' : '' }}" href="{{ route('emr.laboratory-results') }}">Laboratory Results</a></li>
             <li><a class="submenu-item {{ $route === 'emr.prescriptions' ? 'active' : '' }}" href="{{ route('emr.prescriptions') }}">Prescriptions</a></li>
+            <li><a class="submenu-item {{ $route === 'emr.archive' ? 'active' : '' }}" href="{{ route('emr.archive') }}">Archive</a></li>
             {{-- <li><a class="submenu-item {{ $route === 'emr.appointments' ? 'active' : '' }}" href="{{ route('emr.appointments') }}">Appointments</a></li> --}}
         </ul>
     </div>
@@ -66,6 +67,7 @@
             <li><a class="submenu-item {{ $route === 'billing.discharge-clearance' ? 'active' : '' }}" href="{{ route('billing.discharge-clearance') }}">Discharge Clearance</a></li>
             <li><a class="submenu-item {{ $route === 'billing.receipts' ? 'active' : '' }}" href="{{ route('billing.receipts') }}">Receipts</a></li>
             <li><a class="submenu-item {{ $route === 'billing.billing-reports' ? 'active' : '' }}" href="{{ route('billing.billing-reports') }}">Billing Reports</a></li>
+            <li><a class="submenu-item {{ $route === 'billing.archive' ? 'active' : '' }}" href="{{ route('billing.archive') }}">Archive</a></li>
         </ul>
     </div>
     @endif
@@ -107,6 +109,7 @@
             <li><a class="submenu-item {{ $route === 'analytics.operational' ? 'active' : '' }}" href="{{ route('analytics.operational') }}">Operational Analytics</a></li>
             <li><a class="submenu-item {{ $route === 'analytics.readmission' ? 'active' : '' }}" href="{{ route('analytics.readmission') }}">Readmission Intelligence</a></li>
             <li><a class="submenu-item {{ $route === 'analytics.reports' ? 'active' : '' }}" href="{{ route('analytics.reports') }}">Reports</a></li>
+            <li><a class="submenu-item {{ $route === 'analytics.archive' ? 'active' : '' }}" href="{{ route('analytics.archive') }}">Archive</a></li>
         </ul>
     </div>
     @endif
@@ -123,6 +126,7 @@
         </button>
         <ul class="submenu" data-accordion-panel>
             <li><a class="submenu-item {{ $route === 'admin.users-roles' ? 'active' : '' }}" href="{{ route('admin.users-roles') }}">Users &amp; Roles</a></li>
+            <li><a class="submenu-item {{ $route === 'admin.archive' ? 'active' : '' }}" href="{{ route('admin.archive') }}">Archive</a></li>
             <li><a class="submenu-item {{ $route === 'admin.activity-logs' ? 'active' : '' }}" href="{{ route('admin.activity-logs') }}">Activity Logs</a></li>
             <li><a class="submenu-item {{ $route === 'admin.system-settings' ? 'active' : '' }}" href="{{ route('admin.system-settings') }}">System Settings</a></li>
             <li><a class="submenu-item {{ $route === 'admin.backup-restore' ? 'active' : '' }}" href="{{ route('admin.backup-restore') }}">Backup &amp; Restore</a></li>

@@ -1509,17 +1509,96 @@ class AnalyticsController extends Controller
         return redirect()->route('analytics.reports')->with('success', 'Schedule updated.');
     }
 
-    public function destroySchedule(Request $request, ScheduledReport $schedule)
+    /** Archive (soft-delete) a scheduled report — reversible. */
+    public function archiveSchedule(Request $request, ScheduledReport $schedule)
     {
         abort_unless(auth()->user()->canEditModule('analytics'), 403, 'You do not have permission to manage reports.');
+
+        if ($schedule->trashed()) {
+            if ($request->wantsJson()) {
+                return response()->json(['success' => true, 'message' => 'Schedule already archived.']);
+            }
+
+            return redirect()->route('analytics.reports')->with('success', 'Schedule already archived.');
+        }
 
         $schedule->delete();
 
         if ($request->wantsJson()) {
-            return response()->json(['success' => true, 'message' => 'Schedule deleted.']);
+            return response()->json(['success' => true, 'message' => 'Schedule archived.']);
         }
 
-        return redirect()->route('analytics.reports')->with('success', 'Schedule deleted.');
+        return redirect()->route('analytics.reports')->with('success', 'Schedule archived. Restore from Analytics &gt; Archive.');
+    }
+
+    /** Restore an archived schedule. */
+    public function restoreSchedule(Request $request, ScheduledReport $schedule)
+    {
+        abort_unless(auth()->user()->canEditModule('analytics'), 403, 'You do not have permission to manage reports.');
+
+        abort_unless($schedule->trashed(), 422, 'Schedule is not archived.');
+
+        $schedule->restore();
+
+        if ($request->wantsJson()) {
+            return response()->json(['success' => true, 'message' => 'Schedule restored.']);
+        }
+
+        return back()->with('status', "Schedule \"{$schedule->report_name}\" restored.");
+    }
+
+    /**
+     * Permanently delete an archived schedule — System Administrator only,
+     * step-up auth (own password + mandatory reason), throttled at the
+     * route, and the record must already be archived.
+     */
+    public function forceDeleteSchedule(Request $request, ScheduledReport $schedule)
+    {
+        abort_unless($request->user()->role === 'System Administrator', 403, 'Only a System Administrator can permanently delete schedules.');
+        abort_unless($schedule->trashed(), 422, 'Schedule must be archived before it can be permanently deleted.');
+
+        $validated = $request->validate([
+            'password' => ['required', 'current_password'],
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        $name = $schedule->report_name;
+        $scheduleId = $schedule->id;
+
+        $schedule->forceDelete();
+
+        \App\Services\AuditLogger::log(
+            "Permanently deleted scheduled report {$name}",
+            'Analytics',
+            ['reason' => $validated['reason'], 'schedule_id' => $scheduleId],
+            'Warning', 'Success', $request->user()
+        );
+
+        if ($request->wantsJson()) {
+            return response()->json(['success' => true, 'message' => 'Schedule permanently deleted.']);
+        }
+
+        return back()->with('status', "Schedule \"{$name}\" permanently deleted.");
+    }
+
+    /** Archive page — lists soft-deleted (archived) schedules only. */
+    public function archivedSchedules(Request $request)
+    {
+        $search = trim((string) $request->input('search'));
+
+        $query = ScheduledReport::onlyTrashed();
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('report_name', 'like', "%{$search}%")
+                    ->orWhere('frequency', 'like', "%{$search}%")
+                    ->orWhere('status', 'like', "%{$search}%");
+            });
+        }
+
+        $schedules = $query->orderByDesc('deleted_at')->paginate(10)->withQueryString();
+
+        return view('pages.analytics.archive', compact('schedules'));
     }
 
     public function toggleScheduleStatus(Request $request, ScheduledReport $schedule)

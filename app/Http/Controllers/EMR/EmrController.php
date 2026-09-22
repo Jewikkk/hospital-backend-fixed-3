@@ -292,13 +292,13 @@ class EmrController extends Controller
                         ->where('name', 'P-')->update(['last_number' => $next, 'updated_at' => now()]);
 
                     $candidate = 'P-' . str_pad((string) $next, 7, '0', STR_PAD_LEFT);
-                    if (! \App\Models\Patient::where('patient_no', $candidate)->exists()) {
+                    if (! \App\Models\Patient::withTrashed()->where('patient_no', $candidate)->exists()) {
                         return $candidate;
                     }
                     continue;
                 }
 
-                $max = (int) \App\Models\Patient::where('patient_no', 'like', 'P-%')
+                $max = (int) \App\Models\Patient::withTrashed()->where('patient_no', 'like', 'P-%')
                     ->get(['patient_no'])
                     ->map(fn ($p) => (int) substr($p->patient_no, 2))
                     ->max();
@@ -314,18 +314,18 @@ class EmrController extends Controller
                 }
 
                 $candidate = 'P-' . str_pad((string) $next, 7, '0', STR_PAD_LEFT);
-                if (! \App\Models\Patient::where('patient_no', $candidate)->exists()) {
+                if (! \App\Models\Patient::withTrashed()->where('patient_no', $candidate)->exists()) {
                     return $candidate;
                 }
             }
 
             // Fallback: legacy scan (should be unreachable).
-            $last = \App\Models\Patient::orderByDesc('patient_no')->value('patient_no');
+            $last = \App\Models\Patient::withTrashed()->orderByDesc('patient_no')->value('patient_no');
             $num = $last ? ((int) substr($last, 2)) + 1 : 1;
             do {
                 $candidate = 'P-' . str_pad((string) $num, 7, '0', STR_PAD_LEFT);
                 $num++;
-            } while (\App\Models\Patient::where('patient_no', $candidate)->exists());
+            } while (\App\Models\Patient::withTrashed()->where('patient_no', $candidate)->exists());
 
             return $candidate;
         });
@@ -438,9 +438,18 @@ class EmrController extends Controller
         return back()->with('status', "Patient {$patient->full_name} admitted ({$admission->admission_no}).");
     }
 
-    public function destroyPatient(Request $request, Patient $patient)
+    /**
+     * Archive (soft-delete) a patient — reversible, no data is destroyed.
+     * Patients are NEVER hard-deleted (medical retention): there is no
+     * force-delete route or method for this entity.
+     */
+    public function archivePatient(Request $request, Patient $patient)
     {
         abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
+        if ($patient->trashed()) {
+            return back()->with('status', "Patient {$patient->full_name} is already archived.");
+        }
 
         $name = $patient->full_name;
         $patientNo = $patient->patient_no;
@@ -450,12 +459,51 @@ class EmrController extends Controller
 
         $this->logPatientActivity(
             $request,
-            "Deleted patient {$name} ({$patientNo})",
+            "Archived patient {$name} ({$patientNo})",
             'Warning',
             json_encode(['patient_id' => $patientId, 'patient_no' => $patientNo, 'name' => $name])
         );
 
-        return back()->with('status', "Patient {$name} deleted.");
+        return back()->with('status', "Patient {$name} archived. Restore from EMR &gt; Archive.");
+    }
+
+    /** Restore an archived patient back into the registry. */
+    public function restorePatient(Request $request, Patient $patient)
+    {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
+        abort_unless($patient->trashed(), 422, 'Patient is not archived.');
+
+        $patient->restore();
+
+        $this->logPatientActivity(
+            $request,
+            "Restored patient {$patient->full_name} ({$patient->patient_no})",
+            'Info',
+            json_encode(['patient_id' => $patient->id, 'patient_no' => $patient->patient_no])
+        );
+
+        return back()->with('status', "Patient {$patient->full_name} restored to the registry.");
+    }
+
+    /** Archive page — lists soft-deleted (archived) patients only. */
+    public function archivedPatients(Request $request)
+    {
+        $search = trim((string) $request->input('search'));
+
+        $query = Patient::onlyTrashed()->withCount('admissions');
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('patient_no', 'like', "%{$search}%")
+                    ->orWhere('first_name', 'like', "%{$search}%")
+                    ->orWhere('last_name', 'like', "%{$search}%");
+            });
+        }
+
+        $patients = $query->orderByDesc('deleted_at')->paginate(10)->withQueryString();
+
+        return view('pages.emr.archive', compact('patients'));
     }
 
     public function importPatients(ImportPatientsRequest $request)

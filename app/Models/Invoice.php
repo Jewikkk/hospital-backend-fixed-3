@@ -51,7 +51,9 @@ class Invoice extends Model
 
     public function patient(): BelongsTo
     {
-        return $this->belongsTo(Patient::class);
+        // withTrashed: voided/archived patients must still resolve so
+        // historical invoices keep showing who they belong to.
+        return $this->belongsTo(Patient::class)->withTrashed();
     }
 
     public function admission(): BelongsTo

@@ -393,26 +393,124 @@ class AdminController extends Controller
         return back()->with('status', "MFA reset for {$user->name}.");
     }
 
-    public function destroyUser(Request $request, User $user): RedirectResponse
+    /**
+     * Archive (soft-delete) a user account — reversible. Immediately
+     * revokes every Sanctum API token and web session row so the account
+     * is cut off from all devices the moment it is archived (defense in
+     * depth: the auth provider already refuses to resolve trashed users).
+     */
+    public function archiveUser(Request $request, User $user): RedirectResponse
     {
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
-        abort_if($user->id === $request->user()->id, 403, 'You cannot delete your own account.');
+        abort_if($user->id === $request->user()->id, 403, 'You cannot archive your own account.');
 
+        if ($user->trashed()) {
+            return back()->with('status', "Account for {$user->name} is already archived.");
+        }
+
+        // Last-active-admin guard runs only when archiving an ACTIVE admin
+        // (archived rows are already excluded by the SoftDeletes scope).
         if ($user->role === 'System Administrator' && User::where('role', 'System Administrator')->count() <= 1) {
             return back()->withErrors(['role' => 'At least one System Administrator must remain.']);
         }
 
         $name = $user->name;
-        $user->delete();
+
+        DB::transaction(function () use ($user) {
+            $user->tokens()->delete();
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+            $user->delete();
+        });
 
         \App\Services\AuditLogger::log(
-            "Deleted user account {$name}",
+            "Archived user account {$name}",
             'Administration',
-            ['deleted_role' => $user->role ?? null],
+            ['archived_role' => $user->role ?? null, 'note' => 'API tokens and sessions revoked'],
             'Warning', 'Success', $request->user()
         );
 
-        return back()->with('status', "Account for {$name} deleted.");
+        return back()->with('status', "Account for {$name} archived. Sessions and API tokens revoked.");
+    }
+
+    /** Restore an archived user account. Tokens/sessions stay revoked — the user must log in fresh. */
+    public function restoreUser(Request $request, User $user): RedirectResponse
+    {
+        abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
+
+        abort_unless($user->trashed(), 422, 'Account is not archived.');
+
+        $user->restore();
+
+        \App\Services\AuditLogger::log(
+            "Restored user account {$user->name}",
+            'Administration',
+            ['restored_role' => $user->role ?? null],
+            'Info', 'Success', $request->user()
+        );
+
+        return back()->with('status', "Account for {$user->name} restored.");
+    }
+
+    /**
+     * Permanently delete an archived user — System Administrator only,
+     * step-up auth (own password + mandatory reason), throttled, and the
+     * record must already be archived (never destroys an active account).
+     *
+     * activity_logs.user_id is nullOnDelete so the audit trail survives
+     * with the actor name denormalized in the `user` column.
+     */
+    public function forceDeleteUser(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($request->user()->role === 'System Administrator', 403, 'Only a System Administrator can permanently delete accounts.');
+        abort_if($user->id === $request->user()->id, 403, 'You cannot permanently delete your own account.');
+        abort_unless($user->trashed(), 422, 'Account must be archived before it can be permanently deleted.');
+
+        // No last-admin guard here: the target is already archived, so the
+        // active-admin count cannot change. The actor is themselves an
+        // active System Administrator (proved by the role gate above).
+
+        $validated = $request->validate([
+            'password' => ['required', 'current_password'],
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        $name = $user->name;
+        $userId = $user->id;
+
+        DB::transaction(function () use ($user) {
+            $user->tokens()->delete();
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+            $user->forceDelete();
+        });
+
+        \App\Services\AuditLogger::log(
+            "Permanently deleted user account {$name}",
+            'Administration',
+            ['reason' => $validated['reason'], 'deleted_user_id' => $userId],
+            'Warning', 'Success', $request->user()
+        );
+
+        return back()->with('status', "Account for {$name} permanently deleted.");
+    }
+
+    /** Archive page — lists soft-deleted (archived) user accounts only. */
+    public function archivedUsers(Request $request): View
+    {
+        $perPage = min((int) $request->input('per_page', 10), 100);
+        $query = User::onlyTrashed();
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('emp_id', 'like', "%{$search}%");
+            });
+        }
+
+        $users = $query->orderByDesc('deleted_at')->paginate($perPage)->withQueryString();
+
+        return view('pages.admin.archive', compact('users'));
     }
 
     public function activityLogs(Request $request): View

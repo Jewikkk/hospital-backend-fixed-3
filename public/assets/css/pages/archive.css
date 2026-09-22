@@ -1,0 +1,624 @@
+/* ======================================================
+   ARCHIVE — shared stylesheet for EMR / Admin /
+   Analytics / Billing archive pages.
+   Self-contained page stylesheet: every component used
+   on these pages is defined here with the shared design
+   tokens from assets/css/variables.css (light + dark).
+   Loaded via @push('styles') from each archive view.
+====================================================== */
+
+.page-content *{
+    box-sizing:border-box;
+}
+
+.page-content p,
+.page-content ul,
+.page-content li{
+    margin:0;
+    padding:0;
+}
+
+/* ---- Page header ---- */
+
+.page-header-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    flex-wrap:wrap;
+    gap:16px;
+    margin-bottom:32px;
+}
+
+.page-title{
+    font-size:26px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin-bottom:10px;
+    line-height:1.3;
+}
+
+.page-header-actions{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+/* ---- Buttons (pill pattern, matches patient-registry) ---- */
+
+.btn-outline-pill{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    background:var(--white);
+    color:var(--text-dark);
+    border:1px solid var(--border-card);
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.25s;
+    cursor:pointer;
+    text-decoration:none;
+}
+
+.btn-outline-pill:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.btn-primary-pill{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    background:var(--primary);
+    color:var(--on-primary);
+    border:none;
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.25s;
+    cursor:pointer;
+    text-decoration:none;
+}
+
+.btn-primary-pill:hover{
+    background:var(--primary-hover-alt);
+    color:var(--on-primary);
+}
+
+/* ---- Alerts (system tokens instead of raw Bootstrap) ---- */
+
+.page-content .alert{
+    border-radius:12px;
+    border:1px solid transparent;
+    font-size:13.5px;
+    line-height:1.55;
+    padding:14px 16px;
+}
+
+.page-content .alert i{
+    margin-right:6px;
+}
+
+.page-content .alert-success{
+    background:var(--success-bg);
+    border-color:var(--success-border-soft, var(--success-mint, #9FDBC2));
+    color:var(--primary-dark, var(--primary));
+}
+
+.page-content .alert-danger{
+    background:var(--danger-bg);
+    border-color:var(--danger-border);
+    color:var(--danger-red);
+}
+
+.page-content .alert-info{
+    background:var(--info-bg);
+    border-color:var(--info-bg-alt);
+    color:var(--info);
+}
+
+/* ---- Search / filter bar ---- */
+
+.archive-search{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-bottom:18px;
+}
+
+.archive-search .form-control{
+    flex:1;
+    min-width:220px;
+    max-width:360px;
+    width:100%;
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    font-size:14px;
+    color:var(--text-primary);
+    box-shadow:none;
+    transition:.2s;
+}
+
+.archive-search .form-control::placeholder{
+    color:var(--text-light);
+}
+
+.archive-search .form-control:focus{
+    border-color:var(--primary);
+    background:var(--white);
+    color:var(--text-primary);
+    box-shadow:0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
+.archive-search .btn-outline-pill{
+    padding:11px 16px;
+    font-size:13px;
+}
+
+/* ---- Table card (matches *-table-card pattern) ---- */
+
+.table-responsive.archive-table-card,
+.page-content .table-responsive{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+    margin-bottom:16px;
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+}
+
+/* ---- Tables (unified archive look) ---- */
+
+.table-responsive.archive-table-card table,
+.page-content .table-responsive table.table,
+.page-content .table-responsive table.patient-table,
+.page-content .table-responsive table.ur-table,
+.page-content .table-responsive table.rp-schedule-table,
+.page-content .table-responsive table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+.table-responsive thead th,
+.page-content .table-responsive table thead th{
+    text-align:left;
+    color:var(--text-light);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    font-weight:600;
+    padding:0 10px 12px 10px;
+    border-bottom:1px solid var(--border-lighter);
+    white-space:nowrap;
+}
+
+.table-responsive tbody td,
+.page-content .table-responsive table tbody td{
+    padding:14px 10px;
+    font-size:13.5px;
+    color:var(--text-primary);
+    border-bottom:1px solid var(--border-subtle);
+    vertical-align:middle;
+}
+
+.table-responsive tbody tr,
+.page-content .table-responsive table tbody tr{
+    transition:.15s;
+}
+
+.table-responsive tbody tr:hover,
+.page-content .table-responsive table tbody tr:hover{
+    background:var(--bg-soft);
+}
+
+.table-responsive tbody tr:last-child td,
+.page-content .table-responsive table tbody tr:last-child td{
+    border-bottom:none;
+}
+
+.table-responsive .text-center{
+    color:var(--text-secondary);
+    padding:28px 10px;
+}
+
+/* ---- Status pills ---- */
+
+.status{
+    display:inline-block;
+    padding:6px 14px;
+    border-radius:30px;
+    font-size:12.5px;
+    font-weight:600;
+    white-space:nowrap;
+    line-height:1.2;
+}
+
+.status.active,
+.status.paid,
+.status.outpatient,
+.status.ready{
+    background:var(--primary-light);
+    color:var(--primary);
+}
+
+.status.inpatient,
+.status.partial,
+.status.paused,
+.status.pending{
+    background:var(--warning-bg-soft);
+    color:var(--warning-dark);
+}
+
+.status.discharged,
+.status.refunded{
+    background:var(--info-bg);
+    color:var(--info);
+}
+
+.status.unpaid,
+.status.overdue,
+.status.voided,
+.status.locked,
+.status.inactive,
+.status.rejected{
+    background:var(--danger-bg);
+    color:var(--danger-red);
+}
+
+.status.draft,
+.status.closed{
+    background:var(--border-subtle);
+    color:var(--text-secondary);
+}
+
+.rp-status-pill{
+    display:inline-block;
+    padding:4px 11px;
+    border-radius:30px;
+    font-size:11px;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.rp-status-pill.active{
+    background:var(--success-bg);
+    color:var(--primary);
+}
+
+.rp-status-pill.paused{
+    background:var(--warning-bg-soft);
+    color:var(--warning-dark);
+}
+
+/* ---- Row actions ---- */
+
+td.row-actions-cell{
+    white-space:nowrap;
+}
+
+.row-actions{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    white-space:nowrap;
+    vertical-align:middle;
+}
+
+.row-actions > button,
+.row-actions > form{
+    display:inline-flex;
+}
+
+.row-actions > button,
+.row-actions form button,
+.row-actions > form button{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    min-height:30px;
+    padding:0 10px;
+    border-radius:8px;
+    border:1px solid var(--border-navbar);
+    background:var(--white);
+    color:var(--text-secondary);
+    font-size:12px;
+    font-weight:600;
+    transition:.2s;
+    cursor:pointer;
+}
+
+.row-actions > button:hover,
+.row-actions form button:hover,
+.row-actions > form button:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.ur-row-actions{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.ur-row-actions button{
+    border:1px solid var(--border-navbar);
+    background:var(--white);
+    color:var(--text-secondary);
+    width:30px;
+    height:30px;
+    border-radius:8px;
+    font-size:12px;
+    transition:.15s;
+    cursor:pointer;
+}
+
+.ur-row-actions button:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+    background:var(--bg-soft);
+}
+
+.rp-schedule-actions{
+    display:flex;
+    gap:6px;
+    flex-wrap:wrap;
+}
+
+.rp-schedule-actions button,
+.rp-schedule-actions a{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    background:var(--white);
+    border:1px solid var(--border-navbar);
+    border-radius:8px;
+    padding:5px 10px;
+    cursor:pointer;
+    font-size:12px;
+    font-weight:600;
+    color:var(--text-secondary);
+    transition:.15s;
+}
+
+.rp-schedule-actions button:hover,
+.rp-schedule-actions a:hover{
+    background:var(--bg-soft);
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.rp-schedule-actions .danger:hover{
+    color:var(--danger-red);
+    border-color:var(--danger-red);
+}
+
+/* ---- Pagination ---- */
+
+.table-pagination{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:12px;
+    margin-top:18px;
+    padding-top:18px;
+    border-top:1px solid var(--border-hairline);
+}
+
+.table-pagination p{
+    font-size:13px;
+    color:var(--text-secondary);
+}
+
+.pagination-controls{
+    display:flex;
+    align-items:center;
+    gap:6px;
+}
+
+.page-btn{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width:32px;
+    height:32px;
+    border-radius:8px;
+    border:1px solid var(--border-navbar);
+    background:var(--white);
+    color:var(--text-muted);
+    font-size:13px;
+    font-weight:600;
+    text-decoration:none;
+    transition:.2s;
+    cursor:pointer;
+}
+
+.page-btn:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+    text-decoration:none;
+}
+
+.page-btn.active{
+    background:var(--primary);
+    border-color:var(--primary);
+    color:var(--on-primary);
+}
+
+.page-btn.disabled,
+.page-btn:disabled{
+    opacity:.45;
+    cursor:not-allowed;
+    pointer-events:none;
+}
+
+/* ---- Empty state ---- */
+
+.text-muted[title="Read-only access"]{
+    font-size:12.5px;
+    color:var(--text-light);
+}
+
+/* ---- Modals (step-up dialogs) ---- */
+
+.page-content .modal-content{
+    background:var(--bg-card);
+    border:1px solid var(--border-color);
+    border-radius:16px;
+    color:var(--text-primary);
+    box-shadow:var(--shadow-lg, 0 10px 25px rgba(0,0,0,.10));
+}
+
+.page-content .modal-header{
+    border-bottom:1px solid var(--border-hairline);
+    padding:18px 22px;
+}
+
+.page-content .modal-title{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.page-content .modal-body{
+    padding:20px 22px;
+    color:var(--text-primary);
+}
+
+.page-content .modal-body p{
+    margin:0 0 14px;
+    font-size:13.5px;
+    line-height:1.55;
+}
+
+.page-content .modal-footer{
+    border-top:1px solid var(--border-hairline);
+    padding:14px 22px;
+    gap:8px;
+}
+
+.page-content .modal .form-label{
+    font-size:12px;
+    font-weight:600;
+    color:var(--text-muted);
+    margin-bottom:6px;
+}
+
+.page-content .modal .form-control{
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    font-size:14px;
+    color:var(--text-primary);
+    box-shadow:none;
+}
+
+.page-content .modal .form-control:focus{
+    border-color:var(--primary);
+    background:var(--white);
+    box-shadow:0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
+.page-content .modal .btn{
+    border-radius:10px;
+    padding:10px 16px;
+    font-weight:600;
+    font-size:13.5px;
+}
+
+.page-content .modal .btn-primary{
+    background:var(--primary);
+    border-color:var(--primary);
+    color:var(--on-primary);
+}
+
+.page-content .modal .btn-primary:hover{
+    background:var(--primary-hover);
+    border-color:var(--primary-hover);
+}
+
+.page-content .modal .btn-danger{
+    background:var(--danger);
+    border-color:var(--danger);
+    color:#fff;
+}
+
+.page-content .modal .btn-danger:hover{
+    background:var(--danger-red);
+    border-color:var(--danger-red);
+}
+
+.page-content .modal .btn-outline-secondary{
+    border-color:var(--border-card);
+    color:var(--text-secondary);
+    background:var(--white);
+}
+
+.page-content .modal .btn-outline-secondary:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+    background:var(--bg-soft);
+}
+
+/* ---- Responsive ---- */
+
+@media (max-width:1440px){
+    .page-title{
+        font-size:22px;
+        line-height:1.3;
+    }
+
+    .btn-outline-pill,
+    .btn-primary-pill{
+        padding:11px 16px;
+        font-size:13px;
+    }
+}
+
+@media (max-width:991px){
+    .page-header-row{
+        margin-bottom:24px;
+    }
+
+    .archive-search{
+        flex-direction:column;
+        align-items:stretch;
+    }
+
+    .archive-search .form-control{
+        max-width:none;
+    }
+
+    .table-responsive.archive-table-card,
+    .page-content .table-responsive{
+        padding:16px;
+        margin-left:-4px;
+        margin-right:-4px;
+    }
+}
+
+@media (max-width:576px){
+    .page-title{
+        font-size:20px;
+    }
+
+    .table-pagination{
+        flex-direction:column;
+        align-items:flex-start;
+    }
+}

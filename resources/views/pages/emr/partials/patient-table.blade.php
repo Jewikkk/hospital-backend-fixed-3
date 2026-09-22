@@ -68,10 +68,9 @@
                                 @canEdit('emr')
                                     <li><hr class="dropdown-divider"></li>
                                     <li>
-                                        <form action="{{ route('emr.patients.destroy', $patient) }}" method="POST" onsubmit="return confirm(@js('Permanently delete '.($patient->full_name ?? 'this patient').' ('.($patient->patient_no ?? '').')? This will remove all their records and cannot be undone.'));">
+                                        <form action="{{ route('emr.patients.archive', $patient) }}" method="POST" onsubmit="return confirm(@js('Archive '.($patient->full_name ?? 'this patient').' ('.($patient->patient_no ?? '').')? They will be moved to the archive and can be restored at any time.'));">
                                             @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="dropdown-item text-danger" data-no-global-action><i class="fa-regular fa-trash-can"></i> Delete Patient</button>
+                                            <button type="submit" class="dropdown-item" data-no-global-action><i class="fa-solid fa-box-archive"></i> Archive Patient</button>
                                         </form>
                                     </li>
                                 @endcanEdit

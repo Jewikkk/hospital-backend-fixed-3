@@ -48,10 +48,9 @@
                                     <button type="submit" title="{{ $user->status === 'Locked' ? 'Unlock' : 'Lock' }}" data-no-global-action><i class="fa-solid {{ $user->status === 'Locked' ? 'fa-lock-open' : 'fa-lock' }}"></i></button>
                                 </form>
                                 {{-- MFA resets live in System Settings > User & Security > MFA Management; the MFA column here is display-only. --}}
-                                <form action="{{ route('admin.users.destroy', $user) }}" method="POST" style="display:inline;" onsubmit="return confirm(@js('Permanently delete '.$user->name.'\'s account? This cannot be undone.'));">
+                                <form action="{{ route('admin.users.archive', $user) }}" method="POST" style="display:inline;" onsubmit="return confirm(@js('Archive '.$user->name.'\'s account? Sessions and API tokens will be revoked. The account can be restored from Admin &gt; Archive.'));">
                                     @csrf
-                                    @method('DELETE')
-                                    <button type="submit" title="Delete" data-no-global-action><i class="fa-regular fa-trash-can"></i></button>
+                                    <button type="submit" title="Archive" data-no-global-action><i class="fa-solid fa-box-archive"></i></button>
                                 </form>
                             </div>
                         @endcanEdit

@@ -1728,6 +1728,80 @@ class BillingController extends Controller
     }
 
     /**
+     * Archive page — lists voided (soft-deleted) invoices only.
+     * Invoices are archive-only: no force-delete path exists (financial
+     * retention), so the only action here is un-void/restore.
+     */
+    public function archivedInvoices(Request $request)
+    {
+        abort_unless($request->user()->canAccessModule('billing'), 403, 'You do not have access to billing.');
+
+        $search = trim((string) $request->input('search'));
+
+        $query = Invoice::onlyTrashed()->with('patient:id,patient_no,first_name,middle_name,last_name');
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('invoice_no', 'like', "%{$search}%")
+                    ->orWhereHas('patient', function ($p) use ($search) {
+                        $p->where('first_name', 'like', "%{$search}%")
+                            ->orWhere('last_name', 'like', "%{$search}%")
+                            ->orWhere('patient_no', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        $invoices = $query->orderByDesc('deleted_at')->paginate(10)->withQueryString();
+
+        return view('pages.billing.archive', compact('invoices'));
+    }
+
+    /**
+     * Un-void (restore) a voided invoice. Same step-up as voiding —
+     * supervisor PIN + reason — because it re-admits the invoice into
+     * ledger sums. The original reversal payment is intentionally kept
+     * as immutable financial history (Refunded rows stay out of sums).
+     */
+    public function restoreInvoice(Request $request, Invoice $invoice)
+    {
+        abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to restore invoices.');
+
+        if (! $invoice->trashed()) {
+            return $this->voidDenied($request, 'Invoice is not voided.');
+        }
+
+        $validated = $request->validate([
+            'supervisor_pin' => ['required', 'string', 'max:72'],
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        if ($error = $this->checkSupervisorPin($validated['supervisor_pin'])) {
+            \Illuminate\Support\Facades\Log::warning('Rejected invoice restore attempt (bad supervisor PIN)', ['invoice_id' => $invoice->id, 'user_id' => $request->user()->id, 'ip' => $request->ip()]);
+
+            return $this->voidDenied($request, $error);
+        }
+
+        $invoiceNo = $invoice->invoice_no;
+
+        DB::transaction(function () use ($request, $invoice, $validated) {
+            $locked = Invoice::withTrashed()->where('id', $invoice->id)->lockForUpdate()->firstOrFail();
+            if (! $locked->trashed()) {
+                return;
+            }
+
+            $locked->restore();
+
+            $this->logBillingActivity($request, "Restored invoice {$locked->invoice_no} (reason: {$validated['reason']})", 'Warning', json_encode([
+                'invoice_id' => $locked->id,
+                'action' => 'un-void',
+                'reason' => $validated['reason'],
+            ]));
+        });
+
+        return back()->with('status', "Invoice {$invoiceNo} restored.");
+    }
+
+    /**
      * CSV export of the filtered invoice list (same filters as billing() page).
      */
     public function exportInvoices(Request $request)

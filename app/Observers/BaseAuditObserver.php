@@ -39,7 +39,14 @@ abstract class BaseAuditObserver
 
     public function deleted(object $model): void
     {
-        AuditLogger::log('Deleted '.$this->describe($model), $this->module(), $this->context($model), 'Warning');
+        // SoftDeletes fires `deleted` on archive; forceDelete also fires
+        // `forceDeleted` — distinguish so the audit trail states exactly
+        // what happened (archive is reversible, force-delete is not).
+        $verb = method_exists($model, 'isForceDeleting') && $model->isForceDeleting()
+            ? 'Permanently deleted'
+            : 'Archived';
+
+        AuditLogger::log($verb.' '.$this->describe($model), $this->module(), $this->context($model), 'Warning');
     }
 
     public function restored(object $model): void
