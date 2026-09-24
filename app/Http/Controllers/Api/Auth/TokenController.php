@@ -52,9 +52,16 @@ class TokenController extends Controller
             ]);
         }
 
+        // MFA is mandatory: unenrolled API users must enroll via web first.
         // MFA-enrolled users must also pass the second step. Email-method
         // users call POST /api/mfa/send-code first (same credentials) to
         // receive their code, then include it here as `mfa_code`.
+        if (! MfaService::hasEnabledMfa($user)) {
+            throw ValidationException::withMessages([
+                'mfa_code' => ['Multi-factor setup is required. Please enroll MFA via the web app first.'],
+            ])->status(428);
+        }
+
         if (MfaService::hasEnabledMfa($user)) {
             $mfaCode = (string) $request->input('mfa_code', '');
             if ($mfaCode === '') {
@@ -126,12 +133,16 @@ class TokenController extends Controller
         if (! MfaService::hasEnabledMfa($user)
             || ($user->mfa_method ?? MfaService::METHOD_TOTP) !== MfaService::METHOD_EMAIL) {
             throw ValidationException::withMessages([
-                'email' => ['Email codes are not enabled for this account.'],
+                'email' => ['Unable to send a code for this account.'],
             ]);
         }
 
-        if (EmailOtpService::issue($user) === null) {
-            return response()->json(['message' => 'A code was just sent. Please wait before requesting another.'], 429);
+        try {
+            if (EmailOtpService::issue($user) === null) {
+                return response()->json(['message' => 'A code was just sent. Please wait before requesting another.'], 429);
+            }
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 503);
         }
 
         return response()->json(['message' => 'Verification code sent.']);

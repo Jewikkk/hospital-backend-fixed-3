@@ -55,13 +55,39 @@ class EmailOtpService
         ]);
 
         try {
-            Mail::to($user->email)->send(new MfaCodeMail($code, $ttl));
+            $request = request();
+            try {
+                $hospitalName = (string) (MfaService::setting('hospital_name', null)
+                    ?? MfaService::setting('system_name', null)
+                    ?? config('app.name', 'HIMS'));
+            } catch (\Throwable) {
+                $hospitalName = (string) config('app.name', 'HIMS');
+            }
+            Mail::to($user->email)->send(new MfaCodeMail(
+                $code,
+                $ttl,
+                (string) ($user->name ?? 'there'),
+                $hospitalName,
+                (string) config('app.url', 'http://localhost'),
+                (string) ($request?->ip() ?? 'unknown'),
+                (string) ($request?->userAgent() ?? 'Unknown device'),
+            ));
         } catch (\Throwable $e) {
+            // Never leave a phantom usable code when mail failed: remove the
+            // row so the user gets a truthful error instead of "sent".
+            try {
+                $record->delete();
+            } catch (\Throwable) {
+            }
             Log::warning('MFA email code failed to send', [
                 'user_id' => $user->id,
                 'error' => $e->getMessage(),
             ]);
-            // Code stays usable (MAIL_MAILER=log in dev still "sends").
+            AuditLogger::log('Failed to send MFA email code', 'Security', [
+                'error' => substr($e->getMessage(), 0, 200),
+            ], 'Warning', 'Failed', $user);
+
+            throw new \RuntimeException('We could not send the verification email. Please try again.');
         }
 
         AuditLogger::log('Sent MFA email code', 'Security', [], 'Info', 'Success', $user);

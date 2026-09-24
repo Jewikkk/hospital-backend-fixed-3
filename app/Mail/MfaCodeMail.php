@@ -15,21 +15,35 @@ class MfaCodeMail extends Mailable
     public function __construct(
         public string $code,
         public int $ttlMinutes,
+        public string $userName = 'there',
+        public string $hospitalName = 'HIMS',
+        public string $appUrl = 'http://localhost',
+        public string $ip = 'unknown',
+        public string $userAgent = 'Unknown device',
     ) {
     }
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: "Your HIMS verification code: {$this->code}",
+            subject: "Here's your verification code",
         );
     }
 
     public function content(): Content
     {
         return new Content(
+            html: 'emails.mfa-code-html',
             text: 'emails.mfa-code-text',
-            with: ['code' => $this->code, 'ttlMinutes' => $this->ttlMinutes],
+            with: [
+                'code' => $this->code,
+                'ttlMinutes' => $this->ttlMinutes,
+                'userName' => $this->userName,
+                'hospitalName' => $this->hospitalName,
+                'appUrl' => $this->appUrl,
+                'ip' => $this->ip,
+                'userAgent' => $this->userAgent,
+            ],
         );
     }
 }

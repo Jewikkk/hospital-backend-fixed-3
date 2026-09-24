@@ -28,9 +28,10 @@ Route::post('/csp-report', function (Request $request) {
 // 'active' rejects Pending/Locked accounts even though they can log in;
 // applied to every authenticated route below, before module-level RBAC.
 // 'session.timeout' enforces User & Security > Idle Session Timeout.
-// NOTE: MFA enrollment is opt-in from the user's Profile page — there is
-// no post-login enrollment gate, so no module is ever blocked by MFA.
-Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(function () {
+// 'mfa.enrolled' enforces mandatory MFA: Admin registers user -> first
+// login -> MFA setup (Profile Security tab) -> MFA verification
+// (challenge) -> role permission check -> dashboard.
+Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolled'])->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
@@ -39,12 +40,13 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout'])->group(func
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::patch('/profile/appearance', [ProfileController::class, 'updateAppearance'])->name('profile.appearance.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
-    // MFA enrollment lives on the user's Profile page
-    // (profile.partials.mfa-form) and is opt-in — logging in never forces
-    // enrollment, so MFA never blocks module navigation.
-    Route::get('/mfa/setup', fn () => redirect()->route('profile.edit'))->name('mfa.setup');
+    // MFA enrollment lives in My Account > Security tab
+    // (profile.partials.mfa-form) and is mandatory — unenrolled users are
+    // pinned there by mfa.enrolled until they enable TOTP or email codes.
+    Route::get('/mfa/setup', fn () => redirect()->route('profile.edit', ['tab' => 'security']))->name('mfa.setup');
     Route::post('/profile/mfa/totp', [MfaSetupController::class, 'setupTotp'])->middleware('throttle:10,1')->name('mfa.setup.totp');
     Route::post('/profile/mfa/totp/confirm', [MfaSetupController::class, 'confirmTotp'])->middleware('throttle:5,1')->name('mfa.setup.totp.confirm');
     Route::post('/profile/mfa/email/send', [MfaSetupController::class, 'sendEmailCode'])->middleware('throttle:5,1')->name('mfa.setup.email.send');

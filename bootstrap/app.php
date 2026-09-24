@@ -40,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureUserIsActive::class,
             'module' => EnsureUserCanAccessModule::class,
             'session.timeout' => \App\Http\Middleware\EnsureSessionTimeout::class,
+            'mfa.enrolled' => \App\Http\Middleware\EnsureMfaEnrolled::class,
             // Issue #50 Secure Design.
             'idempotency' => EnsureIdempotency::class,
         ]);

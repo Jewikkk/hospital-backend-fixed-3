@@ -748,7 +748,6 @@ class DatabaseSeeder extends Seeder
             ['mfa_required_all', '1', 'security'],
             ['mfa_required_admins', '1', 'security'],
             ['mfa_required_clinical', '1', 'security'],
-            ['mfa_admin_totp_only', '1', 'security'],
             ['mfa_allowed_methods', 'totp,email', 'security'],
             ['mfa_email_code_ttl', '10', 'security'],
             ['sso_enabled', '0', 'security'],

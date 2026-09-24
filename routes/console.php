@@ -28,3 +28,6 @@ Schedule::command('notifications:digest')->dailyAt('08:00');
 
 // Temp-file purge honoring System Settings > Maintenance frequency.
 Schedule::command('maintenance:prune-temp')->dailyAt('04:00');
+
+// MFA email OTP hygiene: expired/consumed codes never linger.
+Schedule::command('mfa:prune-codes')->dailyAt('04:30');

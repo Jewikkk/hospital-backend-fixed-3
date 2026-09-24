@@ -30,6 +30,13 @@ class UserFactory extends Factory
             'password' => static::$password ??= Hash::make('password'),
             // Privacy: no persistent "remember me" tokens for new accounts.
             'remember_token' => null,
+            // Test defaults: Active staff so actingAs() works in-memory
+            // (DB defaults differ per driver; explicit here avoids
+            // EnsureUserIsActive lockouts in factory-only tests).
+            // Real registration still forces Unassigned/Pending via controller.
+            'role' => 'Nurse',
+            'status' => 'Active',
+            'department' => 'IT',
         ];
     }
 

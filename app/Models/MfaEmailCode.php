@@ -33,6 +33,6 @@ class MfaEmailCode extends Model
         return $this->consumed_at === null
             && $this->expires_at !== null
             && $this->expires_at->isFuture()
-            && $this->attempts < 5;
+            && $this->attempts < \App\Services\EmailOtpService::MAX_ATTEMPTS;
     }
 }

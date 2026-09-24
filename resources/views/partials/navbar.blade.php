@@ -28,7 +28,9 @@
         <div class="nav-dropdown" id="notifDropdown" data-live-url="{{ route('notifications.live') }}">
             <div class="nav-dropdown-header">
                 <strong class="nav-dropdown-title">Notifications <span class="nav-live-pill" id="notifLivePill" title="Auto-refreshes every 30 seconds">Live</span></strong>
+                @if(auth()->check() && auth()->user()->canAccessModule('admin'))
                 <a href="{{ route('admin.activity-logs') }}" class="nav-dropdown-link">View all</a>
+                @endif
             </div>
             <div id="notifLiveList">
                 @if(!$notifInApp)
@@ -58,15 +60,32 @@
             <i class="fa-regular fa-envelope"></i>
             <p>No new messages</p>
             <small>Messages from patients and staff will appear here.</small><br>
+            @if(auth()->check() && auth()->user()->canAccessModule('admin'))
             <a href="{{ route('admin.activity-logs') }}" class="nav-dropdown-link" style="margin-top:8px;display:inline-block;">View activity logs</a>
+            @endif
         </div>
     </div>
 
-    <div class="profile">
-        <img src="https://ui-avatars.com/api/?name={{ auth()->user()->name ?? 'Admin' }}&background=0AA66A&color=fff" alt="Profile">
-        <div>
-            <h6>{{ auth()->user()->name ?? 'Administrator' }}</h6>
-            <small>{{ auth()->user()->role ?? 'System Administrator' }}</small>
+    <div class="nav-dropdown-wrap">
+        <button class="profile profile-btn" id="profileMenuBtn" data-no-global-action aria-label="My Account" title="My Account" style="background:none;border:none;cursor:pointer;text-align:left;">
+            <img src="https://ui-avatars.com/api/?name={{ urlencode(auth()->user()->name ?? 'Admin') }}&background=0AA66A&color=fff" alt="Profile">
+            <div>
+                <h6>{{ auth()->user()->name ?? 'Administrator' }}</h6>
+                <small>{{ auth()->user()->role ?? 'System Administrator' }}</small>
+            </div>
+            <i class="fa-solid fa-chevron-down" style="font-size:10px;color:var(--text-light);margin-left:4px;"></i>
+        </button>
+        <div class="nav-dropdown" id="profileDropdown" style="width:240px;">
+            <div class="nav-dropdown-header">
+                <strong class="nav-dropdown-title">My Account</strong>
+            </div>
+            <a href="{{ route('profile.edit', ['tab' => 'profile']) }}" class="nav-dropdown-item nav-dropdown-link" style="display:flex;gap:8px;align-items:center;padding:8px 12px;"><i class="fa-solid fa-id-card"></i> Profile details</a>
+            <a href="{{ route('profile.edit', ['tab' => 'security']) }}" class="nav-dropdown-item nav-dropdown-link" style="display:flex;gap:8px;align-items:center;padding:8px 12px;"><i class="fa-solid fa-shield-halved"></i> Security (MFA)</a>
+            <a href="{{ route('profile.edit', ['tab' => 'appearance']) }}" class="nav-dropdown-item nav-dropdown-link" style="display:flex;gap:8px;align-items:center;padding:8px 12px;"><i class="fa-solid fa-palette"></i> Appearance</a>
+            <div style="border-top:1px solid var(--border, #eee);margin-top:4px;padding-top:4px;">
+                <a href="#" class="nav-dropdown-item nav-dropdown-link" style="display:flex;gap:8px;align-items:center;padding:8px 12px;" onclick="event.preventDefault(); if (confirm('Are you sure you want to log out?')) { document.getElementById('logout-form-nav').submit(); }"><i class="fa-solid fa-right-from-bracket"></i> Log out</a>
+                <form id="logout-form-nav" method="POST" action="{{ route('logout') }}" class="d-none">@csrf</form>
+            </div>
         </div>
     </div>
 
@@ -95,11 +114,29 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     toggleDropdown('notifBellBtn', 'notifDropdown', 'mailDropdown');
     toggleDropdown('notifMailBtn', 'mailDropdown', 'notifDropdown');
+    (function () {
+        var btn = document.getElementById('profileMenuBtn');
+        var dd = document.getElementById('profileDropdown');
+        if (btn && dd) {
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                var isHidden = dd.style.display === 'none' || dd.style.display === '';
+                var a = document.getElementById('notifDropdown');
+                var b = document.getElementById('mailDropdown');
+                if (a) a.style.display = 'none';
+                if (b) b.style.display = 'none';
+                dd.style.display = isHidden ? 'block' : 'none';
+            });
+            dd.addEventListener('click', function (e) { e.stopPropagation(); });
+        }
+    })();
     document.addEventListener('click', function() {
         var a = document.getElementById('notifDropdown');
         var b = document.getElementById('mailDropdown');
+        var c = document.getElementById('profileDropdown');
         if (a) a.style.display = 'none';
         if (b) b.style.display = 'none';
+        if (c) c.style.display = 'none';
     });
 
     // ---- Live notification bell (polling, no page reload) ----

@@ -9,18 +9,20 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * Role-based MFA policy + per-user MFA state helpers.
+ * MFA policy + per-user MFA state helpers.
  *
- * Policy (required for all, role-based methods):
- * - Admins (System/Hospital Administrator): TOTP authenticator app required
- *   as the primary method when `mfa_admin_totp_only=1` (default). Email OTP
- *   is never offered as their primary method; recovery codes are the backup.
- * - Clinical + all other roles: the user chooses `totp` or `email`.
+ * Policy (mandatory for all, user chooses method):
+ * - Every role — including System/Hospital Administrator — may enroll
+ *   either `totp` (authenticator app) or `email` (Gmail OTP codes), per the
+ *   global `mfa_allowed_methods` setting (default `totp,email`).
+ *   Recovery codes back up both methods.
  *
- * Enrollment is required when `mfa_required_all=1` (seeded for prod) or the
+ * Enrollment is mandatory: `mfa_required_all=1` (seeded for prod) or the
  * legacy role flags (`mfa_required_admins`, `mfa_required_clinical`) match
  * the user's role. Missing settings (fresh test DB) mean "not required" so
  * the existing suite keeps passing; DatabaseSeeder enables them for prod.
+ * Flow: Admin registers user -> first login -> MFA setup (Profile Security
+ * tab) -> MFA verification (challenge) -> role permission check -> dashboard.
  */
 class MfaService
 {
@@ -72,15 +74,13 @@ class MfaService
 
     /**
      * Methods this user may enroll as their PRIMARY method.
+     * Same for every role (admins included): driven by the global
+     * `mfa_allowed_methods` setting (default `totp,email`).
      *
      * @return array<int, string>
      */
     public static function allowedMethodsFor(User $user): array
     {
-        if (self::isAdmin($user) && self::setting('mfa_admin_totp_only', '1') === '1') {
-            return [self::METHOD_TOTP];
-        }
-
         $allowed = preg_split('/[\s,]+/', (string) self::setting('mfa_allowed_methods', 'totp,email')) ?: [];
         $allowed = array_values(array_intersect(['totp', 'email'], array_map('strtolower', $allowed)));
 
@@ -193,7 +193,7 @@ class MfaService
         return $codes;
     }
 
-    /** Consume one recovery code (single-use). */
+    /** Consume one recovery code (single-use, case-insensitive). */
     public static function consumeRecoveryCode(User $user, string $code): bool
     {
         try {
@@ -205,7 +205,8 @@ class MfaService
             return false;
         }
 
-        $code = trim($code);
+        // Codes are generated upper-case; accept lower-case entry too.
+        $code = strtoupper(trim($code));
         foreach ($hashes as $i => $hash) {
             if (is_string($hash) && Hash::check($code, $hash)) {
                 unset($hashes[$i]);
@@ -235,7 +236,7 @@ class MfaService
         return is_array($hashes) ? count($hashes) : 0;
     }
 
-    /** Admin reset: wipe enrollment so the user must enroll again. */
+    /** Admin reset: wipe enrollment so the user must enroll again. Revokes sessions/tokens. */
     public static function resetFor(User $user, ?object $actor = null): void
     {
         $user->forceFill([
@@ -249,6 +250,17 @@ class MfaService
         try {
             \App\Models\MfaEmailCode::where('user_id', $user->id)->delete();
         } catch (\Throwable) {
+        }
+
+        // Cut off attacker sessions: mirror archiveUser revocation.
+        try {
+            $user->tokens()->delete();
+        } catch (\Throwable) {
+        }
+        try {
+            \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $user->id)->delete();
+        } catch (\Throwable) {
+            // Sessions table may not exist (e.g. array driver in tests).
         }
 
         AuditLogger::log("Reset MFA for {$user->name}", 'Administration', [

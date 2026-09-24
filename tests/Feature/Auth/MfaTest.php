@@ -10,6 +10,7 @@ use App\Services\TotpService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class MfaTest extends TestCase
@@ -54,17 +55,16 @@ class MfaTest extends TestCase
         $this->get(route('mfa.challenge'))->assertRedirect(route('login'));
     }
 
-    public function test_mfa_enrollment_never_blocks_navigation(): void
+    public function test_mfa_enrollment_blocks_navigation_until_enrolled(): void
     {
-        // Even with MFA "required" settings on, an unenrolled user can
-        // navigate every module freely — enrollment is opt-in via Profile.
+        // Mandatory MFA: unenrolled users are pinned to Profile Security tab.
         $this->requireMfaForAll();
         $user = $this->makeUser();
 
-        $this->actingAs($user)->get(route('dashboard'))->assertOk();
+        $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('profile.edit', ['tab' => 'security']));
         $this->actingAs($user)->get(route('profile.edit'))->assertOk()->assertSee('MFA Option 1', false);
-        // Legacy standalone URL still redirects into Profile.
-        $this->actingAs($user)->get(route('mfa.setup'))->assertRedirect(route('profile.edit'));
+        // Legacy standalone URL still redirects into Profile Security tab.
+        $this->actingAs($user)->get(route('mfa.setup'))->assertRedirect(route('profile.edit', ['tab' => 'security']));
     }
 
     public function test_no_enrollment_force_without_settings(): void
@@ -80,7 +80,7 @@ class MfaTest extends TestCase
         $this->requireMfaForAll();
         $user = $this->makeUser();
 
-        $this->actingAs($user)->post(route('mfa.setup.totp'))->assertRedirect(route('profile.edit'));
+        $this->actingAs($user)->post(route('mfa.setup.totp'))->assertRedirect(route('profile.edit', ['tab' => 'security']));
 
         $secret = session('mfa:totp_secret');
         $this->assertIsString($secret);
@@ -88,7 +88,7 @@ class MfaTest extends TestCase
         $response = $this->actingAs($user)->post(route('mfa.setup.totp.confirm'), [
             'code' => TotpService::currentCode($secret),
         ]);
-        $response->assertRedirect(route('profile.edit'))->assertSessionHasNoErrors();
+        $response->assertRedirect(route('profile.edit', ['tab' => 'security']))->assertSessionHasNoErrors();
 
         $fresh = $user->fresh();
         $this->assertTrue(MfaService::hasEnabledMfa($fresh));
@@ -104,7 +104,7 @@ class MfaTest extends TestCase
         $this->requireMfaForAll();
         $user = $this->makeUser();
 
-        $this->actingAs($user)->post(route('mfa.setup.totp'))->assertRedirect(route('profile.edit'));
+        $this->actingAs($user)->post(route('mfa.setup.totp'))->assertRedirect(route('profile.edit', ['tab' => 'security']));
 
         $this->actingAs($user)->post(route('mfa.setup.totp.confirm'), [
             'code' => '000000',
@@ -113,14 +113,19 @@ class MfaTest extends TestCase
         $this->assertFalse(MfaService::hasEnabledMfa($user->fresh()));
     }
 
-    public function test_admin_cannot_enroll_email_method(): void
+    public function test_admin_can_enroll_email_method(): void
     {
         $this->requireMfaForAll();
         $admin = $this->makeUser(['role' => 'System Administrator']);
 
-        $this->assertSame(['totp'], MfaService::allowedMethodsFor($admin));
+        // Admins may now choose either method like everyone else.
+        $this->assertContains('email', MfaService::allowedMethodsFor($admin));
+        $this->assertContains('totp', MfaService::allowedMethodsFor($admin));
 
-        $this->actingAs($admin)->post(route('mfa.setup.email.send'))->assertForbidden();
+        $this->actingAs($admin)->post(route('mfa.setup.email.send'))
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('mfa_email_codes', 1);
     }
 
     public function test_clinical_user_can_choose_email_method(): void
@@ -139,6 +144,39 @@ class MfaTest extends TestCase
         $this->actingAs($user)->post(route('mfa.setup.email.send'))->assertSessionHasErrors('code', null, 'mfa');
     }
 
+    public function test_verification_email_uses_formal_template(): void
+    {
+        $this->requireMfaForAll();
+        $user = $this->makeUser(['role' => 'Nurse', 'name' => 'Jeric']);
+
+        Mail::fake();
+        $this->actingAs($user)->post(route('mfa.setup.email.send'))
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        Mail::assertSent(\App\Mail\MfaCodeMail::class, function ($mail) use ($user) {
+            $this->assertSame("Here's your verification code", $mail->envelope()->subject);
+
+            $html = view('emails.mfa-code-html', [
+                'code' => $mail->code,
+                'ttlMinutes' => $mail->ttlMinutes,
+                'userName' => $mail->userName,
+                'hospitalName' => $mail->hospitalName,
+                'appUrl' => $mail->appUrl,
+                'ip' => $mail->ip,
+                'userAgent' => $mail->userAgent,
+            ])->render();
+
+            $this->assertStringContainsString('Hello '.$user->name.',', $html);
+            $this->assertStringContainsString('verification code for', $html);
+            $this->assertStringContainsString($mail->code[0], $html);
+            $this->assertStringContainsString('can only be used once', $html);
+            $this->assertStringContainsString('Login request details:', $html);
+
+            return true;
+        });
+    }
+
     public function test_email_enrollment_confirm_with_known_code(): void
     {
         $this->requireMfaForAll();
@@ -151,7 +189,7 @@ class MfaTest extends TestCase
         ]);
 
         $this->actingAs($user)->post(route('mfa.setup.email.confirm'), ['code' => '123456'])
-            ->assertRedirect(route('profile.edit'))
+            ->assertRedirect(route('profile.edit', ['tab' => 'security']))
             ->assertSessionHasNoErrors();
 
         $fresh = $user->fresh();
@@ -239,6 +277,67 @@ class MfaTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_login_auto_sends_email_code_immediately(): void
+    {
+        [$user] = $this->enrollEmail($this->makeUser(['role' => 'Nurse']));
+        $this->assertDatabaseCount('mfa_email_codes', 0);
+
+        // Password login alone must leave a fresh usable code in the inbox —
+        // no extra Resend click required.
+        $this->post('/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertRedirect(route('mfa.challenge'));
+        $this->assertGuest();
+
+        $this->assertDatabaseCount('mfa_email_codes', 1);
+        $record = MfaEmailCode::where('user_id', $user->id)->latest('id')->first();
+        $this->assertTrue($record->isUsable());
+
+        // Challenge renders without needing a resend.
+        $this->get(route('mfa.challenge'))->assertOk();
+        $this->assertDatabaseCount('mfa_email_codes', 1);
+    }
+
+    public function test_resend_buttons_have_sixty_second_cooldown(): void
+    {
+        [$user] = $this->enrollEmail($this->makeUser(['role' => 'Nurse']));
+
+        // Challenge resend carries the 60s anti-spam cooldown hooks.
+        $this->post('/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertRedirect(route('mfa.challenge'));
+        $this->get(route('mfa.challenge'))->assertOk()
+            ->assertSee('mfaResendBtn', false)
+            ->assertSee('mfaResendTimer', false)
+            ->assertSee('anti-spam cooldown', false);
+
+        // Server still throttles a second immediate issue (60s rule).
+        $this->post(route('mfa.challenge.send-code'))->assertSessionHasErrors('code');
+
+        // Profile setup send carries the same cooldown hooks.
+        $nurse = $this->makeUser(['role' => 'Nurse']);
+        $this->actingAs($nurse)->get(route('profile.edit', ['tab' => 'security']))
+            ->assertOk()
+            ->assertSee('mfaSetupSendBtn', false)
+            ->assertSee('mfaSetupSendTimer', false);
+    }
+
+    public function test_challenge_show_issues_code_when_none_usable(): void
+    {
+        [$user] = $this->enrollEmail($this->makeUser(['role' => 'Nurse']));
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertRedirect(route('mfa.challenge'));
+
+        // Simulate expired inbox: show must replace it immediately.
+        MfaEmailCode::where('user_id', $user->id)->update([
+            'expires_at' => now()->subMinute(),
+        ]);
+
+        $this->get(route('mfa.challenge'))->assertOk();
+
+        $fresh = MfaEmailCode::where('user_id', $user->id)->latest('id')->first();
+        $this->assertTrue($fresh->isUsable());
+    }
+
     public function test_api_token_requires_mfa_code(): void
     {
         [$user, $secret] = $this->enrollTotp($this->makeUser());
@@ -277,12 +376,19 @@ class MfaTest extends TestCase
         ])->assertOk();
         $this->assertDatabaseCount('mfa_email_codes', 1);
 
-        // TOTP-only accounts cannot use the email endpoint.
-        [$admin] = $this->enrollTotp($this->makeUser(['role' => 'System Administrator']));
+        // TOTP-enrolled accounts (any role) cannot use the email endpoint.
+        [$totpUser] = $this->enrollTotp($this->makeUser(['role' => 'Nurse']));
+        $this->postJson('/api/mfa/send-code', [
+            'email' => $totpUser->email,
+            'password' => 'password',
+        ])->assertStatus(422);
+
+        // Email-enrolled admins CAN use the email endpoint.
+        [$admin] = $this->enrollEmail($this->makeUser(['role' => 'System Administrator']));
         $this->postJson('/api/mfa/send-code', [
             'email' => $admin->email,
             'password' => 'password',
-        ])->assertStatus(422);
+        ])->assertOk();
     }
 
     public function test_admin_can_reset_user_mfa(): void
@@ -316,23 +422,26 @@ class MfaTest extends TestCase
 
         $this->actingAs($user)->post(route('mfa.recovery-codes.regenerate'), [
             'password' => 'password',
-        ])->assertRedirect(route('profile.edit'))->assertSessionHasNoErrors();
+        ])->assertRedirect(route('profile.edit', ['tab' => 'security']))->assertSessionHasNoErrors();
 
         // Old codes no longer work.
         $this->assertFalse(MfaService::consumeRecoveryCode($user->fresh(), $codes[0]));
     }
 
-    public function test_user_can_disable_mfa_and_keep_navigating(): void
+    public function test_user_can_disable_mfa_but_must_reenroll(): void
     {
         $this->requireMfaForAll();
         [$user] = $this->enrollTotp($this->makeUser());
 
         $this->actingAs($user)->post(route('mfa.disable'), [
             'password' => 'password',
-        ])->assertRedirect(route('profile.edit'));
+        ])->assertRedirect(route('profile.edit', ['tab' => 'security']));
 
         $this->assertFalse(MfaService::hasEnabledMfa($user->fresh()));
-        $this->actingAs($user->fresh())->get(route('dashboard'))->assertOk();
+        // Mandatory: dashboard blocked again until re-enrolled.
+        $this->actingAs($user->fresh())->get(route('dashboard'))->assertRedirect(route('profile.edit', ['tab' => 'security']));
+        // Profile Security tab stays reachable.
+        $this->actingAs($user->fresh())->get(route('profile.edit', ['tab' => 'security']))->assertOk();
     }
 
     public function test_totp_window_accepts_adjacent_step(): void
@@ -369,7 +478,7 @@ class MfaTest extends TestCase
         $this->requireMfaForAll();
         $user = $this->makeUser();
 
-        // Unenrolled: enrollment UI is embedded in Profile.
+        // Unenrolled: pinned to Security tab enrollment UI.
         $this->actingAs($user)->get(route('profile.edit'))
             ->assertOk()
             ->assertSee('MFA Option 1', false)
@@ -377,11 +486,19 @@ class MfaTest extends TestCase
 
         [$enrolled] = $this->enrollTotp($user);
 
-        // Enrolled: management UI replaces enrollment UI.
-        $this->actingAs($enrolled)->get(route('profile.edit'))
+        // Enrolled: Security tab shows management UI.
+        $this->actingAs($enrolled)->get(route('profile.edit', ['tab' => 'security']))
             ->assertOk()
             ->assertSee('Recovery codes remaining', false)
             ->assertSee('Generate new recovery codes', false);
+
+        // Profile tab shows details, Appearance tab shows prefs.
+        $this->actingAs($enrolled)->get(route('profile.edit', ['tab' => 'profile']))
+            ->assertOk()
+            ->assertSee('Profile details', false);
+        $this->actingAs($enrolled)->get(route('profile.edit', ['tab' => 'appearance']))
+            ->assertOk()
+            ->assertSee('Appearance', false);
     }
 
     public function test_mfa_errors_stay_in_mfa_bag(): void
@@ -389,7 +506,7 @@ class MfaTest extends TestCase
         $this->requireMfaForAll();
         $user = $this->makeUser();
 
-        $this->actingAs($user)->post(route('mfa.setup.totp'))->assertRedirect(route('profile.edit'));
+        $this->actingAs($user)->post(route('mfa.setup.totp'))->assertRedirect(route('profile.edit', ['tab' => 'security']));
 
         // Wrong code lands in the `mfa` bag only — sibling profile forms
         // reading the default bag stay clean.

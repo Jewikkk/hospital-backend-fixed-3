@@ -1,8 +1,11 @@
 <!DOCTYPE html>
 @php
-    // Appearance settings (cached per request inside the service).
-    $ssTheme = \App\Services\AppearanceSettings::theme();
-    $ssBodyClasses = trim(\App\Services\AppearanceSettings::bodyClasses() . (\App\Services\AppearanceSettings::sidebarCollapsedByDefault() ? ' sidebar-collapsed' : ''));
+    // Appearance: per-user prefs override System Settings globals.
+    $ssUser = auth()->check() ? auth()->user() : null;
+    $ssTheme = $ssUser ? \App\Services\UserAppearanceSettings::themeFor($ssUser) : \App\Services\AppearanceSettings::theme();
+    $ssCollapsed = $ssUser ? \App\Services\UserAppearanceSettings::sidebarCollapsedFor($ssUser) : \App\Services\AppearanceSettings::sidebarCollapsedByDefault();
+    $ssBodyBase = $ssUser ? \App\Services\UserAppearanceSettings::bodyClassesFor($ssUser) : \App\Services\AppearanceSettings::bodyClasses();
+    $ssBodyClasses = trim($ssBodyBase . ($ssCollapsed ? ' sidebar-collapsed' : ''));
     try {
         $ssShortName = \Illuminate\Support\Facades\DB::table('settings')->where('setting_key', 'system_short_name')->value('setting_value') ?: 'HIMS';
     } catch (\Throwable $e) {
@@ -16,7 +19,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $ssShortName }} | @yield('title', 'Dashboard')</title>
-    {!! \App\Services\AppearanceSettings::cssVariables() !!}
+    {!! $ssUser ? \App\Services\UserAppearanceSettings::cssVariablesFor($ssUser) : \App\Services\AppearanceSettings::cssVariables() !!}
     @php
         // Hospital letterhead config for print — system_logo + full TIN/DOH (used by print.js)
         $printSettings = \Illuminate\Support\Facades\DB::table('settings')->pluck('setting_value', 'setting_key');
@@ -70,12 +73,12 @@
 <body class="{{ $ssBodyClasses }}">
 
     <script>
-        window.HIMS_SIDEBAR_DEFAULT = @js(\App\Services\AppearanceSettings::sidebarCollapsedByDefault() ? 'collapsed' : 'expanded');
+        window.HIMS_SIDEBAR_DEFAULT = @js($ssCollapsed ? 'collapsed' : 'expanded');
     </script>
 
     <div class="app-wrapper">
 
-        <aside class="sidebar{{ \App\Services\AppearanceSettings::sidebarCollapsedByDefault() ? ' collapsed' : '' }}">
+        <aside class="sidebar{{ $ssCollapsed ? ' collapsed' : '' }}">
             @include('partials.sidebar')
         </aside>
 

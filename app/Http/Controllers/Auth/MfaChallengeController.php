@@ -30,10 +30,36 @@ class MfaChallengeController extends Controller
             return redirect()->route('login');
         }
 
+        $method = $user->mfa_method ?? MfaService::METHOD_TOTP;
+        $mailError = null;
+        $autoSent = false;
+
+        // Guarantee an inbox code exists the moment the challenge renders:
+        // login already auto-sends, but direct GETs / expired codes /
+        // mail hiccups land here with nothing usable — issue on demand.
+        // Throttle (recent usable code) simply reuses the inbox code.
+        if ($method === MfaService::METHOD_EMAIL) {
+            $latest = \App\Models\MfaEmailCode::where('user_id', $user->id)
+                ->whereNull('consumed_at')
+                ->latest('id')
+                ->first();
+            if (! $latest || ! $latest->isUsable()) {
+                try {
+                    $autoSent = EmailOtpService::issue($user) !== null;
+                } catch (\RuntimeException $e) {
+                    $mailError = $e->getMessage();
+                } catch (\Throwable $e) {
+                    $mailError = 'We could not send the verification email. Use Resend code to try again.';
+                }
+            }
+        }
+
         return view('mfa.challenge', [
             'email' => $user->email,
-            'method' => $user->mfa_method ?? MfaService::METHOD_TOTP,
+            'method' => $method,
             'maskedEmail' => self::maskEmail($user->email),
+            'autoSent' => $autoSent,
+            'mailError' => $mailError,
         ]);
     }
 
@@ -48,8 +74,12 @@ class MfaChallengeController extends Controller
             return back()->withErrors(['code' => 'Email codes are not enabled for this account.']);
         }
 
-        if (EmailOtpService::issue($user) === null) {
-            return back()->withErrors(['code' => 'A code was just sent. Please wait a minute before requesting another.']);
+        try {
+            if (EmailOtpService::issue($user) === null) {
+                return back()->withErrors(['code' => 'A code was just sent. Please wait a minute before requesting another.']);
+            }
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['code' => $e->getMessage()]);
         }
 
         return back()->with('status', 'A new verification code was sent to your email.');
@@ -86,6 +116,7 @@ class MfaChallengeController extends Controller
 
         Auth::guard('web')->loginUsingId($user->id);
         $request->session()->regenerate();
+        $request->session()->put('mfa:verified_at', now()->toIso8601String());
 
         AuditLogger::log('Passed MFA challenge', 'Security', [
             'method' => $user->mfa_method ?? 'totp',

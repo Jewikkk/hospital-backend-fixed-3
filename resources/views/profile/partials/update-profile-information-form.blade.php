@@ -1,63 +1,63 @@
+{{-- Profile Information — system style (ss-input-icon), matches My Account cards. --}}
 <section>
     <header>
-        <h2 class="text-lg font-medium text-gray-900">
-            {{ __('Profile Information') }}
-        </h2>
-
-        <p class="mt-1 text-sm text-gray-600">
-            {{ __("Update your account's profile information and email address.") }}
-        </p>
+        <h2>{{ __('Profile Information') }}</h2>
+        <p class="acct-muted">{{ __("Update your account's profile information and email address.") }}</p>
     </header>
 
     <form id="send-verification" method="post" action="{{ route('verification.send') }}">
         @csrf
     </form>
 
-    <form method="post" action="{{ route('profile.update') }}" class="mt-6 space-y-6">
+    <form method="post" action="{{ route('profile.update') }}" class="acct-form" novalidate>
         @csrf
         @method('patch')
 
-        <div>
-            <x-input-label for="name" :value="__('Name')" />
-            <x-text-input id="name" name="name" type="text" class="mt-1 block w-full" :value="old('name', $user->name)" required autofocus autocomplete="name" />
-            <x-input-error class="mt-2" :messages="$errors->get('name')" />
+        <div class="ss-field">
+            <label class="ss-field-label" for="name">{{ __('Name') }}</label>
+            <div class="ss-input-icon">
+                <i class="fa-solid fa-user"></i>
+                <input id="name" name="name" type="text" value="{{ old('name', $user->name) }}" placeholder="Full name" required autofocus autocomplete="name">
+            </div>
+            @if ($errors->has('name'))
+                <ul class="ss-error-list">
+                    @foreach ($errors->get('name') as $message)
+                        <li>{{ $message }}</li>
+                    @endforeach
+                </ul>
+            @endif
         </div>
 
-        <div>
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" name="email" type="email" class="mt-1 block w-full" :value="old('email', $user->email)" required autocomplete="username" />
-            <x-input-error class="mt-2" :messages="$errors->get('email')" />
+        <div class="ss-field">
+            <label class="ss-field-label" for="email">{{ __('Email') }}</label>
+            <div class="ss-input-icon">
+                <i class="fa-solid fa-envelope"></i>
+                <input id="email" name="email" type="email" value="{{ old('email', $user->email) }}" placeholder="name@example.com" required autocomplete="username">
+            </div>
+            @if ($errors->has('email'))
+                <ul class="ss-error-list">
+                    @foreach ($errors->get('email') as $message)
+                        <li>{{ $message }}</li>
+                    @endforeach
+                </ul>
+            @endif
 
             @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
-                <div>
-                    <p class="text-sm mt-2 text-gray-800">
-                        {{ __('Your email address is unverified.') }}
-
-                        <button form="send-verification" class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-                            {{ __('Click here to re-send the verification email.') }}
-                        </button>
-                    </p>
-
+                <div class="alert alert-warning ss-alert" style="margin-top:10px;font-size:13px;">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    {{ __('Your email address is unverified.') }}
+                    <button form="send-verification" class="auth-link" style="background:none;border:none;padding:0;cursor:pointer;text-decoration:underline;">{{ __('Click here to re-send the verification email.') }}</button>
                     @if (session('status') === 'verification-link-sent')
-                        <p class="mt-2 font-medium text-sm text-green-600">
-                            {{ __('A new verification link has been sent to your email address.') }}
-                        </p>
+                        <span style="display:block;margin-top:4px;font-weight:600;">{{ __('A new verification link has been sent to your email address.') }}</span>
                     @endif
                 </div>
             @endif
         </div>
 
-        <div class="flex items-center gap-4">
-            <x-primary-button>{{ __('Save') }}</x-primary-button>
-
+        <div class="acct-actions">
+            <button type="submit" class="btn-ss-primary"><i class="fa-solid fa-check"></i> {{ __('Save') }}</button>
             @if (session('status') === 'profile-updated')
-                <p
-                    x-data="{ show: true }"
-                    x-show="show"
-                    x-transition
-                    x-init="setTimeout(() => show = false, 2000)"
-                    class="text-sm text-gray-600"
-                >{{ __('Saved.') }}</p>
+                <span class="acct-saved"><i class="fa-solid fa-circle-check"></i> {{ __('Saved.') }}</span>
             @endif
         </div>
     </form>
