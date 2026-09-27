@@ -596,8 +596,8 @@ td.row-actions-cell{
     gap:14px;
 }
 
-.quick-actions-grid-5{
-    grid-template-columns:repeat(3, 1fr);
+.quick-actions-grid-4{
+    grid-template-columns:repeat(2, 1fr);
 }
 
 .quick-action-btn{
@@ -710,10 +710,6 @@ td.row-actions-cell{
         padding:11px 16px;
         font-size:13px;
     }
-
-    .quick-actions-grid-5{
-        grid-template-columns:repeat(2, 1fr);
-    }
 }
 
 @media (max-width:991px){
@@ -736,7 +732,7 @@ td.row-actions-cell{
 
 @media (max-width:576px){
 
-    .quick-actions-grid-5{
+    .quick-actions-grid-4{
         grid-template-columns:1fr;
     }
 }

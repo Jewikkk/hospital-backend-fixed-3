@@ -506,6 +506,47 @@ class EmrController extends Controller
         return view('pages.emr.archive', compact('patients'));
     }
 
+    /**
+     * Canonical CSV column order, used only when a file has no header row.
+     */
+    private const IMPORT_COLUMNS = [
+        'first_name', 'middle_name', 'last_name', 'birth_date', 'gender',
+        'contact_number', 'email', 'address', 'blood_type',
+        'emergency_contact', 'status',
+    ];
+
+    /**
+     * Header spellings accepted for each canonical column. Files written by
+     * hand or exported from other systems rarely use our exact field names,
+     * so every column is resolved by matching its header against this list
+     * instead of assuming a fixed position. Single-word aliases are kept
+     * distinctive on purpose: a generic "no" or "id" would also match real
+     * patient data and turn a data row into a header.
+     */
+    private const IMPORT_HEADER_ALIASES = [
+        'patient_no' => ['patientno', 'patientnumber', 'patientid', 'recordno', 'recordnumber', 'mrn'],
+        'first_name' => ['firstname', 'givenname', 'forename', 'fname'],
+        'middle_name' => ['middlename', 'middlenameinitial'],
+        'last_name' => ['lastname', 'familyname', 'surname', 'lname'],
+        'birth_date' => ['birthdate', 'dateofbirth', 'dob'],
+        'gender' => ['gender', 'sex'],
+        'contact_number' => ['contactnumber', 'phonenumber', 'cellphone', 'telephone', 'mobile', 'contact', 'phone'],
+        'email' => ['email', 'emailaddress', 'e-mail'],
+        'address' => ['address', 'homeaddress', 'residentialaddress', 'streetaddress'],
+        'blood_type' => ['bloodtype', 'bloodgroup'],
+        'emergency_contact' => ['emergencycontact', 'emergencycontactnumber', 'emergencyphone', 'emergency'],
+        'status' => ['patientstatus', 'status'],
+    ];
+
+    /** Columns without which a row cannot become a patient. */
+    private const IMPORT_REQUIRED = ['first_name', 'last_name', 'birth_date'];
+
+    /** Accepted birth date formats, unambiguous ones first. */
+    private const IMPORT_DATE_FORMATS = [
+        'Y-m-d', 'Y/m/d', 'Y-m-d H:i:s', 'Y/m/d H:i:s',
+        'd-m-Y', 'm-d-Y', 'd/m/Y', 'm/d/Y', 'm/d/Y h:i A', 'd/m/Y h:i A',
+    ];
+
     public function importPatients(ImportPatientsRequest $request)
     {
         abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
@@ -518,58 +559,95 @@ class EmrController extends Controller
             return back()->withErrors(['patients_csv' => 'The CSV file does not contain any rows.']);
         }
 
-        // Skip a header row if it looks like one.
-        $first = array_map('strtolower', array_map('trim', $rows[0]));
-        if (array_intersect($first, ['first_name', 'last_name', 'birth_date', 'patient_no'])) {
+        // A header row lets us resolve columns by name. Without one we fall
+        // back to the documented positional order.
+        $hasHeader = $this->importRowIsHeader($rows[0]);
+        $columnMap = $hasHeader ? $this->importColumnMap($rows[0]) : null;
+
+        if ($hasHeader) {
             array_shift($rows);
+
+            $missing = array_values(array_filter(
+                self::IMPORT_REQUIRED,
+                fn (string $column) => ! isset($columnMap[$column])
+            ));
+
+            if ($missing) {
+                return back()->withErrors([
+                    'patients_csv' => 'The CSV header is missing required column(s): ' . implode(', ', $missing) . '.',
+                ]);
+            }
         }
 
         if (count($rows) === 0) {
             return back()->withErrors(['patients_csv' => 'The CSV file does not contain any data rows.']);
         }
 
-        // Detect whether the first column holds a patient_no (e.g. P-0001245).
-        $hasPatientNo = str_starts_with(trim($rows[0][0] ?? ''), 'P-');
-
-        $baseColumns = ['first_name', 'middle_name', 'last_name', 'birth_date', 'gender', 'contact_number', 'email', 'address', 'blood_type', 'emergency_contact', 'status'];
-        $columns = $hasPatientNo ? array_merge(['patient_no'], $baseColumns) : $baseColumns;
+        // Header-less files may still carry a leading patient_no column.
+        if (! $hasHeader && $this->importRowHasPatientNo($rows[0])) {
+            $columnMap = ['patient_no' => 0];
+            foreach (self::IMPORT_COLUMNS as $offset => $column) {
+                $columnMap[$column] = $offset + 1;
+            }
+        } else {
+            $columnMap = $columnMap ?? array_flip(self::IMPORT_COLUMNS);
+        }
 
         $imported = 0;
         $skipped = [];
+        $reasons = [];
 
         foreach ($rows as $index => $row) {
-            $values = array_pad($row, count($columns), null);
-            $data = array_combine($columns, $values);
+            $lineNumber = $index + ($hasHeader ? 2 : 1);
+            $data = $this->importRowValues($row, $columnMap);
 
-            if (empty($data['first_name']) || empty($data['last_name']) || empty($data['birth_date'])) {
-                $skipped[] = $index + 2;
+            if (in_array('', $data['__required'], true)) {
+                $skipped[] = $lineNumber;
+                $reasons[$lineNumber] = 'missing first name, last name or birth date';
+                continue;
+            }
+
+            $birthDate = $this->importBirthDate($data['birth_date']);
+            if ($birthDate === null) {
+                $skipped[] = $lineNumber;
+                $reasons[$lineNumber] = 'unreadable birth date';
+                continue;
+            }
+
+            if ($birthDate->isFuture()) {
+                $skipped[] = $lineNumber;
+                $reasons[$lineNumber] = 'birth date is in the future';
+                continue;
+            }
+
+            $patientNo = $this->importPatientNo($data['patient_no']);
+            if ($patientNo === false) {
+                $skipped[] = $lineNumber;
+                $reasons[$lineNumber] = 'patient number already exists';
                 continue;
             }
 
             try {
-                $birthDate = \Carbon\Carbon::parse($data['birth_date']);
+                Patient::create([
+                    'patient_no' => $patientNo ?: $this->nextPatientNo(),
+                    'first_name' => $data['first_name'],
+                    'middle_name' => $data['middle_name'] ?: null,
+                    'last_name' => $data['last_name'],
+                    'birth_date' => $birthDate->toDateString(),
+                    'gender' => $this->importGender($data['gender']),
+                    'contact_number' => $data['contact_number'] ?: null,
+                    'email' => $data['email'] ?: null,
+                    'address' => $data['address'] ?: null,
+                    'blood_type' => $data['blood_type'] ?: null,
+                    'emergency_contact' => $data['emergency_contact'] ?: null,
+                    'status' => $this->importStatus($data['status']),
+                ]);
             } catch (\Throwable $e) {
-                $skipped[] = $index + 2;
+                $skipped[] = $lineNumber;
+                $reasons[$lineNumber] = 'could not be saved';
+                report($e);
                 continue;
             }
-
-            $gender = in_array($data['gender'], ['Male', 'Female', 'Other'], true) ? $data['gender'] : 'Other';
-            $status = in_array($data['status'], ['Inpatient', 'Outpatient', 'Discharged'], true) ? $data['status'] : 'Outpatient';
-
-            Patient::create([
-                'patient_no' => !empty($data['patient_no']) ? $data['patient_no'] : $this->nextPatientNo(),
-                'first_name' => $data['first_name'],
-                'middle_name' => $data['middle_name'] ?? null,
-                'last_name' => $data['last_name'],
-                'birth_date' => $birthDate->toDateString(),
-                'gender' => $gender,
-                'contact_number' => $data['contact_number'] ?? null,
-                'email' => $data['email'] ?? null,
-                'address' => $data['address'] ?? null,
-                'blood_type' => $data['blood_type'] ?? null,
-                'emergency_contact' => $data['emergency_contact'] ?? null,
-                'status' => $status,
-            ]);
 
             $imported++;
         }
@@ -581,12 +659,208 @@ class EmrController extends Controller
             'Info', 'Success', $request->user()
         );
 
+        if ($imported === 0) {
+            $message = 'No patients were imported.';
+            if (count($skipped) > 0) {
+                $message .= ' All ' . count($skipped) . ' data row(s) were skipped: ' . $this->importSkipSummary($reasons) . '.';
+            }
+
+            return back()->withErrors(['patients_csv' => $message]);
+        }
+
         $message = "Imported {$imported} patient(s) successfully.";
         if (count($skipped) > 0) {
-            $message .= ' Skipped ' . count($skipped) . ' invalid row(s): ' . implode(', ', $skipped) . '.';
+            $message .= ' Skipped ' . count($skipped) . ' row(s): ' . $this->importSkipSummary($reasons) . '.';
         }
 
         return back()->with('status', $message);
+    }
+
+    /**
+     * Reduce a header cell to a comparable token: "First Name" and
+     * "first_name" both become "firstname".
+     */
+    protected function normalizeImportHeader(string $cell): string
+    {
+        return (string) preg_replace('/[^a-z0-9]/', '', strtolower(trim($cell)));
+    }
+
+    /**
+     * A row is a header when at least two of its cells name known columns
+     * and none of them reads as a date. Birth date is a required column, so
+     * a real data row always carries one -- that keeps a patient whose
+     * name happens to look like a column heading from being dropped.
+     */
+    protected function importRowIsHeader(array $row): bool
+    {
+        $known = array_merge(...array_values(self::IMPORT_HEADER_ALIASES));
+        $matches = 0;
+
+        foreach ($row as $cell) {
+            $value = (string) $cell;
+
+            if ($this->importTryFormats($value) !== null) {
+                return false;
+            }
+
+            if (in_array($this->normalizeImportHeader($value), $known, true)) {
+                $matches++;
+            }
+        }
+
+        return $matches >= 2;
+    }
+
+    /**
+     * Build canonical column => cell index from a header row. The first
+     * column wins if a file names the same field twice.
+     *
+     * @return array<string, int>
+     */
+    protected function importColumnMap(array $header): array
+    {
+        $map = [];
+
+        foreach (self::IMPORT_HEADER_ALIASES as $column => $aliases) {
+            foreach ($aliases as $alias) {
+                foreach ($header as $index => $cell) {
+                    if ($this->normalizeImportHeader((string) $cell) === $alias) {
+                        $map[$column] ??= $index;
+                        break 2;
+                    }
+                }
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * Header-less files may lead with a patient_no (e.g. P-0001245).
+     */
+    protected function importRowHasPatientNo(array $row): bool
+    {
+        return str_starts_with(trim((string) ($row[0] ?? '')), 'P-');
+    }
+
+    /**
+     * Pull the canonical fields out of one CSV row. Columns the file does
+     * not provide come back empty, and extra cells are ignored, so rows of
+     * differing widths never break the import.
+     *
+     * @param  array<string, int>  $columnMap
+     * @return array<string, string>
+     */
+    protected function importRowValues(array $row, array $columnMap): array
+    {
+        $columns = array_merge(['patient_no'], self::IMPORT_COLUMNS);
+        $values = [];
+
+        foreach ($columns as $column) {
+            $values[$column] = isset($columnMap[$column], $row[$columnMap[$column]])
+                ? trim((string) $row[$columnMap[$column]])
+                : '';
+        }
+
+        $values['__required'] = array_map(
+            fn (string $column) => $values[$column],
+            self::IMPORT_REQUIRED
+        );
+
+        return $values;
+    }
+
+    /** Parse a birth date from any of the accepted formats, else null. */
+    protected function importBirthDate(string $value): ?\Carbon\Carbon
+    {
+        if ($value === '') {
+            return null;
+        }
+
+        $strict = $this->importTryFormats($value);
+        if ($strict !== null) {
+            return $strict;
+        }
+
+        try {
+            return \Carbon\Carbon::parse($value)->startOfDay();
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Parse strictly against the accepted formats, with no loose fallback,
+     * so a free-text cell is never mistaken for a date.
+     */
+    protected function importTryFormats(string $value): ?\Carbon\Carbon
+    {
+        if ($value === '') {
+            return null;
+        }
+
+        foreach (self::IMPORT_DATE_FORMATS as $format) {
+            try {
+                $parsed = \Carbon\Carbon::createFromFormat($format, $value);
+            } catch (\Throwable $e) {
+                continue;
+            }
+
+            if ($parsed->format($format) === $value) {
+                return $parsed->startOfDay();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Keep a patient number from the file when it is usable, otherwise
+     * signal that one should be generated. Returns false when the number
+     * is already taken, which must skip the row rather than abort the run.
+     */
+    protected function importPatientNo(string $value): string|false
+    {
+        if ($value === '') {
+            return '';
+        }
+
+        if (Patient::withTrashed()->where('patient_no', $value)->exists()) {
+            return false;
+        }
+
+        return $value;
+    }
+
+    protected function importGender(string $value): string
+    {
+        $gender = ucfirst(strtolower(trim($value)));
+
+        return in_array($gender, ['Male', 'Female', 'Other'], true) ? $gender : 'Other';
+    }
+
+    protected function importStatus(string $value): string
+    {
+        $status = ucfirst(strtolower(trim($value)));
+
+        return in_array($status, ['Inpatient', 'Outpatient', 'Discharged'], true) ? $status : 'Outpatient';
+    }
+
+    /**
+     * Collapse per-row skip reasons into a short, readable list.
+     *
+     * @param  array<int, string>  $reasons
+     */
+    protected function importSkipSummary(array $reasons): string
+    {
+        $counts = array_count_values($reasons);
+        $parts = [];
+
+        foreach ($counts as $reason => $count) {
+            $parts[] = $count === 1 ? "1 row {$reason}" : "{$count} rows {$reason}";
+        }
+
+        return implode('; ', $parts);
     }
 
     protected function parseCsv(string $path): array

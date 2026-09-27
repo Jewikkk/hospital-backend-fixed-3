@@ -241,7 +241,7 @@
                     <h4>Quick Actions</h4>
                 </div>
 
-                <div class="quick-actions-grid quick-actions-grid-5">
+                <div class="quick-actions-grid quick-actions-grid-4">
 
                     @canEdit('emr')
                         <button class="quick-action-btn" data-bs-toggle="modal" data-bs-target="#addPatientModal">
@@ -261,11 +261,6 @@
                     </button>
 
                     @canEdit('emr')
-                        <button class="quick-action-btn" data-quick-action="schedule" data-schedule-url="{{ route('emr.appointments') }}">
-                            <span class="quick-action-icon orange-soft"><i class="fa-regular fa-calendar-check"></i></span>
-                            Schedule Appointment
-                        </button>
-
                         <button class="quick-action-btn" data-bs-toggle="modal" data-bs-target="#importPatientsModal">
                             <span class="quick-action-icon teal-soft"><i class="fa-solid fa-arrow-up-from-bracket"></i></span>
                             Import Patient Data
@@ -453,6 +448,7 @@
                 </form>
             </div>
         </div>
+        </div>
         <!-- Import Patients Modal -->
         <div class="modal fade" id="importPatientsModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
@@ -469,9 +465,15 @@
                             <input type="file" name="patients_csv" class="form-control" accept=".csv,.txt" required>
                         </div>
                         <p style="font-size:12px;color:var(--text-secondary);margin:0;">
-                            Columns (in order): <code>first_name, middle_name, last_name, birth_date (Y-m-d), gender, contact_number, email, address, blood_type, emergency_contact, status</code>.
-                            An optional leading <code>patient_no</code> column is supported (e.g. P-0001246); if omitted, patient numbers are generated automatically.
-                            An optional header row is skipped automatically. Rows missing first name, last name, or a valid birth date are skipped.
+                            Include a header row and columns are matched by name, in any order &mdash; extra columns are ignored.
+                            Recognised columns: <code>patient_no</code> (optional; generated when blank),
+                            <code>first_name</code>, <code>middle_name</code>, <code>last_name</code>,
+                            <code>birth_date</code>, <code>gender</code>, <code>contact_number</code>, <code>email</code>,
+                            <code>address</code>, <code>blood_type</code>, <code>emergency_contact</code>, <code>status</code>.
+                            Without a header row, columns must follow that order.
+                            Birth dates accept <code>Y-m-d</code>, <code>Y/m/d</code> and day-first
+                            <code>d/m/Y</code> / <code>d-m-Y</code>; use <code>Y-m-d</code> to avoid ambiguous dates.
+                            Rows missing a first name, last name or a valid birth date are skipped and reported.
                         </p>
                     </div>
                     <div class="modal-footer">
