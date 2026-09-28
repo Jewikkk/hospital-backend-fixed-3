@@ -101,7 +101,6 @@
                 </div>
                 <h2 class="stat-value">{{ number_format($stats['active_patients']) }}</h2>
                 <p class="stat-delta neutral">{{ $stats['active_pct'] }}% of total patients</p>
-                <div class="mini-sparkline"><canvas id="activePatientsRegSpark"></canvas></div>
             </div>
         </div>
 
@@ -113,7 +112,6 @@
                 </div>
                 <h2 class="stat-value">{{ number_format($stats['inpatients']) }}</h2>
                 <p class="stat-delta neutral">{{ $stats['inpatients_pct'] }}% of total patients</p>
-                <div class="mini-sparkline"><canvas id="inpatientsRegSpark"></canvas></div>
             </div>
         </div>
 
@@ -125,7 +123,6 @@
                 </div>
                 <h2 class="stat-value">{{ number_format($stats['outpatients']) }}</h2>
                 <p class="stat-delta neutral">{{ $stats['outpatients_pct'] }}% of total patients</p>
-                <div class="mini-sparkline"><canvas id="outpatientsRegSpark"></canvas></div>
             </div>
         </div>
 
@@ -137,7 +134,6 @@
                 </div>
                 <h2 class="stat-value">{{ number_format($stats['discharged']) }}</h2>
                 <p class="stat-delta {{ $deltaLabel($stats['discharged_delta'], 'from last month')['class'] }}">{{ $deltaLabel($stats['discharged_delta'], 'from last month')['label'] }}</p>
-                <div class="mini-sparkline"><canvas id="dischargedRegSpark"></canvas></div>
             </div>
         </div>
 
@@ -169,6 +165,7 @@
                         <option value="">All Gender</option>
                         <option value="Male" {{ request('gender') === 'Male' ? 'selected' : '' }}>Male</option>
                         <option value="Female" {{ request('gender') === 'Female' ? 'selected' : '' }}>Female</option>
+                        <option value="Other" {{ request('gender') === 'Other' ? 'selected' : '' }}>Other</option>
                     </select>
 
                     <select class="analytics-filter" name="age">
@@ -490,6 +487,7 @@
 
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>window.prChartData = @json($chartData);</script>
     <script src="{{ asset('assets/js/patient-registry.js') }}"></script>
     <script>
         // Admit buttons live in the AJAX-reloaded table, so delegate from

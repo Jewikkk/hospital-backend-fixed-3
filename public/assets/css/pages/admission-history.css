@@ -740,6 +740,12 @@ td.row-actions-cell{
 }
 
 .pill-green{ background:var(--primary-light); color:var(--primary); }
+/* Bill status now comes from the real invoice, so it needs the same
+   vocabulary as the rest of the app rather than an always-green pill. */
+.pill-red{ background:var(--danger-bg); color:var(--danger-red); }
+.pill-orange{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.pill-blue{ background:var(--info-bg); color:var(--info); }
+.pill-grey{ background:var(--bg-soft); color:var(--text-secondary); }
 
 /* ---- Admission table (reuses patient-table look) ---- */
 

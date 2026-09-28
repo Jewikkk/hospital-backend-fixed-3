@@ -32,6 +32,23 @@ class Admission extends Model
     }
 
     /**
+     * Length of stay in whole days, or null while the stay is open.
+     *
+     * Single source of truth on purpose: the table cell and the headline
+     * average previously used different floors (0 vs 1), so the average could
+     * never equal the average of the column the user is looking at. A
+     * same-day admission and discharge is genuinely zero days.
+     */
+    public function lengthOfStayDays(): ?int
+    {
+        if (! $this->admission_date || ! $this->discharge_date) {
+            return null;
+        }
+
+        return max(0, (int) round($this->admission_date->diffInDays($this->discharge_date)));
+    }
+
+    /**
      * Race-safe admission number generator (ADM-YYYY-####, matching seeder).
      * Uses billing_sequences with row lock + exists backstop, same pattern
      * as Claim::nextClaimNo().

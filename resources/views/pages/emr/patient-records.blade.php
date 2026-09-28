@@ -275,7 +275,7 @@
                                     <li>
                                         <div class="rv-top">
                                             <strong>{{ $admission->admission_date ? $admission->admission_date->format('M d, Y') : '-' }}@if($admission->discharge_date) &ndash; {{ $admission->discharge_date->format('M d, Y') }}@else &ndash; Present @endif</strong>
-                                            <span class="pill {{ $admission->status === 'Admitted' ? 'pill-green' : 'pill-blue' }}">{{ $admission->status === 'Admitted' ? $patient->status : $admission->status }}</span>
+                                            <span class="pill {{ $admission->status === 'Admitted' ? 'pill-green' : 'pill-blue' }}">{{ $admission->status }}</span>
                                         </div>
                                         <p>{{ $admission->diagnosis ?? ($admission->department ?? 'Admission ' . $admission->admission_no) }}</p>
                                     </li>
@@ -467,18 +467,6 @@
                         <p class="fact-label">Oxygen Saturation</p>
                         <p class="fact-value">{{ $vitals->first()->o2_sat ?? '--' }}%</p>
                     </div>
-                    <div>
-                        <p class="fact-label">Weight</p>
-                        <p class="fact-value">—</p>
-                    </div>
-                    <div>
-                        <p class="fact-label">Height</p>
-                        <p class="fact-value">—</p>
-                    </div>
-                    <div>
-                        <p class="fact-label">BMI</p>
-                        <p class="fact-value">—</p>
-                    </div>
                 </div>
             </div>
 
@@ -533,7 +521,6 @@
                         <thead>
                             <tr>
                                 <th>Diagnosis</th>
-                                <th>ICD-10 Code</th>
                                 <th>Type</th>
                                 <th>Diagnosed By</th>
                                 <th>Date</th>
@@ -545,7 +532,6 @@
                                 @foreach ($conditions as $condition)
                                     <tr>
                                         <td>{{ $condition->condition }}</td>
-                                        <td>—</td>
                                         <td><span class="pill pill-blue">{{ $condition->status }}</span></td>
                                         <td>{{ $latestAdmission->attending_physician ?? '—' }}</td>
                                         <td>{{ $condition->diagnosis_date ? $condition->diagnosis_date->format('M d, Y') : '-' }}</td>
@@ -555,7 +541,6 @@
                             @elseif($latestAdmission && $latestAdmission->diagnosis)
                                 <tr>
                                     <td>{{ $latestAdmission->diagnosis }}</td>
-                                    <td>—</td>
                                     <td><span class="pill pill-blue">{{ $latestAdmission->admission_no }}</span></td>
                                     <td>{{ $latestAdmission->attending_physician ?? '—' }}</td>
                                     <td>{{ $latestAdmission->admission_date ? $latestAdmission->admission_date->format('M d, Y') : '-' }}</td>
@@ -563,7 +548,7 @@
                                 </tr>
                             @else
                                 <tr>
-                                    <td colspan="6" class="text-center">No diagnosis recorded.</td>
+                                    <td colspan="5" class="text-center">No diagnosis recorded.</td>
                                 </tr>
                             @endif
                         </tbody>
@@ -612,8 +597,17 @@
                             @forelse ($labRequests as $labRequest)
                                 <tr>
                                     <td>{{ $labRequest->test_type }}</td>
-                                    <td>{{ $labRequest->request_no }}</td>
-                                    <td>—</td>
+                                    <td>
+                                        @forelse ($labRequest->results->take(2) as $labResult)
+                                            <div>{{ $labResult->parameter }}: {{ $labResult->result }}</div>
+                                        @empty
+                                            <span class="text-light">Awaiting results</span>
+                                        @endforelse
+                                        @if ($labRequest->results->count() > 2)
+                                            <a href="{{ route('emr.laboratory-results.show', $labRequest) }}" class="small-link">View all {{ $labRequest->results->count() }} results</a>
+                                        @endif
+                                    </td>
+                                    <td>{{ $labRequest->results->first()->reference_range ?? '—' }}</td>
                                     <td>{{ $labRequest->date_requested ? $labRequest->date_requested->format('M d, Y') : '-' }}</td>
                                     <td><span class="pill {{ $pill($labRequest->status) }}">{{ $labRequest->status }}</span></td>
                                 </tr>
@@ -654,9 +648,9 @@
                                     <td>{{ $medication->medication }}</td>
                                     <td>{{ $medication->dosage }}</td>
                                     <td>{{ $medication->frequency }}</td>
-                                    <td>{{ $medication->start_date ? $medication->start_date->format('M d, Y') : '-' }}</td>
-                                    <td>{{ $medication->end_date ? $medication->end_date->format('M d, Y') : '&ndash;' }}</td>
-                                    <td>{{ $medication->prescribed_by }}</td>
+                                    <td>{{ $medication->start_date ? $medication->start_date->format('M d, Y') : '—' }}</td>
+                                    <td>{{ $medication->end_date ? $medication->end_date->format('M d, Y') : '—' }}</td>
+                                    <td>{{ $medication->prescribed_by ?: '—' }}</td>
                                     <td><span class="pill {{ $pill($medication->status) }}">{{ $medication->status }}</span></td>
                                 </tr>
                             @empty
@@ -685,7 +679,6 @@
                                 <th>Prescription No.</th>
                                 <th>Date</th>
                                 <th>Prescribed By</th>
-                                <th>Pharmacy</th>
                                 <th>Status</th>
                                 <th></th>
                             </tr>
@@ -696,13 +689,12 @@
                                     <td>{{ $prescription->rx_no }}</td>
                                     <td>{{ $prescription->date_prescribed ? $prescription->date_prescribed->format('M d, Y') : '-' }}</td>
                                     <td>{{ $prescription->prescribed_by ?? '—' }}</td>
-                                    <td>—</td>
                                     <td><span class="pill {{ $pill($prescription->status) }}">{{ $prescription->status }}</span></td>
                                     <td><a href="{{ route('emr.prescriptions.show', $prescription) }}" class="card-link-more small-link">View</a></td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="text-center">No prescriptions recorded.</td>
+                                    <td colspan="5" class="text-center">No prescriptions recorded.</td>
                                 </tr>
                             @endforelse
                         </tbody>
@@ -742,39 +734,11 @@
                     <h4>Document Attachments</h4>
                 </div>
 
-                <div class="attachments-grid">
-
-                    <div class="attachment-card">
-                        <span class="attachment-icon pdf"><i class="fa-solid fa-file-pdf"></i> PDF</span>
-                        <p class="attachment-name">Admission Form.pdf</p>
-                        <p class="attachment-meta">July 10, 2026 &bull; 245 KB</p>
-                    </div>
-
-                    <div class="attachment-card">
-                        <span class="attachment-icon pdf"><i class="fa-solid fa-file-pdf"></i> PDF</span>
-                        <p class="attachment-name">Consent Form.pdf</p>
-                        <p class="attachment-meta">July 10, 2026 &bull; 180 KB</p>
-                    </div>
-
-                    <div class="attachment-card">
-                        <span class="attachment-icon jpg"><i class="fa-solid fa-file-image"></i> JPG</span>
-                        <p class="attachment-name">Lab Request Slip.jpg</p>
-                        <p class="attachment-meta">July 10, 2026 &bull; 135 KB</p>
-                    </div>
-
-                    <div class="attachment-card">
-                        <span class="attachment-icon pdf"><i class="fa-solid fa-file-pdf"></i> PDF</span>
-                        <p class="attachment-name">ECG Result.pdf</p>
-                        <p class="attachment-meta">July 10, 2026 &bull; 210 KB</p>
-                    </div>
-
-                    <div class="attachment-upload">
-                        <i class="fa-solid fa-cloud-arrow-up"></i>
-                        <p>Upload Document</p>
-                        <span>or drag and drop</span>
-                    </div>
-
-                </div>
+                {{-- There is no attachments table, model or upload endpoint
+                     behind this tab. It previously rendered four hardcoded
+                     files with invented dates and sizes for every patient.
+                     Show an honest empty state until storage exists. --}}
+                <p class="m-0 text-center" style="padding:32px 16px;color:var(--text-light);">No documents on file for this patient.</p>
             </div>
 
         </div>

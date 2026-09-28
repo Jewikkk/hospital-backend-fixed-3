@@ -45,12 +45,12 @@ function buildSparkline(canvasId, data, color) {
 
 }
 
-buildSparkline("totalPatientsRegSpark", [1080, 1105, 1130, 1160, 1190, 1220, 1248], "#0AA66A");
-buildSparkline("newPatientsRegSpark", [58, 64, 60, 70, 66, 78, 86], "#2563EB");
-buildSparkline("activePatientsRegSpark", [880, 900, 915, 930, 950, 965, 982], "#7C5CFC");
-buildSparkline("inpatientsRegSpark", [150, 158, 162, 170, 175, 180, 184], "#D97706");
-buildSparkline("outpatientsRegSpark", [700, 720, 735, 750, 770, 790, 804], "#E0538A");
-buildSparkline("dischargedRegSpark", [50, 55, 58, 62, 65, 68, 72], "#0FA98A");
+// Real per-day series injected by the controller. Only created_at derived
+// measures are charted: patients.status is mutable with no history, so the
+// status cards have no sparkline rather than a fabricated trend.
+const prCharts = (typeof window !== "undefined" && window.prChartData) || {};
+buildSparkline("totalPatientsRegSpark", prCharts.totalPatients || [0, 0, 0, 0, 0, 0, 0], "#0AA66A");
+buildSparkline("newPatientsRegSpark", prCharts.newPatients || [0, 0, 0, 0, 0, 0, 0], "#2563EB");
 
 document.addEventListener("DOMContentLoaded", function () {
 

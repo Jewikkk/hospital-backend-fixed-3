@@ -72,10 +72,10 @@
             <div class="stat-card lab-kpi-card">
                 <div class="stat-card-header">
                     <div class="stat-icon blue"><i class="fa-solid fa-circle-check"></i></div>
-                <p class="stat-label">Dispensed Today</p>
-                </div>
-                <h2 class="stat-value">{{ $stats['dispensed_today'] }}</h2>
-                <p class="stat-delta"><i class="fa-solid fa-circle-check"></i> Dispensed today</p>
+                <p class="stat-label">Dispensed</p>
+            </div>
+            <h2 class="stat-value">{{ $stats['dispensed'] }}</h2>
+            <p class="stat-delta"><i class="fa-solid fa-circle-check"></i> All time</p>
                 <div class="mini-sparkline"><canvas id="dispensedSparkline"></canvas></div>
             </div>
         </div>
@@ -147,6 +147,7 @@
                     <option value="">All Priorities</option>
                     <option value="Routine" {{ request('priority') === 'Routine' ? 'selected' : '' }}>Routine</option>
                     <option value="High" {{ request('priority') === 'High' ? 'selected' : '' }}>High</option>
+                    <option value="Urgent" {{ request('priority') === 'Urgent' ? 'selected' : '' }}>Urgent</option>
                 </select>
             </div>
 
@@ -171,7 +172,7 @@
                     </div>
                 </div>
 
-                <div class="table-responsive lab-table-wrap" id="rxTableWrap">
+                <div id="rxTableWrap">
                     @include('pages.emr.partials.prescription-table')
                 </div>
 
@@ -181,107 +182,11 @@
 
         <div class="col-xl-4">
 
-            <div class="analytics-card h-100 lab-preview-card printable" id="rx-preview-card">
-
-                <div class="analytics-header">
-                    <h4><i class="fa-regular fa-clipboard rx-header-icon"></i> Prescription Details</h4>
-                    <a href="{{ $previewPrescription ? route('emr.prescriptions.show', $previewPrescription) : '#' }}" class="card-link-more small-link" id="rx-preview-view-full" style="{{ $previewPrescription ? '' : 'display:none;' }}">View Full</a>
-                </div>
-
-                @if($previewPrescription)
-                    @php
-                        $previewPatient = $previewPrescription->patient;
-                        $previewAdmission = $previewPatient ? \App\Models\Admission::where('patient_id', $previewPatient->id)->orderByDesc('admission_date')->first() : null;
-                    @endphp
-                    <div class="lab-preview-patient" id="rx-preview-patient-block">
-                        <img id="rx-preview-avatar" src="https://ui-avatars.com/api/?name={{ urlencode($previewPatient->full_name ?? 'Patient') }}&background=0AA66A&color=fff" alt="Patient">
-                        <div>
-                            <h5 id="rx-preview-patient-name">{{ $previewPatient->full_name ?? '—' }} <span class="badge-gender {{ Str::lower($previewPatient->gender ?? '') }}" id="rx-preview-gender">{{ $previewPatient->gender ?? '—' }}</span></h5>
-                            <p>ID: <span id="rx-preview-patient-no">{{ $previewPatient->patient_no ?? '—' }}</span> &nbsp; Age: <span id="rx-preview-age">{{ $previewPatient->age ?? '—' }}</span> years</p>
-                            <p>Admission No.: <span id="rx-preview-admission-no">{{ $previewAdmission->admission_no ?? '—' }}</span></p>
-                            <p>Attending Physician: <span id="rx-preview-physician">{{ $previewAdmission->attending_physician ?? $previewPrescription->prescribed_by ?? '—' }}</span></p>
-                        </div>
-                    </div>
-
-                    <div class="lab-preview-test-header">
-                        <div>
-                            <h6><span id="rx-preview-rx-no">{{ $previewPrescription->rx_no }}</span> <small style="font-weight:400;color:var(--text-light);" id="rx-preview-priority">{{ $previewPrescription->priority }}</small></h6>
-                        </div>
-                        <span class="badge-status {{ $rxStatusClass($previewPrescription->status) }}" id="rx-preview-status">{{ $previewPrescription->status }}</span>
-                    </div>
-
-                    <div class="lab-preview-meta rx-meta-grid">
-                        <span>Date: <span id="rx-preview-date">{{ $previewPrescription->date_prescribed ? $previewPrescription->date_prescribed->format('M d, Y') : '-' }}</span></span>
-                        <span>Prescribed By: <span id="rx-preview-prescribed-by">{{ $previewPrescription->prescribed_by ?? '—' }}</span></span>
-                        <span>Status: {{ $previewPrescription->status }}</span>
-                    </div>
-
-                    <p class="lab-section-label">Medications (<span id="rx-preview-items-count">{{ $previewPrescription->items->count() }}</span>)</p>
-
-                    <div class="table-responsive lab-result-table-wrap">
-                        <table class="table lab-result-table rx-med-table">
-                            <thead>
-                                <tr>
-                                    <th>Medication</th>
-                                    <th>Dose</th>
-                                    <th>Route</th>
-                                    <th>Frequency</th>
-                                    <th>Duration</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($previewPrescription->items as $item)
-                                    <tr>
-                                        <td>{{ $item->medication }}</td>
-                                        <td>{{ $item->dosage }}</td>
-                                        <td>{{ $item->route ?? '—' }}</td>
-                                        <td>{{ $item->frequency ?? '—' }}</td>
-                                        <td>{{ $item->duration ?? '—' }}</td>
-                                    </tr>
-                                @empty
-                                    <tr><td colspan="5" class="text-center">No medications ({{ $previewPrescription->status }})</td></tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <p class="lab-section-label">Instructions to Patient</p>
-                    <div class="lab-notes-box">
-                        @if($previewPrescription->status === 'Dispensed')
-                            Take as prescribed. Complete the full course. Return for follow-up as advised by {{ $previewPrescription->prescribed_by ?? 'your physician' }}.
-                        @elseif($previewPrescription->status === 'Pending Review')
-                            Prescription is pending review by pharmacy. Please wait for confirmation before dispensing.
-                        @elseif($previewPrescription->status === 'Cancelled')
-                            This prescription has been cancelled. Consult your physician for alternative.
-                        @else
-                            Follow dosage and frequency as listed. Contact your physician if you experience side effects.
-                        @endif
-                        <small style="display:block;margin-top:8px;color:var(--text-light);">Priority: {{ $previewPrescription->priority }} • {{ $previewPrescription->items->count() }} item(s) • {{ $previewPrescription->date_prescribed->format('M d, Y') }}</small>
-                    </div>
-
-                    <p class="lab-section-label">Notes</p>
-                    <div class="lab-notes-box">
-                        @if($previewPrescription->status === 'Dispensed')
-                            Dispensed at Main Pharmacy. Patient counselled on proper use.
-                        @else
-                            Status: {{ $previewPrescription->status }}. Awaiting next step (review/dispensing).
-                        @endif
-                    </div>
-
-                    <div class="lab-preview-actions no-print">
-                        <a href="{{ route('emr.prescriptions.show', $previewPrescription) }}" class="btn-lab-secondary"><i class="fa-regular fa-eye"></i> View Detail</a>
-                        <button class="btn-lab-secondary" data-print-target="#rx-preview-card" data-print-title="PRESCRIPTION ORDER"><i class="fa-solid fa-print"></i> Print</button>
-                    </div>
-                @else
-                    <div style="padding:32px;text-align:center;color:var(--text-light);">
-                        <i class="fa-solid fa-prescription-bottle-medical" style="font-size:28px;margin-bottom:12px;display:block;"></i>
-                        <p>No prescription to preview. Create a prescription or adjust filters.</p>
-                        @canEdit('emr')
-                            <button class="btn-primary-pill mt-3" data-bs-toggle="modal" data-bs-target="#addPrescriptionModal"><i class="fa-solid fa-plus"></i> New Prescription</button>
-                        @endcanEdit
-                    </div>
-                @endif
-
+            <div id="rxPreviewSlot">
+                @include('pages.emr.partials.prescription-preview', [
+                    'previewPrescription' => $previewPrescription,
+                    'previewAdmission' => $previewAdmission,
+                ])
             </div>
 
         </div>
@@ -355,6 +260,7 @@
                                 <select name="priority" class="lab-filter-field">
                                     <option value="Routine">Routine</option>
                                     <option value="High">High</option>
+                                    <option value="Urgent">Urgent</option>
                                 </select>
                             </div>
                         </div>

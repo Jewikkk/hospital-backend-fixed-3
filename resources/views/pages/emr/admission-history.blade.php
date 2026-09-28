@@ -188,13 +188,13 @@
 
                 <ul class="patient-summary-list">
                     <li><div class="ps-label">Admission ID</div><div class="ps-value" id="ad-summary-admission-no">{{ $detailsAdmission->admission_no ?? '-' }}</div></li>
-                    <li><div class="ps-label">Admission Date</div><div class="ps-value" id="ad-summary-admission-date">{{ $detailsAdmission && $detailsAdmission->admission_date ? $detailsAdmission->admission_date->format('F d, Y') : '-' }}</div></li>
-                    <li><div class="ps-label">Discharge Date</div><div class="ps-value" id="ad-summary-discharge-date">{{ $detailsAdmission && $detailsAdmission->discharge_date ? $detailsAdmission->discharge_date->format('F d, Y') : '-' }}</div></li>
+                    <li><div class="ps-label">Admission Date</div><div class="ps-value" id="ad-summary-admission-date">{{ $detailsAdmission && $detailsAdmission->admission_date ? $detailsAdmission->admission_date->format('M d, Y') : '—' }}</div></li>
+                    <li><div class="ps-label">Discharge Date</div><div class="ps-value" id="ad-summary-discharge-date">{{ $detailsAdmission && $detailsAdmission->discharge_date ? $detailsAdmission->discharge_date->format('M d, Y') : '—' }}</div></li>
                     <li><div class="ps-label">Admission Type</div><div class="ps-value" id="ad-summary-type">{{ $detailsAdmission->admission_type ?? '-' }}</div></li>
                     <li><div class="ps-label">Diagnosis</div><div class="ps-value" id="ad-summary-diagnosis">{{ $detailsAdmission->diagnosis ?? '-' }}</div></li>
-                    <li><div class="ps-label">Room / Bed</div><div class="ps-value" id="ad-summary-room-bed">{{ $detailsAdmission ? ($detailsAdmission->room . ' / ' . $detailsAdmission->bed) : '--' }}</div></li>
-                    <li><div class="ps-label">Attending Physician</div><div class="ps-value" id="ad-summary-physician">{{ $detailsAdmission->attending_physician ?? '-' }}</div></li>
-                    <li><div class="ps-label">Bill Status</div><div class="ps-value"><span class="pill pill-green">Paid</span></div></li>
+                    <li><div class="ps-label">Room / Bed</div><div class="ps-value" id="ad-summary-room-bed">@if($detailsAdmission)@php($rb = ($detailsAdmission->room ?: '—') . ' / ' . ($detailsAdmission->bed ?: '—')){{ (! $detailsAdmission->room && ! $detailsAdmission->bed) ? '--' : $rb }}@else{{ '—' }}@endif</div></li>
+                    <li><div class="ps-label">Attending Physician</div><div class="ps-value" id="ad-summary-physician">{{ $detailsAdmission->attending_physician ?? '—' }}</div></li>
+                    <li><div class="ps-label">Bill Status</div><div class="ps-value" id="ad-summary-bill-status">@if($detailsAdmission)@php($bill = $billStatusFor($detailsAdmission))<span class="pill {{ $bill['class'] }}">{{ $bill['label'] }}</span>@endif</div></li>
                 </ul>
 
                 <button class="btn-readmission-intel" id="ad-view-full-btn" data-no-global-action onclick="if(this.dataset.patientId) window.location.href='{{ url('emr/patient-records') }}?patient=' + this.dataset.patientId;" data-patient-id="{{ $detailsAdmission->patient_id ?? '' }}" style="{{ $detailsAdmission ? '' : 'display:none;' }}">
@@ -212,12 +212,9 @@
         <div class="col-lg-4">
             <div class="analytics-card h-100">
                 <div class="analytics-header">
-                    <h4>Admission Trend</h4>
-                    <select class="analytics-filter">
-                        <option>This Month</option>
-                        <option>Last Month</option>
-                        <option>This Year</option>
-                    </select>
+                    {{-- Period selectors here had no name, no listener and no
+                         effect. The titles state the real window instead. --}}
+                    <h4>Admission Trend <span class="stat-label-sub">Last 7 Days</span></h4>
                 </div>
                 <div class="chart-wrapper-small">
                     <canvas id="admissionTrendMiniChart"></canvas>
@@ -228,12 +225,7 @@
         <div class="col-lg-4">
             <div class="analytics-card h-100">
                 <div class="analytics-header">
-                    <h4>Admission by Type</h4>
-                    <select class="analytics-filter">
-                        <option>This Month</option>
-                        <option>Last Month</option>
-                        <option>This Year</option>
-                    </select>
+                    <h4>Admission by Type <span class="stat-label-sub">All Time</span></h4>
                 </div>
 
                 <div class="donut-with-legend">
@@ -265,50 +257,21 @@
         <div class="col-lg-4">
             <div class="analytics-card h-100">
                 <div class="analytics-header">
-                    <h4>Top Diagnosis</h4>
-                    <select class="analytics-filter">
-                        <option>This Month</option>
-                        <option>Last Month</option>
-                        <option>This Year</option>
-                    </select>
+                    <h4>Top Diagnosis <span class="stat-label-sub">All Time</span></h4>
                 </div>
 
                 <ul class="diagnosis-bar-list">
-                    <li>
-                        <div class="diagnosis-bar-top">
-                            <span>Hypertension</span>
-                            <span>32 (20.5%)</span>
-                        </div>
-                        <div class="diagnosis-bar-track"><div class="diagnosis-bar-fill" style="width:82%"></div></div>
-                    </li>
-                    <li>
-                        <div class="diagnosis-bar-top">
-                            <span>Pneumonia</span>
-                            <span>26 (16.7%)</span>
-                        </div>
-                        <div class="diagnosis-bar-track"><div class="diagnosis-bar-fill" style="width:67%"></div></div>
-                    </li>
-                    <li>
-                        <div class="diagnosis-bar-top">
-                            <span>Diabetes Mellitus</span>
-                            <span>22 (14.1%)</span>
-                        </div>
-                        <div class="diagnosis-bar-track"><div class="diagnosis-bar-fill" style="width:56%"></div></div>
-                    </li>
-                    <li>
-                        <div class="diagnosis-bar-top">
-                            <span>Dengue Fever</span>
-                            <span>18 (11.5%)</span>
-                        </div>
-                        <div class="diagnosis-bar-track"><div class="diagnosis-bar-fill" style="width:46%"></div></div>
-                    </li>
-                    <li>
-                        <div class="diagnosis-bar-top">
-                            <span>Acute Bronchitis</span>
-                            <span>12 (7.7%)</span>
-                        </div>
-                        <div class="diagnosis-bar-track"><div class="diagnosis-bar-fill" style="width:31%"></div></div>
-                    </li>
+                    @forelse ($topDiagnoses as $row)
+                        <li>
+                            <div class="diagnosis-bar-top">
+                                <span>{{ $row['diagnosis'] }}</span>
+                                <span>{{ number_format($row['count']) }} ({{ $row['pct'] }}%)</span>
+                            </div>
+                            <div class="diagnosis-bar-track"><div class="diagnosis-bar-fill" style="width:{{ min(100, $row['pct']) }}%"></div></div>
+                        </li>
+                    @empty
+                        <li><p class="m-0">No diagnoses recorded yet.</p></li>
+                    @endforelse
                 </ul>
             </div>
         </div>
@@ -318,6 +281,7 @@
 @endsection
 
 @push('scripts')
+    <script>window.ahData = @json($chartData);</script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/admission-history.js') }}"></script>
 @endpush

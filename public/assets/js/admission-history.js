@@ -304,7 +304,13 @@ document.addEventListener("DOMContentLoaded", function () {
         var diagEl = document.getElementById("ad-summary-diagnosis");
         var roomEl = document.getElementById("ad-summary-room-bed");
         var physEl = document.getElementById("ad-summary-physician");
+        var billEl = document.getElementById("ad-summary-bill-status");
         var viewBtn = document.getElementById("ad-view-full-btn");
+
+        // Same "no value" glyph the server renders, so a row click does not
+        // visibly change how empty fields are drawn.
+        var DASH = "—";
+        var setText = function (el, val) { if (el) el.textContent = val || DASH; };
 
         function initials(name){ if(!name) return '--'; return name.split(' ').filter(Boolean).slice(0,2).map(function(w){return w.charAt(0).toUpperCase();}).join(''); }
 
@@ -317,21 +323,24 @@ document.addEventListener("DOMContentLoaded", function () {
         if (subEl) {
             var sub = "";
             if (d.patientNo) sub += "Patient ID: " + d.patientNo;
-            if (d.age) sub += (sub ? " \u2022 " : "") + "Age " + d.age;
-            if (d.gender) sub += (sub ? " \u2022 " : "") + d.gender;
+            if (d.age) sub += (sub ? " • " : "") + "Age " + d.age;
+            if (d.gender) sub += (sub ? " • " : "") + d.gender;
             subEl.textContent = sub;
         }
-        if (noEl) noEl.textContent = d.admissionNo || '-';
-        if (adDateEl) adDateEl.textContent = d.admissionDate || '-';
-        if (disDateEl) disDateEl.textContent = d.dischargeDate || '-';
-        if (typeEl) typeEl.textContent = d.admissionType || '-';
-        if (diagEl) diagEl.textContent = d.diagnosis || '-';
-        if (roomEl) {
-            var rb = (d.room || '-') + " / " + (d.bed || '-');
-            if (!d.room && !d.bed) rb = "--";
-            roomEl.textContent = rb;
+        setText(noEl, d.admissionNo);
+        setText(adDateEl, d.admissionDate);
+        setText(disDateEl, d.dischargeDate);
+        setText(typeEl, d.admissionType);
+        setText(diagEl, d.diagnosis);
+        setText(roomEl, d.roomBed);
+        setText(physEl, d.physician);
+        if (billEl) {
+            billEl.innerHTML = "";
+            var pill = document.createElement("span");
+            pill.className = "pill " + (d.billClass || "pill-grey");
+            pill.textContent = d.billStatus || DASH;
+            billEl.appendChild(pill);
         }
-        if (physEl) physEl.textContent = d.physician || '-';
         if (viewBtn) {
             if (d.patientId) { viewBtn.dataset.patientId = d.patientId; viewBtn.style.display=""; }
             else viewBtn.style.display="none";

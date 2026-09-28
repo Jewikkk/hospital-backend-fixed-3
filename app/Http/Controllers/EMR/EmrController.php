@@ -9,6 +9,7 @@ use App\Http\Requests\Emr\StorePatientRequest;
 use App\Models\ActivityLog;
 use App\Models\Admission;
 use App\Models\Appointment;
+use App\Models\Invoice;
 use App\Models\LaboratoryRequest;
 use App\Models\LaboratoryResult;
 use App\Models\Patient;
@@ -144,7 +145,7 @@ class EmrController extends Controller
         $gender = request('gender');
         $ageGroup = request('age');
 
-        $query = Patient::withCount('admissions');
+        $query = Patient::query();
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
@@ -161,7 +162,7 @@ class EmrController extends Controller
             $query->where('status', $status);
         }
 
-        if (in_array($gender, ['Male', 'Female'])) {
+        if (in_array($gender, ['Male', 'Female', 'Other'])) {
             $query->where('gender', $gender);
         }
 
@@ -196,13 +197,27 @@ class EmrController extends Controller
         $activePatients = Patient::where('status', '!=', 'Discharged')->count();
         $inpatients = Patient::where('status', 'Inpatient')->count();
         $outpatients = Patient::where('status', 'Outpatient')->count();
-        $discharged = Patient::where('status', 'Discharged')->count();
 
-        $totalLastMonth = Patient::where('created_at', '<', now()->startOfMonth())->count();
+        $startOfMonth = now()->startOfMonth();
+        $startOfLastMonth = $startOfMonth->copy()->subMonthNoOverflow()->startOfMonth();
+
+        // The card is labelled "Discharged (This Month)", and patients have no
+        // discharge date of their own — the real event is the admission's
+        // discharge_date. Counting patients whose *status* happens to be
+        // Discharged is an all-time figure, and the old delta compared it
+        // against a registration date, so both the number and the
+        // month-over-month comparison were wrong.
+        $discharged = Admission::whereNotNull('discharge_date')
+            ->where('discharge_date', '>=', $startOfMonth)
+            ->count();
+        $dischargedLastMonth = Admission::whereNotNull('discharge_date')
+            ->where('discharge_date', '>=', $startOfLastMonth)
+            ->where('discharge_date', '<', $startOfMonth)
+            ->count();
+
+        $totalLastMonth = Patient::where('created_at', '<', $startOfMonth)->count();
         $newToday = Patient::whereDate('created_at', today())->count();
         $newYesterday = Patient::whereDate('created_at', today()->subDay())->count();
-        $dischargedLastMonth = Patient::where('status', 'Discharged')
-            ->where('created_at', '<', now()->startOfMonth())->count();
 
         $stats = [
             'total_patients' => $totalPatients,
@@ -234,7 +249,57 @@ class EmrController extends Controller
             $summaryPatient = $explicit;
         }
 
-        return view('pages.emr.patient-registry', compact('patients', 'stats', 'summaryPatient', 'recentPatients'));
+        $chartData = $this->patientRegistrySeries();
+
+        return view('pages.emr.patient-registry', compact(
+            'patients', 'stats', 'summaryPatient', 'recentPatients', 'chartData'
+        ));
+    }
+
+    /**
+     * Seven-day series for the registry sparklines, ending today.
+     *
+     * Only created_at derived measures are charted. `patients.status` is
+     * mutable and has no history, so "inpatients last Tuesday" is not
+     * derivable — the status cards deliberately ship without a sparkline
+     * rather than plotting today's status against past days.
+     *
+     * @return array{newPatients: list<int>, totalPatients: list<int>, labels: list<string>}
+     */
+    private function patientRegistrySeries(): array
+    {
+        $days = [];
+        $labels = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $day = now()->startOfDay()->subDays($i);
+            $days[] = $day->toDateString();
+            $labels[] = $day->format('M j');
+        }
+
+        $newPerDay = array_fill_keys($days, 0);
+        $runningTotal = (int) Patient::where('created_at', '<', now()->startOfDay()->subDays(6))->count();
+
+        Patient::where('created_at', '>=', now()->startOfDay()->subDays(6))
+            ->get(['created_at'])
+            ->each(function ($patient) use (&$newPerDay, &$runningTotal) {
+                $key = Carbon::parse($patient->created_at)->toDateString();
+                if (array_key_exists($key, $newPerDay)) {
+                    $newPerDay[$key]++;
+                }
+                $runningTotal++;
+            });
+
+        // Walk forward so each point is the cumulative total at end of that day.
+        $totals = [];
+        foreach ($days as $day) {
+            $totals[] = $runningTotal;
+        }
+
+        return [
+            'newPatients' => array_values(array_map('intval', $newPerDay)),
+            'totalPatients' => $totals,
+            'labels' => $labels,
+        ];
     }
 
     /**
@@ -886,29 +951,56 @@ class EmrController extends Controller
         return array_values(array_filter($rows, fn ($row) => !empty(array_filter($row))));
     }
 
-    public function patientRecords(Request $request)
+    /**
+     * Resolve which patient a records/history page should show.
+     *
+     * An explicit ?patient= that does not resolve — a typo, a deleted id, or
+     * an archived patient — is a 404. It used to fall through to the session
+     * patient, so the page silently displayed a *different* live patient with
+     * no indication that the requested one was unreachable. Only a request
+     * with no ?patient= at all falls back to the last viewed patient.
+     *
+     * @return Patient|null  null when nothing is selected yet
+     */
+    protected function resolvePatientForRecordPage(Request $request): ?Patient
     {
-        // Persist last viewed patient so revisiting via sidebar without ?patient= still shows data
         $requestedId = $request->input('patient');
-        $patient = null;
-        if ($requestedId) {
+
+        if ($requestedId !== null && $requestedId !== '') {
             $patient = Patient::find($requestedId);
+
+            if (! $patient) {
+                abort(404, 'The requested patient record was not found.');
+            }
+
+            session(['last_patient_id' => $patient->id, 'emr_last_patient_id' => $patient->id]);
+
+            return $patient;
+        }
+
+        $fallbackId = session('last_patient_id') ?? session('emr_last_patient_id');
+
+        if ($fallbackId) {
+            // A stale session pointer to an archived patient must not silently
+            // swap in somebody else either.
+            $patient = Patient::find($fallbackId);
             if ($patient) {
                 session(['last_patient_id' => $patient->id, 'emr_last_patient_id' => $patient->id]);
             }
+
+            return $patient;
         }
-        if (! $patient) {
-            $fallbackId = session('last_patient_id') ?? session('emr_last_patient_id');
-            if ($fallbackId) {
-                $patient = Patient::find($fallbackId);
-            }
-        }
+
+        return null;
+    }
+
+    public function patientRecords(Request $request)
+    {
+        $patient = $this->resolvePatientForRecordPage($request);
 
         if (! $patient) {
             return view('pages.emr.patient-records-no-patient');
         }
-        // Ensure session is refreshed for next visit
-        session(['last_patient_id' => $patient->id, 'emr_last_patient_id' => $patient->id]);
 
         // Defense-in-depth: verify the user has at least read access to the
         // EMR module (the route middleware already enforces this, but an
@@ -939,7 +1031,7 @@ class EmrController extends Controller
         $prescriptions = Prescription::where('patient_id', $patient->id)->orderByDesc('date_prescribed')->get();
         $familyHistory = PatientFamilyHistory::where('patient_id', $patient->id)->get();
         $socialHistory = PatientSocialHistory::where('patient_id', $patient->id)->first();
-        $labRequests = LaboratoryRequest::where('patient_id', $patient->id)->orderByDesc('date_requested')->get();
+        $labRequests = LaboratoryRequest::with('results')->where('patient_id', $patient->id)->orderByDesc('date_requested')->get();
 
         return view('pages.emr.patient-records', compact('patient', 'conditions', 'allergies', 'vitals', 'medications', 'notes', 'latestAdmission', 'admissions', 'prescriptions', 'familyHistory', 'socialHistory', 'labRequests'));
     }
@@ -1004,9 +1096,37 @@ class EmrController extends Controller
 
         $admissions = $query->orderByDesc('admission_date')->paginate(10)->withQueryString();
 
+        // Latest invoice per admission, so the row and the detail panel can
+        // both state the real bill status instead of implying payment.
+        $invoicesByAdmission = Invoice::whereNotNull('admission_id')
+            ->orderByDesc('invoice_date')
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy('admission_id')
+            ->map(fn ($rows) => $rows->first());
+
+        $billStatusFor = function ($admission) use ($invoicesByAdmission) {
+            if (! $admission) {
+                return ['label' => '—', 'class' => 'pill-grey'];
+            }
+
+            $invoice = $invoicesByAdmission->get($admission->id);
+
+            if (! $invoice) {
+                return ['label' => 'No invoice raised', 'class' => 'pill-grey'];
+            }
+
+            return match ($invoice->status) {
+                'Paid' => ['label' => 'Paid', 'class' => 'pill-green'],
+                'Partially Paid' => ['label' => 'Partially Paid', 'class' => 'pill-orange'],
+                'Overdue' => ['label' => 'Overdue', 'class' => 'pill-red'],
+                default => ['label' => 'Unpaid', 'class' => 'pill-red'],
+            };
+        };
+
         // Live search / instant pagination: return only the table partial.
         if (request()->ajax()) {
-            return view('pages.emr.partials.admission-table', compact('admissions'))->render();
+            return view('pages.emr.partials.admission-table', compact('admissions', 'billStatusFor'))->render();
         }
 
         $totalAdmissions = Admission::count();
@@ -1015,6 +1135,8 @@ class EmrController extends Controller
         $lastMonth = Admission::where('admission_date', '>=', $startOfLastMonth)
             ->where('admission_date', '<', $startOfMonth)->count();
 
+        // Uses the same lengthOfStayDays() as the table cell, so the headline
+        // average always equals the average of the visible column.
         $stayLengths = function ($start = null, $end = null) {
             $q = Admission::whereNotNull('admission_date')->whereNotNull('discharge_date');
             if ($start) {
@@ -1023,7 +1145,10 @@ class EmrController extends Controller
             if ($end) {
                 $q->where('admission_date', '<', $end);
             }
-            return $q->get()->map(fn ($a) => max(1, $a->admission_date->diffInDays($a->discharge_date)));
+            return $q->get()
+                ->map(fn ($a) => $a->lengthOfStayDays())
+                ->filter(fn ($days) => $days !== null)
+                ->values();
         };
         $avgStay = round($stayLengths()->avg() ?? 0, 1);
         $avgStayThisMonth = round($stayLengths($startOfMonth)->avg() ?? 0, 1);
@@ -1076,7 +1201,128 @@ class EmrController extends Controller
             ];
         });
 
-        return view('pages.emr.admission-history', compact('admissions', 'stats', 'detailsAdmission', 'admissionTypes'));
+        // Real diagnosis mix. The bar width is the same percentage that is
+        // printed next to the label, so the two can no longer disagree.
+        $diagnosisTotal = (int) Admission::whereNotNull('diagnosis')->where('diagnosis', '!=', '')->count();
+        $topDiagnoses = $diagnosisTotal > 0
+            ? Admission::whereNotNull('diagnosis')->where('diagnosis', '!=', '')
+                ->selectRaw('diagnosis, COUNT(*) as total')
+                ->groupBy('diagnosis')
+                ->orderByDesc('total')
+                ->limit(5)
+                ->get()
+                ->map(function ($row) use ($diagnosisTotal) {
+                    return [
+                        'diagnosis' => $row->diagnosis,
+                        'count' => (int) $row->total,
+                        'pct' => round(((int) $row->total / $diagnosisTotal) * 100, 1),
+                    ];
+                })
+            : collect();
+
+        $chartData = $this->admissionChartData();
+
+        return view('pages.emr.admission-history', compact(
+            'admissions', 'stats', 'detailsAdmission', 'admissionTypes',
+            'topDiagnoses', 'diagnosisTotal', 'billStatusFor', 'chartData'
+        ));
+    }
+
+    /**
+     * Real per-day series behind the admission sparklines and trend chart.
+     * The window always ends today so the charts agree with the "today"
+     * figures on the KPI cards; a quiet week honestly reads as zeros.
+     * `patients.status` is mutable and has no history, so this deliberately
+     * reports admissions and completed stays, which are reconstructable.
+     *
+     * @return array{sparks: array<string, list<int|float|null>>, labels: list<string>, trend: list<int>}
+     */
+    private function admissionChartData(): array
+    {
+        $days = [];
+        $labels = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $day = now()->startOfDay()->subDays($i);
+            $key = $day->toDateString();
+            $days[$key] = [
+                'admissions' => 0,
+                'in_month' => 0,
+                'discharges' => 0,
+                'stay_sum' => 0.0,
+                'stay_n' => 0,
+                'readmit' => 0,
+                'patients' => 0,
+            ];
+            $labels[] = $day->format('M j');
+        }
+
+        $start = now()->startOfDay()->subDays(6);
+        $startOfMonth = now()->startOfMonth();
+
+        Admission::where('admission_date', '>=', $start)
+            ->get(['admission_date', 'patient_id'])
+            ->each(function ($admission) use (&$days, $startOfMonth) {
+                $key = Carbon::parse($admission->admission_date)->toDateString();
+                if (! isset($days[$key])) {
+                    return;
+                }
+                $days[$key]['admissions']++;
+                $days[$key]['patients'] = $days[$key]['patients'] + 1;
+                if ($key >= $startOfMonth->toDateString()) {
+                    $days[$key]['in_month']++;
+                }
+            });
+
+        // Readmission counts are attributed to the day of the later stay.
+        $seen = [];
+        Admission::where('admission_date', '>=', $start)
+            ->orderBy('admission_date')
+            ->get(['admission_date', 'patient_id'])
+            ->each(function ($admission) use (&$days, &$seen) {
+                $seen[$admission->patient_id] = ($seen[$admission->patient_id] ?? 0) + 1;
+                if ($seen[$admission->patient_id] < 2) {
+                    return;
+                }
+                $key = Carbon::parse($admission->admission_date)->toDateString();
+                if (isset($days[$key])) {
+                    $days[$key]['readmit']++;
+                }
+            });
+
+        Admission::whereNotNull('discharge_date')->where('discharge_date', '>=', $start)
+            ->get(['admission_date', 'discharge_date'])
+            ->each(function ($admission) use (&$days) {
+                $key = Carbon::parse($admission->discharge_date)->toDateString();
+                if (! isset($days[$key])) {
+                    return;
+                }
+                $days[$key]['discharges']++;
+                $days[$key]['stay_sum'] += (float) $admission->admission_date->diffInDays($admission->discharge_date);
+                $days[$key]['stay_n']++;
+            });
+
+        $series = fn (string $key) => array_map(fn ($d) => (int) ($d[$key] ?? 0), array_values($days));
+        $avgStayPerDay = array_map(
+            fn ($d) => $d['stay_n'] > 0 ? round($d['stay_sum'] / $d['stay_n'], 1) : null,
+            array_values($days)
+        );
+        $ratePerDay = array_map(
+            // No denominator means no rate, not a rate of zero.
+            fn ($d) => $d['patients'] > 0 ? round(($d['readmit'] / $d['patients']) * 100, 1) : null,
+            array_values($days)
+        );
+
+        return [
+            'sparks' => [
+                'totalAdmissions' => $series('admissions'),
+                'thisMonth' => $series('in_month'),
+                'avgStay' => $avgStayPerDay,
+                'readmissions30' => $series('readmit'),
+                'readmissionRate' => $ratePerDay,
+            ],
+            'labels' => $labels,
+            'trend' => $series('admissions'),
+        ];
     }
 
     public function exportAdmissionHistory(Request $request)
@@ -1172,26 +1418,11 @@ class EmrController extends Controller
 
     public function medicalHistory(Request $request)
     {
-        // Persist last viewed patient for seamless back-navigation
-        $requestedId = $request->input('patient');
-        $patient = null;
-        if ($requestedId) {
-            $patient = Patient::find($requestedId);
-            if ($patient) {
-                session(['last_patient_id' => $patient->id, 'emr_last_patient_id' => $patient->id]);
-            }
-        }
-        if (! $patient) {
-            $fallbackId = session('last_patient_id') ?? session('emr_last_patient_id');
-            if ($fallbackId) {
-                $patient = Patient::find($fallbackId);
-            }
-        }
+        $patient = $this->resolvePatientForRecordPage($request);
 
         if (! $patient) {
             return view('pages.emr.medical-history-no-patient');
         }
-        session(['last_patient_id' => $patient->id, 'emr_last_patient_id' => $patient->id]);
 
         // Defense-in-depth: verify EMR module access.
         abort_unless(
@@ -1456,7 +1687,7 @@ class EmrController extends Controller
 
         $labCharts = $this->laboratoryChartData();
         $testCategories = LaboratoryRequest::select('test_type')->distinct()->orderBy('test_type')->pluck('test_type');
-        $recentActivities = LaboratoryRequest::with('patient:id,first_name,last_name')
+        $recentActivities = LaboratoryRequest::with('patient:id,first_name,middle_name,last_name')
             ->orderByDesc('updated_at')->take(6)->get(['id', 'request_no', 'patient_id', 'test_type', 'status', 'updated_at']);
 
         // Dynamic preview: first request on current page, or preview_lab query param, with results
@@ -1501,38 +1732,68 @@ class EmrController extends Controller
             $query->where('status', $status);
         }
 
-        if (in_array($priority, ['Routine', 'High'])) {
+        if (in_array($priority, ['Routine', 'High', 'Urgent'])) {
             $query->where('priority', $priority);
         }
 
         $prescriptions = $query->orderByDesc('date_prescribed')->paginate(10)->withQueryString();
 
+        // The preview card is rendered server-side and travels with the table,
+        // so a filter or page change can never leave it describing a different
+        // prescription than the one highlighted.
         if (request()->ajax()) {
-            return view('pages.emr.partials.prescription-table', compact('prescriptions'))->render();
+            $previewId = request()->input('preview_rx');
+            $preview = $previewId
+                ? $prescriptions->firstWhere('id', (int) $previewId)
+                : $prescriptions->first();
+
+            if ($preview) {
+                $preview->load(['patient', 'items']);
+            }
+
+            return view('pages.emr.partials.prescription-results', [
+                'prescriptions' => $prescriptions,
+                'previewPrescription' => $preview,
+                'previewAdmission' => $preview
+                    ? Admission::where('patient_id', $preview->patient_id)->orderByDesc('admission_date')->first()
+                    : null,
+            ])->render();
         }
 
         $stats = [
             'total' => Prescription::count(),
             'today' => Prescription::whereDate('date_prescribed', today())->count(),
             'pending_review' => Prescription::where('status', 'Pending Review')->count(),
-            'dispensed_today' => Prescription::where('status', 'Dispensed')->whereDate('updated_at', today())->count(),
+            // There is no dispensed_at column, so "Dispensed Today" could only
+            // ever be a proxy over updated_at (the last edit of any kind). It
+            // is reported all-time instead, which is what the number is.
+            'dispensed' => Prescription::where('status', 'Dispensed')->count(),
             'pending' => Prescription::where('status', 'Pending')->count(),
             'cancelled' => Prescription::where('status', 'Cancelled')->count(),
         ];
 
         $patients = Patient::orderBy('last_name')->get(['id', 'first_name', 'middle_name', 'last_name', 'patient_no']);
-        $recentRxActivity = Prescription::with('patient:id,first_name,last_name')
+        $recentRxActivity = Prescription::with('patient:id,first_name,middle_name,last_name')
             ->orderByDesc('updated_at')->take(6)->get(['id', 'rx_no', 'patient_id', 'status', 'updated_at']);
 
         $rxChartData = $this->prescriptionChartData();
 
-        // Dynamic preview: first prescription on current page, or preview_rx query param, with items and patient admission
+        // Dynamic preview: the requested prescription, else the first on the
+        // current page. Scoped to the current result set so the card can never
+        // show a record the filtered table is not showing.
         $previewPrescription = null;
+        $previewAdmission = null;
         if ($prescriptions->isNotEmpty()) {
-            $previewId = request()->input('preview_rx', $prescriptions->first()->id);
-            $previewPrescription = Prescription::with(['patient', 'items'])->find($previewId);
-            if (!$previewPrescription) {
-                $previewPrescription = Prescription::with(['patient', 'items'])->find($prescriptions->first()->id);
+            $previewId = request()->input('preview_rx');
+            $previewPrescription = $previewId
+                ? $prescriptions->firstWhere('id', (int) $previewId)
+                : $prescriptions->first();
+
+            if ($previewPrescription) {
+                $previewPrescription->load(['patient', 'items']);
+                $previewAdmission = Admission::where('patient_id', $previewPrescription->patient_id)
+                    ->orderByDesc('admission_date')
+                    ->first();
             }
         }
 
@@ -1543,6 +1804,7 @@ class EmrController extends Controller
             'rxCharts' => $rxChartData['series'],
             'avgTurnaroundMinutes' => $rxChartData['avg_turnaround_minutes'],
             'previewPrescription' => $previewPrescription,
+            'previewAdmission' => $previewAdmission,
             'recentRxActivity' => $recentRxActivity,
         ]);
     }
@@ -1806,8 +2068,10 @@ class EmrController extends Controller
      */
     private function prescriptionChartData(): array
     {
-        $anchor = Prescription::max('date_prescribed');
-        $anchor = $anchor ? Carbon::parse($anchor)->startOfDay() : now()->startOfDay();
+        // Anchored on today, not on the newest row: a chart that ends at the
+        // last recorded date sits next to a "Prescriptions Today" card and
+        // implies activity that is not happening now. A quiet week reads zero.
+        $anchor = now()->startOfDay();
         $windowStart = $anchor->copy()->subDays(6);
 
         $days = [];

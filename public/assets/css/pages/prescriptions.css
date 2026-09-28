@@ -575,8 +575,11 @@
 }
 
 .badge-priority.routine{ background:var(--info-bg); color:var(--info); }
-.badge-priority.urgent{ background:var(--warning-bg-soft); color:var(--warning-dark); }
-.badge-priority.high{ background:var(--danger-bg); color:var(--danger-red); }
+/* Urgent is the most severe of the three, so it takes the danger palette.
+   These were previously inverted, painting "High" more alarming than
+   "Urgent". */
+.badge-priority.high{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.badge-priority.urgent{ background:var(--danger-bg); color:var(--danger-red); }
 
 .badge-status{
     display:inline-block;
@@ -892,6 +895,10 @@
 
 .badge-status.pending-review{ background:var(--warning-bg-soft); color:var(--warning-dark); }
 .badge-status.cancelled{ background:var(--danger-bg); color:var(--danger-red); }
+/* prescriptions.js derives the class with Str::lower() on the raw status,
+   which yields "dispensed" — not the "released" token the server-rendered
+   table uses. Without this the same status rendered unstyled after a click. */
+.badge-status.dispensed{ background:var(--primary-light); color:var(--primary); }
 
 .stat-icon.blue{ background:var(--info-bg-alt); color:var(--info); }
 .stat-icon.teal{ background:var(--teal-bg); color:var(--teal); }

@@ -117,6 +117,23 @@
     color:var(--primary-hover-alt);
 }
 
+/* This page already uses .small-link on its "View All" links, but the rule
+   only existed in the lab and prescriptions stylesheets, so here it rendered
+   as unstyled default link text. */
+.small-link{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    font-size:12px;
+    font-weight:600;
+    color:var(--primary);
+    text-decoration:none;
+}
+
+.small-link:hover{
+    color:var(--primary-hover-alt);
+}
+
 
 
 /* ---- Status / condition pills (defensive copy, matches dashboard) ---- */

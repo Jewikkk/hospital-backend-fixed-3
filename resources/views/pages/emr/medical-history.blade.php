@@ -258,7 +258,9 @@
                             <p class="mh-summary-label">Total Admissions</p>
                             <h3 class="mh-summary-value">{{ $patient->admissions()->count() }}</h3>
                         </div>
-                        <a href="#" class="mh-summary-link" onclick="showTab('tab-admissions'); return false;">View Details</a>
+                        {{-- No admissions tab exists on this page, so the
+                             previous "View Details" link pointed at a
+                             non-existent tab and did nothing. --}}
                     </div>
                 </div>
 
@@ -430,7 +432,7 @@
                                             <td>{{ $family->condition }}</td>
                                             <td>{{ $family->relation }}</td>
                                             <td>{{ $family->family_member }}</td>
-                                            <td><span class="mh-pill {{ Str::lower($family->notes) }}">{{ $family->notes }}</span></td>
+                                            <td>{{ $family->notes ?: '—' }}</td>
                                         </tr>
                                     @empty
                                         <tr>
@@ -701,7 +703,7 @@
                                     <td>{{ $family->condition }}</td>
                                     <td>{{ $family->relation }}</td>
                                     <td>{{ $family->family_member }}</td>
-                                    <td><span class="mh-pill {{ Str::lower($family->notes) }}">{{ $family->notes }}</span></td>
+                                    <td>{{ $family->notes ?: '—' }}</td>
                                 </tr>
                             @empty
                                 <tr>
