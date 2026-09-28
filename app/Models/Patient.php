@@ -56,7 +56,12 @@ class Patient extends Model
 
     public function getFullNameAttribute(): string
     {
-        return trim($this->first_name . ' ' . $this->middle_name . ' ' . $this->last_name);
+        // Join only the parts that exist. Concatenating with spaces and
+        // trimming the ends left a double space in the middle whenever
+        // middle_name was null, which is most patients.
+        return collect([$this->first_name, $this->middle_name, $this->last_name])
+            ->filter(fn ($part) => filled($part))
+            ->implode(' ');
     }
 
     public function getAgeAttribute(): int

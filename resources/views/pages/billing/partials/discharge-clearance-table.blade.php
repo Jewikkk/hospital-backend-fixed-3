@@ -43,7 +43,7 @@
         <tbody>
 
             @forelse ($clearances as $clearance)
-                <tr data-patient="{{ $clearance->patient->patient_no ?? '' }}">
+                <tr data-clearance-id="{{ $clearance->id }}" data-patient="{{ $clearance->patient->patient_no ?? '' }}" class="{{ (int) ($selectedClearanceId ?? 0) === (int) $clearance->id ? 'selected' : '' }}">
                     <td>
                         <div class="dc-patient-cell">
                             <img src="https://i.pravatar.cc/48?u={{ $clearance->patient_id }}" alt="{{ $clearance->patient->full_name }}">
@@ -54,9 +54,9 @@
                         </div>
                     </td>
                     <td>{{ $clearance->admission->admission_no ?? '-' }}</td>
-                    <td>{{ $clearance->room }} / {{ $clearance->bed }}</td>
-                    <td>{{ $clearance->attending_physician }}</td>
-                    <td>{{ $clearance->discharge_date?->format('M d, Y') ?? '-' }}<br><span class="dc-cell-sub">10:00 AM</span></td>
+                    <td>{{ $clearance->room ?: '—' }}{{ $clearance->bed ? ' / '.$clearance->bed : '' }}</td>
+                    <td>{{ $clearance->attending_physician ?: '—' }}</td>
+                    <td>{{ $clearance->discharge_date?->format('M d, Y') ?? '—' }}</td>
                     <td class="dc-progress-cell">
                         <div class="pct">{{ $clearance->progress }}%</div>
                         <div class="dc-progress-track"><span class="dc-progress-fill" style="width:{{ $clearance->progress }}%;"></span></div>

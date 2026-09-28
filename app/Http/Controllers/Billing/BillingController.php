@@ -703,8 +703,21 @@ class BillingController extends Controller
         // invoice lens as the finalize gate (billed - paid <= 0.01).
         $balanceSettled = $this->settlementMapForClearances($clearances);
 
+        // The detail panel follows an explicit selection rather than "the
+        // first row". Row clicks send clearance_id so the panel and its
+        // Finalize action always describe the same record.
+        $selectedClearanceId = $request->input('clearance_id');
+        $selectedClearance = $selectedClearanceId
+            ? $clearances->firstWhere('id', (int) $selectedClearanceId)
+            : $clearances->first();
+
         if ($request->ajax()) {
-            return view('pages.billing.partials.discharge-clearance-table', compact('clearances', 'balanceSettled'))->render();
+            return view('pages.billing.partials.discharge-clearance-results', [
+                'clearances' => $clearances,
+                'balanceSettled' => $balanceSettled,
+                'selectedClearance' => $selectedClearance,
+                'selectedClearanceId' => $selectedClearance?->id,
+            ])->render();
         }
 
         // Real proxy: avg hours between record creation and last update
@@ -782,6 +795,7 @@ class BillingController extends Controller
         return view('pages.billing.discharge-clearance', compact(
             'clearances',
             'balanceSettled',
+            'selectedClearance',
             'stats',
             'dischargeCharts',
             'statusMix',
@@ -1352,14 +1366,20 @@ class BillingController extends Controller
             return $this->dischargeBlocked($request, 'outstanding', 'Cannot finalize discharge with outstanding balance PHP ' . number_format($outstanding, 2) . '. Settle all invoices before discharge.');
         }
 
+        // Which field a block belongs to. Every RuntimeException thrown inside
+        // the transaction used to be reported as 'outstanding', so a pending
+        // checklist was mislabelled as a balance problem.
+        $blockedKey = 'outstanding';
+
         try {
-            DB::transaction(function () use ($clearance) {
+            DB::transaction(function () use ($clearance, &$blockedKey) {
                 // Pessimistic lock to prevent double finalize
                 $locked = DischargeClearance::where('id', $clearance->id)->lockForUpdate()->firstOrFail();
                 if ($locked->status === 'Ready for Discharge' && (int) $locked->progress === 100) {
                     return;
                 }
                 if (in_array($locked->status, ['Waiting Billing', 'Pending Insurance', 'Pending Pharmacy', 'Pending Laboratory'], true)) {
+                    $blockedKey = 'status';
                     throw new \RuntimeException('Discharge cannot be finalized while status is "' . $locked->status . '". Clear all department clearances first.');
                 }
                 // Issue #50 Secure Design — tracked checklist must be all
@@ -1376,6 +1396,7 @@ class BillingController extends Controller
                     ->pluck('type')
                     ->all();
                 if ($pendingItems !== []) {
+                    $blockedKey = 'checklist';
                     throw new \RuntimeException('Cannot finalize discharge with pending clearances: ' . implode(', ', $pendingItems) . '. Clear all department checklists first.');
                 }
                 // Authoritative outstanding check under lock: locking the
@@ -1410,7 +1431,7 @@ class BillingController extends Controller
                 $clearance->load(['patient', 'admission']);
             });
         } catch (\RuntimeException $e) {
-            return $this->dischargeBlocked($request, 'outstanding', $e->getMessage());
+            return $this->dischargeBlocked($request, $blockedKey, $e->getMessage());
         }
 
         $this->logBillingActivity($request, "Finalized discharge for {$clearance->patient->full_name} ({$clearance->patient->patient_no}) — " . ($clearance->admission->admission_no ?? 'no admission'), 'Info', json_encode(['clearance_id' => $clearance->id, 'patient_id' => $clearance->patient_id, 'admission_id' => $clearance->admission_id, 'outstanding_balance' => $outstanding]));

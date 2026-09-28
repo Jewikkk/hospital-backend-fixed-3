@@ -8,16 +8,6 @@
 
 @section('content')
 
-    @php
-        $summaryClearance = $clearances->first();
-        $initialsName = static function ($name) {
-            return collect(explode(' ', $name))->take(2)->map(fn ($word) => strtoupper(mb_substr($word, 0, 1)))->implode('');
-        };
-        $statusClass = static function ($status) {
-            return collect(explode(' ', $status))->map(fn ($word) => Str::lower($word))->implode('');
-        };
-    @endphp
-
     <div class="dc-header-row no-print">
         <div>
             <div class="dc-title-row">
@@ -39,26 +29,16 @@
                 <i class="fa-solid fa-plus"></i>
                 Open Clearance
             </button>
-            @if ($summaryClearance)
-                <form action="{{ route('billing.discharge-clearance.finalize', $summaryClearance) }}" method="POST" style="display:inline;">
-                    @csrf
-                    <button type="submit" class="btn-dc-primary" data-no-global-action onclick="return confirm(@js('Finalize discharge for '.($summaryClearance->patient->full_name ?? 'this patient').'? This will mark the clearance as Ready for Discharge and close the admission.'))">
-                        <i class="fa-solid fa-file-export"></i>
-                        Finalize Discharge
-                        <i class="fa-solid fa-arrow-right" style="font-size:12px;"></i>
-                    </button>
-                </form>
-            @else
-                <button class="btn-dc-primary" disabled title="No clearance selected">
-                    <i class="fa-solid fa-file-export"></i>
-                    Finalize Discharge
-                </button>
-            @endif
+            {{-- The header "Finalize Discharge" button was removed. It always
+                 posted to $clearances->first() regardless of which row the
+                 user had selected, so it could discharge a different patient
+                 than the one on screen. Finalize now lives in the detail panel
+                 for the selected row and in each table row. --}}
         </div>
         @endcanEdit
     </div>
 
-    <p class="dc-subtitle">Automatically verify all department clearances before patient discharge.</p>
+    <p class="dc-subtitle">Verify every tracked department clearance, then finalize the discharge from the row you intend to discharge.</p>
 
     @if (session('status'))
         <div class="alert alert-success" role="alert" style="margin:12px 0;">{{ session('status') }}</div>
@@ -201,227 +181,21 @@
                 <h4>Patients for Discharge Clearance</h4>
             </div>
 
-            <div id="dischargeTableWrap">
-                @include('pages.billing.partials.discharge-clearance-table')
+            <div id="dcTableWrap">
+                @include('pages.billing.partials.discharge-clearance-table', [
+                    'clearances' => $clearances,
+                    'balanceSettled' => $balanceSettled,
+                    'selectedClearanceId' => $selectedClearance?->id,
+                ])
             </div>
 
         </div>
 
-        <div class="dc-details-panel printable" id="dc-details-printable">
-
-            <div class="dc-details-header">
-                <h4><i class="fa-solid fa-circle-info"></i> Patient Clearance Details</h4>
-            </div>
-
-            <div class="dc-detail-section">
-                <div class="dc-patient-block">
-                    <img src="https://i.pravatar.cc/48?u={{ $summaryClearance ? $summaryClearance->patient_id : '0' }}" alt="{{ $summaryClearance->patient->full_name ?? 'Patient' }}">
-                    <div>
-                        <div class="dc-patient-name-row">
-                            <h6>{{ $summaryClearance->patient->full_name ?? 'No patient selected' }}</h6>
-                            <span class="dc-tag blue">Inpatient</span>
-                        </div>
-                        <p class="dc-patient-meta">
-                            Patient ID: {{ $summaryClearance->patient->patient_no ?? '-' }} &nbsp;&bull;&nbsp; Age: {{ $summaryClearance->patient->age ?? '-' }} years &nbsp;&bull;&nbsp; {{ $summaryClearance->patient->gender ?? '-' }}<br>
-                            Admission No.: {{ $summaryClearance->admission->admission_no ?? '-' }} &nbsp;&nbsp; Room: {{ $summaryClearance->room ?? '-' }} (Private)<br>
-                            Attending Physician: {{ $summaryClearance->attending_physician ?? '-' }}<br>
-                            Expected Discharge: {{ $summaryClearance?->discharge_date ? $summaryClearance->discharge_date->format('M d, Y') : '-' }}
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="dc-detail-section">
-                <h6>Clearance Progress</h6>
-                <div class="dc-progress-big">
-                    <span class="num">{{ $summaryClearance->progress ?? 0 }}%</span>
-                    <span class="label">Completed</span>
-                </div>
-                <div class="dc-progress-track-lg"><span class="dc-progress-fill-lg" style="width:{{ $summaryClearance->progress ?? 0 }}%;"></span></div>
-                <p class="dc-progress-note">{{ $summaryClearance ? round((100 - $summaryClearance->progress) / 12.5) : 0 }} of 8 items pending</p>
-            </div>
-
-            <div class="dc-detail-section">
-                <h6>Tracked Department Clearances <span class="dc-auto-badge" title="finalizeDischarge blocks while any item is Pending">enforced</span></h6>
-                @if ($summaryClearance && ($balanceSettled[$summaryClearance->patient_id] ?? false) && $summaryClearance->status !== 'Ready for Discharge')
-                    <p class="dc-checklist-detail"><span class="dc-check-status cleared"><i class="fa-solid fa-circle-check"></i> Balance settled — ready to clear. Invoices are fully paid; department clearance itself stays manual.</span></p>
-                @endif
-
-                @if ($summaryClearance && $summaryClearance->checklistItems->isNotEmpty())
-                    <ul class="dc-checklist">
-                        @foreach ($summaryClearance->checklistItems as $tracked)
-                            <li class="dc-checklist-item">
-                                <span class="dc-checklist-icon {{ $tracked->isCleared() ? 'green' : 'orange' }}"><i class="fa-solid fa-clipboard-check"></i></span>
-                                <div class="dc-checklist-body">
-                                    <div class="dc-checklist-top">
-                                        <strong>{{ $tracked->type }}</strong>
-                                        @if ($tracked->isCleared())
-                                            <span class="dc-check-status cleared"><i class="fa-solid fa-check"></i> Cleared</span>
-                                        @else
-                                            <span class="dc-check-status pending"><i class="fa-solid fa-triangle-exclamation"></i> Pending</span>
-                                        @endif
-                                    </div>
-                                    <p class="dc-checklist-detail">
-                                        @if ($tracked->isCleared())
-                                            Cleared by {{ $tracked->cleared_by ?? 'staff' }}{{ $tracked->cleared_at ? ' &bull; '.$tracked->cleared_at->format('M d, Y h:i A') : '' }}
-                                        @else
-                                            Awaiting department clearance
-                                        @endif
-                                        @canEdit('billing')
-                                            @if ($tracked->isCleared())
-                                                <form action="{{ route('billing.discharge-clearance.items.reopen', $tracked) }}" method="POST" style="display:inline;margin-left:8px;">
-                                                    @csrf
-                                                    <button type="submit" class="btn btn-sm btn-outline-warning" data-no-global-action>Reopen</button>
-                                                </form>
-                                            @else
-                                                <form action="{{ route('billing.discharge-clearance.items.clear', $tracked) }}" method="POST" style="display:inline;margin-left:8px;">
-                                                    @csrf
-                                                    <button type="submit" class="btn btn-sm btn-outline-success" data-no-global-action>Mark Cleared</button>
-                                                </form>
-                                            @endif
-                                        @endcanEdit
-                                    </p>
-                                </div>
-                            </li>
-                        @endforeach
-                    </ul>
-                @else
-                    <p class="dc-checklist-detail">No tracked checklist items for this clearance.</p>
-                @endif
-            </div>
-
-            <div class="dc-detail-section">
-                <h6>Clearance Checklist</h6>
-
-                <ul class="dc-checklist">
-
-                    <li class="dc-checklist-item">
-                        <span class="dc-checklist-icon green"><i class="fa-solid fa-user-doctor"></i></span>
-                        <div class="dc-checklist-body">
-                            <div class="dc-checklist-top">
-                                <strong>Doctor Approval</strong>
-                                <span class="dc-check-status cleared"><i class="fa-solid fa-check"></i> Cleared</span>
-                            </div>
-                            <p class="dc-checklist-detail">Approved at 09:05 AM &bull; EMRS</p>
-                        </div>
-                    </li>
-
-                    <li class="dc-checklist-item">
-                        <span class="dc-checklist-icon orange"><i class="fa-solid fa-file-invoice-dollar"></i></span>
-                        <div class="dc-checklist-body">
-                            <div class="dc-checklist-top">
-                                <strong>Billing</strong>
-                                <span class="dc-check-status pending"><i class="fa-solid fa-triangle-exclamation"></i> Pending</span>
-                            </div>
-                            <p class="dc-checklist-detail">Outstanding balance: &bull; BDMS</p>
-                        </div>
-                    </li>
-
-                    <li class="dc-checklist-item">
-                        <span class="dc-checklist-icon green"><i class="fa-solid fa-shield-halved"></i></span>
-                        <div class="dc-checklist-body">
-                            <div class="dc-checklist-top">
-                                <strong>Insurance Claims</strong>
-                                <span class="dc-check-status cleared"><i class="fa-solid fa-check"></i> Cleared</span>
-                            </div>
-                            <p class="dc-checklist-detail">Maxicare Approved &bull; 100% coverage &bull; HICS</p>
-                        </div>
-                    </li>
-
-                    <li class="dc-checklist-item">
-                        <span class="dc-checklist-icon green"><i class="fa-solid fa-prescription-bottle-medical"></i></span>
-                        <div class="dc-checklist-body">
-                            <div class="dc-checklist-top">
-                                <strong>Pharmacy</strong>
-                                <span class="dc-check-status cleared"><i class="fa-solid fa-check"></i> Cleared</span>
-                            </div>
-                            <p class="dc-checklist-detail">No pending medicines &bull; All returned &bull; PMS</p>
-                        </div>
-                    </li>
-
-                    <li class="dc-checklist-item">
-                        <span class="dc-checklist-icon green"><i class="fa-solid fa-flask"></i></span>
-                        <div class="dc-checklist-body">
-                            <div class="dc-checklist-top">
-                                <strong>Laboratory</strong>
-                                <span class="dc-check-status cleared"><i class="fa-solid fa-check"></i> Cleared</span>
-                            </div>
-                            <p class="dc-checklist-detail">All tests completed &bull; No pending results &bull; LIS</p>
-                        </div>
-                    </li>
-
-                    <li class="dc-checklist-item">
-                        <span class="dc-checklist-icon green"><i class="fa-regular fa-folder"></i></span>
-                        <div class="dc-checklist-body">
-                            <div class="dc-checklist-top">
-                                <strong>Medical Records</strong>
-                                <span class="dc-check-status cleared"><i class="fa-solid fa-check"></i> Cleared</span>
-                            </div>
-                            <p class="dc-checklist-detail">Discharge Summary Completed &bull; EMRS</p>
-                        </div>
-                    </li>
-
-                    <li class="dc-checklist-item">
-                        <span class="dc-checklist-icon green"><i class="fa-solid fa-bed-pulse"></i></span>
-                        <div class="dc-checklist-body">
-                            <div class="dc-checklist-top">
-                                <strong>Bed Management</strong>
-                                <span class="dc-check-status cleared"><i class="fa-solid fa-check"></i> Cleared</span>
-                            </div>
-                            <p class="dc-checklist-detail">Room release scheduled &bull; Bed available &bull; IBMS</p>
-                        </div>
-                    </li>
-
-                    <li class="dc-checklist-item">
-                        <span class="dc-checklist-icon green"><i class="fa-solid fa-coins"></i></span>
-                        <div class="dc-checklist-body">
-                            <div class="dc-checklist-top">
-                                <strong>Finance</strong>
-                                <span class="dc-check-status cleared"><i class="fa-solid fa-check"></i> Cleared</span>
-                            </div>
-                            <p class="dc-checklist-detail">Receipt generated &bull; Ledger updated &bull; TRANS CORE</p>
-                        </div>
-                    </li>
-
-                </ul>
-            </div>
-
-            <div class="dc-detail-section">
-                <h6 style="display:flex;justify-content:space-between;align-items:center;">
-                    AI Discharge Recommendation
-                    <span class="dc-ai-badge"><i class="fa-solid fa-sparkles"></i> Recommended</span>
-                </h6>
-                <div class="dc-ai-box">
-                    Patient is suitable for discharge. All critical clearances have been completed.
-                    <span class="risk">Readmission risk score: 18% (Low Risk)</span>
-                </div>
-            </div>
-
-            <div class="dc-details-btn-row" style="margin-top:18px;">
-                <button class="btn-dc-detail" data-print-target="#dc-details-printable" data-print-title="DISCHARGE CLEARANCE"><i class="fa-solid fa-print"></i> Print Clearance</button>
-                @canEdit('billing')
-                    @if ($summaryClearance)
-                        <form action="{{ route('billing.discharge-clearance.notify', $summaryClearance) }}" method="POST" style="display:inline;">
-                            @csrf
-                            <button type="submit" class="btn-dc-detail" data-no-global-action><i class="fa-regular fa-comment-dots"></i> Notify Patient</button>
-                        </form>
-                    @endif
-                @endcanEdit
-            </div>
-
-            @canEdit('billing')
-                @if ($summaryClearance)
-                    <form action="{{ route('billing.discharge-clearance.finalize', $summaryClearance) }}" method="POST">
-                        @csrf
-                        <button type="submit" class="btn-dc-finalize" data-no-global-action onclick="return confirm(@js('Finalize discharge for '.($summaryClearance->patient->full_name ?? 'this patient').'?'))">
-                            <i class="fa-solid fa-circle-check"></i> Finalize Discharge
-                        </button>
-                    </form>
-                @else
-                    <button class="btn-dc-finalize" disabled>No clearance to finalize</button>
-                @endif
-            @endcanEdit
-
+        <div id="dcPanelSlot">
+            @include('pages.billing.partials.discharge-clearance-panel', [
+                'clearance' => $selectedClearance,
+                'balanceSettled' => $balanceSettled,
+            ])
         </div>
 
     </div>
