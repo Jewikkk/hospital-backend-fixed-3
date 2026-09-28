@@ -228,6 +228,20 @@ class BillingSettings
     }
 
     /**
+     * Whether an approved-but-unremitted insurance credit satisfies the
+     * discharge gate.
+     *
+     * On by default: once an insurer has approved a claim the patient is no
+     * longer the one paying, so blocking them until the remittance clears
+     * would hold a bed hostage. Turn it off to require the insurer's money to
+     * actually land first.
+     */
+    public static function creditsUnblockDischarge(): bool
+    {
+        return static::enabled('insurance_credit_unblocks_discharge', '1');
+    }
+
+    /**
      * Claims stuck before a decision that still have unverified documents.
      */
     public static function hasUnverifiedDocuments(object $claim): bool

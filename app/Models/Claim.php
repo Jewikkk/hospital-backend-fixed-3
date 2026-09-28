@@ -27,6 +27,9 @@ class Claim extends Model
         'reviewer',
         'appeal_status',
         'days_pending',
+        // One live claim per admission+type while set; NULL once rejected or
+        // voided, so a legitimate re-file is still allowed.
+        'dedupe_key',
     ];
 
     protected $casts = [

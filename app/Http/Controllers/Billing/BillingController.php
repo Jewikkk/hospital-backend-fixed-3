@@ -11,11 +11,13 @@ use App\Models\ActivityLog;
 use App\Models\Admission;
 use App\Models\DischargeChecklistItem;
 use App\Models\DischargeClearance;
+use App\Models\InsuranceCredit;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Patient;
 use App\Models\Setting;
 use App\Services\BillingSettings;
+use App\Services\PatientBalance;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -1293,6 +1295,108 @@ class BillingController extends Controller
     }
 
     /**
+     * Record an insurer's remittance against an approved claim.
+     *
+     * The credit was raised at approval time so the patient was not blocked
+     * from discharge; this is where the money actually arrives. It converts
+     * the credit into a real Payment and stamps the claim, which previously
+     * had payment_status written exactly once in the whole codebase (to
+     * 'Pending') and date_paid never written at all.
+     */
+    public function recordInsurancePayment(Request $request, InsuranceCredit $credit)
+    {
+        abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to record insurance payments.');
+
+        $validated = $request->validate([
+            'amount_received' => ['required', 'numeric', 'min:0.01', 'max:999999999'],
+            'payment_date' => ['nullable', 'date'],
+            'reference_no' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $amount = round((float) $validated['amount_received'], 2);
+
+        try {
+            $result = DB::transaction(function () use ($credit, $amount, $validated) {
+                $locked = InsuranceCredit::where('id', $credit->id)->lockForUpdate()->firstOrFail();
+
+                if ($locked->status !== InsuranceCredit::STATUS_PENDING) {
+                    throw new \RuntimeException("This credit is {$locked->status} and cannot be settled again.");
+                }
+
+                $outstandingCredit = (float) $locked->amount;
+                if ($amount > $outstandingCredit + 0.01) {
+                    throw new \RuntimeException(sprintf(
+                        'Remittance of PHP %s exceeds the outstanding insurance credit of PHP %s.',
+                        number_format($amount, 2),
+                        number_format($outstandingCredit, 2)
+                    ));
+                }
+
+                $credit->loadMissing('claim');
+
+                $payment = Payment::create([
+                    'receipt_no' => $this->nextReceiptNo(),
+                    // Insurance money settles the claim, not a single invoice,
+                    // so it is posted at patient level.
+                    'invoice_id' => null,
+                    'patient_id' => $locked->patient_id,
+                    'payment_date' => $validated['payment_date'] ?? now()->toDateString(),
+                    'payment_method' => 'Insurance',
+                    'payer' => $locked->claim?->insurance_provider ?? 'Insurance',
+                    'amount_paid' => $amount,
+                    'status' => Payment::STATUS_COMPLETED,
+                ]);
+
+                $settleDate = $validated['payment_date'] ?? now()->toDateString();
+
+                $locked->update([
+                    'status' => InsuranceCredit::STATUS_SETTLED,
+                    'payment_id' => $payment->id,
+                    'settled_on' => $settleDate,
+                    'note' => trim(($validated['reference_no'] ?? '') !== ''
+                        ? 'Reference: '.$validated['reference_no']
+                        : ($locked->note ?? null)),
+                ]);
+
+                $claim = $locked->claim;
+                if ($claim) {
+                    $fullySettled = $amount >= $outstandingCredit - 0.01;
+                    $claim->update([
+                        'payment_status' => $fullySettled ? 'Paid' : 'Partially Paid',
+                        'date_paid' => $settleDate,
+                        'next_action' => $fullySettled ? 'Reimbursed' : 'Awaiting remaining remittance',
+                    ]);
+                }
+
+                return [
+                    'payment' => $payment,
+                    'claim' => $claim,
+                    'fully_settled' => $amount >= $outstandingCredit - 0.01,
+                ];
+            });
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['amount_received' => $e->getMessage()])->withInput();
+        }
+
+        $this->logBillingActivity(
+            $request,
+            "Recorded insurance remittance {$result['payment']->receipt_no} (PHP " . number_format($amount, 2) . ') for claim '.($result['claim']?->claim_no ?? '—'),
+            'Info',
+            json_encode([
+                'payment_id' => $result['payment']->id,
+                'receipt_no' => $result['payment']->receipt_no,
+                'credit_id' => $credit->id,
+                'claim_no' => $result['claim']?->claim_no,
+                'amount' => $amount,
+            ])
+        );
+
+        return back()->with('status', $result['fully_settled']
+            ? "Insurance remittance {$result['payment']->receipt_no} recorded. The claim is now marked as paid."
+            : "Insurance remittance {$result['payment']->receipt_no} recorded. The claim is partially paid.");
+    }
+
+    /**
      * Complete a pending payment: applies it to the linked invoice under
      * row lock with the same overpayment guard as storePayment.
      */
@@ -1361,8 +1465,13 @@ class BillingController extends Controller
         // Fast-path pre-check; the authoritative check runs inside the
         // transaction below under row locks to close the TOCTOU race where
         // an invoice/payment lands between check and finalize.
-        $outstanding = $this->patientOutstanding($clearance->patient_id);
-        if ($outstanding > 0.01) {
+        //
+        // Reads the shared PatientBalance, which also nets off approved
+        // insurance. Previously this summed invoices only, so a patient whose
+        // claim was fully approved still owed the full amount in cash.
+        $balance = new PatientBalance;
+        $outstanding = $balance->outstandingForDischarge($clearance->patient_id);
+        if ($outstanding > PatientBalance::EPSILON) {
             return $this->dischargeBlocked($request, 'outstanding', 'Cannot finalize discharge with outstanding balance PHP ' . number_format($outstanding, 2) . '. Settle all invoices before discharge.');
         }
 
@@ -1403,9 +1512,17 @@ class BillingController extends Controller
                 // patient's invoice rows serializes against storePayment /
                 // updateInvoice row locks, so concurrent charges cannot slip
                 // through after the pre-check above.
-                $invoices = Invoice::where('patient_id', $locked->patient_id)->lockForUpdate()->get(['total_amount', 'paid_amount']);
-                $lockedOutstanding = round((float) $invoices->sum('total_amount') - (float) $invoices->sum('paid_amount'), 2);
-                if ($lockedOutstanding > 0.01) {
+                // Authoritative outstanding check under lock. Locking the
+                // patient's invoice rows serializes against storePayment /
+                // updateInvoice row locks, so concurrent charges cannot slip
+                // through after the pre-check above. The arithmetic itself
+                // comes from the shared PatientBalance so this gate, the
+                // ledger and the statement of account cannot disagree — the
+                // old inline sum ignored payments settled at patient level
+                // (including insurance), which blocked valid discharges.
+                Invoice::where('patient_id', $locked->patient_id)->lockForUpdate()->get(['id']);
+                $lockedOutstanding = (new PatientBalance)->outstandingForDischarge($locked->patient_id);
+                if ($lockedOutstanding > PatientBalance::EPSILON) {
                     throw new \RuntimeException('Cannot finalize discharge with outstanding balance PHP ' . number_format($lockedOutstanding, 2) . '. Settle all invoices before discharge.');
                 }
                 // Use forceFill for guarded status/progress fields (not mass-assignable from request)
@@ -1440,21 +1557,16 @@ class BillingController extends Controller
     }
 
     /**
-     * Patient-level outstanding balance: sum(total) - sum(paid).
-     * Single source of truth shared by the finalize pre-check and tests
-     * (patientLedger uses the same definition over the same rows).
+     * Patient-level outstanding balance.
+     *
+     * Now a thin delegate to PatientBalance. It used to be its own
+     * implementation (sum(total) - sum(paid) over invoices) that the ledger,
+     * the statement of account and the dashboard KPI each duplicated with
+     * subtly different definitions.
      */
     private function patientOutstanding(?int $patientId): float
     {
-        if (! $patientId) {
-            return 0.0;
-        }
-
-        return round(
-            (float) Invoice::where('patient_id', $patientId)->sum('total_amount')
-            - (float) Invoice::where('patient_id', $patientId)->sum('paid_amount'),
-            2
-        );
+        return (new PatientBalance)->outstanding($patientId);
     }
 
     /**

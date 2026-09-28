@@ -114,6 +114,9 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         Route::post('/payments/{payment}/complete', [BillingController::class, 'completePayment'])->middleware('idempotency')->name('payments.complete');
         Route::post('/payments/{payment}/refund', [BillingController::class, 'refundPayment'])->middleware('idempotency')->name('payments.refund');
         Route::get('/payments/export', [BillingController::class, 'exportPayments'])->name('payments.export');
+        // Insurance settlement: record an insurer's remittance against a
+        // credit raised when the claim was approved.
+        Route::post('/insurance-credits/{credit}/settle', [BillingController::class, 'recordInsurancePayment'])->middleware('idempotency')->name('insurance.settle');
         Route::get('/discharge-clearance', [BillingController::class, 'dischargeClearance'])->name('discharge-clearance');
         Route::post('/discharge-clearance', [BillingController::class, 'storeClearance'])->middleware('idempotency')->name('discharge-clearance.store');
         Route::post('/discharge-clearance/{clearance}/finalize', [BillingController::class, 'finalizeDischarge'])->middleware('idempotency')->name('discharge-clearance.finalize');

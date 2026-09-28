@@ -183,9 +183,11 @@ class DashboardController extends Controller
         $claimsAging30LastMonth = Claim::whereIn('status', $pendingStatuses)
             ->where('date_filed', '<', now()->subMonth()->subDays(30))->count();
         $pendingClaimsForAvg = Claim::whereIn('status', $pendingStatuses)->get(['date_filed', 'days_pending']);
+        // days_pending is written once as 0 and never incremented, and `?? `
+        // never fired because 0 is not null, so this always averaged zero.
+        // The accessor derives the real age from date_filed.
         $avgDaysPending = $pendingClaimsForAvg->isNotEmpty()
-            ? round($pendingClaimsForAvg->avg(fn ($c) => $c->days_pending
-                ?? ($c->date_filed ? now()->diffInDays(Carbon::parse($c->date_filed)) : 0)), 1)
+            ? round($pendingClaimsForAvg->avg(fn ($c) => $c->pendingDays()), 1)
             : 0;
 
         $kpi2 = [

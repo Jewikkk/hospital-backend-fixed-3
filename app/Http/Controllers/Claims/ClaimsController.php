@@ -10,6 +10,8 @@ use App\Models\ActivityLog;
 use App\Models\Claim;
 use App\Models\ClaimDocument;
 use App\Models\Admission;
+use App\Models\InsuranceCredit;
+use App\Models\Invoice;
 use App\Services\BillingSettings;
 
 use Illuminate\Http\Request;
@@ -29,7 +31,14 @@ class ClaimsController extends Controller
         );
 
         $claim->load(['patient', 'admission', 'documents']);
-        return view('pages.claims.claim-detail', compact('claim'));
+        // The credit is the financial consequence of approving this claim.
+        $insuranceCredit = InsuranceCredit::where('claim_id', $claim->id)
+            ->where('status', '!=', InsuranceCredit::STATUS_VOID)
+            ->with('payment')
+            ->latest('id')
+            ->first();
+
+        return view('pages.claims.claim-detail', compact('claim', 'insuranceCredit'));
     }
 
     public function dashboard()
@@ -182,8 +191,10 @@ class ClaimsController extends Controller
         $pendingTotal = $pendingClaims->count();
         $totalDays = 0;
         foreach ($pendingClaims as $c) {
-            // Prefer stored days_pending if present, otherwise compute from date_filed
-            $days = $c->days_pending ?? ($c->date_filed ? Carbon::now()->diffInDays(Carbon::parse($c->date_filed)) : 0);
+            // days_pending is written once as 0 and never incremented, and
+            // `?? ` never fired because 0 is not null, so every pending claim
+            // aged as zero days. The accessor derives it from date_filed.
+            $days = $c->pendingDays();
             $totalDays += $days;
             if ($days <= 7) $agingBuckets['0 - 7 Days']++;
             elseif ($days <= 15) $agingBuckets['8 - 15 Days']++;
@@ -439,10 +450,13 @@ class ClaimsController extends Controller
             'rejected_amount' => (float) (clone $rejectedBase)->sum('amount_rejected'),
             'appeal_eligible' => (clone $rejectedBase)->where('appeal_status', 'Eligible')->count(),
             'returned' => (clone $rejectedBase)->where('appeal_status', 'Returned')->count(),
-            // Uses the existing days_pending column (already tracked on
-            // every claim) rather than a computed date diff, since
-            // rejected claims don't reliably have date_approved set.
-            'processing_time' => $rejectedCount > 0 ? round((clone $rejectedBase)->avg('days_pending'), 1) : 0,
+            // days_pending is written once as 0 and never incremented, so
+            // averaging that column always produced 0. Measure the real
+            // elapsed time from filing to the decision instead.
+            'processing_time' => $rejectedCount > 0
+                ? round($rejectedBase->get(['date_filed', 'date_approved', 'updated_at'])
+                    ->avg(fn ($c) => $this->claimTurnaroundDays($c)), 1)
+                : 0,
             'rejection_rate' => $decided > 0 ? round(($rejectedCount / $decided) * 100, 1) : 0,
         ];
 
@@ -980,7 +994,7 @@ class ClaimsController extends Controller
             }
         }
 
-        $claim = Claim::create([
+        $claimData = [
             'claim_no' => Claim::nextClaimNo(),
             'patient_id' => $validated['patient_id'],
             'admission_id' => $validated['admission_id'] ?? null,
@@ -991,12 +1005,67 @@ class ClaimsController extends Controller
             'status' => 'Pending',
             'next_action' => 'For Review',
             'days_pending' => 0,
-        ]);
+            // One live claim per admission per type. The system could
+            // previously detect nothing, so a duplicate filing was trivial.
+            'dedupe_key' => $this->claimDedupeKey(
+                $validated['admission_id'] ?? null,
+                $validated['claim_type']
+            ),
+        ];
+
+        try {
+            $claim = Claim::create($claimData);
+        } catch (\Illuminate\Database\QueryException $e) {
+            // The unique dedupe_key rejected a second live claim for the same
+            // admission and type.
+            if (! $this->isDuplicateClaimError($e)) {
+                throw $e;
+            }
+
+            return redirect()->route('claims.pending')->with('error', sprintf(
+                'A live %s claim already exists for this admission. Rejected or voided claims can be re-filed.',
+                $validated['claim_type']
+            ));
+        }
 
         $this->logClaimAction($request, $claim, 'Filed claim');
 
         return redirect()->route('claims.pending')
             ->with('success', "Claim {$claim->claim_no} filed and queued for review.");
+    }
+
+    /**
+     * Elapsed days from filing to decision, falling back to the last update
+     * when a claim was never formally decided.
+     */
+    protected function claimTurnaroundDays(Claim $claim): float
+    {
+        $start = $claim->date_filed ? Carbon::parse($claim->date_filed) : null;
+        $end = $claim->date_approved
+            ? Carbon::parse($claim->date_approved)
+            : ($claim->updated_at ?? null);
+
+        if (! $start || ! $end) {
+            return 0.0;
+        }
+
+        return max(0.0, (float) $start->diffInDays($end));
+    }
+
+    /**
+     * Dedupe key for a live claim. NULL for claims with no admission, so
+     * unrelated outpatient claims are never blocked from co-existing.
+     */
+    protected function claimDedupeKey($admissionId, string $claimType): ?string
+    {
+        return $admissionId ? 'adm-'.$admissionId.'-'.strtolower($claimType) : null;
+    }
+
+    protected function isDuplicateClaimError(\Illuminate\Database\QueryException $e): bool
+    {
+        $message = strtolower($e->getMessage());
+
+        return str_contains($message, 'dedupe_key') || str_contains($message, 'unique');
     }
 
     /**
@@ -1013,6 +1082,20 @@ class ClaimsController extends Controller
 
         $validated = $request->validated();
 
+        // The approver may settle for less than was claimed, but never more.
+        // Zero is allowed: it is a real state for a claim with nothing billed
+        // yet, and refusing it would block the approval outright.
+        $approved = round((float) ($validated['amount_approved'] ?? $claim->amount_claimed), 2);
+
+        if ($approved > (float) $claim->amount_claimed + 0.01) {
+            return redirect()->back()->with('error', sprintf(
+                'Claim %s cannot be approved for PHP %s, which is more than the PHP %s claimed.',
+                $claim->claim_no,
+                number_format($approved, 2),
+                number_format((float) $claim->amount_claimed, 2)
+            ));
+        }
+
         // System Settings > Insurance > "Require document verification before
         // submission": block approval while any attached document is unverified.
         $claim->loadMissing('documents');
@@ -1020,19 +1103,107 @@ class ClaimsController extends Controller
             return redirect()->back()->with('error', "Claim {$claim->claim_no} cannot be approved — {$this->unverifiedDocumentCount($claim)} document(s) still need verification.");
         }
 
+        // Captured before the update: getOriginal() after save() returns the
+        // freshly synced values, so it cannot be used to roll back.
+        $statusBeforeApproval = $claim->status;
+        $actionBeforeApproval = $claim->next_action;
+
         $claim->update([
             'status' => 'Approved',
             'date_approved' => now(),
-            'amount_approved' => $validated['amount_approved'] ?? $claim->amount_claimed,
-            'payment_status' => 'Pending',
-            'next_action' => 'Process Payment',
+            'amount_approved' => $approved,
+            'payment_status' => 'Awaiting Remittance',
+            'next_action' => 'Record Insurance Payment',
         ]);
 
+        // An approved claim used to have no financial consequence anywhere, so
+        // the patient still owed the full invoice in cash and could not be
+        // discharged. Raise the credit the insurer agreed to cover.
+        $credit = null;
+        try {
+            $credit = $this->raiseInsuranceCredit($request, $claim, $approved);
+        } catch (\RuntimeException $e) {
+            $claim->update([
+                'status' => $statusBeforeApproval,
+                'amount_approved' => 0,
+                'date_approved' => null,
+                'payment_status' => null,
+                'next_action' => $actionBeforeApproval,
+            ]);
+
+            return redirect()->back()->with('error', "Claim {$claim->claim_no} was not approved: {$e->getMessage()}");
+        }
         $this->logClaimAction($request, $claim, 'Approved claim');
         $notifyNote = $this->maybeNotifyClaimStatus($claim, 'approved');
 
+        $creditNote = $credit
+            ? ' Insurance credit of PHP '.number_format((float) $approved, 2).' raised; the patient no longer owes this amount.'
+            : ' No invoice exists for this patient yet, so no credit was raised. Record the invoice, then re-approve to apply the coverage.';
+
         return redirect()->back()
-            ->with('success', "Claim {$claim->claim_no} approved (" . number_format((float) $claim->amount_approved, 2) . ").{$notifyNote}");
+            ->with('success', "Claim {$claim->claim_no} approved (" . number_format((float) $approved, 2) . ").{$creditNote}{$notifyNote}");
+    }
+
+    /**
+     * Raise the insurance credit for an approved claim.
+     *
+     * Returns null when the patient has nothing billed yet. The claim
+     * decision is a real outcome and must not be undone because billing has
+     * not caught up, so the approval stands and the credit is raised once an
+     * invoice exists.
+     *
+     * Throws when the credit would exceed what was actually billed, since
+     * that is a data error worth refusing.
+     */
+    protected function raiseInsuranceCredit(Request $request, Claim $claim, float $approved): ?InsuranceCredit
+    {
+        $existing = InsuranceCredit::where('claim_id', $claim->id)
+            ->where('status', '!=', InsuranceCredit::STATUS_VOID)
+            ->first();
+
+        if ($existing) {
+            return $existing;
+        }
+
+        $billed = (float) Invoice::where('patient_id', $claim->patient_id)->sum('total_amount');
+
+        if ($billed <= 0 || $approved <= 0) {
+            return null;
+        }
+
+        $credited = (float) InsuranceCredit::where('patient_id', $claim->patient_id)->counting()->sum('amount');
+
+        if ($credited + $approved > $billed + 0.01) {
+            throw new \RuntimeException(sprintf(
+                'the approved amount (PHP %s) would exceed the remaining billed amount (PHP %s).',
+                number_format($approved, 2),
+                number_format(max(0, $billed - $credited), 2)
+            ));
+        }
+
+        return InsuranceCredit::create([
+            'claim_id' => $claim->id,
+            'patient_id' => $claim->patient_id,
+            'admission_id' => $claim->admission_id,
+            'amount' => $approved,
+            'status' => InsuranceCredit::STATUS_PENDING,
+            'created_by' => $request->user()?->id,
+        ]);
+    }
+
+    /**
+     * Stop a claim's credits from reducing a balance. Used when the approval
+     * is withdrawn, so a retracted or rejected claim cannot keep crediting.
+     */
+    protected function voidInsuranceCredits(Claim $claim, string $reason): void
+    {
+        InsuranceCredit::where('claim_id', $claim->id)
+            ->whereIn('status', [InsuranceCredit::STATUS_PENDING, InsuranceCredit::STATUS_SETTLED])
+            ->update([
+                'status' => InsuranceCredit::STATUS_VOID,
+                'note' => $reason,
+                'updated_at' => now(),
+            ]);
     }
 
     /**
@@ -1043,8 +1214,13 @@ class ClaimsController extends Controller
     {
         $this->authorizeClaimsEdit();
 
-        if ($this->claimAlreadyDecided($claim)) {
-            return redirect()->back()->with('error', "Claim {$claim->claim_no} has already been {$claim->status}.");
+        // An already-rejected claim cannot be re-decided. An Approved claim
+        // may still be rejected: that is how a mistaken approval is reversed,
+        // and it has to exist now that approval raises an insurance credit —
+        // otherwise an erroneous approval would credit the patient
+        // permanently with no way to undo it.
+        if ($claim->status === 'Rejected') {
+            return redirect()->back()->with('error', "Claim {$claim->claim_no} has already been Rejected.");
         }
 
         $validated = $request->validated();
@@ -1061,7 +1237,17 @@ class ClaimsController extends Controller
             'rejection_reason' => $validated['rejection_reason'],
             'amount_rejected' => $validated['amount_rejected'] ?? $claim->amount_claimed,
             'next_action' => 'Assess appeal eligibility',
+            // A rejected claim is no longer live, so a re-file is allowed.
+            'dedupe_key' => null,
+            // Reversing a prior approval clears its decision.
+            'amount_approved' => 0,
+            'date_approved' => null,
+            'payment_status' => null,
+            'date_paid' => null,
         ]);
+
+        // A rejected claim must not keep crediting the patient.
+        $this->voidInsuranceCredits($claim, "Claim {$claim->claim_no} was rejected.");
 
         $this->logClaimAction($request, $claim, 'Rejected claim');
         $notifyNote = $this->maybeNotifyClaimStatus($claim, 'rejected');
@@ -1082,6 +1268,13 @@ class ClaimsController extends Controller
             return redirect()->back()->with('error', "Claim {$claim->claim_no} is already awaiting requirements.");
         }
 
+        // This endpoint had no decided-claim guard, so an Approved claim could
+        // be pulled back to "Awaiting Requirements" while still carrying its
+        // approved amount, payment status and insurance credit.
+        if ($this->claimAlreadyDecided($claim)) {
+            return redirect()->back()->with('error', "Claim {$claim->claim_no} has already been {$claim->status} and cannot be returned.");
+        }
+
         $validated = $request->validated();
 
         $note = trim($validated['note'] ?? '');
@@ -1091,7 +1284,14 @@ class ClaimsController extends Controller
             'next_action' => $note !== ''
                 ? 'Returned for additional requirements: ' . $note
                 : 'Submit missing requirements',
+            // Back to pending, so clear the decision fields and the credit.
+            'amount_approved' => 0,
+            'amount_rejected' => 0,
+            'date_approved' => null,
+            'payment_status' => null,
         ]);
+
+        $this->voidInsuranceCredits($claim, "Claim {$claim->claim_no} was returned for additional requirements.");
 
         $this->logClaimAction($request, $claim, 'Returned claim for requirements');
         $notifyNote = $this->maybeNotifyClaimStatus($claim, 'returned for requirements');

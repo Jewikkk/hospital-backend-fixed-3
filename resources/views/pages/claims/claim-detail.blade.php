@@ -76,10 +76,38 @@
                         <div><label>Date Approved</label><strong>{{ \App\Services\LocaleSettings::formatDate($claim->date_approved) }}</strong></div>
                         <div><label>Date Paid</label><strong>{{ \App\Services\LocaleSettings::formatDate($claim->date_paid) }}</strong></div>
                     </div>
-                    @if ($claim->rejection_reason)
+
+                    @if ($insuranceCredit)
+                        <div class="cd-rejection-reason">
+                            <label>Insurance Credit</label>
+                            <p>
+                                {{ \App\Services\LocaleSettings::money($insuranceCredit->amount) }}
+                                — {{ $insuranceCredit->status === \App\Models\InsuranceCredit::STATUS_SETTLED ? 'remitted by the insurer' : 'approved, awaiting the insurer\'s remittance' }}.
+                                This amount is already deducted from the patient's outstanding balance.
+                            </p>
+                            @if ($insuranceCredit->payment)
+                                <p class="text-light">Receipt {{ $insuranceCredit->payment->receipt_no }} &bull; paid {{ \App\Services\LocaleSettings::formatDate($insuranceCredit->settled_on) }}</p>
+                            @endif
+                        </div>
+                    @elseif ($claim->status === 'Approved')
+                        <div class="cd-rejection-reason">
+                            <label>Insurance Credit</label>
+                            <p class="text-light">No credit raised — the patient had no billed invoice when this claim was approved.</p>
+                        </div>
+                    @endif
+
+                    @if ($insuranceCredit && $insuranceCredit->status === \App\Models\InsuranceCredit::STATUS_PENDING && auth()->user()?->canEditModule('billing'))
+                        <div class="mt-3">
+                            <button type="button" class="btn-lab-secondary" data-bs-toggle="modal" data-bs-target="#settleInsuranceModal">
+                                Record Insurance Remittance
+                            </button>
+                        </div>
+                    @endif
+
+                    @if ($rejection_reason = $claim->rejection_reason)
                         <div class="cd-rejection-reason">
                             <label>Rejection Reason</label>
-                            <p>{{ $claim->rejection_reason }}</p>
+                            <p>{{ $rejection_reason }}</p>
                         </div>
                     @endif
                 </div>
@@ -120,5 +148,45 @@
         </div>
 
     </div>
+
+    @if ($insuranceCredit && $insuranceCredit->status === \App\Models\InsuranceCredit::STATUS_PENDING && auth()->user()?->canEditModule('billing'))
+        <div class="modal fade" id="settleInsuranceModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content" style="border-radius:16px;border:none;">
+                    <form action="{{ route('billing.insurance.settle', $insuranceCredit) }}" method="POST">
+                        @csrf
+                        <div class="modal-header" style="border-bottom:1px solid var(--border-lighter);">
+                            <h5 class="modal-title" style="font-weight:700;">Record Insurance Remittance</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p style="font-size:13px;color:var(--text-secondary);">
+                                Insurer: <strong>{{ $claim->insurance_provider }}</strong> &nbsp;&bull;&nbsp;
+                                Approved: <strong>{{ \App\Services\LocaleSettings::money($insuranceCredit->amount) }}</strong>
+                            </p>
+                            <div class="col-md-6 mb-3">
+                                <label class="lab-filter-label">Amount Received <span class="text-danger">*</span></label>
+                                <input type="number" step="0.01" min="0.01" max="{{ $insuranceCredit->amount }}" name="amount_received"
+                                       value="{{ $insuranceCredit->amount }}" class="form-control" required>
+                                <small class="text-light">May be less than the full credit for a partial remittance.</small>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="lab-filter-label">Date Received</label>
+                                <input type="date" name="payment_date" value="{{ now()->toDateString() }}" class="form-control">
+                            </div>
+                            <div class="col-12 mb-3">
+                                <label class="lab-filter-label">Reference No.</label>
+                                <input type="text" name="reference_no" maxlength="100" class="form-control" placeholder="e.g. PCSO claim number or bank reference">
+                            </div>
+                        </div>
+                        <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
+                            <button type="button" class="btn-lab-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn-lab-primary" data-no-global-action>Record Remittance</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
 
 @endsection
