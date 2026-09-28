@@ -230,11 +230,13 @@
                 <h6>Documents</h6>
 
                 <ul class="apc-doc-list">
-                    <li><span>Statement of Account</span><span class="apc-doc-tag submitted">Submitted</span></li>
-                    <li><span>Discharge Summary</span><span class="apc-doc-tag submitted">Submitted</span></li>
-                    <li><span>Operative Report</span><span class="apc-doc-tag submitted">Submitted</span></li>
-                    <li><span>PhilHealth MDR</span><span class="apc-doc-tag submitted">Submitted</span></li>
-                    <li><span>Medical Abstract</span><span class="apc-doc-tag submitted">Submitted</span></li>
+                    @if ($approvedDocs['total'] === 0)
+                        <li><span>No claims in this list yet.</span></li>
+                    @else
+                        <li><span>Claims in this list</span><span class="apc-doc-tag submitted">{{ number_format($approvedDocs['total']) }}</span></li>
+                        <li><span>Documents verified</span><span class="apc-doc-tag submitted">{{ number_format($approvedDocs['verified_documents']) }}</span></li>
+                        <li><span>Claims still waiting on a document</span><span class="apc-doc-tag missing">{{ number_format($approvedDocs['with_unverified']) }}</span></li>
+                    @endif
                 </ul>
 
                 <a href="{{ route('claims.documents') }}" class="apc-view-requirements">View All Documents &rarr;</a>
@@ -283,32 +285,35 @@
             <div class="apc-donut-wrap">
                 <canvas id="topProvidersDonut"></canvas>
                 <div class="apc-donut-center">
-                    <strong>&#8369;6.95M</strong>
+                    <strong>&#8369;{{ number_format($stats['amount_approved'], 0) }}</strong>
                     <p>Total Approved</p>
                 </div>
             </div>
 
             <ul class="apc-mini-legend">
-                <li><span class="lbl"><span class="dot" style="background:#2563EB;"></span>PhilHealth</span><span class="amt"><span class="pct">45.2%</span><strong>(&#8369;3.14M)</strong></span></li>
-                <li><span class="lbl"><span class="dot" style="background:var(--primary);"></span>Maxicare</span><span class="amt"><span class="pct">20.6%</span><strong>(&#8369;1.43M)</strong></span></li>
-                <li><span class="lbl"><span class="dot" style="background:var(--warning-dark);"></span>Intellicare</span><span class="amt"><span class="pct">15.3%</span><strong>(&#8369;1.06M)</strong></span></li>
-                <li><span class="lbl"><span class="dot" style="background:var(--purple);"></span>MediCard</span><span class="amt"><span class="pct">9.1%</span><strong>(&#8369;632K)</strong></span></li>
-                <li><span class="lbl"><span class="dot" style="background:var(--border-muted);"></span>Others</span><span class="amt"><span class="pct">9.8%</span><strong>(&#8369;681K)</strong></span></li>
+                @forelse ($approvedByProvider as $row)
+                    <li><span class="lbl">{{ $row['label'] }}</span><span class="amt"><span class="pct">{{ $row['pct'] }}%</span><strong>(&#8369;{{ number_format($row['total'], 0) }})</strong></span></li>
+                @empty
+                    <li><span class="lbl">No providers to show</span></li>
+                @endforelse
             </ul>
         </div>
 
         <div class="apc-analytics-card">
             <div class="apc-analytics-header">
-                <h4>Top Departments</h4>
+                <h4>Approved Amount by Claim Type</h4>
             </div>
 
             <ul class="apc-bar-list">
-                <li class="apc-bar-row"><span class="apc-bar-label">Internal Medicine</span><div class="apc-bar-track"><span class="apc-bar-fill" style="width:100%;"></span></div><span class="apc-bar-amount">&#8369;2.15M <span class="pct">(30.9%)</span></span></li>
-                <li class="apc-bar-row"><span class="apc-bar-label">Surgery</span><div class="apc-bar-track"><span class="apc-bar-fill" style="width:78%;"></span></div><span class="apc-bar-amount">&#8369;1.68M <span class="pct">(24.2%)</span></span></li>
-                <li class="apc-bar-row"><span class="apc-bar-label">OB-GYN</span><div class="apc-bar-track"><span class="apc-bar-fill" style="width:52%;"></span></div><span class="apc-bar-amount">&#8369;1.11M <span class="pct">(15.9%)</span></span></li>
-                <li class="apc-bar-row"><span class="apc-bar-label">Cardiology</span><div class="apc-bar-track"><span class="apc-bar-fill" style="width:40%;"></span></div><span class="apc-bar-amount">&#8369;856K <span class="pct">(12.3%)</span></span></li>
-                <li class="apc-bar-row"><span class="apc-bar-label">Pediatrics</span><div class="apc-bar-track"><span class="apc-bar-fill" style="width:29%;"></span></div><span class="apc-bar-amount">&#8369;618K <span class="pct">(8.9%)</span></span></li>
-                <li class="apc-bar-row"><span class="apc-bar-label">Others</span><div class="apc-bar-track"><span class="apc-bar-fill" style="width:25%;"></span></div><span class="apc-bar-amount">&#8369;525K <span class="pct">(7.7%)</span></span></li>
+                @forelse ($approvedByType as $row)
+                    <li class="apc-bar-row">
+                        <span class="apc-bar-label">{{ $row['label'] }}</span>
+                        <div class="apc-bar-track"><span class="apc-bar-fill" style="width:{{ $row['width'] }}%;"></span></div>
+                        <span class="apc-bar-amount">&#8369;{{ number_format($row['total'], 2) }} <span class="pct">({{ $row['pct'] }}%)</span></span>
+                    </li>
+                @empty
+                    <li class="apc-bar-row"><span class="apc-bar-label">No approved claims yet.</span></li>
+                @endforelse
             </ul>
 
             <div class="apc-total-line">
@@ -331,9 +336,11 @@
             </div>
 
             <ul class="apc-mini-legend">
-                <li><span class="lbl"><span class="dot" style="background:var(--primary);"></span>Paid</span><span class="amt"><strong>128 (86.5%)</strong></span></li>
-                <li><span class="lbl"><span class="dot" style="background:var(--warning-dark);"></span>Partially Paid</span><span class="amt"><strong>8 (5.4%)</strong></span></li>
-                <li><span class="lbl"><span class="dot" style="background:#2563EB;"></span>For Payment</span><span class="amt"><strong>12 (8.1%)</strong></span></li>
+                @forelse ($approvedByPaymentStatus as $row)
+                    <li><span class="lbl">{{ $row['label'] ?: 'Unrecorded' }}</span><span class="amt"><strong>{{ number_format($row['count']) }} ({{ $row['pct'] }}%)</strong></span></li>
+                @empty
+                    <li><span class="lbl">No payment statuses recorded</span></li>
+                @endforelse
             </ul>
 
             <div class="apc-total-line">

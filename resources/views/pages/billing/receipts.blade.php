@@ -301,12 +301,7 @@
 
         <div class="rc-analytics-card">
             <div class="rc-analytics-header">
-                <h4>Receipts Trend <span class="sub">(This Month)</span></h4>
-                <select class="rc-period-select">
-                    <option>This Month</option>
-                    <option>Last Month</option>
-                    <option>This Quarter</option>
-                </select>
+                <h4>Receipts Trend</h4>
             </div>
 
             <div class="rc-trend-chart-wrap">
@@ -340,11 +335,7 @@
 
         <div class="rc-analytics-card">
             <div class="rc-analytics-header">
-                <h4>Receipt by Payment Method <span class="sub">(This Month)</span></h4>
-                <select class="rc-period-select">
-                    <option>This Month</option>
-                    <option>Last Month</option>
-                </select>
+                <h4>Receipt by Payment Method</h4>
             </div>
 
             @php

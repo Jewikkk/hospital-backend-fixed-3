@@ -95,7 +95,10 @@
             <div class="dc-kpi-icon red"><i class="fa-solid fa-prescription-bottle-medical"></i></div>
             <p class="dc-kpi-label">Pending Pharmacy Clearance</p>
             <h3 class="dc-kpi-value">{{ $stats['pharmacy'] }}</h3>
-            <div class="dc-kpi-trend down"><i class="fa-solid fa-arrow-down"></i> 20% <span style="color:var(--text-light);font-weight:500;">from yesterday</span></div>
+            {{-- The three cards above compute their trend from the controller;
+                 these two had the change hardcoded, so the arrow pointed at a
+                 number that was never measured. --}}
+            <div class="dc-kpi-trend flat"><span style="color:var(--text-light);font-weight:500;">no day-over-day comparison</span></div>
             <div class="dc-kpi-spark"><canvas id="sparkPharmacy"></canvas></div>
         </div>
 
@@ -103,7 +106,7 @@
             <div class="dc-kpi-icon cyan"><i class="fa-regular fa-clock"></i></div>
             <p class="dc-kpi-label">Average Clearance Time</p>
             <h3 class="dc-kpi-value">{{ $stats['avg_time'] }} hrs</h3>
-            <div class="dc-kpi-trend down"><i class="fa-solid fa-arrow-down"></i> 0.4 hrs <span style="color:var(--text-light);font-weight:500;">from yesterday</span></div>
+            <div class="dc-kpi-trend flat"><span style="color:var(--text-light);font-weight:500;">no day-over-day comparison</span></div>
             <div class="dc-kpi-spark"><canvas id="sparkAvgTime"></canvas></div>
         </div>
 
@@ -256,23 +259,28 @@
                 <h4>Top Clearance Bottlenecks</h4>
             </div>
 
+            @php
+                // Bar widths were fixed at 100/69/31% whatever the counts
+                // were, so the bars and the numbers beside them disagreed.
+                $bottlenecks = [
+                    ['label' => 'Billing', 'count' => $stats['billing'], 'color' => 'var(--danger-red)'],
+                    ['label' => 'Insurance Claims', 'count' => $stats['insurance'], 'color' => 'var(--warning)'],
+                    ['label' => 'Pharmacy', 'count' => $stats['pharmacy'], 'color' => 'var(--info)'],
+                ];
+                $bottleneckTotal = $clearances->count();
+                $bottleneckMax = max(1, max(array_column($bottlenecks, 'count')));
+            @endphp
+
             <ul class="dc-bottleneck-list">
-
-                <li class="dc-bottleneck-row">
-                    <div class="top"><span>Billing</span><span>{{ $stats['billing'] }} ({{ number_format($clearances->count() > 0 ? ($stats['billing'] / $clearances->count()) * 100 : 0) }}%)</span></div>
-                    <div class="dc-bottleneck-bar"><span style="width:100%;background:var(--danger-red);"></span></div>
-                </li>
-
-                <li class="dc-bottleneck-row">
-                    <div class="top"><span>Insurance Claims</span><span>{{ $stats['insurance'] }} ({{ number_format($clearances->count() > 0 ? ($stats['insurance'] / $clearances->count()) * 100 : 0) }}%)</span></div>
-                    <div class="dc-bottleneck-bar"><span style="width:69%;background:var(--warning);"></span></div>
-                </li>
-
-                <li class="dc-bottleneck-row">
-                    <div class="top"><span>Pharmacy</span><span>{{ $stats['pharmacy'] }} ({{ number_format($clearances->count() > 0 ? ($stats['pharmacy'] / $clearances->count()) * 100 : 0) }}%)</span></div>
-                    <div class="dc-bottleneck-bar"><span style="width:31%;background:var(--info);"></span></div>
-                </li>
-
+                @foreach ($bottlenecks as $bottleneck)
+                    <li class="dc-bottleneck-row">
+                        <div class="top">
+                            <span>{{ $bottleneck['label'] }}</span>
+                            <span>{{ $bottleneck['count'] }}@if ($bottleneckTotal > 0) ({{ number_format(($bottleneck['count'] / $bottleneckTotal) * 100) }}%)@endif</span>
+                        </div>
+                        <div class="dc-bottleneck-bar"><span style="width:{{ round(($bottleneck['count'] / $bottleneckMax) * 100, 1) }}%;background:{{ $bottleneck['color'] }};"></span></div>
+                    </li>
+                @endforeach
             </ul>
         </div>
 

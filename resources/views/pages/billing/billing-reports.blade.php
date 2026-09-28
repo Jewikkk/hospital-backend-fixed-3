@@ -47,22 +47,32 @@
         <div class="br-kpi-card">
             <div class="br-kpi-top">
                 <div class="br-kpi-icon green"><i class="fa-solid fa-file-invoice-dollar"></i></div>
-                <p class="br-kpi-label">Total Billed <br>(This Month)</p>
+                {{-- grandBilled follows the report filter, so the caption has
+                     to follow it too rather than claiming "This Month". --}}
+                <p class="br-kpi-label">Total Billed @if ($reportFiltered)<br>(filtered)@endif</p>
             </div>
             <h3 class="br-kpi-value">&#8369;{{ number_format($grandBilled, 2) }}</h3>
-            @php $d = $deltas['total_billed'] ?? 0; @endphp
-            <div class="br-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
+            @if ($reportFiltered)
+                <div class="br-kpi-trend flat"><span>{{ $reportScopeNote }}</span></div>
+            @else
+                @php $d = $deltas['total_billed'] ?? 0; @endphp
+                <div class="br-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
+            @endif
             <div class="br-kpi-spark"><canvas id="sparkBilled"></canvas></div>
         </div>
 
         <div class="br-kpi-card">
             <div class="br-kpi-top">
                 <div class="br-kpi-icon blue"><i class="fa-solid fa-sack-dollar"></i></div>
-                <p class="br-kpi-label">Total Collected (invoice) <br>(This Month)</p>
+                <p class="br-kpi-label">Total Collected (invoice) @if ($reportFiltered)<br>(filtered)@endif</p>
             </div>
             <h3 class="br-kpi-value">&#8369;{{ number_format($grandCollected, 2) }}</h3>
-            @php $d = $deltas['total_collected'] ?? 0; @endphp
-            <div class="br-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
+            @if ($reportFiltered)
+                <div class="br-kpi-trend flat"><span>{{ $reportScopeNote }}</span></div>
+            @else
+                @php $d = $deltas['total_collected'] ?? 0; @endphp
+                <div class="br-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>from last month</span></div>
+            @endif
             <div class="br-kpi-spark"><canvas id="sparkCollections"></canvas></div>
         </div>
 
@@ -112,82 +122,82 @@
 
     </div>
 
-    <div class="br-filters">
-
+    {{--
+      The filter bar this replaced had no name attributes, sat outside a
+      <form>, and billingReports() read no request parameters at all — so
+      choosing a department and pressing Apply changed nothing. Rather than
+      dress it up, it is a real GET form whose fields the controller honours.
+    --}}
+    <form class="br-filters" method="GET" action="{{ route('billing.billing-reports') }}">
         <div class="br-filters-grid">
 
             <div class="br-field">
-                <label>Date Range</label>
-                <button class="br-date-btn">
-                    <span>07/01/2026 &ndash; 07/11/2026</span>
-                    <i class="fa-regular fa-calendar"></i>
-                </button>
+                <label for="brFrom">Date Range</label>
+                <input type="date" id="brFrom" name="date_from" class="br-select" value="{{ request('date_from') }}">
             </div>
 
             <div class="br-field">
-                <label>Report Type</label>
-                <select class="br-select">
-                    <option>All Reports</option>
-                    <option>Collections</option>
-                    <option>Outstanding</option>
-                    <option>Refunds</option>
+                <label for="brTo">To</label>
+                <input type="date" id="brTo" name="date_to" class="br-select" value="{{ request('date_to') }}">
+            </div>
+
+            <div class="br-field">
+                <label for="brDept">Department</label>
+                <select id="brDept" name="department" class="br-select">
+                    <option value="">All Departments</option>
+                    @foreach ($reportDepartments as $dept)
+                        <option value="{{ $dept }}" @selected(request('department') === $dept)>{{ $dept }}</option>
+                    @endforeach
                 </select>
             </div>
 
             <div class="br-field">
-                <label>Department</label>
-                <select class="br-select">
-                    <option>All Departments</option>
-                    <option>Internal Medicine</option>
-                    <option>Surgery</option>
-                    <option>Cardiology</option>
-                    <option>OB-GYN</option>
-                    <option>Pediatrics</option>
+                <label for="brPayer">Payer</label>
+                <select id="brPayer" name="payer" class="br-select">
+                    <option value="">All Payers</option>
+                    @foreach ($reportPayers as $rp)
+                        <option value="{{ $rp }}" @selected(request('payer') === $rp)>{{ $rp }}</option>
+                    @endforeach
                 </select>
             </div>
 
             <div class="br-field">
-                <label>Payer Type</label>
-                <select class="br-select">
-                    <option>All Payers</option>
-                    <option>Patient</option>
-                    <option>HMO</option>
-                    <option>PhilHealth</option>
-                    <option>Insurance</option>
+                <label for="brMethod">Payment Method</label>
+                <select id="brMethod" name="payment_method" class="br-select">
+                    <option value="">All Methods</option>
+                    @foreach ($reportMethods as $rm)
+                        <option value="{{ $rm }}" @selected(request('payment_method') === $rm)>{{ $rm }}</option>
+                    @endforeach
                 </select>
             </div>
 
             <div class="br-field">
-                <label>Patient Type</label>
-                <select class="br-select">
-                    <option>All Types</option>
-                    <option>Inpatient</option>
-                    <option>Outpatient</option>
+                <label for="brReport">Report Type</label>
+                <select id="brReport" name="report_type" class="br-select">
+                    <option value="">All Reports</option>
+                    <option value="collections" @selected(request('report_type') === 'collections')>Collections</option>
+                    <option value="outstanding" @selected(request('report_type') === 'outstanding')>Outstanding</option>
+                    <option value="refunds" @selected(request('report_type') === 'refunds')>Refunds</option>
                 </select>
             </div>
 
             <div class="br-field">
-                <label>Payment Method</label>
-                <select class="br-select">
-                    <option>All Methods</option>
-                    <option>Cash</option>
-                    <option>GCash</option>
-                    <option>Bank Transfer</option>
-                    <option>Credit Card</option>
-                </select>
+                <button type="submit" class="btn-br-apply" data-no-global-action><i class="fa-solid fa-magnifying-glass"></i> Apply Filters</button>
             </div>
 
             <div class="br-field">
-                <button class="btn-br-apply"><i class="fa-solid fa-magnifying-glass"></i> Apply Filters</button>
-            </div>
-
-            <div class="br-field">
-                <button class="btn-br-outline"><i class="fa-solid fa-arrows-rotate"></i> Reset</button>
+                <a href="{{ route('billing.billing-reports') }}" class="btn-br-outline"><i class="fa-solid fa-arrows-rotate"></i> Reset</a>
             </div>
 
         </div>
+    </form>
 
-    </div>
+    @if (array_filter(request()->only(['date_from', 'date_to', 'department', 'payer', 'payment_method', 'report_type'])))
+        <p class="br-filter-note">
+            <i class="fa-solid fa-filter"></i>
+            Filtered — showing {{ $reportScopeNote }}
+        </p>
+    @endif
 
     <div class="br-main-grid">
 
@@ -496,23 +506,49 @@
             </div>
 
             <div class="br-side-card">
-                <h4>Key Insights <span style="color:var(--text-light);font-weight:500;font-size:12.5px;">(This Month)</span></h4>
+                <h4>Key Insights @if ($reportFiltered)<span style="color:var(--text-light);font-weight:500;font-size:12.5px;">(filtered)</span>@endif</h4>
+
+                @php
+                    $collectionDelta = $deltas['total_collected'] ?? 0;
+                    $topDept = $byDept->first();
+                @endphp
 
                 <ul class="br-insights-list">
 
                     <li class="br-insight-item">
                         <span class="br-insight-icon green"><i class="fa-solid fa-check"></i></span>
-                        <p>Collection rate increased by 2.9% compared to last month.</p>
+            <p>
+                @if ($reportFiltered)
+                    Restricted to {{ $reportScopeNote }}.
+                @elseif ($collectionDelta > 0)
+                    Collections are up {{ number_format($collectionDelta, 1) }}% on last month.
+                @elseif ($collectionDelta < 0)
+                    Collections are down {{ number_format(abs($collectionDelta), 1) }}% on last month.
+                @else
+                    Collections are level with last month.
+                @endif
+            </p>
                     </li>
 
                     <li class="br-insight-item">
                         <span class="br-insight-icon orange"><i class="fa-solid fa-arrow-trend-up"></i></span>
-                        <p>Internal Medicine has the highest revenue at &#8369;{{ number_format($byDept->first()['billed'] ?? 0) }}.</p>
+                        @if ($topDept)
+                            {{-- Names the leader rather than asserting a department that may not exist. --}}
+                            <p>{{ $topDept['name'] }} has the highest billed total at &#8369;{{ number_format($topDept['billed'], 2) }}.</p>
+                        @else
+                            <p>No invoices in this range to rank by department.</p>
+                        @endif
                     </li>
 
                     <li class="br-insight-item">
                         <span class="br-insight-icon blue"><i class="fa-solid fa-arrow-trend-down"></i></span>
-                        <p>Outstanding balance totaled &#8369;{{ number_format($grandOutstanding) }}.</p>
+                        @if ($grandOutstanding > 0)
+                            <p>Outstanding balance totaled &#8369;{{ number_format($grandOutstanding, 2) }}.</p>
+                        @elseif ($grandBilled > 0)
+                            <p>Everything billed in this range is settled.</p>
+                        @else
+                            <p>Nothing billed in this range.</p>
+                        @endif
                     </li>
 
                 </ul>
@@ -524,11 +560,12 @@
                     <span class="br-schedule-icon"><i class="fa-regular fa-clock"></i></span>
                     <div>
                         <h6>Report Schedule</h6>
-                        <p>You have 3 scheduled reports</p>
+                        {{-- The count was hardcoded; it belongs to the schedules page. --}}
+                        <p>Scheduled reports are managed in Analytics &rarr; Reports.</p>
                     </div>
                 </div>
 
-                <button class="btn-br-manage" data-no-global-action onclick="window.location.href='{{ route('analytics.reports') }}'"><i class="fa-solid fa-gear"></i> Manage Schedules</button>
+                <a href="{{ route('analytics.reports') }}" class="btn-br-manage"><i class="fa-solid fa-gear"></i> Manage Schedules</a>
 
             </div>
 

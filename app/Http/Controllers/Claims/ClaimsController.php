@@ -13,6 +13,7 @@ use App\Models\Admission;
 use App\Models\InsuranceCredit;
 use App\Models\Invoice;
 use App\Services\BillingSettings;
+use App\Services\ClaimInsights;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -287,6 +288,10 @@ class ClaimsController extends Controller
             'claimTypes' => $this->distinctClaimValues('insurance_provider'),
             'departments' => Admission::query()->select('department')->distinct()->orderBy('department')->pluck('department'),
             'chartData' => $this->pendingChartData(),
+            'agingBuckets' => ClaimInsights::agingBuckets(),
+            'avgDaysPending' => ClaimInsights::averageDaysPending(),
+            'pendingByProvider' => ClaimInsights::groupTotals('insurance_provider', ClaimInsights::PENDING_STATUSES),
+            'pendingDocs' => ClaimInsights::documentHealth(ClaimInsights::PENDING_STATUSES),
             'deltas' => $this->computeClaimDeltas($stats, ['total_pending', 'for_review', 'awaiting', 'authorization', 'verification', 'amount_pending']),
             'patients' => \App\Models\Patient::orderBy('last_name')->orderBy('first_name')->get(['id', 'patient_no', 'first_name', 'last_name']),
             'admissions' => Admission::orderByDesc('admission_date')->limit(100)->get(['id', 'admission_no', 'patient_id']),
@@ -352,6 +357,10 @@ class ClaimsController extends Controller
             'paymentStatuses' => $this->distinctClaimValues('payment_status'),
             'departments' => Admission::query()->select('department')->distinct()->orderBy('department')->pluck('department'),
             'chartData' => $this->approvedChartData(),
+            'approvedByProvider' => ClaimInsights::groupTotals('insurance_provider', ['Approved'], 'amount_approved'),
+            'approvedByType' => ClaimInsights::groupTotals('claim_type', ['Approved'], 'amount_approved'),
+            'approvedByPaymentStatus' => ClaimInsights::groupCounts('payment_status', ['Approved']),
+            'approvedDocs' => ClaimInsights::documentHealth(['Approved']),
             'deltas' => $this->computeClaimDeltas($stats, ['total_approved', 'amount_approved', 'avg_claim', 'approval_rate', 'paid_amount', 'outstanding']),
         ]);
     }
@@ -470,6 +479,9 @@ class ClaimsController extends Controller
             'reviewers' => $this->distinctClaimValues('reviewer'),
             'departments' => Admission::query()->select('department')->distinct()->orderBy('department')->pluck('department'),
             'chartData' => $this->rejectedChartData(),
+            'rejectedByReason' => ClaimInsights::groupCounts('rejection_reason', ['Rejected']),
+            'rejectedByProvider' => ClaimInsights::groupCounts('insurance_provider', ['Rejected']),
+            'rejectedDocs' => ClaimInsights::documentHealth(['Rejected']),
             'deltas' => $this->computeClaimDeltas($stats, ['total_rejected', 'rejected_amount', 'appeal_eligible', 'returned', 'processing_time', 'rejection_rate']),
         ]);
     }

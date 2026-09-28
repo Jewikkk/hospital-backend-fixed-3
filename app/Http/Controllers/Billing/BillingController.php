@@ -1022,7 +1022,52 @@ class BillingController extends Controller
     {
         abort_unless($request->user()->canAccessModule('billing'), 403, 'You do not have access to billing.');
 
-        $invoices = Invoice::with('patient')->orderByDesc('invoice_date')->get();
+        // The report filter bar was six dropdowns and two buttons that
+        // submitted nothing: the selects carried no name attributes, the
+        // "Apply" button was not in a form, and this method read no request
+        // parameters. Every figure below therefore described the whole
+        // ledger no matter what was selected. The filters are honoured now.
+        $filters = $request->validate([
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+            'department' => ['nullable', 'string', 'max:255'],
+            'payer' => ['nullable', 'string', 'max:255'],
+            'payment_method' => ['nullable', 'string', 'max:255'],
+            'report_type' => ['nullable', Rule::in(['collections', 'outstanding', 'refunds'])],
+        ]);
+
+        $invoiceQuery = Invoice::with('patient')->orderByDesc('invoice_date');
+
+        if (! empty($filters['date_from'])) {
+            $invoiceQuery->whereDate('invoice_date', '>=', $filters['date_from']);
+        }
+        if (! empty($filters['date_to'])) {
+            $invoiceQuery->whereDate('invoice_date', '<=', $filters['date_to']);
+        }
+        if (! empty($filters['department'])) {
+            $invoiceQuery->where('department', $filters['department']);
+        }
+
+        $invoices = $invoiceQuery->get();
+
+        // Payer and method only exist on payments, so they narrow the
+        // payment-derived figures rather than the invoice-derived ones.
+        $paymentQuery = Payment::query();
+        if (! empty($filters['date_from'])) {
+            $paymentQuery->whereDate('payment_date', '>=', $filters['date_from']);
+        }
+        if (! empty($filters['date_to'])) {
+            $paymentQuery->whereDate('payment_date', '<=', $filters['date_to']);
+        }
+        if (! empty($filters['payer'])) {
+            $paymentQuery->where('payer', $filters['payer']);
+        }
+        if (! empty($filters['payment_method'])) {
+            $paymentQuery->where('payment_method', $filters['payment_method']);
+        }
+
+        $reportType = $filters['report_type'] ?? null;
+        $scopeNote = $this->reportScopeNote($filters, $reportType);
 
         $byDept = $invoices->groupBy('department')->map(fn ($g) => [
             'name' => $g->first()->department ?? 'Unassigned',
@@ -1038,9 +1083,10 @@ class BillingController extends Controller
         $grandBilled = (float) $invoices->sum('total_amount');
         $grandCollected = (float) $invoices->sum('paid_amount');
         $grandInvoicePaid = $grandCollected;
-        // Payment lens: Completed payments only (reversals excluded, listed separately).
-        $grandCollectedPayments = (float) Payment::collected()->sum('amount_paid');
-        $grandReversals = (float) Payment::reversals()->sum('amount_paid');
+        // Payment lens: Completed payments only (reversals excluded, listed
+        // separately). Honours the payer/method/date filters.
+        $grandCollectedPayments = (float) (clone $paymentQuery)->where('status', Payment::STATUS_COMPLETED)->sum('amount_paid');
+        $grandReversals = (float) (clone $paymentQuery)->where('status', Payment::STATUS_REFUNDED)->sum('amount_paid');
 
         // Donut palettes are shared with billing-reports.js legends.
         $deptPalette = ['#0AA66A', '#2563EB', '#F59E0B', '#7C5CFC', '#E0538A', '#0AA6C9', '#94A3B8'];
@@ -1052,26 +1098,27 @@ class BillingController extends Controller
             'values' => $topDepartments->pluck('billed')->map(fn ($v) => (float) $v)->all(),
             'colors' => $topDepartments->map(fn ($_, $i) => $deptPalette[$i] ?? '#94A3B8')->all(),
         ];
-        $reportsCharts['payerDonut'] = $this->paymentSlices('payer', 3);
-        $reportsCharts['methodDonut'] = $this->paymentSlices('payment_method', 5);
-        $reportsCharts['statusDonut'] = $this->invoiceStatusMix();
+        $donutBase = clone $paymentQuery;
+        $reportsCharts['payerDonut'] = $this->slicesFrom($donutBase, 'payer', 3);
+        $reportsCharts['methodDonut'] = $this->slicesFrom($donutBase, 'payment_method', 5);
+        $reportsCharts['statusDonut'] = $this->statusMixFrom($invoices);
 
         // Compute deltas for billing reports
         $now = Carbon::now();
         $startOfMonth = $now->copy()->startOfMonth();
         $startOfLastMonth = $now->copy()->subMonth()->startOfMonth();
         $endOfLastMonth = $now->copy()->subMonth()->endOfMonth();
-        $billedThisMonth = (float) Invoice::where('invoice_date', '>=', $startOfMonth)->sum('total_amount');
+        $billedThisMonth = (float) (clone $invoiceQuery)->where('invoice_date', '>=', $startOfMonth)->sum('total_amount');
         $billedLastMonth = (float) Invoice::whereBetween('invoice_date', [$startOfLastMonth, $endOfLastMonth])->sum('total_amount');
-        $collectedThisMonth = (float) Payment::collected()->where('payment_date', '>=', $startOfMonth)->sum('amount_paid');
-        $collectedLastMonth = (float) Payment::collected()->whereBetween('payment_date', [$startOfLastMonth, $endOfLastMonth])->sum('amount_paid');
-        $invoicesThisMonth = Invoice::where('invoice_date', '>=', $startOfMonth)->count();
+        $collectedThisMonth = (float) (clone $paymentQuery)->where('status', Payment::STATUS_COMPLETED)->where('payment_date', '>=', $startOfMonth)->sum('amount_paid');
+        $collectedLastMonth = (float) (clone $paymentQuery)->where('status', Payment::STATUS_COMPLETED)->whereBetween('payment_date', [$startOfLastMonth, $endOfLastMonth])->sum('amount_paid');
+        $invoicesThisMonth = (clone $invoiceQuery)->where('invoice_date', '>=', $startOfMonth)->count();
         $invoicesLastMonth = Invoice::whereBetween('invoice_date', [$startOfLastMonth, $endOfLastMonth])->count();
         $outstandingThisMonth = $billedThisMonth - $collectedThisMonth;
         $outstandingLastMonth = $billedLastMonth - $collectedLastMonth;
-        $overdueThisMonth = Invoice::where('status', 'Overdue')->where('invoice_date', '>=', $startOfMonth)->count();
+        $overdueThisMonth = (clone $invoiceQuery)->where('status', 'Overdue')->where('invoice_date', '>=', $startOfMonth)->count();
         $overdueLastMonth = Invoice::where('status', 'Overdue')->whereBetween('invoice_date', [$startOfLastMonth, $endOfLastMonth])->count();
-        $paidThisMonth = Invoice::where('status', 'Paid')->where('invoice_date', '>=', $startOfMonth)->count();
+        $paidThisMonth = (clone $invoiceQuery)->where('status', 'Paid')->where('invoice_date', '>=', $startOfMonth)->count();
         $paidLastMonth = Invoice::where('status', 'Paid')->whereBetween('invoice_date', [$startOfLastMonth, $endOfLastMonth])->count();
 
         $deltas = [
@@ -1098,7 +1145,44 @@ class BillingController extends Controller
             'statusMix' => $reportsCharts['statusDonut'],
             'reportsCharts' => $reportsCharts,
             'deltas' => $deltas,
+            // Filter options are built from what is actually on file rather
+            // than a hardcoded list that silently went stale.
+            'reportDepartments' => Invoice::whereNotNull('department')->distinct()->orderBy('department')->pluck('department'),
+            'reportPayers' => Payment::whereNotNull('payer')->distinct()->orderBy('payer')->pluck('payer'),
+            'reportMethods' => Payment::whereNotNull('payment_method')->distinct()->orderBy('payment_method')->pluck('payment_method'),
+            'reportScopeNote' => $scopeNote,
+            'reportFiltered' => count(array_filter($filters)) > 0,
         ]);
+    }
+
+    /**
+     * Plain-English description of what the current report filter is showing,
+     * so a filtered report is never mistaken for the whole ledger.
+     */
+    private function reportScopeNote(array $filters, ?string $reportType): string
+    {
+        $parts = [];
+
+        if (! empty($filters['date_from']) || ! empty($filters['date_to'])) {
+            $parts[] = trim(($filters['date_from'] ?? 'start').' to '.($filters['date_to'] ?? 'today'));
+        }
+        if (! empty($filters['department'])) {
+            $parts[] = $filters['department'];
+        }
+        if (! empty($filters['payer'])) {
+            $parts[] = $filters['payer'];
+        }
+        if (! empty($filters['payment_method'])) {
+            $parts[] = $filters['payment_method'].' payments';
+        }
+        $parts[] = match ($reportType) {
+            'collections' => 'collections only',
+            'outstanding' => 'outstanding only',
+            'refunds' => 'refunds only',
+            default => 'all activity',
+        };
+
+        return implode(', ', $parts);
     }
 
     /**
@@ -2329,6 +2413,16 @@ class BillingController extends Controller
      */
     private function paymentSlices(string $column, int $take = 5): array
     {
+        return $this->slicesFrom(Payment::collected(), $column, $take);
+    }
+
+    /**
+     * Same as paymentSlices(), but over a caller-supplied base query so a
+     * filtered report's donuts describe the filtered set rather than the
+     * whole ledger.
+     */
+    private function slicesFrom($base, string $column, int $take = 5): array
+    {
         // SECURITY: whitelist column to prevent raw SQL injection via interpolated identifier
         if (!in_array($column, ['payment_method', 'payer'], true)) {
             throw new \InvalidArgumentException('Invalid payment slice column.');
@@ -2336,7 +2430,8 @@ class BillingController extends Controller
 
         $palette = ['#0AA66A', '#2563EB', '#F59E0B', '#7C5CFC', '#0AA6C9'];
 
-        $groups = Payment::collected()
+        $groups = (clone $base)
+            ->where('status', Payment::STATUS_COMPLETED)
             ->selectRaw("COALESCE(`{$column}`, 'Unknown') AS slice_name, SUM(amount_paid) AS slice_total")
             ->groupBy('slice_name')
             ->orderByDesc('slice_total')
@@ -2360,7 +2455,17 @@ class BillingController extends Controller
 
     private function invoiceStatusMix(): array
     {
-        $counts = Invoice::query()
+        return $this->statusMixFrom(null);
+    }
+
+    private function statusMixFrom($invoices = null): array
+    {
+        $query = Invoice::query();
+        if ($invoices !== null) {
+            $query->whereIn('id', $invoices->pluck('id'));
+        }
+
+        $counts = $query
             ->selectRaw('status, COUNT(*) AS status_count')
             ->groupBy('status')
             ->pluck('status_count', 'status');

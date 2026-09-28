@@ -254,11 +254,13 @@
                 <h6>Missing / Required Documents</h6>
 
                 <ul class="pc-doc-list">
-                    <li><span>Statement of Account</span><span class="pc-doc-tag missing">Missing</span></li>
-                    <li><span>Discharge Summary</span><span class="pc-doc-tag missing">Missing</span></li>
-                    <li><span>Operative Report</span><span class="pc-doc-tag missing">Missing</span></li>
-                    <li><span>PhilHealth MDR</span><span class="pc-doc-tag submitted">Submitted</span></li>
-                    <li><span>Medical Abstract</span><span class="pc-doc-tag submitted">Submitted</span></li>
+                    @if ($pendingDocs['total'] === 0)
+                        <li><span>No claims in this list yet.</span></li>
+                    @else
+                        <li><span>Claims in this list</span><span class="pc-doc-tag submitted">{{ number_format($pendingDocs['total']) }}</span></li>
+                        <li><span>Documents verified</span><span class="pc-doc-tag submitted">{{ number_format($pendingDocs['verified_documents']) }}</span></li>
+                        <li><span>Claims still waiting on a document</span><span class="pc-doc-tag missing">{{ number_format($pendingDocs['with_unverified']) }}</span></li>
+                    @endif
                 </ul>
 
                 <a href="{{ route('claims.documents') }}" class="pc-view-requirements">View All Requirements &rarr;</a>
@@ -321,43 +323,23 @@
                 <h4>Aging of Pending Claims</h4>
             </div>
 
+            {{-- agingBuckets() always returns the five bands, so emptiness is
+                 judged on the counts, not on the array. --}}
             <ul class="pc-bar-list">
-
-                <li class="pc-bar-row">
-                    <span class="pc-bar-label">0 - 7 Days</span>
-                    <div class="pc-bar-track"><span class="pc-bar-fill" style="width:100%;"></span></div>
-                    <span class="pc-bar-amount">30 <span class="pct">(48.4%)</span></span>
-                </li>
-
-                <li class="pc-bar-row">
-                    <span class="pc-bar-label">8 - 15 Days</span>
-                    <div class="pc-bar-track"><span class="pc-bar-fill" style="width:53%;"></span></div>
-                    <span class="pc-bar-amount">16 <span class="pct">(25.8%)</span></span>
-                </li>
-
-                <li class="pc-bar-row">
-                    <span class="pc-bar-label">16 - 30 Days</span>
-                    <div class="pc-bar-track"><span class="pc-bar-fill" style="width:33%;"></span></div>
-                    <span class="pc-bar-amount">10 <span class="pct">(16.1%)</span></span>
-                </li>
-
-                <li class="pc-bar-row">
-                    <span class="pc-bar-label">31 - 60 Days</span>
-                    <div class="pc-bar-track"><span class="pc-bar-fill" style="width:13%;"></span></div>
-                    <span class="pc-bar-amount">4 <span class="pct">(6.5%)</span></span>
-                </li>
-
-                <li class="pc-bar-row">
-                    <span class="pc-bar-label">Over 60 Days</span>
-                    <div class="pc-bar-track"><span class="pc-bar-fill danger" style="width:7%;"></span></div>
-                    <span class="pc-bar-amount">2 <span class="pct">(3.2%)</span></span>
-                </li>
-
+                @forelse (collect($agingBuckets)->sum('count') > 0 ? $agingBuckets : [] as $bucket)
+                    <li class="pc-bar-row">
+                        <span class="pc-bar-label">{{ $bucket['label'] }}</span>
+                        <div class="pc-bar-track"><span class="pc-bar-fill{{ $bucket['danger'] ? ' danger' : '' }}" style="width:{{ $bucket['width'] }}%;"></span></div>
+                        <span class="pc-bar-amount">{{ number_format($bucket['count']) }} <span class="pct">({{ $bucket['pct'] }}%)</span></span>
+                    </li>
+                @empty
+                    <li class="pc-bar-row"><span class="pc-bar-label">No pending claims to age.</span></li>
+                @endforelse
             </ul>
 
             <div class="pc-bar-footer">
                 <span>Average Days Pending:</span>
-                <strong>12.6 days</strong>
+                <strong>{{ $avgDaysPending === null ? '—' : number_format($avgDaysPending, 1).' days' }}</strong>
             </div>
         </div>
 
@@ -367,37 +349,15 @@
             </div>
 
             <ul class="pc-bar-list">
-
-                <li class="pc-bar-row">
-                    <span class="pc-bar-label">PhilHealth</span>
-                    <div class="pc-bar-track"><span class="pc-bar-fill" style="width:100%;"></span></div>
-                    <span class="pc-bar-amount">&#8369;342,330.00 <span class="pct">(30.4%)</span></span>
-                </li>
-
-                <li class="pc-bar-row">
-                    <span class="pc-bar-label">Maxicare</span>
-                    <div class="pc-bar-track"><span class="pc-bar-fill" style="width:69%;"></span></div>
-                    <span class="pc-bar-amount">&#8369;236,450.00 <span class="pct">(21.0%)</span></span>
-                </li>
-
-                <li class="pc-bar-row">
-                    <span class="pc-bar-label">Intellicare</span>
-                    <div class="pc-bar-track"><span class="pc-bar-fill" style="width:53%;"></span></div>
-                    <span class="pc-bar-amount">&#8369;181,270.00 <span class="pct">(16.1%)</span></span>
-                </li>
-
-                <li class="pc-bar-row">
-                    <span class="pc-bar-label">MediCard</span>
-                    <div class="pc-bar-track"><span class="pc-bar-fill" style="width:33%;"></span></div>
-                    <span class="pc-bar-amount">&#8369;112,750.00 <span class="pct">(10.0%)</span></span>
-                </li>
-
-                <li class="pc-bar-row">
-                    <span class="pc-bar-label">Others</span>
-                    <div class="pc-bar-track"><span class="pc-bar-fill" style="width:74%;"></span></div>
-                    <span class="pc-bar-amount">&#8369;252,820.00 <span class="pct">(22.4%)</span></span>
-                </li>
-
+                @forelse ($pendingByProvider as $row)
+                    <li class="pc-bar-row">
+                        <span class="pc-bar-label">{{ $row['label'] }}</span>
+                        <div class="pc-bar-track"><span class="pc-bar-fill" style="width:{{ $row['width'] }}%;"></span></div>
+                        <span class="pc-bar-amount">&#8369;{{ number_format($row['total'], 2) }} <span class="pct">({{ $row['pct'] }}%)</span></span>
+                    </li>
+                @empty
+                    <li class="pc-bar-row"><span class="pc-bar-label">No pending amount to break down.</span></li>
+                @endforelse
             </ul>
 
             <div class="pc-bar-footer">

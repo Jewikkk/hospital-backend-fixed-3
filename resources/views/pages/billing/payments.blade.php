@@ -300,12 +300,7 @@
 
         <div class="pay-analytics-card">
             <div class="pay-analytics-header">
-                <h4>Collections Overview <span style="color:var(--text-light);font-weight:500;font-size:13px;">(This Month)</span></h4>
-                <select class="pay-period-select">
-                    <option>This Month</option>
-                    <option>Last Month</option>
-                    <option>This Quarter</option>
-                </select>
+                <h4>Collections Overview</h4>
             </div>
 
             <div class="pay-collections-chart-wrap">
@@ -375,11 +370,7 @@
 
         <div class="pay-analytics-card">
             <div class="pay-analytics-header">
-                <h4>Top Paying Departments <span style="color:var(--text-light);font-weight:500;font-size:13px;">(This Month)</span></h4>
-                <select class="pay-period-select">
-                    <option>This Month</option>
-                    <option>Last Month</option>
-                </select>
+                <h4>Top Paying Departments</h4>
             </div>
 
             @php

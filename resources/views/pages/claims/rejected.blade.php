@@ -276,11 +276,13 @@
                 <h6>Missing / Required Documents</h6>
 
                 <ul class="rjc-doc-list">
-                    <li><span>Statement of Account</span><span class="rjc-doc-tag missing">Missing</span></li>
-                    <li><span>Discharge Summary</span><span class="rjc-doc-tag missing">Missing</span></li>
-                    <li><span>PhilHealth MDR</span><span class="rjc-doc-tag missing">Missing</span></li>
-                    <li><span>Medical Abstract</span><span class="rjc-doc-tag missing">Missing</span></li>
-                    <li><span>Physician Signature</span><span class="rjc-doc-tag missing">Missing</span></li>
+                    @if ($rejectedDocs['total'] === 0)
+                        <li><span>No claims in this list yet.</span></li>
+                    @else
+                        <li><span>Claims in this list</span><span class="rjc-doc-tag submitted">{{ number_format($rejectedDocs['total']) }}</span></li>
+                        <li><span>Documents verified</span><span class="rjc-doc-tag submitted">{{ number_format($rejectedDocs['verified_documents']) }}</span></li>
+                        <li><span>Claims still waiting on a document</span><span class="rjc-doc-tag missing">{{ number_format($rejectedDocs['with_unverified']) }}</span></li>
+                    @endif
                 </ul>
             </div>
 
@@ -327,18 +329,18 @@
         <div class="rjc-analytics-card">
             <div class="rjc-analytics-header">
                 <h4>Top Rejection Reasons</h4>
-                <select class="rjc-period-select">
-                    <option>This Month</option>
-                </select>
             </div>
 
             <ul class="rjc-bar-list">
-                <li class="rjc-bar-row"><span class="rjc-bar-label">Missing Documents</span><div class="rjc-bar-track"><span class="rjc-bar-fill danger" style="width:100%;"></span></div><span class="rjc-bar-amount">12 <span class="pct">(40.0%)</span></span></li>
-                <li class="rjc-bar-row"><span class="rjc-bar-label">Coding Error</span><div class="rjc-bar-track"><span class="rjc-bar-fill danger" style="width:58%;"></span></div><span class="rjc-bar-amount">7 <span class="pct">(23.3%)</span></span></li>
-                <li class="rjc-bar-row"><span class="rjc-bar-label">Invalid Coverage</span><div class="rjc-bar-track"><span class="rjc-bar-fill danger" style="width:42%;"></span></div><span class="rjc-bar-amount">5 <span class="pct">(16.7%)</span></span></li>
-                <li class="rjc-bar-row"><span class="rjc-bar-label">Duplicate Claim</span><div class="rjc-bar-track"><span class="rjc-bar-fill danger" style="width:25%;"></span></div><span class="rjc-bar-amount">3 <span class="pct">(10.0%)</span></span></li>
-                <li class="rjc-bar-row"><span class="rjc-bar-label">Expired Policy</span><div class="rjc-bar-track"><span class="rjc-bar-fill danger" style="width:17%;"></span></div><span class="rjc-bar-amount">2 <span class="pct">(6.7%)</span></span></li>
-                <li class="rjc-bar-row"><span class="rjc-bar-label">Others</span><div class="rjc-bar-track"><span class="rjc-bar-fill danger" style="width:8%;"></span></div><span class="rjc-bar-amount">1 <span class="pct">(3.3%)</span></span></li>
+                @forelse ($rejectedByReason as $row)
+                    <li class="rjc-bar-row">
+                        <span class="rjc-bar-label">{{ $row['label'] }}</span>
+                        <div class="rjc-bar-track"><span class="rjc-bar-fill danger" style="width:{{ max(2, (int) round($row['pct'] * 2.5)) }}%;"></span></div>
+                        <span class="rjc-bar-amount">{{ number_format($row['count']) }} <span class="pct">({{ $row['pct'] }}%)</span></span>
+                    </li>
+                @empty
+                    <li class="rjc-bar-row"><span class="rjc-bar-label">No rejected claims yet.</span></li>
+                @endforelse
             </ul>
 
             <div class="rjc-total-line">
@@ -361,11 +363,11 @@
             </div>
 
             <ul class="rjc-mini-legend">
-                <li><span class="lbl"><span class="dot" style="background:var(--danger-red);"></span>Maxicare</span><span class="amt"><strong>10 (33.3%)</strong></span></li>
-                <li><span class="lbl"><span class="dot" style="background:var(--warning-dark);"></span>PhilHealth</span><span class="amt"><strong>8 (26.7%)</strong></span></li>
-                <li><span class="lbl"><span class="dot" style="background:var(--purple);"></span>Intellicare</span><span class="amt"><strong>6 (20.0%)</strong></span></li>
-                <li><span class="lbl"><span class="dot" style="background:#2563EB;"></span>MediCard</span><span class="amt"><strong>3 (10.0%)</strong></span></li>
-                <li><span class="lbl"><span class="dot" style="background:var(--border-muted);"></span>Others</span><span class="amt"><strong>3 (10.0%)</strong></span></li>
+                @forelse ($rejectedByProvider as $row)
+                    <li><span class="lbl">{{ $row['label'] }}</span><span class="amt"><strong>{{ number_format($row['count']) }} ({{ $row['pct'] }}%)</strong></span></li>
+                @empty
+                    <li><span class="lbl">No providers to show</span></li>
+                @endforelse
             </ul>
         </div>
 

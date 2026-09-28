@@ -203,6 +203,12 @@
 .dc-kpi-trend.down{ color:var(--primary); }
 .dc-kpi-trend.orange{ color:var(--warning-dark); }
 .dc-kpi-trend.danger{ color:var(--danger-red); }
+/* No comparison is available, so the trend line stays neutral rather than
+   inheriting the "good news" green of .up/.down. */
+.dc-kpi-trend.flat{
+    color:var(--text-light);
+    font-weight:500;
+}
 
 .dc-kpi-spark{
     position:relative;
