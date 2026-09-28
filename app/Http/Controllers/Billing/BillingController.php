@@ -1193,6 +1193,14 @@ class BillingController extends Controller
                     $status = 'Partially Paid';
                 }
 
+                // Editing an invoice recomputes its due date, so let the
+                // overdue transition have the last word rather than trusting
+                // whatever status came back from the form.
+                $locked->due_date = BillingSettings::dueDateFor($validated['invoice_date']);
+                if ($locked->refreshOverdueStatus()) {
+                    $status = $locked->status;
+                }
+
                 $locked->update([
                     'patient_id' => $validated['patient_id'],
                     'admission_id' => $validated['admission_id'] ?? null,
@@ -1234,12 +1242,21 @@ class BillingController extends Controller
         abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to record payments.');
 
         $validated = $request->validated();
+        $applyTo = $validated['apply_to'] ?? 'selected';
 
-        if (!empty($validated['invoice_id'])) {
+        if ($applyTo === 'selected' && ! empty($validated['invoice_id'])) {
             $tmpInvoice = Invoice::find($validated['invoice_id']);
             if ($tmpInvoice && (int) $tmpInvoice->patient_id !== (int) $validated['patient_id']) {
                 return back()->withErrors(['invoice_id' => 'The selected invoice does not belong to the chosen patient.'])->withInput();
             }
+        }
+
+        // Settling a whole account in one submission is the common case at a
+        // cashier window; the invoice dropdown could only ever retire one
+        // bill, so a patient with three open invoices needed three
+        // submissions and a wrong allocation was easy to make.
+        if ($applyTo === 'all_open') {
+            return $this->storePaymentAcrossInvoices($request, $validated);
         }
 
         $payment = null;
@@ -1283,6 +1300,13 @@ class BillingController extends Controller
                     $invoiceLocked->save();
                 }
 
+                // Settling the last peso has to take an Overdue invoice back
+                // out of that status, or a paid bill keeps showing as overdue
+                // on the dashboard and in receivables.
+                if ($invoiceLocked) {
+                    $invoiceLocked->refreshOverdueStatus() && $invoiceLocked->save();
+                }
+
                 return $pay;
             });
         } catch (\RuntimeException $e) {
@@ -1292,6 +1316,135 @@ class BillingController extends Controller
         $this->logBillingActivity($request, "Recorded payment {$payment->receipt_no} (PHP " . number_format($payment->amount_paid, 2) . ") via {$payment->payment_method}", 'Info', json_encode(['payment_id' => $payment->id, 'receipt_no' => $payment->receipt_no, 'invoice_id' => $payment->invoice_id, 'patient_id' => $payment->patient_id, 'amount' => $payment->amount_paid]));
 
         return back()->with('status', "Payment {$payment->receipt_no} recorded successfully.");
+    }
+
+    /**
+     * Apply one payment across every open invoice of a patient, oldest first.
+     *
+     * One receipt is written per invoice it retires, so each receipt still
+     * points at the bill it paid and can be refunded on its own. Anything
+     * left over once the open invoices are cleared becomes a single
+     * patient-level advance payment rather than being silently dropped.
+     */
+    private function storePaymentAcrossInvoices(Request $request, array $validated)
+    {
+        $amount = round((float) $validated['amount_paid'], 2);
+        $status = $validated['status'] ?? (BillingSettings::autoGenerateReceipt() ? 'Completed' : 'Pending');
+
+        try {
+            $result = DB::transaction(function () use ($validated, $amount, $status) {
+                // Locked in a fixed order: two cashiers settling the same
+                // patient's account concurrently would otherwise be able to
+                // deadlock on a different row order.
+                $invoices = Invoice::where('patient_id', $validated['patient_id'])
+                    ->whereIn('status', ['Unpaid', 'Partially Paid', 'Overdue'])
+                    ->orderBy('invoice_date')
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                if ($invoices->isEmpty()) {
+                    throw new \RuntimeException('This patient has no open invoice to apply the payment to.');
+                }
+
+                $totalOpen = round($invoices->sum(fn ($i) => round((float) $i->total_amount - (float) $i->paid_amount, 2)), 2);
+
+                if ($status === 'Completed' && $amount > $totalOpen + 0.01) {
+                    throw new \RuntimeException('Payment exceeds the total outstanding balance of PHP '.number_format($totalOpen, 2).'.');
+                }
+
+                $receiptNo = fn () => $this->nextReceiptNo();
+                $common = [
+                    'patient_id' => $validated['patient_id'],
+                    'payment_date' => $validated['payment_date'],
+                    'payment_method' => $validated['payment_method'],
+                    'payer' => $validated['payer'] ?? 'Patient',
+                    'status' => $status,
+                ];
+
+                $created = [];
+                $applied = 0.0;
+
+                if ($status === 'Completed') {
+                    foreach ($invoices as $invoice) {
+                        if ($amount - $applied <= 0.01) {
+                            break;
+                        }
+
+                        $balance = round((float) $invoice->total_amount - (float) $invoice->paid_amount, 2);
+                        if ($balance <= 0.01) {
+                            continue;
+                        }
+
+                        $appliedHere = min($amount - $applied, $balance);
+
+                        $payment = Payment::create($common + [
+                            'receipt_no' => $receiptNo(),
+                            'invoice_id' => $invoice->id,
+                            'amount_paid' => round($appliedHere, 2),
+                        ]);
+
+                        $invoice->paid_amount = round((float) $invoice->paid_amount + $appliedHere, 2);
+                        $invoice->status = $invoice->paid_amount + 0.01 >= (float) $invoice->total_amount
+                            ? 'Paid'
+                            : 'Partially Paid';
+                        // Still past its due date, so it stays in receivables
+                        // even though a payment just landed on it.
+                        $invoice->refreshOverdueStatus();
+                        $invoice->save();
+
+                        $applied = round($applied + $appliedHere, 2);
+                        $created[] = $payment;
+                    }
+                } else {
+                    // A pending receipt is not money yet, so it is parked at
+                    // patient level and applied when it is completed.
+                    $created[] = Payment::create($common + [
+                        'receipt_no' => $receiptNo(),
+                        'invoice_id' => null,
+                        'amount_paid' => $amount,
+                    ]);
+                }
+
+                $advance = 0.0;
+                if ($status === 'Completed' && $amount - $applied > 0.01) {
+                    $advance = round($amount - $applied, 2);
+                    $created[] = Payment::create($common + [
+                        'receipt_no' => $receiptNo(),
+                        'invoice_id' => null,
+                        'amount_paid' => $advance,
+                    ]);
+                }
+
+                return ['payments' => $created, 'applied' => $applied, 'advance' => $advance, 'invoices' => $invoices->count()];
+            });
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['amount_paid' => $e->getMessage()])->withInput();
+        }
+
+        $this->logBillingActivity(
+            $request,
+            'Applied payment of PHP '.number_format($amount, 2)." across {$result['invoices']} open invoice(s) via {$validated['payment_method']}",
+            'Info',
+            json_encode([
+                'patient_id' => $validated['patient_id'],
+                'amount' => $amount,
+                'applied' => $result['applied'],
+                'advance' => $result['advance'],
+                'receipts' => collect($result['payments'])->pluck('receipt_no')->all(),
+            ])
+        );
+
+        $message = $result['advance'] > 0
+            ? sprintf(
+                'Payment applied: PHP %s across %d invoice(s), with PHP %s held as an advance.',
+                number_format($result['applied'], 2),
+                $result['invoices'],
+                number_format($result['advance'], 2)
+            )
+            : sprintf('Payment of PHP %s applied across %d invoice(s).', number_format($result['applied'], 2), $result['invoices']);
+
+        return back()->with('status', $message);
     }
 
     /**
@@ -1429,6 +1582,9 @@ class BillingController extends Controller
                         $invoiceLocked->paid_amount = (float) $invoiceLocked->total_amount;
                     }
                     $invoiceLocked->save();
+                }
+                if ($invoiceLocked) {
+                    $invoiceLocked->refreshOverdueStatus() && $invoiceLocked->save();
                 }
                 $locked->update(['status' => 'Completed']);
             });

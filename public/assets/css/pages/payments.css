@@ -406,13 +406,16 @@
 }
 
 .pay-method-chip.cash .dot{ background:var(--primary); }
-.pay-method-chip.gcash .dot{ background:var(--info); }
-.pay-method-chip.bdo .dot{ background:var(--info); }
+.pay-method-chip.wallet .dot{ background:var(--info); }
 .pay-method-chip.card .dot{ background:var(--warning); }
-.pay-method-chip.maya .dot{ background:var(--purple); }
-.pay-method-chip.philhealth .dot{ background:var(--cyan); }
+.pay-method-chip.insurance .dot{ background:var(--cyan); }
 .pay-method-chip.bank .dot{ background:var(--text-primary); }
 .pay-method-chip.void .dot{ background:var(--text-light); }
+/* Retained so historical GCash/Maya/BDO rows keep their colour. */
+.pay-method-chip.gcash .dot,
+.pay-method-chip.maya .dot,
+.pay-method-chip.bdo .dot{ background:var(--info); }
+.pay-method-chip.philhealth .dot{ background:var(--cyan); }
 
 .pay-status-pill{
     display:inline-block;

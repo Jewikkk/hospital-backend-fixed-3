@@ -5,16 +5,7 @@
 
     // Self-contained method chip mapping — this partial also renders
     // standalone for AJAX table refreshes.
-    $payMethodBadge = static function ($method) {
-        $m = Str::lower($method);
-        if (Str::contains($m, 'void')) { return ['void', 'fa-ban']; }
-        if (Str::contains($m, 'gcash')) { return ['gcash', 'fa-wallet']; }
-        if (Str::contains($m, 'maya')) { return ['maya', 'fa-mobile-screen']; }
-        if (Str::contains($m, 'philhealth')) { return ['philhealth', 'fa-hand-holding-medical']; }
-        if (Str::contains($m, 'card')) { return ['card', 'fa-credit-card']; }
-        if (Str::contains($m, 'bank') || Str::contains($m, 'bdo')) { return ['bdo', 'fa-building-columns']; }
-        return ['cash', 'fa-money-bill'];
-    };
+$payMethodBadge = static fn ($method) => \App\Models\Payment::methodChip($method);
 
     // Reversal rows stay visible but labeled: void reversals point at a
     // soft-deleted invoice (shown with a Voided qualifier), refund
@@ -90,6 +81,7 @@
                             @if ($payment->status === 'Pending')
                                 @canEdit('billing')
                                     <form action="{{ route('billing.payments.complete', $payment) }}" method="POST" style="display:inline;">
+                        @include('partials.idem-key')
                                         @csrf
                                         <button type="submit" title="Mark completed" data-no-global-action onclick="return confirm('Mark payment {{ $payment->receipt_no }} as completed and apply it to the invoice?');"><i class="fa-solid fa-check"></i></button>
                                     </form>

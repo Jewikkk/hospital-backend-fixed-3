@@ -228,6 +228,36 @@ class BillingSettings
     }
 
     /**
+     * The only payment methods a new payment may be recorded with.
+     *
+     * The forms previously offered GCash, Maya, BDO Bank and PhilHealth. Two
+     * of those are payers rather than methods — PhilHealth is the insurer,
+     * and a claim's insurance_provider already records who is paying — and
+     * naming specific providers in the method field made the ledger read like
+     * the hospital only accepts certain wallets and banks. The four below are
+     * the categories the money actually arrives in.
+     *
+     * Historical rows keep whatever they were written with; the list only
+     * constrains new entries.
+     */
+    public static function paymentMethods(): array
+    {
+        return ['Cash', 'Card', 'Bank Transfer', 'E-wallet'];
+    }
+
+    /**
+     * Payers that are not tied to a specific insurer.
+     *
+     * Insurer names are not listed here: a payment's payer follows the claim's
+     * insurance_provider, so a fixed list would go stale the moment a new
+     * insurer is configured.
+     */
+    public static function genericPayers(): array
+    {
+        return ['Patient', 'PhilHealth', 'HMO', 'Company', 'Other'];
+    }
+
+    /**
      * Whether an approved-but-unremitted insurance credit satisfies the
      * discharge gate.
      *

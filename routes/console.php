@@ -31,3 +31,7 @@ Schedule::command('maintenance:prune-temp')->dailyAt('04:00');
 
 // MFA email OTP hygiene: expired/consumed codes never linger.
 Schedule::command('mfa:prune-codes')->dailyAt('04:30');
+
+// Receivables aging: invoices whose due date has passed become Overdue.
+// Runs just after midnight so "overdue today" reflects the new day.
+Schedule::command('billing:refresh-overdue')->dailyAt('00:10');

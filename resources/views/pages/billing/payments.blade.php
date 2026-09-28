@@ -10,15 +10,7 @@
 
     @php
         $summaryPayment = $payments->first();
-        $methodBadge = static function ($method) {
-            $m = Str::lower($method);
-            if (Str::contains($m, 'gcash')) { return ['gcash', 'fa-wallet']; }
-            if (Str::contains($m, 'maya')) { return ['maya', 'fa-mobile-screen']; }
-            if (Str::contains($m, 'philhealth')) { return ['philhealth', 'fa-hand-holding-medical']; }
-            if (Str::contains($m, 'card')) { return ['card', 'fa-credit-card']; }
-            if (Str::contains($m, 'bank') || Str::contains($m, 'bdo')) { return ['bdo', 'fa-building-columns']; }
-            return ['cash', 'fa-money-bill'];
-        };
+        $methodBadge = static fn ($method) => \App\Models\Payment::methodChip($method);
         $statusClass = static function ($status) {
             return collect(explode(' ', $status))->map(fn ($word) => Str::lower($word))->implode('');
         };
@@ -292,6 +284,7 @@
             @canEdit('billing')
                 @if($summaryPayment && $summaryPayment->status === 'Completed')
                     <form action="{{ route('billing.payments.refund', $summaryPayment) }}" method="POST" class="pay-refund-form">
+                        @include('partials.idem-key')
                         @csrf
                         <input type="password" name="supervisor_pin" class="form-control form-control-sm" placeholder="Supervisor PIN" autocomplete="off" required minlength="4" maxlength="72">
                         <button type="submit" class="btn-pay-danger" data-no-global-action onclick="return confirm('Refund payment {{ $summaryPayment->receipt_no }}? This backs the amount out of the invoice.');"><i class="fa-solid fa-rotate-left"></i> Refund Payment</button>
@@ -451,6 +444,7 @@
         <div class="modal-dialog">
             <div class="modal-content">
                 <form action="{{ route('billing.payments.store') }}" method="POST">
+                        @include('partials.idem-key')
                     @csrf
                     <div class="modal-header">
                         <h5 class="modal-title">Record Payment</h5>
@@ -483,18 +477,24 @@
                             <div class="col-md-6">
                                 <label class="form-label">Payment Method <span class="text-danger">*</span></label>
                                 <select name="payment_method" class="form-select" required>
-                                    @foreach (['Cash', 'GCash', 'Maya', 'Credit Card', 'BDO Bank', 'Bank Transfer', 'PhilHealth'] as $pm)
-                                        <option value="{{ $pm }}" @selected(old('payment_method') == $pm)>{{ $pm }}</option>
+                                    @foreach (\App\Services\BillingSettings::paymentMethods() as $pm)
+                                        <option value="{{ $pm }}" @selected(old('payment_method', 'Cash') == $pm)>{{ $pm }}</option>
                                     @endforeach
                                 </select>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Payer</label>
-                                <select name="payer" class="form-select">
-                                    @foreach (['Patient', 'HMO – Maxicare', 'Insurance – PhilHealth', 'Insurance'] as $payerOpt)
-                                        <option value="{{ $payerOpt }}" @selected(old('payer') == $payerOpt)>{{ $payerOpt }}</option>
+                                <input type="text" name="payer" class="form-control" list="payer-options" value="{{ old('payer', 'Patient') }}" placeholder="Who paid">
+                                <datalist id="payer-options">
+                                    @foreach (\App\Services\BillingSettings::genericPayers() as $payerOpt)
+                                        <option value="{{ $payerOpt }}"></option>
                                     @endforeach
-                                </select>
+                                    {{-- Insurers already recorded, so a claim's provider is one click away. --}}
+                                    @foreach ($payers ?? [] as $knownPayer)
+                                        @continue(! $knownPayer || in_array($knownPayer, \App\Services\BillingSettings::genericPayers(), true))
+                                        <option value="{{ $knownPayer }}"></option>
+                                    @endforeach
+                                </datalist>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Amount Paid <span class="text-danger">*</span></label>

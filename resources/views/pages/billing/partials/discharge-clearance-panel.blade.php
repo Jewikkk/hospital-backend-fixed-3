@@ -85,11 +85,13 @@
                                         @unless ($isFinalized)
                                             @if ($tracked->isCleared())
                                                 <form action="{{ route('billing.discharge-clearance.items.reopen', $tracked) }}" method="POST" style="display:inline;margin-left:8px;">
+                        @include('partials.idem-key')
                                                     @csrf
                                                     <button type="submit" class="btn btn-sm btn-outline-warning" data-no-global-action>Reopen</button>
                                                 </form>
                                             @else
                                                 <form action="{{ route('billing.discharge-clearance.items.clear', $tracked) }}" method="POST" style="display:inline;margin-left:8px;">
+                        @include('partials.idem-key')
                                                     @csrf
                                                     <button type="submit" class="btn btn-sm btn-outline-success" data-no-global-action>Mark Cleared</button>
                                                 </form>
@@ -123,6 +125,7 @@
         @canEdit('billing')
             @unless ($isFinalized)
                 <form action="{{ route('billing.discharge-clearance.finalize', $clearance) }}" method="POST">
+                        @include('partials.idem-key')
                     @csrf
                     <button type="submit" class="btn-dc-finalize" data-no-global-action onclick="return confirm(@js('Finalize discharge for '.($clearance->patient->full_name ?? 'this patient').'? This closes the admission and cannot be undone from this page.'))">
                         <i class="fa-solid fa-circle-check"></i> Finalize Discharge

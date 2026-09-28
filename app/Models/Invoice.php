@@ -49,6 +49,64 @@ class Invoice extends Model
         return round((float) $this->total_amount - (float) $this->paid_amount, 2);
     }
 
+    public function isOverdue(): bool
+    {
+        return $this->isPastDue() && (float) $this->paid_amount + 0.01 < (float) $this->total_amount;
+    }
+
+    public function isPastDue(): bool
+    {
+        // No due date means "due upon discharge": it only ages once the
+        // patient has actually been discharged, otherwise every open invoice
+        // would be overdue the moment it was raised.
+        if (! $this->due_date) {
+            return false;
+        }
+
+        return $this->due_date->startOfDay()->lt(now()->startOfDay());
+    }
+
+    /**
+     * Move this invoice's status in or out of Overdue.
+     *
+     * Overdue was a status eleven read sites filtered on — the dashboard
+     * tile, the billing KPI, the receivables chart, the "needs action" list —
+     * but nothing in the application ever set it. The only Overdue row that
+     * existed was one inserted directly by the seeder, so every one of those
+     * figures was permanently zero while invoices genuinely sat past their
+     * due date. A grace-period setting and a due date were being computed
+     * and then ignored.
+     *
+     * Only the Unpaid/Partially Paid/Overdue trio is touched: Paid and
+     * Pending are decided elsewhere and must not be overwritten here.
+     *
+     * @return bool whether anything changed
+     */
+    public function refreshOverdueStatus(): bool
+    {
+        if (! in_array($this->status, ['Unpaid', 'Partially Paid', 'Overdue'], true)) {
+            return false;
+        }
+
+        $settled = (float) $this->paid_amount + 0.01 >= (float) $this->total_amount;
+        $partial = (float) $this->paid_amount > 0;
+
+        $target = match (true) {
+            $settled => 'Paid',
+            $this->isPastDue() => 'Overdue',
+            $partial => 'Partially Paid',
+            default => 'Unpaid',
+        };
+
+        if ($target === $this->status) {
+            return false;
+        }
+
+        $this->status = $target;
+
+        return true;
+    }
+
     public function patient(): BelongsTo
     {
         // withTrashed: voided/archived patients must still resolve so

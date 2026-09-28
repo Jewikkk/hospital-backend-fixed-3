@@ -86,6 +86,7 @@
                                     <div class="modal-dialog">
                                         <div class="modal-content">
                                             <form action="{{ route('billing.invoices.restore', $invoice) }}" method="POST">
+                        @include('partials.idem-key')
                                                 @csrf
                                                 <div class="modal-header">
                                                     <h5 class="modal-title">Restore invoice {{ $invoice->invoice_no }}</h5>

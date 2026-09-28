@@ -284,6 +284,7 @@
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <form action="{{ route('billing.discharge-clearance.store') }}" method="POST">
+                        @include('partials.idem-key')
                     @csrf
                     <div class="modal-header">
                         <h5 class="modal-title">Open Discharge Clearance</h5>

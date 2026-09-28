@@ -136,6 +136,7 @@
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <form action="{{ route('billing.invoices.update', $invoice) }}" method="POST" id="editInvoiceForm">
+                        @include('partials.idem-key')
                     @csrf
                     @method('PUT')
                     <div class="modal-header">

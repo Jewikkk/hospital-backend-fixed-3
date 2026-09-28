@@ -279,6 +279,7 @@
             @canEdit('billing')
                 @if($summaryInvoice && !$summaryInvoice->trashed() && $summaryInvoice->status !== 'Paid')
                     <form action="{{ route('billing.invoices.void', $summaryInvoice) }}" method="POST" class="bill-void-form">
+                        @include('partials.idem-key')
                         @csrf
                         <input type="password" name="supervisor_pin" class="form-control form-control-sm" placeholder="Supervisor PIN" autocomplete="off" required minlength="4" maxlength="72">
                         <input type="text" name="reason" class="form-control form-control-sm" placeholder="Void reason" required maxlength="500">
@@ -413,6 +414,7 @@
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <form action="{{ route('billing.invoices.store') }}" method="POST" id="createInvoiceForm">
+                        @include('partials.idem-key')
                     @csrf
                     <div class="modal-header">
                         <h5 class="modal-title">Create Invoice</h5>
@@ -525,6 +527,7 @@
         <div class="modal-dialog">
             <div class="modal-content">
                 <form action="{{ route('billing.payments.store') }}" method="POST">
+                        @include('partials.idem-key')
                     @csrf
                     <div class="modal-header">
                         <h5 class="modal-title">Receive Payment</h5>
@@ -542,13 +545,28 @@
                                 </select>
                             </div>
                             <div class="col-md-12">
-                                <label class="form-label">Invoice (optional — leave blank for advance payment)</label>
-                                <select name="invoice_id" class="form-select">
-                                    <option value="">No invoice linked</option>
-                                    @foreach ($unpaidInvoices as $invOption)
-                                        <option value="{{ $invOption->id }}" @selected(old('invoice_id') == $invOption->id)>{{ $invOption->invoice_no }} — {{ number_format($invOption->balance, 2) }} outstanding ({{ $invOption->status }})</option>
+                                <label class="form-label">Apply Payment To <span class="text-danger">*</span></label>
+                                <select name="apply_to" class="form-select" required>
+                                    @foreach ([
+                                        'all_open' => 'All open invoices (oldest first)',
+                                        'selected' => 'A specific invoice',
+                                        'advance' => 'Advance payment — no invoice',
+                                    ] as $applyValue => $applyLabel)
+                                        <option value="{{ $applyValue }}" @selected(old('apply_to', 'all_open') === $applyValue)>{{ $applyLabel }}</option>
                                     @endforeach
                                 </select>
+                            </div>
+                            <div class="col-md-12" data-invoice-picker>
+                                <label class="form-label">Invoice (only used when applying to a specific invoice)</label>
+                                <select name="invoice_id" class="form-select" data-patient-invoices>
+                                    <option value="">No invoice linked</option>
+                                    @foreach ($unpaidInvoices as $invOption)
+                                        <option value="{{ $invOption->id }}" data-patient-id="{{ $invOption->patient_id }}" data-balance="{{ number_format($invOption->balance, 2) }}" data-status="{{ $invOption->status }}" @selected(old('invoice_id') == $invOption->id)>
+                                            {{ $invOption->invoice_no }} — {{ number_format($invOption->balance, 2) }} outstanding ({{ $invOption->status }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                                <div class="form-text">Pick a patient above to narrow the list — it is filtered in the browser, not sent for every patient.</div>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Payment Date <span class="text-danger">*</span></label>
@@ -557,18 +575,19 @@
                             <div class="col-md-6">
                                 <label class="form-label">Payment Method <span class="text-danger">*</span></label>
                                 <select name="payment_method" class="form-select" required>
-                                    @foreach (['Cash', 'GCash', 'Maya', 'Credit Card', 'BDO Bank', 'Bank Transfer', 'PhilHealth'] as $pm)
-                                        <option value="{{ $pm }}" @selected(old('payment_method') == $pm)>{{ $pm }}</option>
+                                    @foreach (\App\Services\BillingSettings::paymentMethods() as $pm)
+                                        <option value="{{ $pm }}" @selected(old('payment_method', 'Cash') == $pm)>{{ $pm }}</option>
                                     @endforeach
                                 </select>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label">Payer Type</label>
-                                <select name="payer" class="form-select">
-                                    @foreach (['Patient', 'HMO – Maxicare', 'Insurance – PhilHealth', 'Insurance'] as $payerOpt)
-                                        <option value="{{ $payerOpt }}" @selected(old('payer') == $payerOpt)>{{ $payerOpt }}</option>
+                                <label class="form-label">Payer</label>
+                                <input type="text" name="payer" class="form-control" list="billing-payer-options" value="{{ old('payer', 'Patient') }}" placeholder="Who paid">
+                                <datalist id="billing-payer-options">
+                                    @foreach (\App\Services\BillingSettings::genericPayers() as $payerOpt)
+                                        <option value="{{ $payerOpt }}"></option>
                                     @endforeach
-                                </select>
+                                </datalist>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Amount Paid <span class="text-danger">*</span></label>
@@ -649,6 +668,58 @@
                     });
                 });
             }
+
+            // Payment modal: keep the invoice list to the chosen patient and
+            // show the single-invoice picker only when it is being used.
+            (function () {
+                var patientSel = document.querySelector('#receivePaymentModal select[name="patient_id"]');
+                var invoiceSel = document.querySelector('#receivePaymentModal select[data-patient-invoices]');
+                var applySel = document.querySelector('#receivePaymentModal select[name="apply_to"]');
+                var picker = document.querySelector('#receivePaymentModal [data-invoice-picker]');
+                if (!patientSel || !invoiceSel) return;
+
+                var allOptions = Array.prototype.slice.call(invoiceSel.options);
+
+                function label(option) {
+                    return '— PHP ' + option.dataset.balance + ' outstanding (' + option.dataset.status + ')';
+                }
+
+                function render() {
+                    var pid = patientSel.value;
+                    var chosen = invoiceSel.value;
+                    var allowed = allOptions.filter(function (o) {
+                        return !o.value || (pid && String(o.dataset.patientId) === String(pid));
+                    });
+
+                    // Only this patient's bills, plus the blank choice.
+                    invoiceSel.innerHTML = '';
+                    var blank = document.createElement('option');
+                    blank.value = '';
+                    blank.textContent = pid
+                        ? (allowed.length > 1 ? 'No invoice linked' : 'This patient has no open invoice')
+                        : 'Select a patient first';
+                    blank.disabled = !pid;
+                    invoiceSel.appendChild(blank);
+                    allowed.forEach(function (o) {
+                        if (!o.value) return;
+                        var copy = document.createElement('option');
+                        copy.value = o.value;
+                        copy.textContent = o.textContent.split('—')[0].trim() + ' ' + label(o);
+                        copy.dataset.patientId = o.dataset.patientId;
+                        invoiceSel.appendChild(copy);
+                    });
+
+                    if (chosen && allowed.some(function (o) { return o.value === chosen; })) {
+                        invoiceSel.value = chosen;
+                    }
+
+                    if (picker) picker.style.display = (applySel && applySel.value === 'selected') ? '' : 'none';
+                }
+
+                patientSel.addEventListener('change', render);
+                if (applySel) applySel.addEventListener('change', render);
+                render();
+            })();
 
             // Export button: already handled by global handler via data-export-url, but ensure direct handling if global not yet loaded
             var exportBtn = document.querySelector('[data-export-url]');

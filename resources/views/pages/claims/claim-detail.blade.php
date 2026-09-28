@@ -154,6 +154,7 @@
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content" style="border-radius:16px;border:none;">
                     <form action="{{ route('billing.insurance.settle', $insuranceCredit) }}" method="POST">
+                        @include('partials.idem-key')
                         @csrf
                         <div class="modal-header" style="border-bottom:1px solid var(--border-lighter);">
                             <h5 class="modal-title" style="font-weight:700;">Record Insurance Remittance</h5>

@@ -5,16 +5,7 @@
 
     // Self-contained method chip mapping — this partial also renders
     // standalone for AJAX table refreshes.
-    $rcMethodBadge = static function ($method) {
-        $m = Str::lower($method);
-        if (Str::contains($m, 'void')) { return ['void', 'fa-ban']; }
-        if (Str::contains($m, 'gcash')) { return ['gcash', 'fa-wallet']; }
-        if (Str::contains($m, 'maya')) { return ['maya', 'fa-mobile-screen']; }
-        if (Str::contains($m, 'philhealth')) { return ['philhealth', 'fa-hand-holding-medical']; }
-        if (Str::contains($m, 'card')) { return ['card', 'fa-credit-card']; }
-        if (Str::contains($m, 'bank') || Str::contains($m, 'bdo')) { return ['bdo', 'fa-building-columns']; }
-        return ['cash', 'fa-money-bill'];
-    };
+$rcMethodBadge = static fn ($method) => \App\Models\Payment::methodChip($method);
 
     // Reversal rows stay visible but labeled (see payment-table note).
     $rcInvoiceLabel = static function ($receipt) {
