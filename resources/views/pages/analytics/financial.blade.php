@@ -43,24 +43,6 @@
         </div>
 
         <div class="fa-kpi-card">
-            <div class="fa-kpi-icon blue"><i class="fa-solid fa-file-invoice"></i></div>
-            <p class="fa-kpi-label">Total Expenses</p>
-            <h3 class="fa-kpi-value">&#8369;{{ number_format($stats['expenses'], 2) }}</h3>
-            @php $d = $deltas['expenses'] ?? 0; @endphp
-            <div class="fa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
-            <div class="fa-kpi-spark"><canvas id="sparkExpenses"></canvas></div>
-        </div>
-
-        <div class="fa-kpi-card">
-            <div class="fa-kpi-icon violet"><i class="fa-solid fa-scale-balanced"></i></div>
-            <p class="fa-kpi-label">Net Income</p>
-            <h3 class="fa-kpi-value">&#8369;{{ number_format($stats['net_income'], 2) }}</h3>
-            @php $d = $deltas['net_income'] ?? 0; @endphp
-            <div class="fa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
-            <div class="fa-kpi-spark"><canvas id="sparkNetIncome"></canvas></div>
-        </div>
-
-        <div class="fa-kpi-card">
             <div class="fa-kpi-icon teal"><i class="fa-regular fa-circle-check"></i></div>
             <p class="fa-kpi-label">Collection Rate</p>
             <h3 class="fa-kpi-value">{{ $stats['collection_rate'] }}%</h3>
@@ -102,8 +84,6 @@
             </div>
             <div class="fa-chart-legend">
                 <span><span class="dot" style="background:var(--primary);"></span> Revenue</span>
-                <span><span class="dot" style="background:#0FA98A;"></span> Expenses</span>
-                <span><span class="dot" style="background:#0B3D2E;"></span> Net Income</span>
             </div>
         </div>
 
@@ -141,25 +121,6 @@
     </div>
 
     <div class="fa-bottom-row">
-
-        <div class="fa-bottom-card">
-            <div class="fa-bottom-card-header"><h4>Expense Breakdown</h4><select class="fa-period-select" onchange="window.location.href='{{ route('analytics.financial') }}?period='+this.value">
-    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
-        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
-    @endforeach
-</select></div>
-            <div class="fa-donut-wrap">
-                <canvas id="expenseBreakdownDonut"></canvas>
-                <div class="fa-donut-center"><strong>&#8369;{{ $fmtCompact($stats['expenses']) }}</strong><p>Total Expenses</p></div>
-            </div>
-            <ul class="fa-mini-legend">
-                @forelse ($expenseBreakdown->take(6) as $row)
-                    <li><span class="lbl"><span class="dot" style="background:{{ $revDots[$loop->index % 6] }};"></span>{{ $row['name'] }}</span><strong>&#8369;{{ $fmtCompact($row['total']) }} ({{ $row['pct'] }}%)</strong></li>
-                @empty
-                    <li><span class="lbl">No recorded expenses yet</span></li>
-                @endforelse
-            </ul>
-        </div>
 
         <div class="fa-bottom-card">
             <div class="fa-bottom-card-header"><h4>Payor Mix <span class="sub">(Revenue)</span></h4><select class="fa-period-select" onchange="window.location.href='{{ route('analytics.financial') }}?period='+this.value">
@@ -212,50 +173,22 @@
     <div class="fa-bottom-row">
 
         <div class="fa-bottom-card">
-            <div class="fa-bottom-card-header"><h4>Cash Flow Summary</h4><select class="fa-period-select" onchange="window.location.href='{{ route('analytics.financial') }}?period='+this.value">
+            <div class="fa-bottom-card-header"><h4>Collections Received</h4><select class="fa-period-select" onchange="window.location.href='{{ route('analytics.financial') }}?period='+this.value">
     @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
         <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
     @endforeach
 </select></div>
-            <div class="fa-trend-chart-wrap short">
-                <canvas id="cashFlowChart"></canvas>
-            </div>
+            {{-- Replaces the Cash Flow card, whose "Cash Outflows" bar was
+                 literally the expense total and whose "Net Cash Flow" was
+                 therefore identical to its inflows. Expenses were never
+                 recorded anywhere, so the card showed cash in against a hard
+                 zero. Both collections lenses are measurable, so they are what
+                 this card now reports. --}}
             <ul class="fa-cashflow-list">
-                <li><span>Cash Inflows</span><strong class="green">&#8369;{{ number_format($cashFlow['in'], 2) }}</strong></li>
-                <li><span>Cash Outflows</span><strong class="red">&#8369;{{ number_format($cashFlow['out'], 2) }}</strong></li>
-                <li><span>Net Cash Flow</span><strong class="{{ $cashFlow['net'] >= 0 ? 'green' : 'red' }}">&#8369;{{ number_format($cashFlow['net'], 2) }}</strong></li>
+                <li><span>Collected (invoice lens)</span><strong class="green">&#8369;{{ number_format($cashFlow['in'], 2) }}</strong></li>
+                <li><span>Collected (payment lens)</span><strong class="green">&#8369;{{ number_format($cashFlow['payments'], 2) }}</strong></li>
             </ul>
         </div>
-
-        <div class="fa-bottom-card">
-            <div class="fa-bottom-card-header"><h4>Budget vs Actual <span class="sub">(This Month)</span> <span class="proto-badge">Sample</span></h4></div>
-            <div class="table-responsive">
-                <table class="fa-mini-table">
-                    <thead><tr><th>Category</th><th>Budget</th><th>Actual</th><th>Variance</th></tr></thead>
-                    <tbody>
-                        <tr><td>Total Revenue</td><td>&#8369;22.00M</td><td>&#8369;{{ number_format($stats['revenue'], 2) }}M</td><td class="green">+10.23%</td></tr>
-                        <tr><td>Total Expenses</td><td>&#8369;18.00M</td><td>&#8369;{{ number_format($stats['expenses'], 2) }}M</td><td class="red">-1.78%</td></tr>
-                        <tr><td>Net Income</td><td>&#8369;4.00M</td><td>&#8369;{{ number_format($stats['net_income'], 2) }}M</td><td class="green">+64.26%</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <div class="fa-bottom-card">
-            <div class="fa-bottom-card-header"><h4>Financial Ratio Analysis <span class="proto-badge">Sample</span></h4><select class="fa-period-select" onchange="window.location.href='{{ route('analytics.financial') }}?period='+this.value">
-    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
-        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
-    @endforeach
-</select></div>
-            <ul class="fa-ratio-list">
-                <li><i class="fa-solid fa-percent"></i><span>Gross Profit Margin</span><strong>42.1%</strong><span class="delta up">&#8593; 2.6 pp</span></li>
-                <li><i class="fa-solid fa-chart-line"></i><span>Net Profit Margin</span><strong>27.1%</strong><span class="delta up">&#8593; 2.9 pp</span></li>
-                <li><i class="fa-solid fa-gears"></i><span>Operating Margin</span><strong>26.0%</strong><span class="delta up">&#8593; 2.4 pp</span></li>
-                <li><i class="fa-solid fa-scale-balanced"></i><span>Current Ratio</span><strong>1.87</strong><span class="delta up">&#8593; 0.12</span></li>
-                <li><i class="fa-solid fa-hand-holding-dollar"></i><span>Debt to Equity Ratio</span><strong>0.48</strong><span class="delta up">&#8595; 0.03</span></li>
-            </ul>
-        </div>
-
         <div class="fa-bottom-card">
             <div class="fa-bottom-card-header"><h4>Financial Alerts</h4></div>
             @php
@@ -285,14 +218,11 @@
         window.faChartData = {
             labels: @json($chartLabels ?? []),
             revenue: @json($chartRevenue ?? []),
-            expenses: @json($chartExpenses ?? []),
             sparks: @json($sparks ?? []),
             donuts: {
                 revenueByCategory: @json($revenueByDept->take(6)->pluck('total')->values()),
-                expenseBreakdown: @json($expenseBreakdown->take(6)->pluck('total')->values()),
                 payorMix: @json($payorMix->take(5)->pluck('total')->values())
-            },
-            cashflow: @json([$cashFlow['in'] ?? 0, $cashFlow['out'] ?? 0, $cashFlow['net'] ?? 0])
+            }
         };
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>

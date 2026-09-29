@@ -4,13 +4,16 @@
 
 var d = window.dashboardChartData || {};
 
-// ---- Revenue Trend (line: Revenue / Expenses / Net Income) ----
+// ---- Revenue Trend (line: Revenue) ----
+// Expenses and Net Income are gone: nothing records expenses anywhere, so
+// both series were flat zero lines, and "Net Income" therefore drew the
+// exact same shape as "Revenue".
 
 const revenueTrendCtx = document.getElementById("revenueTrendChart");
 
 if (revenueTrendCtx) {
 
-    var rev = d.revenue_trend || { labels: [], revenue: [], expenses: [], net_income: [] };
+    var rev = d.revenue_trend || { labels: [], revenue: [] };
 
     new Chart(revenueTrendCtx, {
 
@@ -28,26 +31,6 @@ if (revenueTrendCtx) {
                     tension: 0.4,
                     pointRadius: 4,
                     fill: true
-                },
-                {
-                    label: "Expenses",
-                    data: rev.expenses,
-                    borderColor: "#D62828",
-                    backgroundColor: "transparent",
-                    borderWidth: 2.5,
-                    tension: 0.4,
-                    pointRadius: 4,
-                    fill: false
-                },
-                {
-                    label: "Net Income",
-                    data: rev.net_income,
-                    borderColor: "#2563EB",
-                    backgroundColor: "transparent",
-                    borderWidth: 2.5,
-                    tension: 0.4,
-                    pointRadius: 4,
-                    fill: false
                 }
             ]
         },
@@ -223,13 +206,13 @@ if (operationalCtx) {
 
 }
 
-// ---- Financial Overview (line: Revenue / Expenses / Net Income) ----
+// ---- Financial Overview (line: Revenue) ----
 
 const financialOverviewCtx = document.getElementById("financialOverviewChart");
 
 if (financialOverviewCtx) {
 
-    var fin = d.revenue_trend || { labels: [], revenue: [], expenses: [], net_income: [] };
+    var fin = d.revenue_trend || { labels: [], revenue: [] };
 
     new Chart(financialOverviewCtx, {
 
@@ -247,26 +230,6 @@ if (financialOverviewCtx) {
                     tension: 0.4,
                     pointRadius: 4,
                     fill: true
-                },
-                {
-                    label: "Expenses",
-                    data: fin.expenses,
-                    borderColor: "#D62828",
-                    backgroundColor: "transparent",
-                    borderWidth: 2.5,
-                    tension: 0.4,
-                    pointRadius: 4,
-                    fill: false
-                },
-                {
-                    label: "Net Income",
-                    data: fin.net_income,
-                    borderColor: "#2563EB",
-                    backgroundColor: "transparent",
-                    borderWidth: 2.5,
-                    tension: 0.4,
-                    pointRadius: 4,
-                    fill: false
                 }
             ]
         },

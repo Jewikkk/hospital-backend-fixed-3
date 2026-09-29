@@ -51,7 +51,7 @@ buildEdDonut("orUtilizationMiniDonut", ((window.edChartData||{}).donuts||{}).orU
 buildEdDonut("ageDistributionDonut", ((window.edChartData||{}).donuts||{}).ageDistribution||[0,0,0,0,0,0], ["#94A3B8", "#7C5CFC", "#2563EB", "#0AA66A", "#D97706", "#E0538A"], "60%");
 buildEdDonut("genderDistributionDonut", ((window.edChartData||{}).donuts||{}).genderDistribution||[0,100], ["#2563EB", "#E0538A"], "60%");
 
-// ---- Revenue vs Expenses trend ----
+// ---- Revenue trend ----
 
 const edData = window.edChartData || {};
 const revExpCtx = document.getElementById("revenueExpensesTrendChart");
@@ -65,11 +65,6 @@ if (revExpCtx) {
                     label: "Revenue",
                     data: edData.revenue || [],
                     borderColor: "#0AA66A", backgroundColor: "rgba(10,166,106,0.08)", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: true
-                },
-                {
-                    label: "Expenses",
-                    data: edData.expenses || [],
-                    borderColor: "#2563EB", backgroundColor: "rgba(37,99,235,0.08)", borderWidth: 2.5, tension: 0.4, pointRadius: 2, fill: true
                 }
             ]
         },

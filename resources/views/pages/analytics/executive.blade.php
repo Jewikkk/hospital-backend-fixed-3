@@ -218,9 +218,13 @@
                                 <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>
-                        @php $de = $deltas['period_expenses'] ?? 0; $dn = $deltas['period_net'] ?? 0; @endphp
-                        <div><p>Total Expenses</p><strong>&#8369;{{ number_format($stats['period_expenses'], 2) }}</strong><span class="delta orange">{{ $de >= 0 ? '&#8593;' : '&#8595;' }} {{ abs($de) }}% vs previous period</span></div>
-                        <div><p>Net Income</p><strong class="green">&#8369;{{ number_format($stats['period_net'], 2) }}</strong><span class="delta up">{{ $dn >= 0 ? '&#8593;' : '&#8595;' }} {{ abs($dn) }}% vs previous period</span></div>
+                        {{-- Replaces the Total Expenses / Net Income mini stats.
+                             Expenses are recorded nowhere, so both figures were a
+                             hard zero with a trend arrow beside it, and Net
+                             Income was therefore identical to Revenue. Period
+                             revenue is the honest figure to lead with. --}}
+                        @php $dr = $deltas['revenue_growth'] ?? 0; @endphp
+                        <div><p>Period Revenue</p><strong>&#8369;{{ number_format($stats['period_revenue'], 2) }}</strong><span class="delta {{ $dr >= 0 ? 'up' : 'down' }}">{{ $dr >= 0 ? '&#8593;' : '&#8595;' }} {{ abs($dr) }}% vs previous period</span></div>
                     </div>
 
                     <div class="ed-trend-chart-wrap">
@@ -454,8 +458,7 @@
         window.edChartData = {
             labels: @json($chartLabels ?? []),
             revenue: @json($chartRevenue ?? []),
-            expenses: @json($chartExpenses ?? []),
-            sparks: @json($sparks ?? []),
+                sparks: @json($sparks ?? []),
             donuts: {
                 riskDistribution: @json([$bandHigh ?? 0, $bandMedium ?? 0, $bandLow ?? 0]),
                 bedOccupancy: @json($capacityDonuts['bed'] ?? [0, 100]),

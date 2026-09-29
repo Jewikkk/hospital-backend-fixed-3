@@ -228,8 +228,6 @@ class DashboardController extends Controller
         // Weekly revenue trend (last 6 weeks)
         $revenueLabels = [];
         $revenueData = [];
-        $expenseData = [];
-        $netIncomeData = [];
         for ($i = 5; $i >= 0; $i--) {
             $weekStart = Carbon::now()->subWeeks($i)->startOfWeek();
             $weekEnd = $weekStart->copy()->endOfWeek();
@@ -240,11 +238,7 @@ class DashboardController extends Controller
             if ($weekRevenue == 0) {
                 $weekRevenue = (float) Invoice::whereBetween('invoice_date', [$weekStart, $weekEnd])->sum('paid_amount');
             }
-            $weekExpense = (float) Financial::where('item_type', 'Expense')
-                ->whereBetween('recorded_at', [$weekStart, $weekEnd])->sum('amount');
             $revenueData[] = round($weekRevenue / 1000000, 2);
-            $expenseData[] = round($weekExpense / 1000000, 2);
-            $netIncomeData[] = round(($weekRevenue - $weekExpense) / 1000000, 2);
         }
 
         // Weekly admissions trend (last 6 weeks), split by the real
@@ -364,8 +358,6 @@ class DashboardController extends Controller
             'revenue_trend' => [
                 'labels' => $revenueLabels,
                 'revenue' => $revenueData,
-                'expenses' => $expenseData,
-                'net_income' => $netIncomeData,
             ],
             'admissions_trend' => [
                 'labels' => $admissionsLabels,
@@ -405,8 +397,6 @@ class DashboardController extends Controller
             $zero7 = [0, 0, 0, 0, 0, 0, 0];
             $zero6 = [0, 0, 0, 0, 0, 0];
             $chartData['revenue_trend']['revenue'] = $zero6;
-            $chartData['revenue_trend']['expenses'] = $zero6;
-            $chartData['revenue_trend']['net_income'] = $zero6;
             $chartData['sparks']['revenue'] = $zero7;
         }
 

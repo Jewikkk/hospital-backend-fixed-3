@@ -42,14 +42,31 @@ class AnalyticsLiveTest extends TestCase
     {
         $analyst = $this->makeUser('Data Analyst');
         Financial::create(['item_type' => 'Revenue', 'amount' => 5000, 'recorded_at' => now()->toDateString()]);
-        Financial::create(['item_type' => 'Expense', 'amount' => 2000, 'recorded_at' => now()->toDateString()]);
 
         $response = $this->actingAs($analyst)->get(route('analytics.financial'));
         $response->assertOk();
         // 5000 must read 5,000.00 — never the old ×1,000,000 inflation.
         $response->assertSee('5,000.00', false);
         $response->assertDontSee('5,000,000');
-        $response->assertSee('3,000.00', false);
+    }
+
+    public function test_financial_page_no_longer_reports_expenses_or_net_income(): void
+    {
+        // Expenses were never recorded anywhere, so the page showed a hard zero
+        // beside a "vs previous period" trend, and Net Income (revenue minus
+        // expenses) silently equalled Revenue. Both widgets were removed rather
+        // than backed by an expense ledger (see #58).
+        $analyst = $this->makeUser('Data Analyst');
+
+        $response = $this->actingAs($analyst)->get(route('analytics.financial'));
+        $response->assertOk();
+        $response->assertDontSee('Total Expenses');
+        $response->assertDontSee('Net Income');
+        $response->assertDontSee('Expense Breakdown');
+        $response->assertDontSee('Cash Outflows');
+        $response->assertDontSee('Net Cash Flow');
+        $response->assertDontSee('Budget vs Actual');
+        $response->assertDontSee('Financial Ratio Analysis');
     }
 
     public function test_bed_occupancy_is_a_percent_of_capacity(): void

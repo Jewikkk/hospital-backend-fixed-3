@@ -111,7 +111,7 @@
         <div class="rp-quick-report-card" data-report-name="Financial Summary Report" data-category="Financial">
             <div class="rp-quick-report-icon"><i class="fa-solid fa-sack-dollar"></i></div>
             <h5>Financial Summary Report</h5>
-            <p>Revenue, expenses, collections and financial performance.</p>
+            <p>Revenue, collections and receivables performance.</p>
         </div>
         <div class="rp-quick-report-card" data-report-name="Insurance Claims Report" data-category="Insurance">
             <div class="rp-quick-report-icon"><i class="fa-solid fa-shield-halved"></i></div>

@@ -161,8 +161,6 @@
                 @if(($moneyLevel ?? 'none') === 'full')
                 <ul class="dash-chart-legend">
                     <li><span class="dot" style="background:var(--primary)"></span> Revenue</li>
-                    <li><span class="dot" style="background:var(--danger-red)"></span> Expenses</li>
-                    <li><span class="dot" style="background:var(--info)"></span> Net Income</li>
                 </ul>
                 <div class="dash-chart-wrap">
                     <canvas id="revenueTrendChart"></canvas>
@@ -509,8 +507,6 @@
                 @if(($moneyLevel ?? 'none') === 'full')
                 <ul class="dash-chart-legend">
                     <li><span class="dot" style="background:var(--primary)"></span> Revenue</li>
-                    <li><span class="dot" style="background:var(--danger-red)"></span> Expenses</li>
-                    <li><span class="dot" style="background:var(--info)"></span> Net Income</li>
                 </ul>
                 <div class="dash-chart-wrap">
                     <canvas id="financialOverviewChart"></canvas>

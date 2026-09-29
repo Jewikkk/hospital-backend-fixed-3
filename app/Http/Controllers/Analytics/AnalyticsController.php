@@ -12,6 +12,7 @@ use App\Models\Department;
 use App\Models\Financial;
 use App\Models\Invoice;
 use App\Models\Patient;
+use App\Models\Payment;
 use App\Models\Report;
 use App\Models\ScheduledReport;
 use App\Models\Setting;
@@ -205,13 +206,6 @@ class AnalyticsController extends Controller
         // paid_amount fallback so payments always move this number).
         $periodRevenue = $this->revenueBetween($start, $end);
 
-        $expenseQuery = Financial::where('item_type', 'Expense');
-        $this->applyDateRange($expenseQuery, 'recorded_at', $start, $end);
-        $periodExpenses = (float) $expenseQuery->sum('amount');
-        $prevExpenseQuery = Financial::where('item_type', 'Expense');
-        $this->applyDateRange($prevExpenseQuery, 'recorded_at', $prevStart, $prevEnd);
-        $prevExpenses = (float) $prevExpenseQuery->sum('amount');
-
         $prevRevenue = $this->revenueBetween($prevStart, $prevEnd);
 
         $stats = [
@@ -220,8 +214,7 @@ class AnalyticsController extends Controller
             'readmission_rate' => $totalPatients > 0 ? round(($highRiskCount / $totalPatients) * 100, 1) : 0,
             'bed_occupancy' => $this->occupancyPct($currentInpatients),
             'insurance_approval' => $approvalRate,
-            'period_expenses' => $periodExpenses,
-            'period_net' => $periodRevenue - $periodExpenses,
+            'period_revenue' => $periodRevenue,
             'model_updated' => Admission::max('updated_at') ?? now(),
             'avg_length_of_stay' => $this->averageLengthOfStay($allAdmissions),
             'revenue_growth' => $prevRevenue > 0
@@ -393,15 +386,10 @@ class AnalyticsController extends Controller
         // Chart data — monthly revenue for the last 6 months
         $chartLabels = [];
         $chartRevenue = [];
-        $chartExpenses = [];
         for ($i = 5; $i >= 0; $i--) {
             $month = now()->subMonths($i);
             $chartLabels[] = $month->format('M');
             $chartRevenue[] = $this->revenueInMonth($month);
-            $chartExpenses[] = (float) Financial::where('item_type', 'Expense')
-                ->whereMonth('recorded_at', $month->month)
-                ->whereYear('recorded_at', $month->year)
-                ->sum('amount');
         }
 
         $highRiskPrior = Admission::whereBetween('admission_date', [now()->subMonths(12), now()->subMonths(6)])
@@ -416,12 +404,11 @@ class AnalyticsController extends Controller
             'revenue_growth' => $stats['revenue_growth'],
             'insurance_approval' => round($approvalRate - $prevApprovalRate, 1),
             'satisfaction' => 0,
-            'period_expenses' => $this->pctDelta($periodExpenses, $prevExpenses),
-            'period_net' => $this->pctDelta($periodRevenue - $periodExpenses, $prevRevenue - $prevExpenses),
+            'period_revenue' => $this->pctDelta($periodRevenue, $prevRevenue),
         ];
 
         return view('pages.analytics.executive', compact(
-            'stats', 'departments', 'highRiskPatients', 'period', 'chartLabels', 'chartRevenue', 'chartExpenses', 'deltas',
+            'stats', 'departments', 'highRiskPatients', 'period', 'chartLabels', 'chartRevenue', 'deltas',
             'bandHigh', 'bandMedium', 'bandLow', 'bandTotal', 'topDiagnoses', 'riskFactors',
             'trendLabels', 'trendActual', 'trendPredicted', 'trendRate',
             'capacityDonuts', 'ageGroups', 'genderSplit', 'rangeLabel', 'sparks'
@@ -706,13 +693,9 @@ class AnalyticsController extends Controller
         $period = $request->input('period', 'this_month');
         [$start, $end] = $this->getDateRange($period);
 
-        $expenseQuery = Financial::where('item_type', 'Expense');
-        $this->applyDateRange($expenseQuery, 'recorded_at', $start, $end);
-
         // Real collections revenue (Financial ledger first, Invoice
         // paid_amount fallback so payments always move this number).
         $revenue = $this->revenueBetween($start, $end);
-        $expenses = (float) $expenseQuery->sum('amount');
 
         $invoiceQuery = Invoice::query();
         $this->applyDateRange($invoiceQuery, 'created_at', $start, $end);
@@ -722,30 +705,23 @@ class AnalyticsController extends Controller
         // Previous period for deltas
         $prevStart = $start ? $start->copy()->subMonth()->startOfMonth() : null;
         $prevEnd = $end ? $end->copy()->subMonth()->endOfMonth() : null;
-        $prevExpenseQ = Financial::where('item_type', 'Expense');
-        $this->applyDateRange($prevExpenseQ, 'recorded_at', $prevStart, $prevEnd);
         $prevRevenue = $this->revenueBetween($prevStart, $prevEnd);
-        $prevExpenses = (float) $prevExpenseQ->sum('amount');
 
         $prevInvoiceQ = Invoice::query();
         $this->applyDateRange($prevInvoiceQ, 'created_at', $prevStart, $prevEnd);
         $prevInvoiced = (float) $prevInvoiceQ->sum('total_amount');
         $prevCollected = (float) $prevInvoiceQ->sum('paid_amount');
 
-        $prevNetIncome = $prevRevenue - $prevExpenses;
         $prevCollectionRate = $prevInvoiced > 0 ? round(($prevCollected / $prevInvoiced) * 100, 1) : 0;
 
         $patientCount = max(1, Patient::count());
 
-        $netIncome = $revenue - $expenses;
         $collectionRate = $totalInvoiced > 0 ? round(($totalCollected / $totalInvoiced) * 100, 1) : 0;
         $avgRevenue = round($revenue / $patientCount, 2);
         $prevAvgRevenue = round($prevRevenue / $patientCount, 2);
 
         $stats = [
             'revenue' => $revenue,
-            'expenses' => $expenses,
-            'net_income' => $netIncome,
             'collection_rate' => $collectionRate,
             'ar_outstanding' => $totalInvoiced - $totalCollected,
             'avg_revenue' => $avgRevenue,
@@ -754,25 +730,18 @@ class AnalyticsController extends Controller
 
         $deltas = [
             'revenue' => $this->pctDelta($revenue, $prevRevenue),
-            'expenses' => $this->pctDelta($expenses, $prevExpenses),
-            'net_income' => $prevNetIncome > 0 ? round((($netIncome - $prevNetIncome) / abs($prevNetIncome)) * 100, 1) : 0,
             'collection_rate' => round($collectionRate - $prevCollectionRate, 1),
             'ar_outstanding' => $this->pctDelta($totalInvoiced - $totalCollected, $prevInvoiced - $prevCollected),
             'avg_revenue' => $this->pctDelta($avgRevenue, $prevAvgRevenue),
         ];
 
-        // Chart data — monthly revenue/expenses for last 12 months.
+        // Chart data — monthly revenue for last 12 months.
         $chartLabels = [];
         $chartRevenue = [];
-        $chartExpenses = [];
         for ($i = 11; $i >= 0; $i--) {
             $month = now()->subMonths($i);
             $chartLabels[] = $month->format('M');
             $chartRevenue[] = $this->revenueInMonth($month);
-            $chartExpenses[] = (float) Financial::where('item_type', 'Expense')
-                ->whereMonth('recorded_at', $month->month)
-                ->whereYear('recorded_at', $month->year)
-                ->sum('amount');
         }
 
         // Revenue by invoice department (period-scoped).
@@ -785,18 +754,6 @@ class AnalyticsController extends Controller
             'name' => $row->department ?: 'Unassigned',
             'total' => (float) $row->total,
             'pct' => round(((float) $row->total / $revDeptTotal) * 100, 1),
-        ]);
-
-        // Expense breakdown by Financial category (period-scoped).
-        $expCategoryQuery = Financial::where('item_type', 'Expense');
-        $this->applyDateRange($expCategoryQuery, 'recorded_at', $start, $end);
-        $expCategoryRows = (clone $expCategoryQuery)->select('category', DB::raw('SUM(amount) as total'))
-            ->groupBy('category')->orderByDesc('total')->get();
-        $expCategoryTotal = max(1, $expCategoryRows->sum('total'));
-        $expenseBreakdown = $expCategoryRows->map(fn ($row) => [
-            'name' => $row->category ?: 'Uncategorized',
-            'total' => (float) $row->total,
-            'pct' => round(((float) $row->total / $expCategoryTotal) * 100, 1),
         ]);
 
         // Payor mix from real claims (period-scoped by filing date).
@@ -843,10 +800,16 @@ class AnalyticsController extends Controller
         $arOver90 = ($arBuckets[3]['total'] ?? 0) + ($arBuckets[4]['total'] ?? 0);
         $arOver90Pct = round(($arOver90 / $arGrand) * 100, 1);
 
-        // Cash flow: real collections in, recorded expenses out.
+        // Collections received, on both lenses the app can actually measure.
+        // Replaces the old cash flow triple, whose "out" was the expense total
+        // (always zero) and whose "net" was therefore its own "in".
         $cashIn = (float) (clone $invoiceQuery)->sum('paid_amount');
-        $cashOut = $expenses;
-        $cashFlow = ['in' => $cashIn, 'out' => $cashOut, 'net' => $cashIn - $cashOut];
+        $paymentQuery = Payment::query();
+        $this->applyDateRange($paymentQuery, 'payment_date', $start, $end);
+        $cashFlow = [
+            'in' => $cashIn,
+            'payments' => (float) (clone $paymentQuery)->where('status', Payment::STATUS_COMPLETED)->sum('amount_paid'),
+        ];
 
         // 7-day sparklines.
         $spark = function (callable $fn) {
@@ -859,8 +822,6 @@ class AnalyticsController extends Controller
         };
         $sparks = [
             'revenue' => $spark(fn ($day) => $this->revenueOnDay($day)),
-            'expenses' => $spark(fn ($day) => (float) Financial::where('item_type', 'Expense')->whereDate('recorded_at', $day)->sum('amount')),
-            'netIncome' => $spark(fn ($day) => $this->revenueOnDay($day) - (float) Financial::where('item_type', 'Expense')->whereDate('recorded_at', $day)->sum('amount')),
             'collectionRate' => $spark(function ($day) {
                 $inv = (float) Invoice::whereDate('created_at', $day)->sum('total_amount');
                 $paid = (float) Invoice::whereDate('created_at', $day)->sum('paid_amount');
@@ -878,8 +839,8 @@ class AnalyticsController extends Controller
         $fmtCompact = fn ($v) => $v >= 1000000 ? round($v / 1000000, 2) . 'M' : ($v >= 1000 ? round($v / 1000, 1) . 'K' : number_format($v, 2));
 
         return view('pages.analytics.financial', compact(
-            'stats', 'period', 'chartLabels', 'chartRevenue', 'chartExpenses', 'deltas',
-            'revenueByDept', 'expenseBreakdown', 'payorMix', 'arBuckets', 'arOver90', 'arOver90Pct',
+            'stats', 'period', 'chartLabels', 'chartRevenue', 'deltas',
+            'revenueByDept', 'payorMix', 'arBuckets', 'arOver90', 'arOver90Pct',
             'cashFlow', 'sparks', 'fmtCompact'
         ));
     }

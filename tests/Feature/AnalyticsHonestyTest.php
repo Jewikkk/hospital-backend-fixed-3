@@ -283,8 +283,7 @@ class AnalyticsHonestyTest extends TestCase
         \App\Models\DischargeClearance::create([
             'patient_id' => $patient->id,
             'room' => 'Room 1',
-            'status' => 'Waiting Billing',
-        ]);
+        ])->forceFill(['status' => 'Waiting Billing'])->save();
 
         $html = $this->actingAs($user)->get(route('billing.discharge-clearance'))->assertOk()->getContent();
 
