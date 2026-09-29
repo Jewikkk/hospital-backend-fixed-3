@@ -30,6 +30,7 @@ use App\Models\ScheduledReport;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\VitalSign;
+use App\Services\BillingSettings;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -72,18 +73,26 @@ class DatabaseSeeder extends Seeder
 
     private function seedUsers(): void
     {
+        // 'mfa' is a display label only. Real enrolment state lives in
+        // users.two_factor_confirmed_at, which MfaService maintains on actual
+        // enrolment (see MfaService::enableTotp / enableEmail / reset) and
+        // which users-table.blade.php explicitly labels "display-only".
+        //
+        // No account below is enrolled, so every one of them must read
+        // 'Disabled'. Seeding 'Enabled' against a null two_factor_confirmed_at
+        // made Users & Roles claim five accounts had MFA when they had none.
         $users = [
-            ['emp_id' => 'EMP-0001', 'name' => 'Juan Dela Cruz', 'email' => 'admin@hospital.com', 'role' => 'System Administrator', 'department' => 'Information Technology', 'mfa' => 'Enabled', 'status' => 'Active'],
-            ['emp_id' => 'EMP-0002', 'name' => 'Maria Santos', 'email' => 'maria.santos@hospital.com', 'role' => 'Hospital Administrator', 'department' => 'Administration', 'mfa' => 'Enabled', 'status' => 'Active'],
-            ['emp_id' => 'EMP-0003', 'name' => 'Dr. Jose Tan', 'email' => 'jose.tan@hospital.com', 'role' => 'Physician', 'department' => 'Internal Medicine', 'mfa' => 'Enabled', 'status' => 'Active'],
+            ['emp_id' => 'EMP-0001', 'name' => 'Juan Dela Cruz', 'email' => 'admin@hospital.com', 'role' => 'System Administrator', 'department' => 'Information Technology', 'mfa' => 'Disabled', 'status' => 'Active'],
+            ['emp_id' => 'EMP-0002', 'name' => 'Maria Santos', 'email' => 'maria.santos@hospital.com', 'role' => 'Hospital Administrator', 'department' => 'Administration', 'mfa' => 'Disabled', 'status' => 'Active'],
+            ['emp_id' => 'EMP-0003', 'name' => 'Dr. Jose Tan', 'email' => 'jose.tan@hospital.com', 'role' => 'Physician', 'department' => 'Internal Medicine', 'mfa' => 'Disabled', 'status' => 'Active'],
             ['emp_id' => 'EMP-0004', 'name' => 'Nurse Carla V.', 'email' => 'carla.v@hospital.com', 'role' => 'Nurse', 'department' => 'Nursing Services', 'mfa' => 'Disabled', 'status' => 'Active'],
-            ['emp_id' => 'EMP-0005', 'name' => 'Dr. Allen Reyes', 'email' => 'allen.reyes@hospital.com', 'role' => 'Physician', 'department' => 'Cardiology', 'mfa' => 'Enabled', 'status' => 'Active'],
+            ['emp_id' => 'EMP-0005', 'name' => 'Dr. Allen Reyes', 'email' => 'allen.reyes@hospital.com', 'role' => 'Physician', 'department' => 'Cardiology', 'mfa' => 'Disabled', 'status' => 'Active'],
             ['emp_id' => 'EMP-0006', 'name' => 'Jane Smith', 'email' => 'jane.smith@hospital.com', 'role' => 'Billing Officer', 'department' => 'Finance', 'mfa' => 'Disabled', 'status' => 'Active'],
             ['emp_id' => 'EMP-0007', 'name' => 'Ana Lopez', 'email' => 'ana.lopez@hospital.com', 'role' => 'Claims Officer', 'department' => 'Insurance', 'mfa' => 'Disabled', 'status' => 'Active'],
             ['emp_id' => 'EMP-0008', 'name' => 'Ramon Cruz', 'email' => 'ramon.cruz@hospital.com', 'role' => 'Medical Records Officer', 'department' => 'Medical Records', 'mfa' => 'Disabled', 'status' => 'Active'],
             ['emp_id' => 'EMP-0009', 'name' => 'Liza Garcia', 'email' => 'liza.garcia@hospital.com', 'role' => 'Cashier / Finance Officer', 'department' => 'Finance', 'mfa' => 'Disabled', 'status' => 'Active'],
             ['emp_id' => 'EMP-0010', 'name' => 'Michael Tan', 'email' => 'michael.tan@hospital.com', 'role' => 'Data Analyst', 'department' => 'Information Technology', 'mfa' => 'Disabled', 'status' => 'Locked'],
-            ['emp_id' => 'EMP-0011', 'name' => 'Dr. Patricia Uy', 'email' => 'patricia.uy@hospital.com', 'role' => 'Department Head', 'department' => 'Internal Medicine', 'mfa' => 'Enabled', 'status' => 'Active'],
+            ['emp_id' => 'EMP-0011', 'name' => 'Dr. Patricia Uy', 'email' => 'patricia.uy@hospital.com', 'role' => 'Department Head', 'department' => 'Internal Medicine', 'mfa' => 'Disabled', 'status' => 'Active'],
             // One guaranteed-loggable account per role in the matrix, used
             // for demoing/testing role-based access — all use the same
             // seed password. Michael Tan above (Data Analyst) is kept
@@ -327,11 +336,23 @@ class DatabaseSeeder extends Seeder
         // Generate historical admissions across departments for charts
         for ($i = 1; $i <= 40; $i++) {
             $patient = Patient::inRandomOrder()->first();
+
+            // Discharge is derived from admission rather than drawn from a
+            // second independent rand() range. Two independent ranges produced
+            // admissions discharged before they started in roughly 1 in 3
+            // cases, and averageLengthOfStay() does not clamp, so the headline
+            // "Avg Length of Stay" was partly computed from negative stays.
+            $admissionDate = now()->subDays(rand(1, 180))->setTime(rand(6, 20), rand(0, 59));
+            $dischargeDate = (clone $admissionDate)->addDays(rand(1, 12));
+            if ($dischargeDate->isFuture()) {
+                $dischargeDate = now()->subDay();
+            }
+
             Admission::create([
                 'admission_no' => 'ADM-HIST-' . str_pad($i, 4, '0', STR_PAD_LEFT),
                 'patient_id' => $patient->id,
-                'admission_date' => now()->subDays(rand(1, 180))->setTime(rand(6, 20), rand(0, 59)),
-                'discharge_date' => now()->subDays(rand(1, 150)),
+                'admission_date' => $admissionDate,
+                'discharge_date' => $dischargeDate,
                 'admission_type' => ['Emergency', 'Elective', 'Observation', 'Transfer'][array_rand(['Emergency', 'Elective', 'Observation', 'Transfer'])],
                 'department' => $departments[array_rand($departments)],
                 'room' => strval(rand(100, 700)),
@@ -374,6 +395,12 @@ class DatabaseSeeder extends Seeder
                 'admission_id' => $i[2],
                 'department' => $i[3],
                 'invoice_date' => $i[4],
+                // Same derivation storeInvoice uses. Without it, isPastDue()
+                // returns false for every seeded invoice (a null due date is
+                // "due upon discharge"), so the Overdue KPI, the receivables
+                // aging and billing:refresh-overdue all had nothing to act on
+                // despite the seeder marking one invoice Overdue by hand.
+                'due_date' => BillingSettings::dueDateFor($i[4])->toDateString(),
                 'total_amount' => $i[5],
                 'tax_rate' => 12,
                 'tax_amount' => $seedTax,
@@ -420,12 +447,18 @@ class DatabaseSeeder extends Seeder
 
         // More historical payments
         for ($i = 0; $i < 40; $i++) {
-            $patient = Patient::inRandomOrder()->first();
             $inv = Invoice::inRandomOrder()->first();
+
+            // The payer is the invoice's own patient. These two were picked
+            // independently, so 40 of 47 seeded receipts paid an invoice that
+            // belonged to a different patient — a state storePayment now
+            // rejects ("The selected invoice does not belong to the chosen
+            // patient"), meaning most of the seeded ledger was one the
+            // application itself considers impossible.
             Payment::create([
                 'receipt_no' => 'RCPT-HIST-' . str_pad($i + 100, 4, '0', STR_PAD_LEFT),
                 'invoice_id' => $inv->id ?? null,
-                'patient_id' => $patient->id,
+                'patient_id' => $inv?->patient_id ?? Patient::inRandomOrder()->value('id'),
                 'payment_date' => now()->subDays(rand(0, 120)),
                 'payment_method' => $methods[array_rand($methods)],
                 'payer' => $payers[array_rand($payers)],
@@ -745,9 +778,23 @@ class DatabaseSeeder extends Seeder
             ['feature_api_access', '1', 'features'],
             ['feature_maintenance_mode', '0', 'features'],
             // Security
-            ['mfa_required_all', '1', 'security'],
-            ['mfa_required_admins', '1', 'security'],
-            ['mfa_required_clinical', '1', 'security'],
+            // MFA enforcement is OFF in the seed on purpose. With any of
+            // these three on, EnsureMfaEnrolled redirects every authenticated
+            // request to Profile > Security until the account enrols, and
+            // enrolment is determined by users.two_factor_confirmed_at, which
+            // no seed call sets. The result was a demo in which all 12 seeded
+            // logins -- including the System Administrator -- were redirected
+            // to MFA setup and could reach no module page at all.
+            //
+            // These three are independent gates (MfaService::requiresMfa), so
+            // turning off only mfa_required_all would still block the 2 admin
+            // and 5 clinical-role accounts. All three are off together.
+            //
+            // A hospital deployment should turn them back on; the gate itself
+            // and the enrolment UX are unchanged and still work.
+            ['mfa_required_all', '0', 'security'],
+            ['mfa_required_admins', '0', 'security'],
+            ['mfa_required_clinical', '0', 'security'],
             ['mfa_allowed_methods', 'totp,email', 'security'],
             ['mfa_email_code_ttl', '10', 'security'],
             ['sso_enabled', '0', 'security'],

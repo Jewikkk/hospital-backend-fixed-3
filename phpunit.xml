@@ -18,6 +18,9 @@
         </include>
     </source>
     <php>
+        <!-- SeederSmokeTest builds a full demo dataset, and the CLI default of
+             128M is not enough to migrate plus seed it. Test runs only. -->
+        <ini name="memory_limit" value="1G"/>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_URL" value="http://localhost"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>

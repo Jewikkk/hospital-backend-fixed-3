@@ -164,6 +164,13 @@ php artisan key:generate
 php artisan migrate --force   # creates database/database.sqlite if missing
 npm run build
 
+# 3a. Optional: demo dataset (12 users, 15 patients, 47 admissions,
+#     10 invoices, 47 payments, 13 claims). All 12 accounts share the
+#     password "password". MFA enforcement is OFF in the seed so every
+#     login reaches the app directly - see DatabaseSeeder for why.
+#     The seeder is not idempotent; always use migrate:fresh.
+# php artisan migrate:fresh --seed
+
 # 4. Run (dev — four panes: server + queue + pail + vite)
 composer dev
 # -> php artisan serve        (http://127.0.0.1:8000)
@@ -179,8 +186,13 @@ php artisan queue:listen
 composer test   # php artisan test
 php artisan config:clear
 
-# 6. Seeded login (after seeder)
-# System Administrator / Hospital Administrator / Physician etc. — see DatabaseSeeder
+# 6. Seeded login (only after running the seeder in 3a)
+#   admin@hospital.com      System Administrator
+#   jane.smith@hospital.com Billing Officer
+#   ana.lopez@hospital.com  Claims Officer
+# All use the password "password". Michael Tan is seeded 'Locked' on
+# purpose to demonstrate account state — use Grace Villanueva
+# (analyst.demo@hospital.com) for the Data Analyst role instead.
 ```
 
 `.env` essentials for defense (single-DB mode): `APP_URL=http://127.0.0.1:8000`, `DB_CONNECTION=sqlite`, `SESSION_DRIVER=database`. For post-defense domain phase, add `SPRS_API_URL`, `IBMS_API_URL`, `GL_API_URL`, `SANCTUM_STATEFUL_DOMAINS` — see [#44](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/44).
