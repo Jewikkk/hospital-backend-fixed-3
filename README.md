@@ -164,9 +164,9 @@ php artisan key:generate
 php artisan migrate --force   # creates database/database.sqlite if missing
 npm run build
 
-# 3a. Optional: demo dataset (12 users, 15 patients, 47 admissions,
-#     10 invoices, 47 payments, 13 claims). All 12 accounts share the
-#     password "password". MFA enforcement is OFF in the seed so every
+# 3a. Optional: demo dataset (12 dummy users, 15 patients, 47 admissions,
+#     10 invoices, 47 payments, 13 claims). All 12 dummy accounts share
+#     the password "password". MFA enforcement is OFF in the seed so every
 #     login reaches the app directly - see DatabaseSeeder for why.
 #     The seeder is not idempotent; always use migrate:fresh.
 # php artisan migrate:fresh --seed
@@ -186,13 +186,24 @@ php artisan queue:listen
 composer test   # php artisan test
 php artisan config:clear
 
-# 6. Seeded login (only after running the seeder in 3a)
-#   admin@hospital.com      System Administrator
-#   jane.smith@hospital.com Billing Officer
-#   ana.lopez@hospital.com  Claims Officer
-# All use the password "password". Michael Tan is seeded 'Locked' on
-# purpose to demonstrate account state — use Grace Villanueva
-# (analyst.demo@hospital.com) for the Data Analyst role instead.
+# 6. Seeded logins (only after running the seeder in 3a)
+#
+#   Real account (yours) - a real mailbox, MFA pre-enrolled via email codes.
+#   Address and password come from REAL_ADMIN_EMAIL / REAL_ADMIN_PASSWORD
+#   in .env; the seeder skips this account entirely if the email is blank.
+#
+#   Demo accounts - fictional, on the undeliverable hospital.com domain,
+#   all sharing the password "password":
+#     admin@hospital.com      System Administrator
+#     jane.smith@hospital.com Billing Officer
+#     ana.lopez@hospital.com  Claims Officer
+#
+#   Michael Tan is seeded 'Locked' on purpose to demonstrate account state —
+#   use Grace Villanueva (analyst.demo@hospital.com) for the Data Analyst role.
+#
+# The real admin is enrolled but NOT gated, so you can always get in even if
+# the mailer is misconfigured. To require an email code for admins, set
+# mfa_required_admins = 1 in System Settings > Security.
 ```
 
 `.env` essentials for defense (single-DB mode): `APP_URL=http://127.0.0.1:8000`, `DB_CONNECTION=sqlite`, `SESSION_DRIVER=database`. For post-defense domain phase, add `SPRS_API_URL`, `IBMS_API_URL`, `GL_API_URL`, `SANCTUM_STATEFUL_DOMAINS` — see [#44](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/44).

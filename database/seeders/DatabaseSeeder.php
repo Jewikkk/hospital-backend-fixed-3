@@ -32,6 +32,9 @@ use App\Models\User;
 use App\Models\VitalSign;
 use App\Services\BillingSettings;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
 {
@@ -123,6 +126,92 @@ class DatabaseSeeder extends Seeder
             $record->forceFill([
                 'role' => $user['role'],
                 'status' => $user['status'],
+            ])->save();
+        }
+
+        $this->seedRealAdmin();
+    }
+
+    /**
+     * The one non-demo account: the developer's own System Administrator.
+     *
+     * Everything else in the seed is a fictional staff member on the
+     * undeliverable hospital.com domain. This account is on a real mailbox
+     * and is seeded with MFA already enrolled (email codes), so it survives
+     * `migrate:fresh` and never has to be recreated by hand.
+     *
+     * MFA *enforcement* is left off in the seed (see the mfa_required_*
+     * settings) so the demo accounts stay instant. This account is therefore
+     * enrolled but not gated: it can reach the system without a code, while
+     * Users & Roles and Profile > Security correctly report MFA as enabled.
+     * Turn `mfa_required_admins` on to enforce it for admins again.
+     *
+     * Password: the same "password" as the demo accounts unless
+     * REAL_ADMIN_PASSWORD is set in .env. Change it after first login.
+     *
+     * Email is read from REAL_ADMIN_EMAIL so the address is not hardcoded in
+     * version control.
+     */
+    protected function seedRealAdmin(): void
+    {
+        // Read config() only — config/demo.php already resolves env(), and
+        // config() is the layer a test can override.
+        $email = trim((string) config('demo.real_admin_email', ''));
+        if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return;
+        }
+
+        // Read config() only. config/demo.php already resolves env(), and
+        // falling back to env() here would resurrect a value from .env that
+        // config() was explicitly set to empty.
+        $password = (string) config('demo.real_admin_password', '');
+        $name = trim((string) config('demo.real_admin_name', ''));
+        $dept = trim((string) config('demo.real_admin_department', 'Information Technology'));
+        $empId = trim((string) config('demo.real_admin_emp_id', 'EMP-0000'));
+
+        // A blank password or name in the environment is a misconfiguration,
+        // not a licence to create an account nobody can log into.
+        if ($password === '' || $name === '') {
+            return;
+        }
+
+        // A soft-deleted account with this address is revived rather than
+        // duplicated, since users.email is unique across deleted rows too.
+        $existing = User::withTrashed()->where('email', $email)->first();
+
+        $user = $existing ?? new User(['email' => $email]);
+
+        $user->forceFill([
+            'name' => $name,
+            'emp_id' => $empId,
+            'department' => $dept,
+            'password' => $password,
+            'email_verified_at' => $user->email_verified_at ?? now(),
+            'mfa' => 'Enabled',
+            'role' => 'System Administrator',
+            'status' => 'Active',
+            'deleted_at' => null,
+        ])->save();
+
+        // Pre-enrol email-code MFA. Mirrors MfaService::enableEmail() without
+        // the audit-log side effects, so a seed does not write "Enabled MFA"
+        // activity rows on every run. Recovery codes are hashed, never stored
+        // in plaintext; there is no way to recover them, so this account has
+        // a working primary method (email OTP) and that is deliberate.
+        if (! $user->two_factor_confirmed_at) {
+            $codes = [];
+
+            for ($i = 0; $i < 8; $i++) {
+                $codes[] = strtoupper(Str::random(4).'-'.Str::random(4).'-'.Str::random(4));
+            }
+
+            $user->forceFill([
+                'two_factor_secret' => null,
+                'two_factor_recovery_codes' => Crypt::encryptString(json_encode(
+                    array_map(fn ($c) => Hash::make($c), $codes)
+                )),
+                'two_factor_confirmed_at' => now(),
+                'mfa_method' => 'email',
             ])->save();
         }
     }
