@@ -55,12 +55,28 @@ class DisplaySettingsTest extends TestCase
         $css = (string) file_get_contents(base_path('public/assets/css/variables.css'));
         // One token flip themes every module card (all use background:var(--white)).
         $this->assertMatchesRegularExpression('/html\[data-theme="dark"\]\s*\{[^}]*--white:\s*#1E293B/s', $css);
-        // No white text left that would vanish on dark surfaces.
+        // No white *text* left that would vanish on dark surfaces.
+        //
+        // The leading (?:^|[;{\s]) anchor matters: the previous pattern was
+        // `/color\s*:\s*var\(--white\)/`, which is unanchored and therefore also
+        // matches the tail of `background-color:var(--white)` — flagging a
+        // legitimate dark-mode-safe *background* as leftover white text. The
+        // only occurrence in the tree was appointments.css:343, a form-control
+        // background that flips correctly via the --white token.
         $leftovers = 0;
         foreach (glob(base_path('public/assets/css/{pages,layout,components}/*.css'), GLOB_BRACE) as $file) {
-            $leftovers += preg_match_all('/color\s*:\s*var\(--white\)/', (string) file_get_contents($file));
+            $leftovers += preg_match_all('/(?:^|[;{\s])color\s*:\s*var\(--white\)/m', (string) file_get_contents($file));
         }
-        $this->assertSame(0, $leftovers);
+        $this->assertSame(0, $leftovers, 'A color:var(--white) declaration would be invisible on a dark surface.');
+
+        // The background case is legitimate, so guard against over-correcting
+        // and deleting it: --white is defined per theme and flips correctly.
+        $appointments = (string) file_get_contents(base_path('public/assets/css/pages/appointments.css'));
+        $this->assertMatchesRegularExpression(
+            '/(?:^|[;{\s])background-color\s*:\s*var\(--white\)/m',
+            $appointments,
+            'The form-control background is token-driven and must keep using --white.'
+        );
     }
 
     public function test_dark_selected_rows_and_note_surfaces_are_covered(): void
