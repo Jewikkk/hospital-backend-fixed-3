@@ -353,6 +353,72 @@ class PatientRegistrationTest extends TestCase
         }
     }
 
+    public function test_no_two_fields_in_the_modal_share_a_label(): void
+    {
+        // Two fields both reading "Contact Number" in one form is ambiguous at
+        // the moment of entry — the emergency section sits below the patient's
+        // own and the labels look identical.
+        $html = $this->actingAs($this->makeUser())
+            ->get(route('emr.patient-registry'))
+            ->assertOk()
+            ->getContent();
+
+        preg_match_all('/<label class="form-label">(.*?)<\/label>/s', $html, $matches);
+
+        $labels = array_map(
+            fn ($label) => trim(preg_replace('/\s+/', ' ', strip_tags($label))),
+            $matches[1]
+        );
+
+        $this->assertNotEmpty($labels);
+
+        $counts = array_count_values($labels);
+        $duplicates = array_keys(array_filter($counts, fn ($n) => $n > 1));
+
+        $this->assertSame(
+            [],
+            $duplicates,
+            'Duplicate field labels: '.implode(', ', $duplicates)
+        );
+    }
+
+    public function test_the_section_headings_are_styled(): void
+    {
+        // .form-section-label had no rule anywhere, so the headings rendered as
+        // body copy with no separation from the group above.
+        $css = file_get_contents(public_path('assets/css/pages/patient-registry.css'));
+
+        $this->assertMatchesRegularExpression('/\.form-section-label\s*\{/', $css);
+        $this->assertMatchesRegularExpression('/\.form-section-label[^{]*\{[^}]*font-size:/s', $css);
+        $this->assertMatchesRegularExpression('/\.form-section-label[^{]*\{[^}]*font-weight:/s', $css);
+        $this->assertMatchesRegularExpression('/\.form-section-label[^{]*\{[^}]*margin:/s', $css);
+    }
+
+    public function test_both_modals_are_wide_enough_for_the_shared_field_block(): void
+    {
+        // Needs a patient so the per-row edit modal actually renders.
+        Patient::create([
+            'patient_no' => 'P-WIDE-'.uniqid(),
+            'first_name' => 'Wide',
+            'last_name' => 'Modal',
+            'birth_date' => '1985-05-05',
+            'gender' => 'Male',
+        ]);
+
+        $html = $this->actingAs($this->makeUser())
+            ->get(route('emr.patient-registry'))
+            ->assertOk()
+            ->getContent();
+
+        // Both modals include the same partial, so both must present the same
+        // way — the default width made nineteen fields wrap awkwardly.
+        $this->assertSame(
+            2,
+            substr_count($html, 'modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable'),
+            'The register and edit modals must both be wide and scrollable.'
+        );
+    }
+
     public function test_the_old_single_address_input_is_gone(): void
     {
         $html = $this->actingAs($this->makeUser())

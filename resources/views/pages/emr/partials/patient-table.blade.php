@@ -83,7 +83,9 @@
                 <!-- Edit Patient Modal (one per row, pre-filled) -->
                 @canEdit('emr')
                     <div class="modal fade" id="editPatientModal-{{ $patient->id }}" tabindex="-1" aria-hidden="true">
-                    <div class="modal-dialog">
+                    {{-- Same width as the register modal: both include the shared field
+                         block, so they must present identically. --}}
+                    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
                         <div class="modal-content">
                             <form action="{{ route('emr.patients.update', $patient) }}" method="POST">
                                 @csrf

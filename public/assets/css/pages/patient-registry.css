@@ -730,6 +730,26 @@ td.row-actions-cell{
     }
 }
 
+/* Section headings inside the register / edit modal.
+
+   The markup used a .form-section-label class with no rule anywhere, so the
+   headings rendered as bare body-copy paragraphs — same size and weight as
+   the field labels, with no separation from the group above them. */
+.form-section-label{
+    font-size:11px;
+    font-weight:700;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--text-secondary);
+    margin:0 0 .5rem;
+    padding-bottom:.4rem;
+    border-bottom:1px solid var(--border-lighter);
+}
+
+.form-section-label:not(:first-child){
+    margin-top:1.25rem;
+}
+
 @media (max-width:576px){
 
     .quick-actions-grid-4{

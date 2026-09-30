@@ -108,14 +108,17 @@
     </div>
 </div>
 
-<p class="form-section-label">Contact</p>
+{{-- Each field names its owner. Two fields both reading "Contact
+     Number" in one form is ambiguous at the moment of entry: the emergency
+     section is below the patient's own, and the labels look identical. --}}
+<p class="form-section-label">Contact Details</p>
 <div class="row g-3">
     <div class="col-md-6">
-        <label class="form-label">Contact Number</label>
+        <label class="form-label">Patient Mobile Number</label>
         <input type="text" name="contact_number" class="form-control" value="{{ $value('contact_number') }}">
     </div>
     <div class="col-md-6">
-        <label class="form-label">Email</label>
+        <label class="form-label">Email Address</label>
         <input type="email" name="email" class="form-control" value="{{ $value('email') }}">
     </div>
     <div class="col-12">
@@ -156,7 +159,7 @@
 <p class="form-section-label">Emergency Contact</p>
 <div class="row g-3">
     <div class="col-md-6">
-        <label class="form-label">Contact Name</label>
+        <label class="form-label">Full Name</label>
         {{-- A bare number was not enough to call someone. --}}
         <input type="text" name="emergency_contact_name" class="form-control" value="{{ $value('emergency_contact_name') }}">
     </div>
@@ -174,7 +177,7 @@
                placeholder="Specify relationship..." style="display:none;">
     </div>
     <div class="col-md-6">
-        <label class="form-label">Contact Number</label>
+        <label class="form-label">Mobile Number</label>
         <input type="text" name="emergency_contact" class="form-control" value="{{ $value('emergency_contact') }}">
     </div>
 </div>

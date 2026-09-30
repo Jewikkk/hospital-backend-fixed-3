@@ -304,7 +304,10 @@
     <!-- Add Patient Modal -->
     @canEdit('emr')
         <div class="modal fade" id="addPatientModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog">
+        {{-- modal-lg: the form now spans four sections and nineteen fields, which
+             is cramped at the default width and makes the two-column field
+             grid wrap awkwardly. --}}
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
                 <form action="{{ route('emr.patients.store') }}" method="POST">
                     @csrf
