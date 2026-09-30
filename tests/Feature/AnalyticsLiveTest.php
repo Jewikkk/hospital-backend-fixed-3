@@ -103,11 +103,15 @@ class AnalyticsLiveTest extends TestCase
     {
         $analyst = $this->makeUser('Data Analyst');
         $patient = $this->makePatient();
+        // Anchored inside the current month: the analytics pages default to the
+        // this_month window, and now()->subDays(1)/subDays(2) fall into the
+        // previous month on the 1st or 2nd of a month, which silently dropped
+        // the patient out of the readmission cohort.
         foreach ([0, 1, 2] as $i) {
             Admission::create([
                 'admission_no' => 'ADM-AN-' . $i . '-' . uniqid(),
                 'patient_id' => $patient->id,
-                'admission_date' => now()->subDays($i),
+                'admission_date' => now()->startOfMonth()->addDays($i),
                 'admission_type' => 'Emergency',
             ]);
         }
@@ -125,11 +129,12 @@ class AnalyticsLiveTest extends TestCase
     {
         $analyst = $this->makeUser('Data Analyst');
         $patient = $this->makePatient();
+        // Month-anchored for the same reason as the readmission test above.
         foreach ([0, 1] as $i) {
             Admission::create([
                 'admission_no' => 'ADM-AN-' . $i . '-' . uniqid(),
                 'patient_id' => $patient->id,
-                'admission_date' => now()->subDays($i),
+                'admission_date' => now()->startOfMonth()->addDays($i),
                 'admission_type' => 'Emergency',
                 'department' => 'Internal Medicine',
                 'diagnosis' => 'Pneumonia',
