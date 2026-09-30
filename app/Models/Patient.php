@@ -24,8 +24,15 @@ class Patient extends Model
         'contact_number',
         'email',
         'address',
+        'address_street',
+        'address_city',
+        'address_province',
         'blood_type',
         'emergency_contact',
+        'emergency_contact_name',
+        'emergency_contact_relationship',
+        'philhealth_no',
+        'philsys_no',
         'status',
         'last_visit_at',
     ];
@@ -40,6 +47,16 @@ class Patient extends Model
         // migration 2026_09_05_000005.
         'address' => 'encrypted',
         'emergency_contact' => 'encrypted',
+        // Split address + emergency contact identity + national health IDs are
+        // all PII, encrypted at rest like the columns they extend. The old
+        // `address` column is retained so no data is lost.
+        'address_street' => 'encrypted',
+        'address_city' => 'encrypted',
+        'address_province' => 'encrypted',
+        'emergency_contact_name' => 'encrypted',
+        'emergency_contact_relationship' => 'encrypted',
+        'philhealth_no' => 'encrypted',
+        'philsys_no' => 'encrypted',
     ];
 
     /**
@@ -49,10 +66,39 @@ class Patient extends Model
      */
     protected $hidden = [
         'address',
+        'address_street',
+        'address_city',
+        'address_province',
         'emergency_contact',
+        'emergency_contact_name',
+        'emergency_contact_relationship',
+        'philhealth_no',
+        'philsys_no',
         'email',
         'blood_type',
     ];
+
+    /**
+     * The address to display, whichever columns hold it.
+     *
+     * The form writes street / city / province. The single `address` column is
+     * retained for rows created before the split and is no longer written, so
+     * reading only one of the two would show a blank line for every new
+     * patient and hide the address of every migrated one.
+     */
+    public function getFullAddressAttribute(): string
+    {
+        $split = collect([$this->address_street, $this->address_city, $this->address_province])
+            ->filter(fn ($part) => filled($part) && trim((string) $part) !== '')
+            ->map(fn ($part) => trim((string) $part))
+            ->implode(', ');
+
+        if ($split !== '') {
+            return $split;
+        }
+
+        return trim((string) $this->address);
+    }
 
     public function getFullNameAttribute(): string
     {

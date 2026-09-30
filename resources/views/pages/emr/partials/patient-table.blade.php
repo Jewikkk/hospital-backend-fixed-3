@@ -41,7 +41,7 @@
         <tbody>
 
             @forelse ($patients as $patient)
-                <tr class="patient-row" data-patient-id="{{ $patient->id }}" data-full-name="{{ $patient->full_name }}" data-patient-no="{{ $patient->patient_no }}" data-status="{{ $patient->status }}" data-age="{{ $patient->age }}" data-gender="{{ $patient->gender }}" data-contact="@canEdit('emr'){{ $patient->contact_number }}@else{{ \App\Services\PiiMasker::maskPhone($patient->contact_number) }}@endcanEdit" data-email="@canEdit('emr'){{ $patient->email }}@else{{ \App\Services\PiiMasker::maskEmail($patient->email) }}@endcanEdit" data-address="@canEdit('emr'){{ $patient->address }}@else — @endcanEdit" data-blood-type="{{ $patient->blood_type ?? '-' }}" data-emergency="@canEdit('emr'){{ $patient->emergency_contact }}@else{{ $patient->emergency_contact ? \App\Services\PiiMasker::maskPhone($patient->emergency_contact) : '-' }}@endcanEdit" data-last-visit="{{ $patient->last_visit_at ? $patient->last_visit_at->format('M d, Y') : '-' }}" data-initials="{{ collect(explode(' ', $patient->full_name))->take(2)->map(fn($w)=>strtoupper(mb_substr($w,0,1)))->implode('') }}">
+                <tr class="patient-row" data-patient-id="{{ $patient->id }}" data-full-name="{{ $patient->full_name }}" data-patient-no="{{ $patient->patient_no }}" data-status="{{ $patient->status }}" data-age="{{ $patient->age }}" data-gender="{{ $patient->gender }}" data-contact="@canEdit('emr'){{ $patient->contact_number }}@else{{ \App\Services\PiiMasker::maskPhone($patient->contact_number) }}@endcanEdit" data-email="@canEdit('emr'){{ $patient->email }}@else{{ \App\Services\PiiMasker::maskEmail($patient->email) }}@endcanEdit" data-address="@canEdit('emr'){{ $patient->full_address }}@else — @endcanEdit" data-blood-type="{{ $patient->blood_type ?? '-' }}" data-emergency="@canEdit('emr'){{ $patient->emergency_contact }}@else{{ $patient->emergency_contact ? \App\Services\PiiMasker::maskPhone($patient->emergency_contact) : '-' }}@endcanEdit" data-last-visit="{{ $patient->last_visit_at ? $patient->last_visit_at->format('M d, Y') : '-' }}" data-initials="{{ collect(explode(' ', $patient->full_name))->take(2)->map(fn($w)=>strtoupper(mb_substr($w,0,1)))->implode('') }}">
                     <td>{{ $patient->patient_no }}</td>
                     <td>{{ $patient->full_name }}</td>
                     <td>{{ $patient->age }}</td>
@@ -93,39 +93,7 @@
                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                 </div>
                                 <div class="modal-body">
-                                    <div class="mb-3"><label class="form-label">First Name</label><input type="text" name="first_name" class="form-control" value="{{ $patient->first_name }}" required></div>
-                                    <div class="mb-3"><label class="form-label">Middle Name</label><input type="text" name="middle_name" class="form-control" value="{{ $patient->middle_name }}"></div>
-                                    <div class="mb-3"><label class="form-label">Last Name</label><input type="text" name="last_name" class="form-control" value="{{ $patient->last_name }}" required></div>
-                                    <div class="mb-3"><label class="form-label">Birth Date</label><input type="date" name="birth_date" class="form-control" value="{{ $patient->birth_date?->format('Y-m-d') }}" required></div>
-                                    <div class="mb-3">
-                                        <label class="form-label">Gender</label>
-                                        <select name="gender" class="form-select" required>
-                                            @foreach (['Male', 'Female', 'Other'] as $genderOption)
-                                                <option value="{{ $genderOption }}" @selected($patient->gender === $genderOption)>{{ $genderOption }}</option>
-                                            @endforeach
-                                        </select>
-                                    </div>
-                                    <div class="mb-3"><label class="form-label">Contact Number</label><input type="text" name="contact_number" class="form-control" value="{{ $patient->contact_number }}"></div>
-                                    <div class="mb-3"><label class="form-label">Email</label><input type="email" name="email" class="form-control" value="{{ $patient->email }}"></div>
-                                    <div class="mb-3"><label class="form-label">Address</label><input type="text" name="address" class="form-control" value="{{ $patient->address }}"></div>
-                                    <div class="mb-3">
-                                        <label class="form-label">Blood Type</label>
-                                        <select name="blood_type" class="form-select">
-                                            <option value="">Not specified</option>
-                                            @foreach (['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as $bloodOption)
-                                                <option value="{{ $bloodOption }}" @selected($patient->blood_type === $bloodOption)>{{ $bloodOption }}</option>
-                                            @endforeach
-                                        </select>
-                                    </div>
-                                    <div class="mb-3"><label class="form-label">Emergency Contact</label><input type="text" name="emergency_contact" class="form-control" value="{{ $patient->emergency_contact }}"></div>
-                                    <div class="mb-3">
-                                        <label class="form-label">Status</label>
-                                        <select name="status" class="form-select" required>
-                                            @foreach (['Inpatient', 'Outpatient', 'Discharged'] as $statusOption)
-                                                <option value="{{ $statusOption }}" @selected($patient->status === $statusOption)>{{ $statusOption }}</option>
-                                            @endforeach
-                                        </select>
-                                    </div>
+                                    @include('pages.emr.partials.patient-form-fields', ['patient' => $patient])
                                 </div>
                                 <div class="modal-footer">
                                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>

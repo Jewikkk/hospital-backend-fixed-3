@@ -338,7 +338,7 @@ class EmrController extends Controller
             'birth_date' => $patient->birth_date ? $patient->birth_date->format('M d, Y') : '-',
             'contact' => $canEdit ? ($patient->contact_number ?? '-') : ($patient->contact_number ? $maskPhone($patient->contact_number) : '-'),
             'email' => $canEdit ? ($patient->email ?? '-') : ($patient->email ? $maskEmail($patient->email) : '-'),
-            'address' => $canEdit ? ($patient->address ?? '-') : '—',
+            'address' => $canEdit ? ($patient->full_address ?: '-') : '—',
             'emergency_contact' => $canEdit ? ($patient->emergency_contact ?? '-') : ($patient->emergency_contact ? $maskPhone($patient->emergency_contact) : '-'),
             'last_visit' => $patient->last_visit_at ? $patient->last_visit_at->format('M d, Y') : '-',
         ]);
@@ -414,7 +414,17 @@ class EmrController extends Controller
 
         $data = $request->validated();
 
-        $patient = Patient::create(array_merge($data, ['patient_no' => $this->nextPatientNo()]));
+        // occupation / marital_status live in patient_social_histories, not on
+        // patients. They are validated here so the form reports errors in one
+        // pass, but they must be split out before create(): AppServiceProvider
+        // enables preventSilentlyDiscardingAttributes outside production, so
+        // handing them to Patient would throw MassAssignmentException.
+        $socialFields = array_intersect_key($data, array_flip(['occupation', 'marital_status']));
+        $patientFields = array_diff_key($data, $socialFields);
+
+        $patient = Patient::create(array_merge($patientFields, ['patient_no' => $this->nextPatientNo()]));
+
+        $this->syncPatientSocialHistory($patient, $socialFields);
 
         $this->logPatientActivity(
             $request,
@@ -434,11 +444,19 @@ class EmrController extends Controller
         abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
 
         $data = $request->validated();
-        $old = $patient->only(array_keys($data));
 
-        $patient->update($data);
+        // See storePatient(): occupation / marital_status belong to
+        // patient_social_histories and are not patient columns.
+        $socialFields = array_intersect_key($data, array_flip(['occupation', 'marital_status']));
+        $patientFields = array_diff_key($data, $socialFields);
 
-        $changed = collect($data)->reject(fn ($v, $k) => ($old[$k] ?? null) === $v)
+        $old = $patient->only(array_keys($patientFields));
+
+        $patient->update($patientFields);
+
+        $this->syncPatientSocialHistory($patient, $socialFields);
+
+        $changed = collect($patientFields)->reject(fn ($v, $k) => ($old[$k] ?? null) === $v)
             ->mapWithKeys(fn ($v, $k) => [$k => ['old' => $old[$k] ?? null, 'new' => $v]])
             ->toArray();
 
@@ -453,6 +471,46 @@ class EmrController extends Controller
 
         return redirect()->route('emr.patient-registry', ['summary' => $patient->id])
             ->with('status', "Patient {$patient->full_name} updated successfully.");
+    }
+
+    /**
+     * Write occupation and civil status to patient_social_histories.
+     *
+     * Reused rather than duplicated: the table already holds both, and Patient
+     * Records already surfaces them, so adding them to `patients` would have
+     * created two sources for one fact.
+     *
+     * Cleared when both fields are blank, so an edit that removes them does not
+     * leave a stale value behind.
+     *
+     * @param  array<string,mixed>  $data
+     */
+    private function syncPatientSocialHistory(Patient $patient, array $data): void
+    {
+        if (! array_key_exists('occupation', $data) && ! array_key_exists('marital_status', $data)) {
+            return;
+        }
+
+        $occupation = trim((string) ($data['occupation'] ?? ''));
+        $maritalStatus = trim((string) ($data['marital_status'] ?? ''));
+
+        if ($occupation === '' && $maritalStatus === '') {
+            return;
+        }
+
+        $record = PatientSocialHistory::firstOrNew(['patient_id' => $patient->id]);
+
+        // Only overwrite a field the form actually submitted, so an edit that
+        // omits one does not blank the other.
+        if (array_key_exists('occupation', $data)) {
+            $record->occupation = $occupation !== '' ? $occupation : null;
+        }
+
+        if (array_key_exists('marital_status', $data)) {
+            $record->marital_status = $maritalStatus !== '' ? $maritalStatus : null;
+        }
+
+        $record->save();
     }
 
     /**

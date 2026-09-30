@@ -248,8 +248,18 @@ class DatabaseSeeder extends Seeder
                 'last_visit_at' => $p[7],
                 'blood_type' => $p[8],
                 'email' => strtolower(str_replace(' ', '.', $p[1] . '.' . $p[2])) . '@mail.com',
-                'address' => 'Quezon City, Metro Manila',
+                // A street line, so the split address columns have something to
+                // show on the panel. The single `address` column stays as the
+                // free-text original and is no longer written by the form.
+                'address' => 'Unit ' . (10 + $i) . ', San Francisco St, Quezon City, Metro Manila',
+                'address_street' => 'Unit ' . (10 + $i) . ', San Francisco St',
+                'address_city' => 'Quezon City',
+                'address_province' => 'Metro Manila',
                 'emergency_contact' => '0917-000-000' . $i,
+                'emergency_contact_name' => ['Ana Dela Cruz', 'Jose Santos', 'Maria Lopez', 'Pedro Reyes', 'Liza Bautista', 'Ramon Cruz', 'Carla Mendoza', 'Andres Lim', 'Grace Tan', 'Miguel Sy', 'Teresa Ong', 'Carlo Dizon', 'Bea Villanueva', 'Rico Aquino', 'Nina Alonzo'][$i % 15],
+                'emergency_contact_relationship' => ['Spouse', 'Parent', 'Sibling', 'Friend', 'Guardian'][$i % 5],
+                'philhealth_no' => '12-34567890' . str_pad((string) (10 + $i), 2, '0', STR_PAD_LEFT) . '-5678-9012-3456',
+                'philsys_no' => '0000000000000000' . str_pad((string) $i, 3, '0', STR_PAD_LEFT),
                 'created_at' => now()->subDays(30 - $i),
             ]);
         }

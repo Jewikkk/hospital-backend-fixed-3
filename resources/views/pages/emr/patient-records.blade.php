@@ -82,7 +82,7 @@
             <p class="profile-banner-contact">
                 <span><i class="fa-solid fa-phone"></i> @canEdit('emr'){{ $patient->contact_number }}@else{{ \App\Services\PiiMasker::maskPhone($patient->contact_number) }}@endcanEdit</span>
                 <span><i class="fa-regular fa-envelope"></i> @canEdit('emr'){{ $patient->email }}@else{{ \App\Services\PiiMasker::maskEmail($patient->email) }}@endcanEdit</span>
-                <span><i class="fa-solid fa-location-dot"></i> @canEdit('emr'){{ $patient->address }}@else — @endcanEdit</span>
+                <span><i class="fa-solid fa-location-dot"></i> @canEdit('emr'){{ $patient->full_address }}@else — @endcanEdit</span>
             </p>
         </div>
 
@@ -277,7 +277,7 @@
                                 <li><span>Occupation</span><strong>{{ $socialHistory->occupation ?? '—' }}</strong></li>
                                 <li><span>Contact Number</span><strong>@canEdit('emr'){{ $patient->contact_number ?? '—' }}@else{{ $patient->contact_number ? \App\Services\PiiMasker::maskPhone($patient->contact_number) : '—' }}@endcanEdit</strong></li>
                                 <li><span>Emergency Contact</span><strong>@canEdit('emr'){{ $patient->emergency_contact ?? '—' }}@else{{ $patient->emergency_contact ? \App\Services\PiiMasker::maskPhone($patient->emergency_contact) : '—' }}@endcanEdit</strong></li>
-                                <li><span>Address</span><strong>@canEdit('emr'){{ $patient->address ?? '—' }}@else — @endcanEdit</strong></li>
+                                <li><span>Address</span><strong>@canEdit('emr'){{ $patient->full_address ?? '—' }}@else — @endcanEdit</strong></li>
                             </ul>
                         </div>
 

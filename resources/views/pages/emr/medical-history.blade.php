@@ -89,7 +89,7 @@
                 <div class="patient-contact-row">
                     <span><i class="fa-solid fa-phone"></i> @canEdit('emr'){{ $patient->contact_number }}@else{{ \App\Services\PiiMasker::maskPhone($patient->contact_number) }}@endcanEdit</span>
                     <span><i class="fa-regular fa-envelope"></i> @canEdit('emr'){{ $patient->email }}@else{{ \App\Services\PiiMasker::maskEmail($patient->email) }}@endcanEdit</span>
-                    <span><i class="fa-solid fa-location-dot"></i> @canEdit('emr'){{ $patient->address }}@else — @endcanEdit</span>
+                    <span><i class="fa-solid fa-location-dot"></i> @canEdit('emr'){{ $patient->full_address }}@else — @endcanEdit</span>
                 </div>
 
             </div>

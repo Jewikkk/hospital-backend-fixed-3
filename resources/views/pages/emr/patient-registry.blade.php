@@ -214,7 +214,7 @@
                     <li><div class="ps-label">Patient ID</div><div class="ps-value" id="pr-summary-patient-no">{{ $summaryPatient->patient_no ?? '-' }}</div></li>
                     <li><div class="ps-label">Contact Number</div><div class="ps-value" id="pr-summary-contact">@canEdit('emr'){{ $summaryPatient->contact_number ?? '-' }}@else{{ $summaryPatient ? \App\Services\PiiMasker::maskPhone($summaryPatient->contact_number) : '-' }}@endcanEdit</div></li>
                     <li><div class="ps-label">Email Address</div><div class="ps-value" id="pr-summary-email">@canEdit('emr'){{ $summaryPatient->email ?? '-' }}@else{{ $summaryPatient ? \App\Services\PiiMasker::maskEmail($summaryPatient->email) : '-' }}@endcanEdit</div></li>
-                    <li><div class="ps-label">Address</div><div class="ps-value" id="pr-summary-address">@canEdit('emr'){{ $summaryPatient->address ?? '-' }}@else — @endcanEdit</div></li>
+                    <li><div class="ps-label">Address</div><div class="ps-value" id="pr-summary-address">@canEdit('emr'){{ $summaryPatient->full_address ?? '-' }}@else — @endcanEdit</div></li>
                     <li><div class="ps-label">Blood Type</div><div class="ps-value" id="pr-summary-blood">{{ $summaryPatient->blood_type ?? '-' }}</div></li>
                     <li><div class="ps-label">Emergency Contact</div><div class="ps-value" id="pr-summary-emergency">@canEdit('emr'){{ $summaryPatient->emergency_contact ?? '-' }}@else{{ $summaryPatient && $summaryPatient->emergency_contact ? \App\Services\PiiMasker::maskPhone($summaryPatient->emergency_contact) : '-' }}@endcanEdit</div></li>
                     <li><div class="ps-label">Last Visit</div><div class="ps-value" id="pr-summary-lastvisit">{{ $summaryPatient && $summaryPatient->last_visit_at ? $summaryPatient->last_visit_at->format('M d, Y') : '-' }}</div></li>
@@ -313,41 +313,11 @@
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
+                        {{-- Shared with the per-row edit modal. These fields
+                             were duplicated verbatim between the two, so the
+                             demographics could only be added to one of them. --}}
+                        @include('pages.emr.partials.patient-form-fields', ['patient' => null])
                         <div class="row g-3">
-                            <div class="col-md-6"><label class="form-label">First Name</label><input type="text" name="first_name" class="form-control" value="{{ old('first_name') }}" required></div>
-                            <div class="col-md-6"><label class="form-label">Middle Name</label><input type="text" name="middle_name" class="form-control" value="{{ old('middle_name') }}"></div>
-                            <div class="col-md-6"><label class="form-label">Last Name</label><input type="text" name="last_name" class="form-control" value="{{ old('last_name') }}" required></div>
-                            <div class="col-md-6"><label class="form-label">Birth Date</label><input type="date" name="birth_date" class="form-control" value="{{ old('birth_date') }}" required></div>
-                            <div class="col-md-6">
-                                <label class="form-label">Gender</label>
-                                <select name="gender" class="form-select" required>
-                                    <option value="" disabled {{ old('gender') ? '' : 'selected' }}>Select gender</option>
-                                    @foreach (['Male', 'Female', 'Other'] as $genderOption)
-                                        <option value="{{ $genderOption }}" @selected(old('gender') === $genderOption)>{{ $genderOption }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="col-md-6"><label class="form-label">Contact Number</label><input type="text" name="contact_number" class="form-control" value="{{ old('contact_number') }}"></div>
-                            <div class="col-md-6"><label class="form-label">Email</label><input type="email" name="email" class="form-control" value="{{ old('email') }}"></div>
-                            <div class="col-md-6"><label class="form-label">Address</label><input type="text" name="address" class="form-control" value="{{ old('address') }}"></div>
-                            <div class="col-md-6">
-                                <label class="form-label">Blood Type</label>
-                                <select name="blood_type" class="form-select">
-                                    <option value="">Not specified</option>
-                                    @foreach (['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as $bloodOption)
-                                        <option value="{{ $bloodOption }}" @selected(old('blood_type') === $bloodOption)>{{ $bloodOption }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="col-md-6"><label class="form-label">Emergency Contact</label><input type="text" name="emergency_contact" class="form-control" value="{{ old('emergency_contact') }}"></div>
-                            <div class="col-md-6">
-                                <label class="form-label">Status</label>
-                                <select name="status" class="form-select" required>
-                                    @foreach (['Inpatient', 'Outpatient', 'Discharged'] as $statusOption)
-                                        <option value="{{ $statusOption }}" @selected(old('status', 'Outpatient') === $statusOption)>{{ $statusOption }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
                             <div class="col-12">
                                 <p style="font-size:12px;color:var(--text-secondary);margin:0;">A unique patient number (P-&hellip;) will be assigned automatically.</p>
                             </div>
