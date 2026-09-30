@@ -414,44 +414,45 @@ class PatientRegistrationTest extends TestCase
         // way — the default width made nineteen fields wrap awkwardly.
         $this->assertSame(
             2,
-            substr_count($html, 'modal-dialog patient-form-dialog modal-dialog-centered'),
+            substr_count($html, 'modal-dialog patient-form-dialog"'),
             'The register and edit modals must share one presentation.'
         );
-        $this->assertSame(2, substr_count($html, 'modal-content patient-form-modal'));
     }
 
-    public function test_the_patient_modals_are_bounded_and_scrollable(): void
+    public function test_the_patient_modals_are_not_height_bounded(): void
     {
-        // Bootstrap's .modal-dialog-scrollable is inert here: components/modal.css
-        // sets .modal{height:auto} for the html zoom workaround, so the class's
-        // calc(100% - margins) resolves against an auto parent, is dropped, and
-        // the fields below the fold become unreachable with nothing to scroll.
+        // Two attempts to bound the dialog both failed under this project's
+        // html{zoom} workaround:
+        //
+        //  - Bootstrap's .modal-dialog-scrollable never applied, so the fields
+        //    below the fold were clipped with nothing to scroll.
+        //  - A vh max-height on .modal-content shrank the card while the
+        //    fields kept their own heights, so they painted outside it over
+        //    the page behind.
+        //
+        // The fix was to bound nothing: .modal already carries overflow-y:auto
+        // and scrolls the dialog, which only needs a top anchor.
         $html = $this->actingAs($this->makeUser())
             ->get(route('emr.patient-registry'))
             ->assertOk()
             ->getContent();
 
-        $this->assertStringNotContainsString(
-            'modal-dialog-scrollable',
-            $html,
-            'This class silently does nothing under the zoom workaround.'
-        );
+        $this->assertStringNotContainsString('modal-dialog-scrollable', $html);
+        $this->assertStringNotContainsString('patient-form-modal', $html);
+        $this->assertStringNotContainsString('modal-dialog-centered', $html);
 
         $css = file_get_contents(public_path('assets/css/pages/patient-registry.css'));
 
+        // Strip comments first: the block above the rule explains these two
+        // approaches by name, and must not read as a declaration.
+        $declarations = preg_replace('#/\*.*?\*/#s', '', $css);
+
+        $this->assertStringNotContainsString('max-height', $declarations, 'No height bound: it broke twice.');
+        $this->assertStringNotContainsString('100vh', $declarations, 'vh is unreliable under html{zoom}.');
         $this->assertMatchesRegularExpression(
-            '/\.patient-form-modal\s*\{[^}]*max-height:\s*calc\(100vh\s*\/\s*var\(--ui-scale\)\)/s',
+            '/\.patient-form-dialog\s*\{[^}]*margin-top:/s',
             $css,
-            'The dialog must be bounded, and the bound must account for html{zoom} scaling vh.'
-        );
-        $this->assertMatchesRegularExpression(
-            '/\.patient-form-modal \.modal-body\s*\{[^}]*overflow-y:\s*auto/s',
-            $css
-        );
-        $this->assertMatchesRegularExpression(
-            '/\.patient-form-modal \.modal-body\s*\{[^}]*min-height:\s*0/s',
-            $css,
-            'min-height:0 is what lets the flex child shrink and actually scroll.'
+            'The dialog must be top-anchored, or Bootstrap centres it and clips the top.'
         );
     }
 

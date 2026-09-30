@@ -1,4 +1,4 @@
-﻿/* ======================================================
+/* ======================================================
    ELECTRONIC MEDICAL RECORDS â€” PATIENT REGISTRY
    (self-contained page stylesheet â€” same structural
    pattern as billing.css / receipts.css: every component
@@ -689,31 +689,25 @@ td.row-actions-cell{
 
    Both include the same shared field block, so they share one presentation.
 
-   Note: Bootstrap's .modal-dialog-scrollable cannot be used here. It bounds
-   the dialog with height:calc(100% - margins), and components/modal.css sets
-   .modal{height:auto} for the html zoom workaround — a percentage height
-   against an auto parent is indefinite, so the declaration is dropped, the
-   dialog is never bounded, and the content overflows past the viewport with
-   nothing to scroll.
+   Scrolling is left entirely to Bootstrap's .modal, which already carries
+   overflow-y:auto. Two earlier attempts to bound the dialog both failed here:
 
-   100vh is divided by --ui-scale for the same reason the backdrop is
-   stretched with inset:0: html{zoom} scales vh along with everything else,
-   so an unscaled 100vh would render short and clip the footer. */
+     - .modal-dialog-scrollable sizes itself with calc(100% - margins) while
+       components/modal.css sets .modal{height:auto} for the html{zoom}
+       workaround, so the dialog never got bounded and the fields below the
+       fold were clipped with nothing to scroll.
+     - Bounding .modal-content with a vh max-height broke differently: the
+       card shrank to its bound while the fields kept their own heights, so
+       they painted outside the card over the page behind it.
+
+   Neither needed solving. The form is nineteen fields tall and .modal already
+   scrolls whatever exceeds the viewport, so the dialog needs no height of its
+   own — only a top anchor, because Bootstrap centres a dialog taller than
+   its scroll container and clips the top. */
 .patient-form-dialog{
     max-width:840px;
-}
-
-.patient-form-modal{
-    max-height:calc(100vh / var(--ui-scale));
-    display:flex;
-    flex-direction:column;
-}
-
-/* min-height:0 lets this flex child shrink below its content size, which is
-   what actually turns it into a scroll container. */
-.patient-form-modal .modal-body{
-    overflow-y:auto;
-    min-height:0;
+    margin-top:1.75rem;
+    margin-bottom:1.75rem;
 }
 
 /* ==========================================
