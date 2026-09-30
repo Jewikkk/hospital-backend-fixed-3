@@ -304,11 +304,13 @@
     <!-- Add Patient Modal -->
     @canEdit('emr')
         <div class="modal fade" id="addPatientModal" tabindex="-1" aria-hidden="true">
-        {{-- modal-lg: the form now spans four sections and nineteen fields, which
-             is cramped at the default width and makes the two-column field
-             grid wrap awkwardly. --}}
-        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content">
+        {{-- 840px with a bounded, scrolling body. Bootstrap's
+             modal-dialog-scrollable does not work here: components/modal.css
+             sets .modal{height:auto} for the html zoom workaround, so its
+             calc(100% - margins) resolves against an auto parent, the dialog
+             is never bounded, and the fields below the fold are unreachable. --}}
+        <div class="modal-dialog patient-form-dialog modal-dialog-centered">
+            <div class="modal-content patient-form-modal">
                 <form action="{{ route('emr.patients.store') }}" method="POST">
                     @csrf
                     <div class="modal-header">

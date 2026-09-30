@@ -414,8 +414,44 @@ class PatientRegistrationTest extends TestCase
         // way — the default width made nineteen fields wrap awkwardly.
         $this->assertSame(
             2,
-            substr_count($html, 'modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable'),
-            'The register and edit modals must both be wide and scrollable.'
+            substr_count($html, 'modal-dialog patient-form-dialog modal-dialog-centered'),
+            'The register and edit modals must share one presentation.'
+        );
+        $this->assertSame(2, substr_count($html, 'modal-content patient-form-modal'));
+    }
+
+    public function test_the_patient_modals_are_bounded_and_scrollable(): void
+    {
+        // Bootstrap's .modal-dialog-scrollable is inert here: components/modal.css
+        // sets .modal{height:auto} for the html zoom workaround, so the class's
+        // calc(100% - margins) resolves against an auto parent, is dropped, and
+        // the fields below the fold become unreachable with nothing to scroll.
+        $html = $this->actingAs($this->makeUser())
+            ->get(route('emr.patient-registry'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringNotContainsString(
+            'modal-dialog-scrollable',
+            $html,
+            'This class silently does nothing under the zoom workaround.'
+        );
+
+        $css = file_get_contents(public_path('assets/css/pages/patient-registry.css'));
+
+        $this->assertMatchesRegularExpression(
+            '/\.patient-form-modal\s*\{[^}]*max-height:\s*calc\(100vh\s*\/\s*var\(--ui-scale\)\)/s',
+            $css,
+            'The dialog must be bounded, and the bound must account for html{zoom} scaling vh.'
+        );
+        $this->assertMatchesRegularExpression(
+            '/\.patient-form-modal \.modal-body\s*\{[^}]*overflow-y:\s*auto/s',
+            $css
+        );
+        $this->assertMatchesRegularExpression(
+            '/\.patient-form-modal \.modal-body\s*\{[^}]*min-height:\s*0/s',
+            $css,
+            'min-height:0 is what lets the flex child shrink and actually scroll.'
         );
     }
 
