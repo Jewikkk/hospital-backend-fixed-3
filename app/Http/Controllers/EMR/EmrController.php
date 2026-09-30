@@ -1029,11 +1029,13 @@ class EmrController extends Controller
         // medical-history page render from — keeps all three views in step.
         $admissions = Admission::where('patient_id', $patient->id)->orderByDesc('admission_date')->get();
         $prescriptions = Prescription::where('patient_id', $patient->id)->orderByDesc('date_prescribed')->get();
-        $familyHistory = PatientFamilyHistory::where('patient_id', $patient->id)->get();
+        // Family history is no longer queried here: the duplicated Medical
+        // History tab was the only consumer. The standalone medical-history
+        // page loads its own copy.
         $socialHistory = PatientSocialHistory::where('patient_id', $patient->id)->first();
         $labRequests = LaboratoryRequest::with('results')->where('patient_id', $patient->id)->orderByDesc('date_requested')->get();
 
-        return view('pages.emr.patient-records', compact('patient', 'conditions', 'allergies', 'vitals', 'medications', 'notes', 'latestAdmission', 'admissions', 'prescriptions', 'familyHistory', 'socialHistory', 'labRequests'));
+        return view('pages.emr.patient-records', compact('patient', 'conditions', 'allergies', 'vitals', 'medications', 'notes', 'latestAdmission', 'admissions', 'prescriptions', 'socialHistory', 'labRequests'));
     }
 
     public function storeNote(Request $request)

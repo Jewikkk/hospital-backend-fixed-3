@@ -118,7 +118,7 @@
 
     <div class="record-tabs mb-4">
         <button class="record-tab active" data-tab="overview"><i class="fa-solid fa-user"></i> Overview</button>
-        <button class="record-tab" data-tab="medical-history"><i class="fa-solid fa-notes-medical"></i> Medical History</button>
+        
         <button class="record-tab" data-tab="vital-signs"><i class="fa-solid fa-heart-pulse"></i> Vital Signs</button>
         <button class="record-tab" data-tab="diagnosis"><i class="fa-solid fa-stethoscope"></i> Diagnosis</button>
         <button class="record-tab" data-tab="laboratory"><i class="fa-solid fa-flask"></i> Laboratory</button>
@@ -192,7 +192,10 @@
 
                         </ul>
 
-                        <button class="btn-view-full-timeline" data-goto-tab="medical-history">View Full Timeline</button>
+                        {{-- The Medical History tab was removed as a duplicate of the
+                             standalone page. This link used to target that tab, which
+                             held no timeline at all. --}}
+                        <a href="{{ route('emr.medical-history', ['patient' => $patient->id]) }}" class="btn-view-full-timeline">View Full Medical History</a>
                     </div>
                 </div>
 
@@ -268,7 +271,7 @@
                         <div class="analytics-card">
                             <div class="analytics-header">
                                 <h4>Recent Visits</h4>
-                                <a href="#" class="card-link-more small-link" data-goto-tab="medical-history">View All</a>
+                                <a href="{{ route('emr.medical-history', ['patient' => $patient->id]) }}" class="card-link-more small-link">View All</a>
                             </div>
                             <ul class="recent-visits-list">
                                 @forelse ($admissions->take(3) as $admission)
@@ -307,132 +310,6 @@
                     </div>
                 </div>
 
-            </div>
-
-        </div>
-
-        <div class="record-tab-panel" id="panel-medical-history">
-
-            <div class="row g-4 mb-4 align-items-stretch">
-
-                <div class="col-lg-7">
-                    <div class="analytics-card h-100">
-                        <div class="analytics-header">
-                            <h4>Chronic Conditions</h4>
-                            <a href="{{ route('emr.medical-history', ['patient' => $patient->id]) }}" class="card-link-more small-link">Full History</a>
-                        </div>
-                        <div class="table-responsive">
-                            <table class="table table-clean">
-                                <thead>
-                                    <tr>
-                                        <th>Condition</th>
-                                        <th>Diagnosed</th>
-                                        <th>Status</th>
-                                        <th>Severity</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @forelse ($conditions as $condition)
-                                        <tr>
-                                            <td>{{ $condition->condition }}</td>
-                                            <td>{{ $condition->diagnosis_date ? $condition->diagnosis_date->format('M d, Y') : '-' }}</td>
-                                            <td><span class="pill {{ $pill($condition->status) }}">{{ $condition->status }}</span></td>
-                                            <td><span class="pill {{ $pill($condition->severity) }}">{{ $condition->severity }}</span></td>
-                                        </tr>
-                                    @empty
-                                        <tr>
-                                            <td colspan="4" class="text-center">No chronic conditions recorded.</td>
-                                        </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-lg-5">
-                    <div class="analytics-card h-100">
-                        <div class="analytics-header">
-                            <h4>Allergies</h4>
-                        </div>
-                        <div class="table-responsive">
-                            <table class="table table-clean">
-                                <thead>
-                                    <tr>
-                                        <th>Allergen</th>
-                                        <th>Reaction</th>
-                                        <th>Severity</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @forelse ($allergies as $allergy)
-                                        <tr>
-                                            <td>{{ $allergy->allergen }}</td>
-                                            <td>{{ $allergy->reaction }}</td>
-                                            <td><span class="pill {{ $pill($allergy->severity) }}">{{ $allergy->severity }}</span></td>
-                                        </tr>
-                                    @empty
-                                        <tr>
-                                            <td colspan="3" class="text-center">No known allergies.</td>
-                                        </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-
-            <div class="analytics-card mb-4">
-                <div class="analytics-header">
-                    <h4>Visit History</h4>
-                </div>
-                <ul class="recent-visits-list">
-                    @forelse ($admissions as $admission)
-                        <li>
-                            <div class="rv-top">
-                                <strong>{{ $admission->admission_date ? $admission->admission_date->format('M d, Y') : '-' }}@if($admission->discharge_date) &ndash; {{ $admission->discharge_date->format('M d, Y') }}@else &ndash; Present @endif</strong>
-                                <span class="pill {{ $admission->status === 'Admitted' ? 'pill-green' : 'pill-blue' }}">{{ $admission->status }}</span>
-                            </div>
-                            <p>{{ $admission->diagnosis ?? ($admission->department ?? 'Admission ' . $admission->admission_no) }}@if($admission->attending_physician) &bull; {{ $admission->attending_physician }}@endif</p>
-                        </li>
-                    @empty
-                        <li><p class="m-0">No admission history yet.</p></li>
-                    @endforelse
-                </ul>
-            </div>
-
-            <div class="analytics-card">
-                <div class="analytics-header">
-                    <h4>Family History</h4>
-                </div>
-                <div class="table-responsive">
-                    <table class="table table-clean">
-                        <thead>
-                            <tr>
-                                <th>Condition</th>
-                                <th>Relation</th>
-                                <th>Family Member</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($familyHistory as $family)
-                                <tr>
-                                    <td>{{ $family->condition }}</td>
-                                    <td>{{ $family->relation }}</td>
-                                    <td>{{ $family->family_member }}</td>
-                                    <td>{{ $family->notes ?? '—' }}</td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="4" class="text-center">No family history recorded.</td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
             </div>
 
         </div>

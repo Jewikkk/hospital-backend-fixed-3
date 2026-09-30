@@ -400,18 +400,22 @@ class RecordConsistencyTest extends TestCase
         $html = $this->render('emr.patient-records', ['patient' => $patient->id]);
         $this->assertStringContainsString($admission->admission_no, $html);
 
-        // "Recent Visits" and "Visit History" describe the same admissions and
-        // must both label them with the admission status. The patient's own
-        // status is a different fact and is not a substitute.
+        // A visit list must label admissions with the admission status. The
+        // patient's own status is a different fact and is not a substitute.
+        //
+        // This used to assert across two lists ("Recent Visits" and "Visit
+        // History") because the removed Medical History tab rendered the same
+        // admissions a second time. Only one list remains, and it still has to
+        // be labelled correctly.
         $lists = $this->regionTexts($html, 'recent-visits-list');
-        $this->assertGreaterThanOrEqual(2, count($lists), 'Expected both the Recent Visits and Visit History lists.');
+        $this->assertNotEmpty($lists, 'Expected the Recent Visits list.');
 
         foreach ($lists as $index => $list) {
             $this->assertStringContainsString('Admitted', $list, "Visit list {$index} does not show the admission status.");
             $this->assertStringNotContainsString(
                 'Discharged',
                 $list,
-                "Visit list {$index} relabels an Admitted admission with the patient status, so the same admission reads differently across the two lists."
+                "Visit list {$index} relabels an Admitted admission with the patient status."
             );
         }
     }
