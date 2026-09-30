@@ -757,6 +757,9 @@
 }
 
 .lab-result-table td.normal{ color:var(--primary); font-weight:600; }
+/* Low had no rule, so it fell through to the inherited body colour and read
+   as plain text next to the bolded Normal/High/Critical rows. */
+.lab-result-table td.low{ color:var(--warning-dark); font-weight:600; }
 .lab-result-table td.abnormal{ color:var(--warning-dark); font-weight:600; }
 .lab-result-table td.critical{ color:var(--danger-red); font-weight:600; }
 

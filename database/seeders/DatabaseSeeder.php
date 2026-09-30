@@ -791,6 +791,11 @@ class DatabaseSeeder extends Seeder
         // Deviation is capped so a "Critical" value stays physiologically
         // possible. Without a cap, a urine specific gravity lands at 1.05,
         // which no patient produces.
+        // Criticals are rare by design: the value has to sit well clear of its
+        // own range, and the generation caps above are deliberately tight, so a
+        // large share of draws lands closer than the Critical threshold and is
+        // reported Low/High instead. That is honest — a flag has to match the
+        // number — and 5% is still enough to make the Critical KPI real.
         $roll = mt_rand(1, 100);
         $value = match (true) {
             // 80% inside the range, 15% just outside, 5% far outside, so the

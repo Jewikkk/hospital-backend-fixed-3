@@ -38,6 +38,12 @@
 .cd-status-pill.rejected,.cd-status-pill.cancelled,.cd-status-pill.failed,.cd-status-pill.unverified,.cd-status-pill.overdue{background:#FEE2E2;color:#991B1B}
 .cd-status-pill.processing,.cd-status-pill.review,.cd-status-pill.for-review{background:#DBEAFE;color:#1E40AF}
 .cd-status-pill.returned,.cd-status-pill.partial{background:#FEF3C7;color:#92400E}
+/* Lab interpretation pills reuse cd-status-pill but are keyed by the
+interpretation itself, not by a verification state. Without these, a Low or
+High result had no rule at all and rendered unstyled. */
+.cd-status-pill.normal{background:#D1FAE5;color:#065F46}
+.cd-status-pill.low,.cd-status-pill.high,.cd-status-pill.abnormal{background:#FEF3C7;color:#92400E}
+.cd-status-pill.critical{background:#FEE2E2;color:#991B1B}
 .cd-status-pill.discharged,.cd-status-pill.expired{background:#E5E7EB;color:#374151}
 /* prescription-detail derives its class with Str::lower() on the raw status,
    so it needs these. Without them the pill was unstyled for every status the

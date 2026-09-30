@@ -71,13 +71,17 @@
                                         <td>{{ $result->result }}</td>
                                         <td>{{ $result->reference_range }}</td>
                                         <td>
-                                            @if ($result->interpretation === 'Normal')
-                                                <span class="cd-verify-status verified">{{ $result->interpretation }}</span>
-                                            @elseif ($result->interpretation === 'High' || $result->interpretation === 'Critical')
-                                                <span class="cd-verify-status unverified">{{ $result->interpretation }}</span>
-                                            @else
-                                                <span class="cd-verify-status pending">{{ $result->interpretation }}</span>
-                                            @endif
+                                            {{-- Styled by clinical significance, using the interpretation
+                                                 itself as the class. The old
+                                                 mapping borrowed verification
+                                                 vocabulary: Normal read as
+                                                 "verified", High/Critical as
+                                                 "unverified", and everything
+                                                 else fell into the grey
+                                                 "pending" class — so a
+                                                 legitimate Low result looked
+                                                 unverified. --}}
+                                            <span class="cd-status-pill {{ Str::lower((string) $result->interpretation) }}">{{ $result->interpretation }}</span>
                                         </td>
                                     </tr>
                                 @endforeach
@@ -104,12 +108,15 @@
                                 <div class="row g-3">
                                     <div class="col-md-6"><label class="form-label">Parameter <span class="text-danger">*</span></label><input type="text" name="parameter" class="form-control" value="{{ old('parameter') }}" placeholder="e.g. Hemoglobin" required></div>
                                     <div class="col-md-6"><label class="form-label">Result <span class="text-danger">*</span></label><input type="text" name="result" class="form-control" value="{{ old('result') }}" placeholder="e.g. 13.5 g/dL" required></div>
-                                    <div class="col-md-6"><label class="form-label">Reference Range</label><input type="text" name="reference_range" class="form-control" value="{{ old('reference_range') }}" placeholder="e.g. 12.0 – 16.0 g/dL"></div>
+                                    <div class="col-md-6"><label class="form-label">Reference Range <span class="text-danger">*</span></label><input type="text" name="reference_range" class="form-control" value="{{ old('reference_range') }}" placeholder="e.g. 12.0 – 16.0 g/dL" required></div>
                                     <div class="col-md-6">
-                                        <label class="form-label">Interpretation</label>
-                                        <select name="interpretation" class="form-select">
-                                            <option value="">Not specified</option>
-                                            @foreach (['Normal', 'Low', 'High', 'Critical'] as $interpOption)
+                                        {{-- Required: the column is NOT NULL, and a result
+                                             without a reference range cannot be interpreted.
+                                             The old "Not specified" default meant submitting
+                                             the form with its own defaults hit a 500. --}}
+                                        <label class="form-label">Interpretation <span class="text-danger">*</span></label>
+                                        <select name="interpretation" class="form-select" required>
+                                            @foreach (['Normal', 'Low', 'High', 'Critical', 'Abnormal'] as $interpOption)
                                                 <option value="{{ $interpOption }}" @selected(old('interpretation') === $interpOption)>{{ $interpOption }}</option>
                                             @endforeach
                                         </select>

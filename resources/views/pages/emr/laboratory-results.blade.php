@@ -152,11 +152,7 @@
                     <div class="analytics-card h-100">
                         <div class="analytics-header">
                             <h4>Daily Laboratory Tests</h4>
-                            <select class="analytics-filter">
-                                <option>This Week</option>
-                                <option>Last Week</option>
-                                <option>This Month</option>
-                            </select>
+                            <span class="pill pill-blue">Last 7 days</span>
                         </div>
                         <div class="chart-wrapper-small">
                             <canvas id="dailyLabTestsChart"></canvas>
@@ -168,10 +164,10 @@
                     <div class="analytics-card h-100">
                         <div class="analytics-header">
                             <h4>Test Category Distribution</h4>
-                            <select class="analytics-filter">
-                                <option>This Month</option>
-                                <option>Last Month</option>
-                            </select>
+                            {{-- The period selects here had no name, no form and no
+                                 listener; the donut is all-time, so "This Month" was
+                                 false as well as inert. Labelled from the real window. --}}
+                            <span class="pill pill-blue">All time</span>
                         </div>
 
                         <div class="lab-donut-wrapper">
@@ -179,7 +175,11 @@
                                 <canvas id="testCategoryDonutChart"></canvas>
                                 <div class="donut-center">
                                     <h2>{{ number_format($labCharts['donut']['total']) }}</h2>
-                                    <p>Total Tests</p>
+                                    {{-- This counts laboratory_requests, not analytes. A single
+                                         CBC request carries 8 results, so "Total Tests" was
+                                         counting something different from the Total Requests
+                                         KPI two cards up, over the same table. --}}
+                                    <p>Total Requests</p>
                                 </div>
                             </div>
 
@@ -221,131 +221,14 @@
 
         <div class="col-xl-4">
 
-            <div class="analytics-card h-100 lab-preview-card printable" id="lab-preview-card">
-
-                <div class="analytics-header">
-                    <h4>Laboratory Result Preview</h4>
-                    <a href="{{ $previewLabRequest ? route('emr.laboratory-results.show', $previewLabRequest) : '#' }}" class="card-link-more small-link" id="lab-preview-view-full" style="{{ $previewLabRequest ? '' : 'display:none;' }}">View Full</a>
-                </div>
-
-                @if($previewLabRequest)
-                    @php
-                        $previewPatient = $previewLabRequest->patient;
-                        $previewAdmission = $previewPatient ? \App\Models\Admission::where('patient_id', $previewPatient->id)->orderByDesc('admission_date')->first() : null;
-                        $hasCritical = $previewLabRequest->results->contains(fn($r) => Str::lower($r->interpretation) === 'critical');
-                        $hasAbnormal = $previewLabRequest->results->contains(fn($r) => in_array(Str::lower($r->interpretation), ['high','low','abnormal']));
-                        $overall = $hasCritical ? 'critical' : ($hasAbnormal ? 'abnormal' : 'normal');
-                    @endphp
-                    <div class="lab-preview-patient" id="lab-preview-patient-block">
-                        <img id="lab-preview-avatar" src="https://ui-avatars.com/api/?name={{ urlencode($previewPatient->full_name ?? 'Patient') }}&background=0AA66A&color=fff" alt="Patient">
-                        <div>
-                            <h5 id="lab-preview-patient-name">{{ $previewPatient->full_name ?? '—' }}</h5>
-                            <p>ID: <span id="lab-preview-patient-no">{{ $previewPatient->patient_no ?? '—' }}</span> <span class="badge-gender {{ Str::lower($previewPatient->gender ?? '') }}" id="lab-preview-gender">{{ $previewPatient->gender ?? '—' }}</span> <span id="lab-preview-age">{{ $previewPatient->age ?? '—' }}</span> years</p>
-                            <p>Blood Type: <span id="lab-preview-blood-type">{{ $previewPatient->blood_type ?? '—' }}</span> &nbsp; Admission No.: <span id="lab-preview-admission-no">{{ $previewAdmission->admission_no ?? '—' }}</span></p>
-                            <p>Attending Physician: <span id="lab-preview-physician">{{ $previewAdmission->attending_physician ?? $previewLabRequest->requested_by ?? '—' }}</span></p>
-                        </div>
-                    </div>
-
-                    <div class="lab-preview-test-header">
-                        <div>
-                            <h6><span id="lab-preview-test-type">{{ $previewLabRequest->test_type }}</span> <small style="font-weight:400;color:var(--text-light);">(<span id="lab-preview-request-no">{{ $previewLabRequest->request_no }}</span>)</small></h6>
-                        </div>
-                        <span class="badge-status {{ Str::lower($previewLabRequest->status) }}" id="lab-preview-status">{{ $previewLabRequest->status }}</span>
-                    </div>
-
-                    <div class="lab-preview-meta">
-                        <span>Specimen Date: <span id="lab-preview-date">{{ $previewLabRequest->date_requested ? $previewLabRequest->date_requested->format('M d, Y h:i A') : '—' }}</span></span>
-                        @if($previewLabRequest->status === 'Released')
-                            <span>Released: {{ $previewLabRequest->updated_at ? $previewLabRequest->updated_at->format('M d, Y h:i A') : $previewLabRequest->date_requested->format('M d, Y h:i A') }}</span>
-                        @endif
-                    </div>
-
-                    <div class="table-responsive lab-result-table-wrap">
-                        <table class="table lab-result-table">
-                            <thead>
-                                <tr>
-                                    <th>Test Parameter</th>
-                                    <th>Result</th>
-                                    <th>Reference Range</th>
-                                    <th>Interpretation</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($previewLabRequest->results as $result)
-                                    <tr>
-                                        <td>{{ $result->parameter }}</td>
-                                        <td>{{ $result->result }}</td>
-                                        <td>{{ $result->reference_range }}</td>
-                                        <td class="{{ Str::lower($result->interpretation) }}">{{ $result->interpretation }}</td>
-                                    </tr>
-                                @empty
-                                    <tr><td colspan="4" class="text-center">No results yet ({{ $previewLabRequest->status }})</td></tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <p class="lab-section-label">Result Interpretation</p>
-
-                    <div class="lab-interpretation-btns">
-                        <button type="button" class="interp-btn normal {{ $overall === 'normal' ? 'active' : '' }}" data-no-global-action>Normal</button>
-                        <button type="button" class="interp-btn abnormal {{ $overall === 'abnormal' ? 'active' : '' }}" data-no-global-action>Abnormal</button>
-                        <button type="button" class="interp-btn critical {{ $overall === 'critical' ? 'active' : '' }}" data-no-global-action>Critical</button>
-                    </div>
-
-                    <p class="lab-section-label">Doctor's Notes</p>
-                    <div class="lab-notes-box">
-                        @if($previewLabRequest->status === 'Released')
-                            @if($overall === 'critical')
-                                Critical value detected — requires immediate clinical correlation and repeat testing.
-                            @elseif($overall === 'abnormal')
-                                Some parameters outside reference range. Correlate clinically and consider follow-up.
-                            @else
-                                Patient is in good condition. No further action required.
-                            @endif
-                        @else
-                            Result is {{ $previewLabRequest->status }}. Awaiting laboratory processing and verification.
-                        @endif
-                        <small style="display:block;margin-top:8px;color:var(--text-light);">Requested by {{ $previewLabRequest->requested_by ?? '—' }} • {{ $previewLabRequest->department ?? '—' }} • Priority: {{ $previewLabRequest->priority }}</small>
-                    </div>
-
-                    <div class="lab-signoff">
-                        <div>
-                            <p class="lab-signoff-label">Released By:</p>
-                            <div class="lab-signoff-person">
-                                <img src="https://ui-avatars.com/api/?name={{ urlencode($previewLabRequest->requested_by ?? 'Lab') }}&background=ECFDF5&color=0AA66A" alt="">
-                                <div>
-                                    <h6>{{ $previewLabRequest->requested_by ?? 'Lab Staff' }}</h6>
-                                    <small>Medical Technologist</small>
-                                </div>
-                            </div>
-                        </div>
-                        <div>
-                            <p class="lab-signoff-label">Verified By:</p>
-                            <div class="lab-signoff-person">
-                                <img src="https://ui-avatars.com/api/?name={{ urlencode($previewAdmission->attending_physician ?? $previewLabRequest->requested_by ?? 'Doctor') }}&background=ECFDF5&color=0AA66A" alt="">
-                                <div>
-                                    <h6>{{ $previewAdmission->attending_physician ?? $previewLabRequest->requested_by ?? '—' }}</h6>
-                                    <small>Pathologist</small>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="lab-preview-actions no-print">
-                        <a href="{{ route('emr.laboratory-results.show', $previewLabRequest) }}" class="btn-lab-secondary"><i class="fa-solid fa-eye"></i> View Detail</a>
-                        <button class="btn-lab-secondary" data-print-target="#lab-preview-card" data-print-title="LABORATORY RESULT REPORT"><i class="fa-solid fa-print"></i> Print Report</button>
-                    </div>
-                @else
-                    <div style="padding:32px;text-align:center;color:var(--text-light);">
-                        <i class="fa-solid fa-flask" style="font-size:28px;margin-bottom:12px;display:block;"></i>
-                        <p>No laboratory request to preview. Create a request or adjust filters.</p>
-                        @canEdit('emr')
-                            <button class="btn-primary-pill mt-3" data-bs-toggle="modal" data-bs-target="#addLabRequestModal"><i class="fa-solid fa-plus"></i> New Lab Request</button>
-                        @endcanEdit
-                    </div>
-                @endif
-
+            {{-- The preview card is a partial rendered server-side and swapped
+                 in whole. It used to be inline and patched from data-*
+                 attributes on row click without re-rendering the results
+                 table, so a clicked row showed the new patient's name above
+                 the previous patient's results, and blanked the admission
+                 number to "-". Matches the prescriptions contract. --}}
+            <div id="labPreviewSlot">
+                @include('pages.emr.partials.lab-preview')
             </div>
 
         </div>
@@ -355,7 +238,11 @@
     <div class="analytics-card mb-4 no-print">
         <div class="analytics-header">
             <h4>Recent Laboratory Activities</h4>
-            <a href="{{ route('admin.activity-logs') }}" class="card-link-more small-link">View All Activities</a>
+            {{-- admin.activity-logs is module:admin. Every non-admin EMR role
+                 got a 403 here. Prescriptions guards the identical link. --}}
+            @if (auth()->user()->canAccessModule('admin'))
+                <a href="{{ route('admin.activity-logs') }}" class="card-link-more small-link">View All Activities</a>
+            @endif
         </div>
 
             <div class="lab-activity-strip">

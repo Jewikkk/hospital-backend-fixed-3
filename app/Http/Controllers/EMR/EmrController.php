@@ -55,8 +55,15 @@ class EmrController extends Controller
         $validated = $request->validate([
             'parameter' => ['required', 'string', 'max:255'],
             'result' => ['required', 'string', 'max:255'],
-            'reference_range' => ['nullable', 'string', 'max:255'],
-            'interpretation' => ['nullable', 'string', 'max:50'],
+            // Both columns are NOT NULL in the schema (no ->nullable() on the
+            // migration), while the form's interpretation select defaults to
+            // "Not specified" (an empty value). Under MySQL
+            // STRICT_TRANS_TABLES that combination was a 500 on the default
+            // path: submitting the form with its own defaults failed. A result
+            // without a reference range cannot be interpreted, so requiring
+            // both is also the correct rule rather than a workaround.
+            'reference_range' => ['required', 'string', 'max:255'],
+            'interpretation' => ['required', 'string', Rule::in(['Normal', 'Low', 'High', 'Critical', 'Abnormal'])],
         ]);
 
         $result = $labRequest->results()->create($validated);
@@ -1662,8 +1669,36 @@ class EmrController extends Controller
 
         $requests = $query->orderByDesc('date_requested')->paginate(10)->withQueryString();
 
+        // The preview card is rendered server-side and travels with the table,
+        // so a row click, filter or page change can never leave it describing a
+        // different request than the one highlighted — or showing the previous
+        // patient's results under the new patient's name. This is the contract
+        // prescriptions already uses.
         if (request()->ajax()) {
-            return view('pages.emr.partials.lab-table', compact('requests'))->render();
+            $previewId = request()->input('preview_lab');
+            $previewLab = $previewId
+                ? $requests->firstWhere('id', (int) $previewId)
+                : $requests->first();
+
+            if ($previewLab) {
+                $previewLab->load(['patient', 'results']);
+            }
+
+            // Marked so the client can split the two fragments apart. The card
+            // and the table arrive in one response, so they can never drift.
+            return '<div id="labTableFragment">'
+                . view('pages.emr.partials.lab-table', [
+                    'requests' => $requests,
+                ])->render()
+                . '</div><div id="labPreviewFragment">'
+                . view('pages.emr.partials.lab-preview', [
+                    'previewLabRequest' => $previewLab,
+                    'previewAdmission' => $previewLab
+                        ? Admission::where('patient_id', $previewLab->patient_id)
+                            ->orderByDesc('admission_date')->first()
+                        : null,
+                ])->render()
+                . '</div>';
         }
 
         $totalRequests = LaboratoryRequest::count();
@@ -1692,21 +1727,26 @@ class EmrController extends Controller
         $recentActivities = LaboratoryRequest::with('patient:id,first_name,middle_name,last_name')
             ->orderByDesc('updated_at')->take(6)->get(['id', 'request_no', 'patient_id', 'test_type', 'status', 'updated_at']);
 
-        // Dynamic preview: first request on current page, or preview_lab query param, with results
+        // Dynamic preview: the requested request, else the first on the current
+        // page. Scoped to the current result set so the card can never show a
+        // record the filtered table is not showing.
         $previewLabRequest = null;
+        $previewAdmission = null;
         if ($requests->isNotEmpty()) {
-            $previewId = request()->input('preview_lab', $requests->first()->id);
-            $previewLabRequest = LaboratoryRequest::with(['patient', 'results'])->find($previewId);
-            if (!$previewLabRequest) {
-                $previewLabRequest = LaboratoryRequest::with(['patient', 'results'])->find($requests->first()->id);
-            }
-            // Attach admission for preview if available
-            if ($previewLabRequest && $previewLabRequest->patient) {
-                $previewLabRequest->patient->loadMissing('admissions');
+            $previewId = request()->input('preview_lab');
+            $previewLabRequest = $previewId
+                ? $requests->firstWhere('id', (int) $previewId)
+                : $requests->first();
+
+            if ($previewLabRequest) {
+                $previewLabRequest->load(['patient', 'results']);
+                $previewAdmission = Admission::where('patient_id', $previewLabRequest->patient_id)
+                    ->orderByDesc('admission_date')
+                    ->first();
             }
         }
 
-        return view('pages.emr.laboratory-results', compact('requests', 'stats', 'patients', 'labCharts', 'previewLabRequest', 'testCategories', 'recentActivities'));
+        return view('pages.emr.laboratory-results', compact('requests', 'stats', 'patients', 'labCharts', 'previewLabRequest', 'previewAdmission', 'testCategories', 'recentActivities'));
     }
 
     public function prescriptions()
