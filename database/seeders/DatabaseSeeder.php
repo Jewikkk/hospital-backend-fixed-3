@@ -431,10 +431,21 @@ class DatabaseSeeder extends Seeder
             // admissions discharged before they started in roughly 1 in 3
             // cases, and averageLengthOfStay() does not clamp, so the headline
             // "Avg Length of Stay" was partly computed from negative stays.
-            $admissionDate = now()->subDays(rand(1, 180))->setTime(rand(6, 20), rand(0, 59));
+            //
+            // The 2-day floor matters: subDays(1) followed by setTime() can land
+            // in the future, and then the future-discharge clamp below produces
+            // now()->subDay(), which is *before* that admission. That made
+            // SeederSmokeTest::test_seeded_admissions_are_not_discharged_before_admission
+            // fail on roughly 1 run in 6.
+            $admissionDate = now()->subDays(rand(2, 180))->setTime(rand(6, 20), rand(0, 59));
             $dischargeDate = (clone $admissionDate)->addDays(rand(1, 12));
+            // A discharge cannot be in the future. Truncate the stay instead of
+            // jumping the date: now()->subDay() could precede the admission.
             if ($dischargeDate->isFuture()) {
-                $dischargeDate = now()->subDay();
+                $dischargeDate = (clone $admissionDate)->addHours(rand(6, 20));
+                if ($dischargeDate->isFuture()) {
+                    $dischargeDate = now()->subHour();
+                }
             }
 
             Admission::create([
