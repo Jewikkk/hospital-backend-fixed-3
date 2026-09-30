@@ -650,58 +650,243 @@ class DatabaseSeeder extends Seeder
         }
     }
 
+    /**
+     * Reference ranges and units per analyte, per panel.
+     *
+     * Previously this was two flat arrays indexed by position
+     * (`range[$idx % 8]`, `interpretation[$idx % 4]`), which gave Blood
+     * Chemistry the haemoglobin range and flagged BUN 2.1 as "High" against a
+     * platelet range of 150-450. The seeded rows are what a panel sees before
+     * the lab integration lands, so the numbers have to be defensible.
+     *
+     * Shape: parameter => [reference range, unit, decimal places].
+     * Non-numeric analytes carry their expected values instead.
+     */
+    protected function labPanelProfiles(): array
+    {
+        return [
+            'Complete Blood Count' => [
+                'Hemoglobin' => ['13.0-17.0', 'g/dL', 1],
+                'WBC' => ['4.5-11.0', 'x10^9/L', 2],
+                'Platelets' => ['150-450', 'x10^9/L', 0],
+                'RBC' => ['4.5-5.5', 'x10^12/L', 2],
+                'Hematocrit' => ['40-50', '%', 0],
+                'MCV' => ['80-100', 'fL', 1],
+                'MCH' => ['27-33', 'pg', 1],
+                'MCHC' => ['32-36', 'g/dL', 1],
+            ],
+            'Blood Chemistry' => [
+                'Glucose' => ['70-100', 'mg/dL', 0],
+                'Creatinine' => ['0.6-1.3', 'mg/dL', 2],
+                'BUN' => ['7-20', 'mg/dL', 0],
+                'Sodium' => ['135-145', 'mEq/L', 0],
+                'Potassium' => ['3.5-5.1', 'mEq/L', 1],
+                'Chloride' => ['98-107', 'mEq/L', 0],
+            ],
+            'Lipid Profile' => [
+                'Total Cholesterol' => ['<200', 'mg/dL', 0],
+                'HDL' => ['>40', 'mg/dL', 0],
+                'LDL' => ['<100', 'mg/dL', 0],
+                'Triglycerides' => ['<150', 'mg/dL', 0],
+            ],
+            'Urinalysis' => [
+                // Visual/qualitative analytes: a numeric range is meaningless,
+                // so these carry expected values rather than bounds.
+                'Color' => ['Expected: Yellow', '', null, ['Amber', 'Pale Yellow', 'Yellow']],
+                'Appearance' => ['Expected: Clear', '', null, ['Clear', 'Slightly Turbid']],
+                'Specific Gravity' => ['1.005-1.030', '', 3],
+                'pH' => ['4.5-8.0', '', 1],
+                'Protein' => ['Expected: Negative', '', null, ['Trace', 'Negative']],
+                'Glucose' => ['Expected: Negative', '', null, ['Trace', 'Negative']],
+            ],
+            'COVID-19 RT-PCR' => [
+                // No "Interpretation" pseudo-analyte: it produced a row whose
+                // parameter was the word "Interpretation" holding a random float.
+                'SARS-CoV-2' => ['Expected: Not Detected', '', null, ['Not Detected', 'Detected']],
+            ],
+        ];
+    }
+
+    /**
+     * Compare a value against a reference range and return the flag.
+     *
+     * Supports the three range shapes in use: "70-100", "<200" and ">40".
+     */
+    protected function interpretLabValue(float $value, string $range): string
+    {
+        if (preg_match('/^<\s*([\d.]+)$/', trim($range), $m)) {
+            return $value < (float) $m[1] ? 'Normal' : 'High';
+        }
+
+        if (preg_match('/^>\s*([\d.]+)$/', trim($range), $m)) {
+            return $value > (float) $m[1] ? 'Normal' : 'Low';
+        }
+
+        if (preg_match('/^([\d.]+)\s*-\s*([\d.]+)$/', trim($range), $m)) {
+            $low = (float) $m[1];
+            $high = (float) $m[2];
+            $span = max($high - $low, 0.0001);
+
+            if ($value >= $low && $value <= $high) {
+                return 'Normal';
+            }
+
+            // Deviation relative to the range width drives Low vs High vs
+            // Critical, so the flag is always consistent with the number.
+            // The thresholds sit below the generation caps above, so a Critical
+            // value is always far enough out to read as critical.
+            $deviation = $value < $low ? ($low - $value) / $span : ($value - $high) / $span;
+
+            return $deviation > 0.3 ? 'Critical' : ($value < $low ? 'Low' : 'High');
+        }
+
+        return 'Normal';
+    }
+
+    /**
+     * One result row for one analyte, with a clinically coherent value.
+     *
+     * ~80% land inside the reference range, ~15% just outside (Low/High) and
+     * ~5% far outside (Critical), so the interpretation filter and the Critical
+     * KPI have something real to display. The flag is always derived from the
+     * value, never chosen independently.
+     */
+    protected function makeLabResult(int $requestId, string $parameter, array $profile): void
+    {
+        [$range, $unit, $decimals] = [$profile[0], $profile[1], $profile[2] ?? null];
+
+        // Qualitative analyte: pick a plausible observation, flag the ones a
+        // clinician would actually call abnormal.
+        if ($decimals === null) {
+            $options = $profile[3] ?? ['Normal'];
+            $value = $options[array_rand($options)];
+            $abnormal = stripos($value, 'negative') === false
+                || stripos($value, 'not detected') === false;
+
+            LaboratoryResult::create([
+                'request_id' => $requestId,
+                'parameter' => $parameter,
+                'result' => $value,
+                'reference_range' => $range,
+                'interpretation' => $abnormal ? 'Abnormal' : 'Normal',
+            ]);
+
+            return;
+        }
+
+        [$low, $high] = $this->labRangeBounds($range);
+        $span = max($high - $low, 0.0001);
+
+        // Deviation is capped so a "Critical" value stays physiologically
+        // possible. Without a cap, a urine specific gravity lands at 1.05,
+        // which no patient produces.
+        $roll = mt_rand(1, 100);
+        $value = match (true) {
+            // 80% inside the range, 15% just outside, 5% far outside, so the
+            // Critical KPI and the red styling have something to show.
+            $roll <= 80 => $low + ($span * (mt_rand(20, 80) / 100)),
+            $roll <= 94 => $low - min($span * (mt_rand(3, 18) / 100), $span * 0.28),
+            $roll <= 98 => $high + min($span * (mt_rand(3, 18) / 100), $span * 0.28),
+            default => $high + min($span * (mt_rand(32, 50) / 100), $span * 0.5),
+        };
+
+        LaboratoryResult::create([
+            'request_id' => $requestId,
+            'parameter' => $parameter,
+            'result' => (string) round($value, $decimals),
+            'reference_range' => $range,
+            'interpretation' => $this->interpretLabValue(round($value, $decimals), $range),
+        ]);
+    }
+
+    /** @return array{0: float, 1: float} */
+    protected function labRangeBounds(string $range): array
+    {
+        if (preg_match('/^<\s*([\d.]+)$/', trim($range), $m)) {
+            return [(float) $m[1] * 0.45, (float) $m[1] * 0.95];
+        }
+
+        if (preg_match('/^>\s*([\d.]+)$/', trim($range), $m)) {
+            return [(float) $m[1] * 1.02, (float) $m[1] * 1.6];
+        }
+
+        if (preg_match('/^([\d.]+)\s*-\s*([\d.]+)$/', trim($range), $m)) {
+            return [(float) $m[1], (float) $m[2]];
+        }
+
+        return [0.0, 1.0];
+    }
+
     private function seedLabsAndRx(): void
     {
-        $labTests = [
-            'Complete Blood Count' => ['Hemoglobin', 'WBC', 'Platelets', 'RBC', 'Hematocrit', 'MCV', 'MCH', 'MCHC'],
-            'Blood Chemistry' => ['Glucose', 'Creatinine', 'BUN', 'Sodium', 'Potassium', 'Chloride'],
-            'Lipid Profile' => ['Total Cholesterol', 'HDL', 'LDL', 'Triglycerides'],
-            'Urinalysis' => ['Color', 'Appearance', 'Specific Gravity', 'pH', 'Protein', 'Glucose'],
-            'COVID-19 RT-PCR' => ['SARS-CoV-2', 'Interpretation'],
-        ];
-        $priorities = ['Routine', 'High', 'Urgent'];
-        $statuses = ['Processing', 'Pending', 'Released'];
+        // Fixed seed: the *values* must be reproducible so a panel can be told
+        // "patient 1's glucose is 94" and have that hold on the next reseed.
+        // Dates stay relative to now(), so the demo never goes stale.
+        mt_srand(42);
 
+        $profiles = $this->labPanelProfiles();
+
+        // Only seeded Physicians order labs. Previously two of six requests
+        // were attributed to a Hospital Administrator and a Cashier, both
+        // styled with a "Dr." prefix they do not hold.
+        $physicians = ['Dr. Jose Tan', 'Dr. Allen Reyes'];
+
+        // patient_id, panel, department, priority, days ago. Spread across
+        // ~4 weeks with several inside the current 7-day window so the trend
+        // chart has a real distribution instead of one busy morning.
         $requests = [
-            ['LAB-2026-00125', 1, 'Complete Blood Count', 'Internal Medicine', 'Dr. Jose Tan', 'High', 'Processing', '2026-07-11 09:15:00'],
-            ['LAB-2026-00124', 2, 'Blood Chemistry', 'Internal Medicine', 'Dr. Maria Santos', 'Routine', 'Released', '2026-07-11 08:45:00'],
-            ['LAB-2026-00123', 3, 'Lipid Profile', 'Cardiology', 'Dr. Allen Reyes', 'High', 'Processing', '2026-07-11 08:20:00'],
-            ['LAB-2026-00122', 5, 'Complete Blood Count', 'Pediatrics', 'Dr. Liza Garcia', 'Urgent', 'Pending', '2026-07-11 07:50:00'],
-            ['LAB-2026-00121', 8, 'Urinalysis', 'Internal Medicine', 'Dr. Jose Tan', 'Routine', 'Released', '2026-07-10 16:30:00'],
-            ['LAB-2026-00120', 11, 'COVID-19 RT-PCR', 'Laboratory', 'Dr. Maria Santos', 'Routine', 'Released', '2026-07-10 14:00:00'],
+            ['LAB-2026-00125', 1, 'Complete Blood Count', 'Internal Medicine', 'Urgent', 0, 'Dr. Jose Tan'],
+            ['LAB-2026-00124', 2, 'Blood Chemistry', 'Internal Medicine', 'Routine', 1, 'Dr. Allen Reyes'],
+            ['LAB-2026-00123', 3, 'Lipid Profile', 'Cardiology', 'Routine', 2, 'Dr. Allen Reyes'],
+            ['LAB-2026-00122', 4, 'Complete Blood Count', 'Pediatrics', 'High', 3, 'Dr. Jose Tan'],
+            ['LAB-2026-00121', 5, 'Blood Chemistry', 'Internal Medicine', 'High', 4, 'Dr. Jose Tan'],
+            ['LAB-2026-00120', 6, 'Urinalysis', 'Internal Medicine', 'Routine', 5, 'Dr. Allen Reyes'],
+            ['LAB-2026-00119', 7, 'Complete Blood Count', 'Pediatrics', 'Routine', 6, 'Dr. Jose Tan'],
+            ['LAB-2026-00118', 8, 'Blood Chemistry', 'Internal Medicine', 'Routine', 8, 'Dr. Allen Reyes'],
+            ['LAB-2026-00117', 9, 'COVID-19 RT-PCR', 'Internal Medicine', 'High', 9, 'Dr. Jose Tan'],
+            ['LAB-2026-00116', 10, 'Complete Blood Count', 'Internal Medicine', 'Routine', 11, 'Dr. Allen Reyes'],
+            ['LAB-2026-00115', 11, 'Lipid Profile', 'Cardiology', 'Routine', 13, 'Dr. Allen Reyes'],
+            ['LAB-2026-00114', 12, 'Urinalysis', 'Internal Medicine', 'Routine', 15, 'Dr. Jose Tan'],
+            ['LAB-2026-00113', 13, 'Blood Chemistry', 'Internal Medicine', 'High', 18, 'Dr. Allen Reyes'],
+            ['LAB-2026-00112', 14, 'Complete Blood Count', 'Pediatrics', 'Routine', 22, 'Dr. Jose Tan'],
+            ['LAB-2026-00111', 15, 'COVID-19 RT-PCR', 'Internal Medicine', 'Routine', 27, 'Dr. Allen Reyes'],
         ];
 
         foreach ($requests as $r) {
+            $daysAgo = (int) $r[5];
+            $requestedAt = now()->subDays($daysAgo)->setTime(mt_rand(7, 18), mt_rand(0, 59));
+
+            // Older work is finished; recent work is still moving, which is
+            // what populates the Pending / Processing / Released KPIs.
+            $status = match (true) {
+                $daysAgo <= 2 => 'Processing',
+                $daysAgo <= 5 => 'Pending',
+                default => 'Released',
+            };
+
             $req = LaboratoryRequest::create([
                 'request_no' => $r[0],
                 'patient_id' => $r[1],
                 'test_type' => $r[2],
                 'department' => $r[3],
-                'requested_by' => $r[4],
-                'priority' => $r[5],
-                'status' => $r[6],
-                'date_requested' => $r[7],
+                'requested_by' => $r[4] === 'Urgent' ? $physicians[array_rand($physicians)] : $r[6],
+                'priority' => $r[4],
+                'status' => $status,
+                'date_requested' => $requestedAt,
             ]);
 
-            $params = $labTests[$r[2]] ?? ['Hemoglobin', 'WBC'];
-            foreach ($params as $idx => $param) {
-                LaboratoryResult::create([
-                    'request_id' => $req->id,
-                    'parameter' => $param,
-                    'result' => $param === 'SARS-CoV-2' ? 'Negative' : strval(rand(5, 180) / 10),
-                    'reference_range' => ['13.0-17.0', '4.5-11.0', '150-450', '4.5-6.0', '40-50', '80-100', '27-33', '32-36'][$idx % 8] ?? 'Normal',
-                    'interpretation' => ['Normal', 'Normal', 'High', 'Low'][$idx % 4],
-                ]);
+            foreach ($profiles[$r[2]] ?? [] as $parameter => $profile) {
+                $this->makeLabResult($req->id, (string) $parameter, $profile);
             }
         }
 
         $rxRows = [
-            ['RX-2026-0071', 1, 'Dr. Maria Santos', '2026-07-11', 'Routine', 'Dispensed'],
-            ['RX-2026-0070', 2, 'Dr. Jose Tan', '2026-07-11', 'Routine', 'Pending Review'],
-            ['RX-2026-0069', 3, 'Dr. Allen Reyes', '2026-07-10', 'High', 'Dispensed'],
-            ['RX-2026-0068', 5, 'Dr. Liza Garcia', '2026-07-10', 'Urgent', 'Pending'],
-            ['RX-2026-0067', 8, 'Dr. Maria Santos', '2026-07-09', 'Routine', 'Dispensed'],
-            ['RX-2026-0066', 11, 'Dr. Jose Tan', '2026-07-09', 'Routine', 'Cancelled'],
+            ['RX-2026-0071', 1, 'Dr. Allen Reyes', now()->subDays(0)->toDateString(), 'Routine', 'Dispensed'],
+            ['RX-2026-0070', 2, 'Dr. Jose Tan', now()->subDays(1)->toDateString(), 'Routine', 'Pending Review'],
+            ['RX-2026-0069', 3, 'Dr. Allen Reyes', now()->subDays(2)->toDateString(), 'High', 'Dispensed'],
+            ['RX-2026-0068', 4, 'Dr. Jose Tan', now()->subDays(3)->toDateString(), 'Urgent', 'Pending'],
+            ['RX-2026-0067', 5, 'Dr. Allen Reyes', now()->subDays(6)->toDateString(), 'Routine', 'Dispensed'],
+            ['RX-2026-0066', 6, 'Dr. Jose Tan', now()->subDays(9)->toDateString(), 'Routine', 'Cancelled'],
         ];
 
         $meds = [
@@ -721,7 +906,33 @@ class DatabaseSeeder extends Seeder
                 'priority' => $rx[4],
                 'status' => $rx[5],
             ]);
-            foreach (array_slice($meds, 0, rand(2, 3)) as $m) {
+
+            // Allergies first: Amoxicillin is a penicillin-class antibiotic
+            // and must never be prescribed to a patient recorded as allergic.
+            // Previously array_slice($meds, 0, rand(2,3)) always included it,
+            // so both seeded penicillin-allergy patients were prescribed it.
+            $patientAllergies = PatientAllergy::where('patient_id', $rx[1])
+                ->pluck('allergen')
+                ->map(fn ($a) => strtolower((string) $a));
+
+            $isAllergicToPenicillin = $patientAllergies->contains(
+                fn ($a) => str_contains($a, 'penicillin') || str_contains($a, 'amoxicillin')
+            );
+            $isAllergicToAspirin = $patientAllergies->contains(
+                fn ($a) => str_contains($a, 'aspirin') || str_contains($a, 'nsaid') || str_contains($a, 'ibuprofen')
+            );
+
+            $eligible = array_values(array_filter(
+                $meds,
+                function ($m) use ($isAllergicToPenicillin, $isAllergicToAspirin) {
+                    $name = strtolower($m[0]);
+
+                    return ! ($isAllergicToPenicillin && str_contains($name, 'amoxicillin'))
+                        && ! ($isAllergicToAspirin && str_contains($name, 'ibuprofen'));
+                }
+            ));
+
+            foreach (array_slice($eligible, 0, mt_rand(2, 3)) as $m) {
                 $p->items()->create([
                     'medication' => $m[0],
                     'dosage' => $m[1],
@@ -731,6 +942,8 @@ class DatabaseSeeder extends Seeder
                 ]);
             }
         }
+
+        mt_srand();
     }
 
     private function seedAdministration(): void
