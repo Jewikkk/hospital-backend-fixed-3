@@ -137,26 +137,39 @@
                     <h4>Current Visit Summary</h4>
                 </div>
 
+                {{-- Labels match what the values actually hold. This card previously
+                     called an admission diagnosis the "Chief Complaint" (a
+                     complaint is what the patient reports on arrival; nothing
+                     here records it), put the admission's Admitted/Discharged
+                     status under a heading reading "Condition", rendered a
+                     discharge date as the "Discharge Plan", and listed every
+                     chronic condition the patient has ever had under a
+                     heading reading simply "Diagnosis".
+
+                     The admission's own diagnosis and status are different
+                     facts from the patient's registration status, so both are
+                     shown and both are named. The Diagnosis tab carries the
+                     per-condition table with dates and clinician. --}}
                 <div class="visit-summary-grid">
                     <div>
-                        <p class="fact-label">Chief Complaint</p>
-                        <p class="fact-value">{{ $latestAdmission->diagnosis ?? ($conditions->first()->condition ?? '—') }}</p>
+                        <p class="fact-label">Admission Diagnosis</p>
+                        <p class="fact-value">{{ $latestAdmission->diagnosis ?? '—' }}</p>
                     </div>
                     <div>
-                        <p class="fact-label">Diagnosis</p>
-                        <p class="fact-value">{{ $conditions->isNotEmpty() ? $conditions->pluck('condition')->implode(', ') : ($latestAdmission->diagnosis ?? '—') }}</p>
+                        <p class="fact-label">Chronic Conditions</p>
+                        <p class="fact-value">{{ $conditions->isNotEmpty() ? $conditions->pluck('condition')->implode(', ') : '—' }}</p>
                     </div>
                     <div>
-                        <p class="fact-label">Status</p>
+                        <p class="fact-label">Patient Status</p>
                         <span class="status {{ Str::lower($patient->status) }}">{{ $patient->status }}</span>
                     </div>
                     <div>
-                        <p class="fact-label">Condition</p>
+                        <p class="fact-label">Visit Status</p>
                         <span class="status stable">{{ $latestAdmission ? $latestAdmission->status : '—' }}</span>
                     </div>
                     <div>
-                        <p class="fact-label">Discharge Plan</p>
-                        <p class="fact-value">{{ $latestAdmission && $latestAdmission->discharge_date ? $latestAdmission->discharge_date->format('F d, Y') : ($latestAdmission ? 'Admitted — no discharge date set' : '—') }}</p>
+                        <p class="fact-label">Discharge Date</p>
+                        <p class="fact-value">{{ $latestAdmission && $latestAdmission->discharge_date ? $latestAdmission->discharge_date->format('F d, Y') : ($latestAdmission ? 'Not discharged' : '—') }}</p>
                     </div>
                 </div>
             </div>
@@ -288,24 +301,18 @@
                             </ul>
                         </div>
 
-                        <div class="analytics-card flex-grow-1">
-                            <div class="analytics-header">
-                                <h4>Important Notes</h4>
-                                @canEdit('emr')
-                                    <a href="#" class="card-link-more small-link" data-bs-toggle="modal" data-bs-target="#addNoteModal">Add Note</a>
-                                @endcanEdit
-                            </div>
-                            @forelse ($notes->take(1) as $note)
-                                <div class="important-note-box">
-                                    <p>{{ $note->note }}</p>
-                                    <p class="note-meta">{{ $note->authored_by ? $note->authored_by . ' &nbsp;&bull;&nbsp; ' : '' }}{{ $note->created_at->format('M d, Y') }}</p>
-                                </div>
-                            @empty
-                                <div class="important-note-box">
-                                    <p>No notes recorded yet.</p>
-                                </div>
-                            @endforelse
-                        </div>
+                        {{-- The "Important Notes" card is gone. It rendered
+                             $notes->take(1) — the newest note — which the
+                             Clinical Notes tab already lists in full, in the
+                             same order, with the same author and timestamp. The
+                             newest note therefore appeared three times on this
+                             page. The Clinical Assessment card in the Diagnosis
+                             tab used $notes->first() and is gone for the same
+                             reason; its admission-diagnosis fallback duplicated
+                             the Current Diagnosis table beside it.
+
+                             The Clinical Notes tab keeps the data and the Add
+                             Note action. --}}
 
                     </div>
                 </div>
@@ -430,23 +437,6 @@
                             @endif
                         </tbody>
                     </table>
-                </div>
-            </div>
-
-            <div class="analytics-card">
-                <div class="analytics-header">
-                    <h4>Clinical Assessment</h4>
-                </div>
-                <div class="important-note-box">
-                    @if($notes->isNotEmpty())
-                        <p>{{ $notes->first()->note }}</p>
-                        <p class="note-meta">{{ $notes->first()->authored_by ? $notes->first()->authored_by . ' &nbsp;&bull;&nbsp; ' : '' }}{{ $notes->first()->created_at ? $notes->first()->created_at->format('F d, Y, h:i A') : '' }}</p>
-                    @elseif($latestAdmission && $latestAdmission->diagnosis)
-                        <p>{{ $latestAdmission->diagnosis }}{{ $latestAdmission->department ? ' — ' . $latestAdmission->department : '' }}</p>
-                        <p class="note-meta">{{ $latestAdmission->attending_physician ? $latestAdmission->attending_physician . ' &nbsp;&bull;&nbsp; ' : '' }}{{ $latestAdmission->admission_date ? $latestAdmission->admission_date->format('F d, Y') : '' }}</p>
-                    @else
-                        <p>No clinical assessment recorded yet.</p>
-                    @endif
                 </div>
             </div>
 
