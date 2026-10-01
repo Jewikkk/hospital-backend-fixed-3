@@ -23,3 +23,6 @@ yarn-error.log
 # Local backup artifacts (may contain PHI) must never be committed.
 /storage/backups/*.sql
 /storage/backups/*.zip
+
+# Runtime uploads (may contain PHI) must never be committed.
+/storage/app/*
