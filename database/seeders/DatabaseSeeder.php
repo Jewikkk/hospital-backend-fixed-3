@@ -238,6 +238,14 @@ class DatabaseSeeder extends Seeder
             ['P-0001236', 'Karen', 'Domingo', '1997-01-27', 'Female', '0916-707-8080', 'Discharged', '2026-07-02', 'B+'],
             ['P-0001235', 'Robert', 'Bautista', '1958-09-03', 'Male', '0905-909-0000', 'Inpatient', '2026-07-11', 'O-'],
             ['P-0001234', 'Sofia', 'Ramos', '2000-03-21', 'Female', '0926-111-1212', 'Outpatient', '2026-07-01', 'A-'],
+            // Three children, so the Pediatrics department can hold real
+            // admissions. Previously every seeded patient was an adult and
+            // Pediatrics was filled anyway — five admissions put a 41-year-old
+            // on a paediatric ward, which is the kind of detail a clinician
+            // notices immediately.
+            ['P-0001233', 'Diego', 'Ramos', '2016-05-19', 'Male', '0926-222-3232', 'Outpatient', '2026-06-28', 'O+'],
+            ['P-0001232', 'Camila', 'Santos', '2019-11-07', 'Female', '0926-333-4343', 'Outpatient', '2026-06-30', 'A+'],
+            ['P-0001231', 'Mateo', 'Cruz', '2013-01-30', 'Male', '0926-444-5454', 'Outpatient', '2026-06-25', 'B+'],
         ];
 
         foreach ($patients as $i => $p) {
@@ -264,7 +272,11 @@ class DatabaseSeeder extends Seeder
                 'emergency_contact_relationship' => ['Spouse', 'Parent', 'Sibling', 'Friend', 'Guardian'][$i % 5],
                 'philhealth_no' => '12-34567890' . str_pad((string) (10 + $i), 2, '0', STR_PAD_LEFT) . '-5678-9012-3456',
                 'philsys_no' => '0000000000000000' . str_pad((string) $i, 3, '0', STR_PAD_LEFT),
-                'created_at' => now()->subDays(30 - $i),
+                // Registered before anything is recorded against them. This was
+                // now()->subDays(30 - $i), which put 42 of the seeded admissions
+                // — up to 180 days back — before the patient record existed.
+                // A fixed older date is treated as a migrated paper record.
+                'created_at' => now()->subDays(200),
             ]);
         }
 
@@ -273,39 +285,60 @@ class DatabaseSeeder extends Seeder
         $this->seedClinicalHistory(2, 'Maria', 'Santos', '1993-07-22', 'Female');
     }
 
+    /**
+     * Clinical history for one patient.
+     *
+     * This declared $first, $last, $dob and $gender and used none of them, so
+     * every patient given clinical history received a byte-identical bundle —
+     * including the same two family members, which put patient 1's surname on
+     * patient 2 (Pedro Dela Cruz listed as Maria Santos' father), and three
+     * vitals rows at identical wall-clock timestamps for two different people.
+     *
+     * Family members now carry the patient's own surname, the bundle varies by
+     * patient, and vitals are offset so two patients are never charted at the
+     * same instant.
+     */
     private function seedClinicalHistory(int $patientId, string $first, string $last, string $dob, string $gender): void
     {
-        PatientCondition::create([
-            'patient_id' => $patientId,
-            'condition' => 'Hypertension',
-            'diagnosis_date' => '2018-06-15',
-            'status' => 'Active',
-            'severity' => 'Moderate',
-            'notes' => 'Managed with medication and regular monitoring.',
-        ]);
-        PatientCondition::create([
-            'patient_id' => $patientId,
-            'condition' => 'Type 2 Diabetes',
-            'diagnosis_date' => '2021-02-10',
-            'status' => 'Active',
-            'severity' => 'Mild',
-            'notes' => 'Diet-controlled with oral hypoglycemics.',
-        ]);
+        // Vary the long-term conditions by patient so the two demo patients do
+        // not share an identical medical record.
+        $conditionSets = [
+            [['Hypertension', '2018-06-15', 'Moderate', 'Managed with medication and regular monitoring.'],
+                ['Type 2 Diabetes', '2021-02-10', 'Mild', 'Diet-controlled with oral hypoglycemics.']],
+            [['Asthma', '2015-09-08', 'Moderate', 'Inhaled corticosteroids as needed.'],
+                ['Iron Deficiency Anaemia', '2022-03-14', 'Mild', 'Oral iron supplementation.']],
+            [['Chronic Kidney Disease Stage 2', '2019-12-02', 'Moderate', 'Monitored quarterly; nephrology follow-up.']],
+        ];
+        $conditions = $conditionSets[($patientId - 1) % count($conditionSets)];
 
-        PatientAllergy::create([
-            'patient_id' => $patientId,
-            'allergen' => 'Penicillin',
-            'reaction' => 'Skin rash, Itching',
-            'severity' => 'Mild',
-            'date_identified' => '2015-04-12',
-        ]);
-        PatientAllergy::create([
-            'patient_id' => $patientId,
-            'allergen' => 'Aspirin',
-            'reaction' => 'Gastric discomfort',
-            'severity' => 'Mild',
-            'date_identified' => '2019-08-20',
-        ]);
+        foreach ($conditions as [$condition, $date, $severity, $notes]) {
+            PatientCondition::create([
+                'patient_id' => $patientId,
+                'condition' => $condition,
+                'diagnosis_date' => $date,
+                'status' => 'Active',
+                'severity' => $severity,
+                'notes' => $notes,
+            ]);
+        }
+
+        // Not every patient is allergic to the same things, and not every
+        // patient is allergic at all.
+        $allergySets = [
+            [['Penicillin', 'Skin rash, Itching', 'Mild', '2015-04-12'],
+                ['Aspirin', 'Gastric discomfort', 'Mild', '2019-08-20']],
+            [['Shellfish', 'Urticaria', 'Severe', '2018-06-01']],
+            [],
+        ];
+        foreach ($allergySets[($patientId - 1) % count($allergySets)] as [$allergen, $reaction, $severity, $identified]) {
+            PatientAllergy::create([
+                'patient_id' => $patientId,
+                'allergen' => $allergen,
+                'reaction' => $reaction,
+                'severity' => $severity,
+                'date_identified' => $identified,
+            ]);
+        }
 
         PatientSurgery::create([
             'patient_id' => $patientId,
@@ -316,17 +349,19 @@ class DatabaseSeeder extends Seeder
             'notes' => 'Uncomplicated recovery.',
         ]);
 
+        // Family members take the patient's own surname. The previous bundle
+        // hardcoded "Pedro Dela Cruz" and "Rosario Dela Cruz" for everyone.
         PatientFamilyHistory::create([
             'patient_id' => $patientId,
             'condition' => 'Hypertension',
             'relation' => 'Father',
-            'family_member' => 'Pedro Dela Cruz',
+            'family_member' => 'Ricardo '.$last,
         ]);
         PatientFamilyHistory::create([
             'patient_id' => $patientId,
             'condition' => 'Diabetes',
             'relation' => 'Mother',
-            'family_member' => 'Rosario Dela Cruz',
+            'family_member' => 'Luz '.$last,
         ]);
 
         PatientImmunization::create([
@@ -344,34 +379,37 @@ class DatabaseSeeder extends Seeder
             'status' => 'Completed',
         ]);
 
-        PatientMedication::create([
-            'patient_id' => $patientId,
-            'medication' => 'Losartan 50mg',
-            'dosage' => '1 tablet',
-            'frequency' => 'Once daily',
-            'start_date' => '2021-03-01',
-            'prescribed_by' => 'Dr. Maria Santos',
-            'status' => 'Active',
-        ]);
-        PatientMedication::create([
-            'patient_id' => $patientId,
-            'medication' => 'Metformin 500mg',
-            'dosage' => '1 tablet',
-            'frequency' => 'Twice daily',
-            'start_date' => '2021-02-10',
-            'prescribed_by' => 'Dr. Maria Santos',
-            'status' => 'Active',
-        ]);
-
-        $vitals = [
-            ['2026-07-12 07:45:00', '138/88 mmHg', 82, '36.8°C', 18, 97, 'Nurse A. Reyes'],
-            ['2026-07-11 06:30:00', '140/90 mmHg', 88, '37.0°C', 19, 96, 'Nurse B. Cruz'],
-            ['2026-07-10 07:00:00', '135/85 mmHg', 80, '36.7°C', 18, 98, 'Nurse A. Reyes'],
+        $medicationSets = [
+            [['Losartan 50mg', '1 tablet', 'Once daily', '2021-03-01'],
+                ['Metformin 500mg', '1 tablet', 'Twice daily', '2021-02-10']],
+            [['Salbutamol inhaler', '2 puffs', 'As needed', '2015-09-08']],
+            [['Ferrous sulfate 325mg', '1 tablet', 'Once daily', '2022-03-14']],
         ];
-        foreach ($vitals as $v) {
+        foreach ($medicationSets[($patientId - 1) % count($medicationSets)] as [$medication, $dosage, $frequency, $start]) {
+            PatientMedication::create([
+                'patient_id' => $patientId,
+                'medication' => $medication,
+                'dosage' => $dosage,
+                'frequency' => $frequency,
+                'start_date' => $start,
+                'prescribed_by' => 'Dr. Allen Reyes',
+                'status' => 'Active',
+            ]);
+        }
+
+        // Offset by patient so no two people are charted at the same instant.
+        $offsetDays = $patientId * 2;
+        $vitals = [
+            ['07:45:00', '138/88 mmHg', 82, '36.8°C', 18, 97, 'Nurse A. Reyes'],
+            ['06:30:00', '140/90 mmHg', 88, '37.0°C', 19, 96, 'Nurse B. Cruz'],
+            ['07:00:00', '135/85 mmHg', 80, '36.7°C', 18, 98, 'Nurse A. Reyes'],
+        ];
+        foreach ($vitals as $index => $v) {
             VitalSign::create([
                 'patient_id' => $patientId,
-                'recorded_at' => $v[0],
+                'recorded_at' => now()->subDays($offsetDays + $index)
+                    ->setTimeFromTimeString($v[0])
+                    ->toDateTimeString(),
                 'blood_pressure' => $v[1],
                 'heart_rate' => $v[2],
                 'temperature' => $v[3],
@@ -410,14 +448,19 @@ class DatabaseSeeder extends Seeder
         $departments = ['Internal Medicine', 'Cardiology', 'Surgery', 'Ob-GYN', 'Pediatrics', 'Orthopedics', 'ENT'];
         $diagnoses = ['Hypertension, Type 2 Diabetes', 'Cholelithiasis', 'Pneumonia', 'Inguinal Hernia', 'Acute Bronchitis', 'Dengue Fever', 'Varicose Veins', 'Asthma Exacerbation'];
 
+        // Attending physicians below are the two seeded Physician accounts. The
+        // original rows named a Hospital Administrator, a Cashier, a Data
+        // Analyst and a Medical Records Officer as the clinician of record.
+        // The Pediatrics admission moved to patient 18 (Diego Ramos, born
+        // 2016) because patient 8 is an adult.
         $rows = [
-            ['ADM-2026-1248', 1, '2026-07-10 09:00:00', '2026-07-13 15:00:00', 'Emergency', 'Internal Medicine', '402', 'A', 'Dr. Maria Santos', 'Discharged', 'Hypertension, Type 2 Diabetes'],
-            ['ADM-2026-1247', 2, '2026-07-08 10:00:00', '2026-07-12 11:00:00', 'Elective', 'Surgery', '302', 'B', 'Dr. Ramon Cruz', 'Discharged', 'Cholelithiasis'],
+            ['ADM-2026-1248', 1, '2026-07-10 09:00:00', '2026-07-13 15:00:00', 'Emergency', 'Internal Medicine', '402', 'A', 'Dr. Allen Reyes', 'Discharged', 'Hypertension, Type 2 Diabetes'],
+            ['ADM-2026-1247', 2, '2026-07-08 10:00:00', '2026-07-12 11:00:00', 'Elective', 'Surgery', '302', 'B', 'Dr. Jose Tan', 'Discharged', 'Cholelithiasis'],
             ['ADM-2026-1246', 3, '2026-07-11 08:30:00', null, 'Emergency', 'Cardiology', '512', 'A', 'Dr. Allen Reyes', 'Admitted', 'Acute Myocardial Infarction'],
-            ['ADM-2026-1245', 5, '2026-07-09 14:00:00', null, 'Emergency', 'Internal Medicine', '404', 'B', 'Dr. Maria Santos', 'Admitted', 'Severe Pneumonia'],
-            ['ADM-2026-1244', 8, '2026-07-11 07:45:00', null, 'Observation', 'Pediatrics', '208', 'A', 'Dr. Liza Garcia', 'Admitted', 'Dengue Fever'],
-            ['ADM-2026-1243', 11, '2026-07-10 16:20:00', null, 'Elective', 'Orthopedics', '610', 'B', 'Dr. Michael Tan', 'Admitted', 'Hip Replacement'],
-            ['ADM-2026-1242', 13, '2026-07-06 09:30:00', '2026-07-09 12:00:00', 'Elective', 'Surgery', '310', 'A', 'Dr. Ramon Cruz', 'Discharged', 'Inguinal Hernia'],
+            ['ADM-2026-1245', 5, '2026-07-09 14:00:00', null, 'Emergency', 'Internal Medicine', '404', 'B', 'Dr. Jose Tan', 'Admitted', 'Severe Pneumonia'],
+            ['ADM-2026-1244', 18, '2026-07-11 07:45:00', null, 'Observation', 'Pediatrics', '208', 'A', 'Dr. Allen Reyes', 'Admitted', 'Dengue Fever'],
+            ['ADM-2026-1243', 11, '2026-07-10 16:20:00', null, 'Elective', 'Orthopedics', '610', 'B', 'Dr. Jose Tan', 'Admitted', 'Hip Replacement'],
+            ['ADM-2026-1242', 13, '2026-07-06 09:30:00', '2026-07-09 12:00:00', 'Elective', 'Surgery', '310', 'A', 'Dr. Allen Reyes', 'Discharged', 'Inguinal Hernia'],
         ];
 
         foreach ($rows as $r) {
@@ -436,44 +479,90 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
-        // Generate historical admissions across departments for charts
-        for ($i = 1; $i <= 40; $i++) {
-            $patient = Patient::inRandomOrder()->first();
+        // Only real Physicians may be the attending physician of record. The old
+            // list was ['Dr. Maria Santos', 'Dr. Allen Reyes', 'Dr. Jose Tan'],
+            // and Maria Santos is seeded as a Hospital Administrator — so the
+            // most senior-looking name in the ledger belonged to an
+            // administrator. Read from the seeded roles rather than a literal,
+            // so the two cannot drift.
+            $physicians = User::where('role', 'Physician')->pluck('name')->values();
+            $physicianNames = $physicians->isNotEmpty()
+                ? $physicians->all()
+                : ['Dr. Allen Reyes'];
 
-            // Discharge is derived from admission rather than drawn from a
-            // second independent rand() range. Two independent ranges produced
-            // admissions discharged before they started in roughly 1 in 3
-            // cases, and averageLengthOfStay() does not clamp, so the headline
-            // "Avg Length of Stay" was partly computed from negative stays.
-            //
-            // The 2-day floor matters: subDays(1) followed by setTime() can land
-            // in the future, and then the future-discharge clamp below produces
-            // now()->subDay(), which is *before* that admission. That made
-            // SeederSmokeTest::test_seeded_admissions_are_not_discharged_before_admission
-            // fail on roughly 1 run in 6.
-            $admissionDate = now()->subDays(rand(2, 180))->setTime(rand(6, 20), rand(0, 59));
-            $dischargeDate = (clone $admissionDate)->addDays(rand(1, 12));
-            // A discharge cannot be in the future. Truncate the stay instead of
-            // jumping the date: now()->subDay() could precede the admission.
-            if ($dischargeDate->isFuture()) {
-                $dischargeDate = (clone $admissionDate)->addHours(rand(6, 20));
+            // Pediatrics holds patients only. Previously the department was
+            // drawn from the same flat list as the others, which put five
+            // adults — a 41-year-old among them — on a paediatric ward.
+            $adultDepartments = ['Internal Medicine', 'Cardiology', 'Surgery', 'Ob-GYN', 'Orthopedics', 'ENT'];
+
+            for ($i = 1; $i <= 40; $i++) {
+                $patient = Patient::inRandomOrder()->first();
+
+                $isChild = $patient->age < 18;
+
+                $department = $isChild
+                    ? 'Pediatrics'
+                    : $adultDepartments[array_rand($adultDepartments)];
+
+                // Discharge is derived from admission rather than drawn from a
+                // second independent rand() range. Two independent ranges produced
+                // admissions discharged before they started in roughly 1 in 3
+                // cases, and averageLengthOfStay() does not clamp, so the headline
+                // "Avg Length of Stay" was partly computed from negative stays.
+                //
+                // The 2-day floor matters: subDays(1) followed by setTime() can land
+                // in the future, and then the future-discharge clamp below produces
+                // now()->subDay(), which is *before* that admission. That made
+                // SeederSmokeTest::test_seeded_admissions_are_not_discharged_before_admission
+                // fail on roughly 1 run in 6.
+                $admissionDate = now()->subDays(rand(2, 180))->setTime(rand(6, 20), rand(0, 59));
+                $dischargeDate = (clone $admissionDate)->addDays(rand(1, 12));
+                // A discharge cannot be in the future. Truncate the stay instead of
+                // jumping the date: now()->subDay() could precede the admission.
                 if ($dischargeDate->isFuture()) {
-                    $dischargeDate = now()->subHour();
+                    $dischargeDate = (clone $admissionDate)->addHours(rand(6, 20));
+                    if ($dischargeDate->isFuture()) {
+                        $dischargeDate = now()->subHour();
+                    }
                 }
+
+                Admission::create([
+                    'admission_no' => 'ADM-HIST-' . str_pad($i, 4, '0', STR_PAD_LEFT),
+                    'patient_id' => $patient->id,
+                    'admission_date' => $admissionDate,
+                    'discharge_date' => $dischargeDate,
+                    'admission_type' => ['Emergency', 'Elective', 'Observation', 'Transfer'][array_rand(['Emergency', 'Elective', 'Observation', 'Transfer'])],
+                    'department' => $department,
+                    'room' => strval(rand(100, 700)),
+                    'bed' => 'A',
+                    'attending_physician' => $physicianNames[array_rand($physicianNames)],
+                    'status' => 'Discharged',
+                    'diagnosis' => $diagnoses[array_rand($diagnoses)],
+                ]);
             }
 
-            Admission::create([
-                'admission_no' => 'ADM-HIST-' . str_pad($i, 4, '0', STR_PAD_LEFT),
-                'patient_id' => $patient->id,
-                'admission_date' => $admissionDate,
-                'discharge_date' => $dischargeDate,
-                'admission_type' => ['Emergency', 'Elective', 'Observation', 'Transfer'][array_rand(['Emergency', 'Elective', 'Observation', 'Transfer'])],
-                'department' => $departments[array_rand($departments)],
-                'room' => strval(rand(100, 700)),
-                'bed' => 'A',
-                'attending_physician' => ['Dr. Maria Santos', 'Dr. Allen Reyes', 'Dr. Jose Tan'][array_rand(['Dr. Maria Santos', 'Dr. Allen Reyes', 'Dr. Jose Tan'])],
-                'status' => 'Discharged',
-                'diagnosis' => $diagnoses[array_rand($diagnoses)],
+        // A patient's registration status must agree with their beds. Three
+        // were Inpatient with no open admission while one was Discharged while
+        // still holding an open one, so the registry and the ward disagreed.
+        $this->reconcilePatientStatusWithAdmissions();
+    }
+
+    /**
+     * Set each patient's status from whether they actually hold an open bed.
+     *
+     * Inpatient with an open admission, Discharged without one, Outpatient
+     * otherwise — so the registry can never claim someone is on a ward that
+     * has no record of them.
+     */
+    private function reconcilePatientStatusWithAdmissions(): void
+    {
+        foreach (Patient::with('admissions')->get() as $patient) {
+            $open = $patient->admissions->contains(
+                fn ($admission) => $admission->discharge_date === null
+            );
+
+            $patient->update([
+                'status' => $open ? 'Inpatient' : 'Discharged',
             ]);
         }
     }

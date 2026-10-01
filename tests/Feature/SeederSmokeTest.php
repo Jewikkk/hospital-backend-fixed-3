@@ -425,7 +425,7 @@ class SeederSmokeTest extends TestCase
         );
     }
 
-    public function test_rejected_claims_release_their_dedupe_key(): void
+public function test_rejected_claims_release_their_dedupe_key(): void
     {
         // A rejected claim is no longer live, so a legitimate re-file must
         // still be allowed.
@@ -433,8 +433,154 @@ class SeederSmokeTest extends TestCase
 
         $this->assertSame(
             0,
-            \App\Models\Claim::where('status', 'Rejected')->whereNotNull('dedupe_key')->count(),
+            Claim::where('status', 'Rejected')->whereNotNull('dedupe_key')->count(),
             'A rejected claim still holds its dedupe key, blocking a re-file.'
+        );
+    }
+
+    /**
+     * ---- Clinical and safety ----
+     *
+     * None of these render wrong. They are the details a clinician notices.
+     */
+
+    public function test_only_seeded_physicians_are_the_attending_physician_of_record(): void
+    {
+        // The seeder named a Hospital Administrator, a Cashier, a Data Analyst
+        // and a Medical Records Officer as the attending clinician, all with a
+        // "Dr." prefix.
+        $this->runSeeder();
+
+        $physicians = User::where('role', 'Physician')->pluck('name')
+            ->map(fn ($name) => trim(str_replace('Dr. ', '', $name)));
+
+        $this->assertGreaterThan(0, $physicians->count(), 'No seeded Physician to admit under.');
+
+        $offenders = \App\Models\Admission::distinct()->pluck('attending_physician')
+            ->reject(function ($name) use ($physicians) {
+                return $name !== null
+                    && $physicians->contains(trim(str_replace('Dr. ', '', $name)));
+            })
+            ->values();
+
+        $this->assertSame(
+            [],
+            $offenders->all(),
+            'A non-physician is the attending physician of record: '.implode(', ', $offenders->all())
+        );
+    }
+
+    public function test_paediatric_admissions_hold_patients_who_are_children(): void
+    {
+        // Pediatrics was drawn from the same flat department list as the rest,
+        // which put a 41-year-old on a paediatric ward.
+        $this->runSeeder();
+
+        $paediatric = \App\Models\Admission::with('patient')->where('department', 'Pediatrics')->get();
+
+        $this->assertGreaterThan(0, $paediatric->count(), 'Paediatrics has no admissions at all.');
+
+        foreach ($paediatric as $admission) {
+            $ageAtAdmission = \Illuminate\Support\Carbon::parse($admission->admission_date)
+                ->diffInYears(\Illuminate\Support\Carbon::parse($admission->patient->birth_date));
+
+            $this->assertLessThan(
+                18,
+                $ageAtAdmission,
+                "{$admission->admission_no} is a paediatric admission for a {$ageAtAdmission}-year-old."
+            );
+        }
+    }
+
+    public function test_no_admission_predates_the_patient_record(): void
+    {
+        // 42 admissions were recorded up to 180 days before the patient was
+        // registered.
+        $this->runSeeder();
+
+        foreach (\App\Models\Admission::with('patient')->get() as $admission) {
+            $this->assertLessThanOrEqual(
+                $admission->admission_date->copy()->startOfDay(),
+                $admission->patient->created_at->copy()->startOfDay(),
+                "{$admission->admission_no} is dated before the patient record was created."
+            );
+        }
+    }
+
+    public function test_patient_status_agrees_with_the_beds_they_hold(): void
+    {
+        // Three patients were Inpatient with no open admission while one was
+        // Discharged while still holding an open bed.
+        $this->runSeeder();
+
+        foreach (Patient::with('admissions')->get() as $patient) {
+            $open = $patient->admissions->contains(fn ($a) => $a->discharge_date === null);
+
+            $this->assertSame(
+                $open ? 'Inpatient' : 'Discharged',
+                $patient->status,
+                "{$patient->patient_no} is {$patient->status} but ".($open ? 'holds an open bed' : 'holds no open bed').'.'
+            );
+        }
+    }
+
+    public function test_no_two_patients_share_an_identical_family_history(): void
+    {
+        // seedClinicalHistory() declared $first/$last/$dob/$gender and used
+        // none of them, so both demo patients got the same two relatives —
+        // including patient 1's surname on patient 2.
+        $this->runSeeder();
+
+        $bundles = Patient::query()
+            ->with('familyHistory')
+            ->whereHas('familyHistory')
+            ->get()
+            ->mapWithKeys(fn ($patient) => [
+                $patient->id => $patient->familyHistory
+                    ->sortBy('id')
+                    ->map(fn ($row) => $row->family_member.'|'.$row->relation.'|'.$row->condition)
+                    ->implode(','),
+            ]);
+
+        $this->assertGreaterThanOrEqual(
+            2,
+            $bundles->count(),
+            'Need at least two patients with history to compare.'
+        );
+
+        $duplicates = $bundles->duplicates()->filter()->values();
+
+        $this->assertSame(
+            [],
+            $duplicates->all(),
+            'Two patients have byte-identical family history, so one is wearing the other’s relatives.'
+        );
+    }
+
+    public function test_a_family_member_carries_the_patient_own_surname(): void
+    {
+        $this->runSeeder();
+
+        foreach (\App\Models\PatientFamilyHistory::with('patient')->get() as $row) {
+            $last = $row->patient->last_name;
+            $this->assertStringEndsWith(
+                ' '.$last,
+                $row->family_member,
+                "'{$row->family_member}' does not carry the patient's own surname '{$last}'."
+            );
+        }
+    }
+
+    public function test_the_seed_provides_patients_who_can_be_admitted_to_paediatrics(): void
+    {
+        // Without this the age constraint above would just mean Pediatrics is
+        // permanently empty.
+        $this->runSeeder();
+
+        $this->assertGreaterThan(
+            0,
+            Patient::whereDate('birth_date', '>', now()->subYears(18)->toDateString())->count(),
+            'No seeded patient is under 18, so Pediatrics can never hold a real admission.'
         );
     }
 }

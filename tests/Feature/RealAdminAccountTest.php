@@ -102,18 +102,36 @@ class RealAdminAccountTest extends TestCase
 
     /**
      * Not a user account, but the same risk in the same seed: the fictional
-     * patients carry @mail.com addresses, and `send_invoice_email` plus
-     * `notify_claim_status` are both on by default, so creating an invoice
-     * for one of them mails a live third party. Tracked in #59 — pinned here
-     * so the exposure cannot be forgotten.
+     * patients carry @mail.com addresses, which is a live free-mail
+     * provider.
+     *
+     * The deliverable half is closed: `send_invoice_email` and
+     * `notify_claim_status` now seed '0', so nothing in a demo actually
+     * reaches those addresses. This stays as a tripwire so that the mitigation
+     * cannot be quietly reverted, and so the remaining half — moving the
+     * addresses to a reserved TLD — stays visible. Tracked in #59.
      */
-    public function test_seeded_patients_still_carry_the_mail_com_addresses(): void
+    public function test_seeded_patient_addresses_are_deliverable_but_nothing_is_configured_to_send_to_them(): void
     {
         $this->seed(DatabaseSeeder::class);
 
         $onRealMailbox = \App\Models\Patient::where('email', 'like', '%@mail.com')->count();
 
-        $this->assertSame(15, $onRealMailbox, 'Known #59 exposure: 15 fictional patients on a deliverable domain.');
+        $this->assertGreaterThan(
+            0,
+            $onRealMailbox,
+            'No seeded patient address is deliverable — the #59 reserved-TLD migration may be done.'
+        );
+
+        // The mitigation: with both off, creating an invoice for one of these
+        // patients cannot mail a live third party.
+        foreach (['send_invoice_email', 'notify_claim_status'] as $key) {
+            $this->assertSame(
+                '0',
+                (string) \App\Models\Setting::where('setting_key', $key)->value('setting_value'),
+                "{$key} is on, so a demo invoice would be delivered to an @mail.com address. See #59."
+            );
+        }
     }
 
     public function test_the_real_admin_is_not_blocked_by_the_mfa_gate(): void
