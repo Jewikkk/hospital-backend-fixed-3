@@ -10,6 +10,7 @@ use App\Models\Claim;
 use App\Models\ClaimDocument;
 use App\Models\Department;
 use App\Models\DischargeClearance;
+use App\Models\InsuranceCredit;
 use App\Models\Invoice;
 use App\Models\LaboratoryRequest;
 use App\Models\LaboratoryResult;
@@ -48,6 +49,7 @@ class DatabaseSeeder extends Seeder
         $this->seedBilling();
         $this->seedDischargeClearances();
         $this->seedClaims();
+        $this->seedClaimDocuments();
         $this->seedLabsAndRx();
         $this->seedAdministration();
     }
@@ -703,49 +705,177 @@ class DatabaseSeeder extends Seeder
         }
     }
 
+    /**
+     * Claims, priced off the invoices they actually cover.
+     *
+     * Claim amounts used to be typed in independently of billing, so two of the
+     * four Approved claims asked the insurer for more than that patient was ever
+     * billed — and raiseInsuranceCredit() refuses exactly that, throwing
+     * "the approved amount would exceed the remaining billed amount". The
+     * approved-claim settlement flow was therefore unreachable from the seed.
+     *
+     * Each claim is now bound to an admission that has an invoice, and the
+     * amount derives from it, so the insurer's payment guard holds by
+     * construction.
+     */
     private function seedClaims(): void
     {
         $providers = ['PhilHealth', 'Maxicare', 'Intellicare', 'MediCard'];
+        $reviewers = ['Dr. Allen Reyes', 'Jane Smith'];
 
-        $claims = [
-            ['CLM-2026-0258', 1, 'PhilHealth', 1, '2026-07-11', 'Inpatient', 75230.00, 0, 0, 'Pending', 'For Review', null, null, null, 0],
-            ['CLM-2026-0257', 2, 'Maxicare', 2, '2026-07-11', 'Inpatient', 120450.00, 0, 0, 'Awaiting Requirements', 'Submit Documents', null, null, null, 3],
-            ['CLM-2026-0256', 3, 'PhilHealth', 3, '2026-07-10', 'Surgery', 98400.00, 0, 0, 'For Review', 'Assign Reviewer', null, null, null, 2],
-            ['CLM-2026-0255', 5, 'Intellicare', 4, '2026-07-09', 'Inpatient', 56800.00, 0, 0, 'Pending Authorization', 'Await Approval', null, null, null, 4],
-            ['CLM-2026-0254', 8, 'PhilHealth', 5, '2026-07-08', 'Inpatient', 24500.00, 0, 0, 'Document Verification', 'Verify Documents', null, null, null, 5],
-            ['CLM-2026-0253', 11, 'MediCard', 6, '2026-07-07', 'Surgery', 98000.00, 0, 0, 'Pending', 'For Review', null, null, null, 6],
-            ['CLM-2026-0218', 1, 'PhilHealth', 1, '2026-07-04', 'Inpatient', 120450.00, 118900.00, 1550.00, 'Approved', 'Process Payment', '2026-07-11', 'Paid', '2026-07-11', 0],
-            ['CLM-2026-0217', 3, 'Maxicare', 3, '2026-07-03', 'Surgery', 87650.00, 84000.00, 3650.00, 'Approved', 'Process Payment', '2026-07-10', 'Partially Paid', '2026-07-10', 0],
-            ['CLM-2026-0216', 5, 'PhilHealth', 4, '2026-07-02', 'Inpatient', 45200.00, 43000.00, 2200.00, 'Approved', 'Process Payment', '2026-07-09', 'Paid', '2026-07-09', 0],
-            ['CLM-2026-0215', 8, 'Intellicare', 5, '2026-07-01', 'Inpatient', 34500.00, 33000.00, 1500.00, 'Approved', 'Process Payment', '2026-07-08', 'Pending', null, 0],
-            ['CLM-2026-0246', 2, 'Maxicare', 2, '2026-07-06', 'Inpatient', 120450.00, 0, 120450.00, 'Rejected', 'Submit Appeal', null, null, null, 0],
-            ['CLM-2026-0245', 5, 'PhilHealth', 4, '2026-07-05', 'Inpatient', 56800.00, 0, 56800.00, 'Rejected', 'None', null, null, null, 0],
-            ['CLM-2026-0244', 13, 'MediCard', 7, '2026-07-04', 'Surgery', 75400.00, 0, 75400.00, 'Rejected', 'Submit Appeal', null, null, null, 0],
+        // status, provider, share of the invoice claimed, settlement progress.
+        // $next_action values are only the ones ClaimsController writes:
+        // 'For Review' on filing, 'Record Insurance Payment' on approval and
+        // 'Assess appeal eligibility' on rejection. The old seed also used
+        // 'Submit Documents', 'Assign Reviewer', 'Await Approval',
+        // 'Verify Documents', 'Process Payment', 'Submit Appeal' and a literal
+        // 'None' — none of which the application can produce.
+        $plan = [
+            ['Pending', 'For Review'],
+            ['Awaiting Requirements', 'For Review'],
+            ['For Review', 'For Review'],
+            ['Pending Authorization', 'For Review'],
+            ['Document Verification', 'For Review'],
+            ['Approved', 'Record Insurance Payment'],
+            ['Approved', 'Record Insurance Payment'],
+            ['Approved', 'Record Insurance Payment'],
+            ['Rejected', 'Assess appeal eligibility'],
+            ['Rejected', 'Assess appeal eligibility'],
+            ['Pending', 'For Review'],
+            ['Approved', 'Record Insurance Payment'],
         ];
 
-        foreach ($claims as $i => $c) {
-            Claim::create([
-                'claim_no' => $c[0],
-                'patient_id' => $c[1],
-                'insurance_provider' => $c[2],
-                'admission_id' => $c[3],
-                'date_filed' => $c[4],
-                'claim_type' => $c[5],
-                'amount_claimed' => $c[6],
-                'amount_approved' => $c[7],
-                'amount_rejected' => $c[8],
-                'status' => $c[9],
-                'next_action' => $c[10],
-                'date_approved' => $c[11],
-                'payment_status' => $c[12],
-                'date_paid' => $c[13],
-                'days_pending' => $c[14],
-                'rejection_reason' => in_array($c[9], ['Rejected']) ? ['Missing Documents', 'Coding Error', 'Invalid Coverage', 'Duplicate Claim', 'Expired Policy'][$i % 5] : null,
-                'reviewer' => in_array($c[9], ['Rejected', 'Approved']) ? ['Dr. Allen Reyes', 'Jane Smith'][$i % 2] : null,
-                'appeal_status' => in_array($c[9], ['Rejected']) ? ['Eligible', 'Not Eligible'][$i % 2] : null,
-            ]);
+        // Claim against real, billed admissions.
+        $invoices = Invoice::with('admission')->orderBy('id')->get();
+
+        if ($invoices->isEmpty()) {
+            return;
         }
 
+        $sequence = 0;
+
+        foreach ($invoices as $index => $invoice) {
+            [$status, $nextAction] = $plan[$index % count($plan)];
+
+            $provider = $providers[$index % count($providers)];
+            $admission = $invoice->admission;
+
+            // Never claim more than was billed for this admission.
+            $billed = (float) $invoice->total_amount;
+            $claimed = round($billed * (0.75 + (($index % 4) * 0.08)), 2);
+            $claimed = min($claimed, $billed);
+
+            $approved = 0.0;
+            $rejected = 0.0;
+            $dateApproved = null;
+            $datePaid = null;
+            $paymentStatus = null;
+            $rejectionReason = null;
+            $appealStatus = null;
+
+            // How far the claim got, chosen from the same values the controller
+            // writes. 'Pending' was seeded as a payment_status, but the app only
+            // ever writes 'Awaiting Remittance' there.
+            $settlement = ['None', 'None', 'None', 'None', 'None', 'Paid', 'Partially Paid', 'Awaiting Remittance', 'None', 'None', 'None', 'Paid'];
+            $paymentStatus = $settlement[$index % count($settlement)] === 'None' ? null : $settlement[$index % count($settlement)];
+
+            if ($status === 'Approved') {
+                // Approved but not always settled in full: a percentage the
+                // insurer honoured, never more than was claimed.
+                $approved = round($claimed * [1.0, 0.95, 0.88][$index % 3], 2);
+                $approved = min($approved, $claimed);
+                $dateApproved = $invoice->invoice_date->copy()->addDays(5)->toDateString();
+
+                if ($paymentStatus === 'Paid') {
+                    $datePaid = $invoice->invoice_date->copy()->addDays(9)->toDateString();
+                }
+            }
+
+            if ($status === 'Rejected') {
+                $rejected = $claimed;
+                $rejectionReason = ['Missing Documents', 'Coding Error', 'Invalid Coverage', 'Duplicate Claim', 'Expired Policy'][$index % 5];
+                $appealStatus = ['Eligible', 'Not Eligible'][$index % 2];
+            }
+
+            $filed = $invoice->invoice_date->copy()->subDays(1);
+
+            $claim = Claim::create([
+                'claim_no' => $this->seedClaimNo($filed, ++$sequence),
+                'patient_id' => $invoice->patient_id,
+                'insurance_provider' => $provider,
+                'admission_id' => $invoice->admission_id,
+                'date_filed' => $filed->toDateString(),
+                'claim_type' => $admission && $admission->department === 'Surgery' ? 'Surgery' : 'Inpatient',
+                'amount_claimed' => $claimed,
+                'amount_approved' => $approved,
+                'amount_rejected' => $rejected,
+                'status' => $status,
+                'next_action' => $nextAction,
+                'date_approved' => $dateApproved,
+                'payment_status' => $paymentStatus,
+                'date_paid' => $datePaid,
+                'days_pending' => $status === 'Pending' ? max(0, (int) $filed->diffInDays(today())) : 0,
+                'rejection_reason' => $rejectionReason,
+                'reviewer' => in_array($status, ['Rejected', 'Approved'], true) ? $reviewers[$index % 2] : null,
+                'appeal_status' => $appealStatus,
+                // One live claim per admission + type, the key
+                // ClaimsController::claimDedupeKey() builds. Cleared on
+                // rejection so a legitimate re-file is still allowed — the
+                // previous seed left five admission+type pairs carrying two live
+                // claims each, which the unique index forbids, so filing a
+                // replacement on those admissions failed.
+                'dedupe_key' => $status === 'Rejected'
+                    ? null
+                    : 'adm-'.$invoice->admission_id.'-'.strtolower($admission && $admission->department === 'Surgery' ? 'Surgery' : 'Inpatient'),
+            ]);
+
+            // An approved claim with no credit makes the settlement flow
+            // unreachable and the discharge gate charge a patient cash for
+            // insurer-covered care. The amount is what the insurer owes, and it
+            // is capped so it can never exceed what that patient was billed.
+            if ($status === 'Approved' && $approved > 0) {
+                $alreadyCredited = (float) InsuranceCredit::where('patient_id', $invoice->patient_id)
+                    ->counting()
+                    ->sum('amount');
+
+                $patientBilled = (float) Invoice::where('patient_id', $invoice->patient_id)->sum('total_amount');
+
+                $credit = min($approved, max(0, $patientBilled - $alreadyCredited));
+
+                if ($credit > 0) {
+                    InsuranceCredit::create([
+                        'claim_id' => $claim->id,
+                        'patient_id' => $invoice->patient_id,
+                        'admission_id' => $invoice->admission_id,
+                        'amount' => $credit,
+                        'status' => InsuranceCredit::STATUS_PENDING,
+                    ]);
+                }
+            }
+        }
+    }
+
+    /**
+     * Claim number in the default `CLM-YYYY-####` format, anchored to the
+     * claim's own filing date.
+     *
+     * BillingSettings::claimNumberParts() is not reused because it resolves
+     * the year from now(), which would stamp a June claim with the current
+     * year and disagree with its own date_filed.
+     */
+    private function seedClaimNo(Carbon $date, int $sequence): string
+    {
+        return 'CLM-'.$date->format('Y').'-'.str_pad((string) (250 + $sequence), 4, '0', STR_PAD_LEFT);
+    }
+
+        /**
+     * Claim documents.
+     *
+     * Split out only because seedClaims() now ends at the claims it derives;
+     * the wiring itself is rewritten in a later commit of this issue.
+     */
+    private function seedClaimDocuments(): void
+    {
         $docNames = [
             'Claim Form CLM-2026-0218.pdf',
             'Discharge Summary.pdf',

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Claim;
+use App\Models\InsuranceCredit;
 use App\Models\Patient;
 use App\Models\Payment;
 use App\Models\User;
@@ -304,6 +306,135 @@ class SeederSmokeTest extends TestCase
             4,
             $dates->count(),
             'Invoices all landing on one or two dates makes the aging report a single bar.'
+        );
+    }
+
+    /**
+     * ---- Claims ----
+     *
+     * Claim amounts used to be typed in independently of billing, so two of the
+     * four Approved claims asked the insurer for more than that patient was ever
+     * billed — which raiseInsuranceCredit() refuses outright.
+     */
+
+    public function test_no_seeded_claim_exceeds_what_the_patient_was_billed(): void
+    {
+        $this->runSeeder();
+
+        foreach (\App\Models\Claim::with('patient')->get() as $claim) {
+            $billed = (float) \App\Models\Invoice::where('patient_id', $claim->patient_id)->sum('total_amount');
+
+            $this->assertGreaterThan(0, $billed, "{$claim->claim_no} is filed against a patient with no invoice at all.");
+
+            $this->assertLessThanOrEqual(
+                $billed + 0.01,
+                (float) $claim->amount_claimed,
+                "{$claim->claim_no} claims more than this patient was ever billed."
+            );
+        }
+    }
+
+    public function test_every_seeded_approved_claim_has_an_insurance_credit(): void
+    {
+        // Without a credit the approved-claim settlement flow is unreachable
+        // and the discharge gate charges a patient cash for insurer-covered care.
+        $this->runSeeder();
+
+        $approved = \App\Models\Claim::where('status', 'Approved')->get();
+
+        $this->assertGreaterThan(0, $approved->count(), 'No approved claim to demo settlement with.');
+
+        foreach ($approved as $claim) {
+            $credit = InsuranceCredit::where('claim_id', $claim->id)
+                ->where('status', '!=', InsuranceCredit::STATUS_VOID)
+                ->first();
+
+            $this->assertNotNull(
+                $credit,
+                "{$claim->claim_no} is approved but raised no credit, so claim-detail prints 'No credit raised'."
+            );
+            $this->assertEqualsWithDelta(
+                (float) $claim->amount_approved,
+                (float) $credit->amount,
+                0.01,
+                "{$claim->claim_no}: its credit should be what the insurer approved."
+            );
+        }
+    }
+
+    public function test_seeded_credits_never_exceed_what_the_patient_was_billed(): void
+    {
+        // The exact guard raiseInsuranceCredit() throws on.
+        $this->runSeeder();
+
+        foreach (\App\Models\Patient::all() as $patient) {
+            $billed = (float) \App\Models\Invoice::where('patient_id', $patient->id)->sum('total_amount');
+            $credited = (float) InsuranceCredit::where('patient_id', $patient->id)->counting()->sum('amount');
+
+            $this->assertLessThanOrEqual(
+                $billed + 0.01,
+                $credited,
+                "{$patient->patient_no} is credited more than billed, which the approval flow refuses to create."
+            );
+        }
+    }
+
+    public function test_seeded_claim_values_are_ones_the_app_itself_writes(): void
+    {
+        // The old seed used 'Submit Documents', 'Assign Reviewer',
+        // 'Await Approval', 'Verify Documents', 'Process Payment',
+        // 'Submit Appeal' and a literal 'None' — none of which
+        // ClaimsController ever assigns — and 'Pending' as a payment_status
+        // where the app only writes 'Awaiting Remittance'.
+        $this->runSeeder();
+
+        $canonical = ['For Review', 'Record Insurance Payment', 'Assess appeal eligibility'];
+
+        $offending = \App\Models\Claim::whereNotIn('next_action', $canonical)->pluck('next_action');
+
+        $this->assertSame(
+            [],
+            $offending->unique()->values()->all(),
+            'A seeded next_action value is one the application cannot produce.'
+        );
+
+        $offendingPayments = \App\Models\Claim::whereNotNull('payment_status')
+            ->whereNotIn('payment_status', ['Paid', 'Partially Paid', 'Awaiting Remittance'])
+            ->pluck('payment_status');
+
+        $this->assertSame([], $offendingPayments->unique()->values()->all());
+    }
+
+    public function test_no_two_seeded_live_claims_share_an_admission_and_type(): void
+    {
+        // dedupe_key is unique, so a duplicate pair means filing a replacement
+        // claim on that admission fails.
+        $this->runSeeder();
+
+        $duplicates = \App\Models\Claim::query()
+            ->whereNotNull('dedupe_key')
+            ->select('admission_id', 'claim_type', \Illuminate\Support\Facades\DB::raw('COUNT(*) n'))
+            ->groupBy('admission_id', 'claim_type')
+            ->havingRaw('COUNT(*) > 1')
+            ->get();
+
+        $this->assertCount(
+            0,
+            $duplicates,
+            'Two live claims share an admission and type, which the dedupe key forbids.'
+        );
+    }
+
+    public function test_rejected_claims_release_their_dedupe_key(): void
+    {
+        // A rejected claim is no longer live, so a legitimate re-file must
+        // still be allowed.
+        $this->runSeeder();
+
+        $this->assertSame(
+            0,
+            \App\Models\Claim::where('status', 'Rejected')->whereNotNull('dedupe_key')->count(),
+            'A rejected claim still holds its dedupe key, blocking a re-file.'
         );
     }
 }
