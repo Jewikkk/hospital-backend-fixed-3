@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Claim;
+use App\Models\ClaimDocument;
 use App\Models\InsuranceCredit;
 use App\Models\Patient;
 use App\Models\Payment;
@@ -581,6 +582,74 @@ public function test_rejected_claims_release_their_dedupe_key(): void
             0,
             Patient::whereDate('birth_date', '>', now()->subYears(18)->toDateString())->count(),
             'No seeded patient is under 18, so Pediatrics can never hold a real admission.'
+        );
+    }
+
+    /**
+     * ---- Claim documents ----
+     *
+     * Documents walked the claim list and the filename list at different rates,
+     * so one claim form was attached to three unrelated claims while the claim
+     * it was named after had none.
+     */
+
+    public function test_every_claim_form_is_attached_to_the_claim_it_is_named_after(): void
+    {
+        $this->runSeeder();
+
+        $forms = ClaimDocument::where('document_type', 'Claim Form')->get();
+
+        $this->assertGreaterThan(0, $forms->count());
+
+        foreach ($forms as $form) {
+            $claim = Claim::find($form->claim_id);
+
+            $this->assertNotNull($claim, "{$form->document_name} is attached to a claim that no longer exists.");
+
+            $this->assertSame(
+                'Claim Form '.$claim->claim_no.'.pdf',
+                $form->document_name,
+                "A claim form named for {$claim->claim_no} is attached to a different claim."
+            );
+        }
+    }
+
+    public function test_every_claim_has_a_claim_form_of_its_own(): void
+    {
+        $this->runSeeder();
+
+        $without = Claim::whereDoesntHave('documents', fn ($q) => $q->where('document_type', 'Claim Form'))
+            ->pluck('claim_no');
+
+        $this->assertSame(
+            [],
+            $without->values()->all(),
+            'A claim has no claim form attached to it: '.implode(', ', $without->all())
+        );
+    }
+
+    public function test_no_claim_document_predates_the_claim_it_belongs_to(): void
+    {
+        // Documents were dated now()-subDays($i) regardless of the claim, so
+        // supporting papers predated claims filed months earlier.
+        $this->runSeeder();
+
+        $offenders = \Illuminate\Support\Facades\DB::table('claim_documents as d')
+            ->join('claims as c', 'd.claim_id', '=', 'c.id')
+            ->whereColumn('d.date_uploaded', '<', 'c.date_filed')
+            ->count();
+
+        $this->assertSame(0, $offenders, 'A claim document is dated before its claim was filed.');
+    }
+
+    public function test_no_claim_document_is_dated_in_the_future(): void
+    {
+        $this->runSeeder();
+
+        $this->assertSame(
+            0,
+            ClaimDocument::whereDate('date_uploaded', '>', now()->toDateString())->count(),
+            'A claim document is dated in the future.'
         );
     }
 }

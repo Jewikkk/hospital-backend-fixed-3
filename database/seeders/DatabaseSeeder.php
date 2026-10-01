@@ -958,39 +958,67 @@ class DatabaseSeeder extends Seeder
     }
 
         /**
-     * Claim documents.
+     * Claim documents, generated from the claim they belong to.
      *
-     * Split out only because seedClaims() now ends at the claims it derives;
-     * the wiring itself is rewritten in a later commit of this issue.
+     * This walked `$claimRows[$i % count]` and `$docNames[$i % count]` at
+     * different rates, so `Claim Form CLM-2026-0218.pdf` landed on three
+     * unrelated claims while CLM-2026-0218 had no claim form of its own —
+     * because that literal referenced a claim number from a hardcoded table
+     * the rest of the seeder no longer shares.
+     *
+     * Every document now belongs to one claim and is named after that claim,
+     * and is uploaded no earlier than the claim was filed.
      */
     private function seedClaimDocuments(): void
     {
-        $docNames = [
-            'Claim Form CLM-2026-0218.pdf',
-            'Discharge Summary.pdf',
-            'Medical Certificate.pdf',
-            'Official Receipt.pdf',
-            'Laboratory Results.pdf',
-            'Authorization Letter.pdf',
-            'Admission Records.pdf',
-            'Clinical Abstract.pdf',
-        ];
-        $docTypes = ['Claim Form', 'Medical Document', 'Official Receipt', 'Required Document', 'Supporting Document', 'Authorization'];
-        $docStatuses = ['Verified', 'Verified', 'Verified', 'Pending', 'Unverified'];
+        $uploaders = ['Maria Santos', 'Jane Smith', 'Ana Lopez', 'Ramon Cruz'];
 
-        $claimRows = Claim::all();
-        for ($i = 0; $i < 20; $i++) {
-            $claim = $claimRows[$i % count($claimRows)];
+        // Claim Form always, then the supporting papers a real submission
+        // carries. The claim form is dated the day the claim was filed.
+        $supporting = [
+            ['Discharge Summary.pdf', 'Medical Document', 'Verified'],
+            ['Medical Certificate.pdf', 'Medical Document', 'Verified'],
+            ['Official Receipt.pdf', 'Official Receipt', 'Verified'],
+            ['Laboratory Results.pdf', 'Supporting Document', 'Verified'],
+            ['Authorization Letter.pdf', 'Authorization', 'Pending'],
+            ['Admission Records.pdf', 'Required Document', 'Verified'],
+            ['Clinical Abstract.pdf', 'Supporting Document', 'Pending'],
+        ];
+
+        foreach (Claim::orderBy('id')->get() as $claim) {
+            $filed = $claim->date_filed;
+
             ClaimDocument::create([
                 'claim_id' => $claim->id,
-                'document_name' => $docNames[$i % count($docNames)],
-                'document_type' => $docTypes[$i % count($docTypes)],
-                'linked_to' => ['Claim', 'Admission', 'Patient'][$i % 3],
-                'uploaded_by' => ['Maria Santos', 'Jane Smith', 'Ana Lopez', 'Ramon Cruz'][$i % 4],
-                'date_uploaded' => now()->subDays($i)->toDateString(),
-                'status' => $docStatuses[$i % count($docStatuses)],
-                'size' => rand(45, 850) . ' KB',
+                'document_name' => 'Claim Form '.$claim->claim_no.'.pdf',
+                'document_type' => 'Claim Form',
+                'linked_to' => 'Claim',
+                'uploaded_by' => $uploaders[$claim->id % count($uploaders)],
+                'date_uploaded' => $filed->toDateString(),
+                'status' => 'Verified',
+                'size' => (120 + ($claim->id * 37) % 400).' KB',
             ]);
+
+            // Documents are filed alongside the claim, never weeks before it
+            // existed and never dated into the future.
+            foreach ($supporting as $offset => [$name, $type, $status]) {
+                $uploaded = $filed->copy()->addDays($offset + 1);
+
+                if ($uploaded->isFuture()) {
+                    $uploaded = today();
+                }
+
+                ClaimDocument::create([
+                    'claim_id' => $claim->id,
+                    'document_name' => $name,
+                    'document_type' => $type,
+                    'linked_to' => ['Admission', 'Patient', 'Claim'][($claim->id + $offset) % 3],
+                    'uploaded_by' => $uploaders[($claim->id + $offset) % count($uploaders)],
+                    'date_uploaded' => $uploaded->toDateString(),
+                    'status' => $status,
+                    'size' => (45 + ($claim->id * 53 + $offset * 29) % 700).' KB',
+                ]);
+            }
         }
     }
 
