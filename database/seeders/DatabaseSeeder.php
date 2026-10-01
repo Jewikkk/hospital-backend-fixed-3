@@ -32,6 +32,7 @@ use App\Models\User;
 use App\Models\VitalSign;
 use App\Services\BillingSettings;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -45,6 +46,7 @@ class DatabaseSeeder extends Seeder
         $this->seedPatients();
         $this->seedAdmissions();
         $this->seedBilling();
+        $this->seedDischargeClearances();
         $this->seedClaims();
         $this->seedLabsAndRx();
         $this->seedAdministration();
@@ -474,109 +476,211 @@ class DatabaseSeeder extends Seeder
         }
     }
 
+    /**
+     * Billing ledger, derived from the admissions seeded above.
+     *
+     * This used to declare a `total_amount` per invoice and then create line
+     * items from a fixed five-entry list sliced by rand(), so the Subtotal a
+     * user saw in invoice-detail had nothing to do with the Total beside it —
+     * PHP 21,300 against a Total of 120,450, on all ten invoices. Payments were
+     * worse: rand(500, 45000) against a random invoice, ignoring that
+     * invoice's balance entirely, which left nine of ten with `paid_amount`
+     * disagreeing with the payments recorded against them (by up to PHP 114,525,
+     * in both directions) and a dozen random refunds papering over the
+     * overpayments.
+     *
+     * Everything below is computed rather than typed, so the rows agree with
+     * each other and with what the app's own write paths would have produced.
+     */
     private function seedBilling(): void
     {
-        $departments = ['Internal Medicine', 'Cardiology', 'Surgery', 'Ob-GYN', 'Pediatrics', 'Orthopedics', 'ENT', 'Radiology', 'Laboratory'];
-        $methods = ['Cash', 'GCash', 'BDO Bank', 'Credit Card', 'Maya', 'PhilHealth', 'Bank Transfer'];
-        $payers = ['Patient', 'HMO – Maxicare', 'Insurance – PhilHealth'];
-
-        $invoices = [
-            ['INV-2026-0711-0156', 1, 1, 'Internal Medicine', '2026-07-11', 45680.00, 20000.00, 'Partially Paid'],
-            ['INV-2026-0711-0155', 2, 2, 'Cardiology', '2026-07-11', 78920.50, 78920.50, 'Paid'],
-            ['INV-2026-0711-0154', 3, 3, 'Surgery', '2026-07-11', 120450.00, 0, 'Unpaid'],
-            ['INV-2026-0711-0153', 5, 4, 'Internal Medicine', '2026-07-11', 56800.00, 30000.00, 'Partially Paid'],
-            ['INV-2026-0711-0152', 8, 5, 'Pediatrics', '2026-07-11', 24500.00, 24500.00, 'Paid'],
-            ['INV-2026-0711-0151', 11, 6, 'Orthopedics', '2026-07-11', 98000.00, 0, 'Unpaid'],
-            ['INV-2026-0710-0150', 1, 1, 'Internal Medicine', '2026-07-10', 12500.00, 12500.00, 'Paid'],
-            ['INV-2026-0710-0149', 13, 7, 'Surgery', '2026-07-10', 87650.00, 87650.00, 'Paid'],
-            ['INV-2026-0705-0148', 7, null, 'Cardiology', '2026-07-05', 45200.00, 0, 'Overdue'],
-            ['INV-2026-0703-0147', 9, null, 'Laboratory', '2026-07-03', 7800.00, 7800.00, 'Paid'],
+        // Per-department daily room rate and professional fee. Room & Board is
+        // then scaled by how long the patient actually stayed.
+        $profiles = [
+            'Internal Medicine' => ['daily' => 1800.00, 'professional' => 6500.00],
+            'Cardiology' => ['daily' => 2200.00, 'professional' => 8500.00],
+            'Surgery' => ['daily' => 2600.00, 'professional' => 12000.00],
+            'Pediatrics' => ['daily' => 1500.00, 'professional' => 5200.00],
+            'Orthopedics' => ['daily' => 2400.00, 'professional' => 10500.00],
+            'Ob-GYN' => ['daily' => 1900.00, 'professional' => 7800.00],
+            'ENT' => ['daily' => 1600.00, 'professional' => 5800.00],
         ];
 
-        foreach ($invoices as $i) {
-            // Seeded totals are VAT-inclusive (same convention as the VAT
-            // backfill migration): tax is the 12% share inside the total,
-            // so totals/paid/statuses stay exactly as listed.
-            $seedTotal = (float) $i[5];
-            $seedTax = round($seedTotal * 12 / 112, 2);
-            $inv = Invoice::create([
-                'invoice_no' => $i[0],
-                'patient_id' => $i[1],
-                'admission_id' => $i[2],
-                'department' => $i[3],
-                'invoice_date' => $i[4],
-                // Same derivation storeInvoice uses. Without it, isPastDue()
-                // returns false for every seeded invoice (a null due date is
-                // "due upon discharge"), so the Overdue KPI, the receivables
-                // aging and billing:refresh-overdue all had nothing to act on
-                // despite the seeder marking one invoice Overdue by hand.
-                'due_date' => BillingSettings::dueDateFor($i[4])->toDateString(),
-                'total_amount' => $i[5],
-                'tax_rate' => 12,
-                'tax_amount' => $seedTax,
-                'paid_amount' => $i[6],
-                'status' => $i[7],
-            ]);
+        // How much of each invoice gets collected, chosen per invoice so the
+        // ledger shows a spread of Paid / Partially Paid / Unpaid / Overdue
+        // without any status being written by hand.
+        $settlementPlan = [1.0, 0.6, 0.0, 0.3, 1.0, 0.0, 1.0, 0.45, 0.0, 1.0];
 
-            $lineItems = [
-                ['Room & Board (3 days)', 4500.00],
-                ['Professional Fee', 8000.00],
-                ['Laboratory Services', 3200.00],
-                ['Medications', 5600.00],
-                ['Pharmacy & Supplies', 2400.00],
+        // Canonical lists only. The old seeder used GCash, Maya, BDO Bank and
+        // Credit Card, which the payment form rejects, so the payments
+        // dashboard's headline donut was labelled with the very providers the
+        // narrowing removed — while Card and E-wallet had no examples at all.
+        $methods = BillingSettings::paymentMethods();
+        $payers = BillingSettings::genericPayers();
+
+        // Discharged admissions: a completed stay is what produces a bill with a
+        // real length of stay behind it.
+        $admissions = Admission::whereNotNull('discharge_date')
+            ->orderBy('discharge_date')
+            ->limit(count($settlementPlan))
+            ->get();
+
+        $receiptSeq = 0;
+
+        foreach ($admissions as $index => $admission) {
+            $profile = $profiles[$admission->department] ?? $profiles['Internal Medicine'];
+
+            $days = max(1, (int) $admission->discharge_date->diffInDays($admission->admission_date) + 1);
+
+            $items = [
+                ['description' => 'Room & Board ('.$days.' '.($days === 1 ? 'day' : 'days').')', 'amount' => round($profile['daily'] * $days, 2)],
+                ['description' => 'Professional Fee', 'amount' => $profile['professional']],
             ];
-            $used = array_slice($lineItems, 0, rand(2, 5));
-            foreach ($used as $li) {
-                $inv->items()->create(['description' => $li[0], 'amount' => $li[1]]);
+
+            // Only charge for what the patient actually received.
+            if (LaboratoryRequest::where('patient_id', $admission->patient_id)->exists()) {
+                $items[] = ['description' => 'Laboratory Services', 'amount' => 3200.00];
             }
-        }
+            if (Prescription::where('patient_id', $admission->patient_id)->exists()) {
+                $items[] = ['description' => 'Medications', 'amount' => 5600.00];
+            }
+            $items[] = ['description' => 'Pharmacy & Supplies', 'amount' => 2400.00];
 
-        $receipts = [
-            ['RCPT-2026-0458', 'INV-2026-0711-0155', 2, '2026-07-11', 'Cash', 'Patient', 78920.50, 'Completed'],
-            ['RCPT-2026-0457', 'INV-2026-0711-0153', 5, '2026-07-11', 'BDO Bank', 'HMO – Maxicare', 30000.00, 'Completed'],
-            ['RCPT-2026-0456', 'INV-2026-0711-0152', 8, '2026-07-11', 'GCash', 'Patient', 24500.00, 'Completed'],
-            ['RCPT-2026-0455', 'INV-2026-0711-0156', 1, '2026-07-11', 'Credit Card', 'Patient', 20000.00, 'Completed'],
-            ['RCPT-2026-0454', 'INV-2026-0710-0150', 1, '2026-07-10', 'Cash', 'Patient', 12500.00, 'Completed'],
-            ['RCPT-2026-0453', 'INV-2026-0710-0149', 13, '2026-07-10', 'Maya', 'Patient', 87650.00, 'Refunded'],
-            ['RCPT-2026-0452', 'INV-2026-0703-0147', 9, '2026-07-03', 'Cash', 'Patient', 7800.00, 'Completed'],
-        ];
+            // The same derivation storeInvoice uses. Tax sits on top of the
+            // subtotal; the previous "VAT-inclusive" comment here disagreed
+            // with both this function and the controller.
+            $pricing = BillingSettings::computeInvoiceTotal($items);
+            $total = $pricing['total'];
 
-        foreach ($receipts as $i => $r) {
-            $invoice = Invoice::where('invoice_no', $r[1])->first();
-            Payment::create([
-                'receipt_no' => $r[0],
-                'invoice_id' => $invoice->id ?? null,
-                'patient_id' => $r[2],
-                'payment_date' => $r[3],
-                'payment_method' => $r[4],
-                'payer' => $r[5],
-                'amount_paid' => $r[6],
-                'status' => $r[7],
+            $invoiceDate = $admission->discharge_date->copy()->startOfDay();
+            $dueDate = BillingSettings::dueDateFor($invoiceDate);
+
+            $inv = Invoice::create([
+                'invoice_no' => $this->seedInvoiceNo($invoiceDate, $index),
+                'patient_id' => $admission->patient_id,
+                'admission_id' => $admission->id,
+                'department' => $admission->department,
+                'invoice_date' => $invoiceDate->toDateString(),
+                'due_date' => $dueDate->toDateString(),
+                'total_amount' => $total,
+                'tax_rate' => $pricing['tax_rate'],
+                'tax_amount' => $pricing['tax_amount'],
+                'paid_amount' => 0,
+                'status' => 'Unpaid',
+            ]);
+
+            foreach ($items as $item) {
+                $inv->items()->create($item);
+            }
+
+            // Split the target settlement into 2-3 payments, each a share of
+            // what is still outstanding, so the last lands on the target exactly
+            // instead of near it.
+            $target = round($total * $settlementPlan[$index], 2);
+            $paid = 0.0;
+
+            if ($target > 0) {
+                $parts = $total > 40000 ? 3 : 2;
+                $remaining = $target;
+
+                for ($p = 0; $p < $parts; $p++) {
+                    $amount = ($p === $parts - 1)
+                        ? $remaining
+                        : round($target / $parts, 2);
+
+                    if ($amount <= 0) {
+                        continue;
+                    }
+
+                    Payment::create([
+                        'receipt_no' => $this->seedReceiptNo(++$receiptSeq),
+                        'invoice_id' => $inv->id,
+                        'patient_id' => $inv->patient_id,
+                        'payment_date' => min(
+                            $invoiceDate->copy()->addDays($p * 3),
+                            today()
+                        )->toDateString(),
+                        'payment_method' => $methods[array_rand($methods)],
+                        'payer' => $payers[array_rand($payers)],
+                        'amount_paid' => $amount,
+                        'status' => Payment::STATUS_COMPLETED,
+                    ]);
+
+                    $remaining = round($remaining - $amount, 2);
+                    $paid = round($paid + $amount, 2);
+                }
+            }
+
+            // One refund, constructed rather than sampled. The old loop picked
+            // Refunded at random, which is how refunds ended up on invoices
+            // marked Paid in full. This reproduces the controller's own refund:
+            // the original and its reversal both go to Refunded, and the money
+            // comes back off the invoice (BillingController:1989).
+            if ($index === 1 && $paid > 0) {
+                $original = Payment::where('invoice_id', $inv->id)
+                    ->where('status', Payment::STATUS_COMPLETED)
+                    ->orderBy('amount_paid')
+                    ->first();
+
+                if ($original) {
+                    $original->update(['status' => Payment::STATUS_REFUNDED]);
+
+                    Payment::create([
+                        'receipt_no' => $this->seedReceiptNo(++$receiptSeq),
+                        'invoice_id' => $inv->id,
+                        'patient_id' => $inv->patient_id,
+                        'payment_date' => today()->toDateString(),
+                        'payment_method' => $original->payment_method,
+                        'payer' => $original->payer,
+                        'amount_paid' => (float) $original->amount_paid,
+                        'status' => Payment::STATUS_REFUNDED,
+                    ]);
+
+                    $paid = round($paid - (float) $original->amount_paid, 2);
+                }
+            }
+
+            // paid_amount is the sum of what actually completed, and the status
+            // follows from it — never typed in by hand.
+            $paid = max(0.0, $paid);
+            $inv->update([
+                'paid_amount' => $paid,
+                'status' => $paid <= 0
+                    ? ($inv->due_date->lt(today()) ? 'Overdue' : 'Unpaid')
+                    : ($paid + 0.01 < $total ? 'Partially Paid' : 'Paid'),
             ]);
         }
+    }
 
-        // More historical payments
-        for ($i = 0; $i < 40; $i++) {
-            $inv = Invoice::inRandomOrder()->first();
+    /**
+     * Invoice number in the format BillingController::nextInvoiceNo() produces,
+     * anchored to the invoice's own date rather than to today.
+     */
+    private function seedInvoiceNo(Carbon $date, int $sequence): string
+    {
+        return BillingSettings::invoicePrefix()
+            .$date->format('Y-md')
+            .'-'
+            .str_pad((string) (1500 + $sequence), 4, '0', STR_PAD_LEFT);
+    }
 
-            // The payer is the invoice's own patient. These two were picked
-            // independently, so 40 of 47 seeded receipts paid an invoice that
-            // belonged to a different patient — a state storePayment now
-            // rejects ("The selected invoice does not belong to the chosen
-            // patient"), meaning most of the seeded ledger was one the
-            // application itself considers impossible.
-            Payment::create([
-                'receipt_no' => 'RCPT-HIST-' . str_pad($i + 100, 4, '0', STR_PAD_LEFT),
-                'invoice_id' => $inv->id ?? null,
-                'patient_id' => $inv?->patient_id ?? Patient::inRandomOrder()->value('id'),
-                'payment_date' => now()->subDays(rand(0, 120)),
-                'payment_method' => $methods[array_rand($methods)],
-                'payer' => $payers[array_rand($payers)],
-                'amount_paid' => rand(500, 45000) + 0.50,
-                'status' => ['Completed', 'Completed', 'Pending', 'Refunded'][array_rand(['Completed', 'Completed', 'Pending', 'Refunded'])],
-            ]);
-        }
+    private function seedReceiptNo(int $sequence): string
+    {
+        return BillingSettings::receiptPrefix()
+            .now()->format('Y')
+            .'-'
+            .str_pad((string) (450 + $sequence), 4, '0', STR_PAD_LEFT);
+    }
 
+        /**
+     * Discharge clearance checklists, left as declared rows.
+     *
+     * These are workflow state rather than derived money, so the literal
+     * values stand. They are split into their own method only because
+     * seedBilling() now ends after the ledger it derives.
+     */
+    private function seedDischargeClearances(): void
+    {
         $clearanceRows = [
             [1, 1, '402', 'A', 'Dr. Maria Santos', '2026-07-13', 92, 'Waiting Billing', '2026-07-12 08:00:00'],
             [2, 2, '302', 'B', 'Dr. Ramon Cruz', '2026-07-12', 100, 'Ready for Discharge', '2026-07-12 07:30:00'],
@@ -1158,7 +1262,11 @@ class DatabaseSeeder extends Seeder
             ['default_payment_terms', 'Due upon discharge', 'billing'],
             ['late_payment_grace_period', '7', 'billing'],
             ['auto_generate_receipt', '1', 'billing'],
-            ['send_invoice_email', '1', 'billing'],
+            // Outbound mail is OFF in the demo seed. Patient addresses are seeded at
+            // @mail.com, which is a live free-mail provider, and both of these
+            // were '1' — so clicking Send on a demo invoice would mail a real
+            // third party. An admin can still switch them on deliberately.
+            ['send_invoice_email', '0', 'billing'],
             // Insurance
             ['claim_number_format', 'CLM-YYYY-####', 'insurance'],
             ['default_insurance_provider', 'PhilHealth', 'insurance'],
@@ -1166,7 +1274,7 @@ class DatabaseSeeder extends Seeder
             ['appeal_window', '15', 'insurance'],
             ['auto_submit_claims', '0', 'insurance'],
             ['require_claim_doc_verification', '1', 'insurance'],
-            ['notify_claim_status', '1', 'insurance'],
+            ['notify_claim_status', '0', 'insurance'],
             // Documents
             ['max_file_size', '10', 'documents'],
             ['allowed_file_types', 'PDF, JPG, PNG, DOCX', 'documents'],

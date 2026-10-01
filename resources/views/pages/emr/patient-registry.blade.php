@@ -369,7 +369,7 @@
                                     <option value="Internal Medicine">Internal Medicine</option>
                                     <option value="Pediatrics">Pediatrics</option>
                                     <option value="Surgery">Surgery</option>
-                                    <option value="OB-Gyne">OB-Gyne</option>
+                                    <option value="Ob-GYN">Ob-GYN</option>
                                     <option value="Cardiology">Cardiology</option>
                                     <option value="Orthopedics">Orthopedics</option>
                                     <option value="Neurology">Neurology</option>

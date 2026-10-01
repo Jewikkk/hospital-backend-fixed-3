@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Patient;
+use App\Models\Payment;
 use App\Models\User;
+use App\Services\BillingSettings;
 use App\Services\MfaService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -156,5 +158,152 @@ class SeederSmokeTest extends TestCase
             $active = User::where('role', $role)->where('status', 'Active')->count();
             $this->assertGreaterThan(0, $active, "No active seeded login for {$role}.");
         }
+    }
+
+    /**
+     * ---- Billing ledger reconciliation ----
+     *
+     * The seeder used to declare invoice totals and then create line items from
+     * a fixed five-entry list sliced by rand(), so the Subtotal shown in
+     * invoice-detail had nothing to do with the Total beside it — PHP 21,300
+     * against 120,450, on all ten invoices. Payments were drawn as
+     * rand(500, 45000) against a random invoice, ignoring that invoice's
+     * balance, which left nine of ten with paid_amount disagreeing with the
+     * payments recorded against them, by up to PHP 114,525.
+     *
+     * Both invariants below are the app's own, taken from storeInvoice and
+     * from the refund path at BillingController:2003-2010.
+     */
+
+    public function test_every_seeded_invoice_total_is_the_sum_of_its_line_items(): void
+    {
+        $this->runSeeder();
+
+        foreach (\App\Models\Invoice::with('items')->get() as $invoice) {
+            $pricing = BillingSettings::computeInvoiceTotal(
+                $invoice->items->map(fn ($item) => ['amount' => $item->amount])->toArray()
+            );
+
+            $this->assertEqualsWithDelta(
+                $pricing['total'],
+                (float) $invoice->total_amount,
+                0.01,
+                "{$invoice->invoice_no}: its Total does not match its own line items, so the Subtotal printed beside it is a different number."
+            );
+        }
+    }
+
+    public function test_every_seeded_paid_amount_equals_its_completed_payments(): void
+    {
+        $this->runSeeder();
+
+        foreach (\App\Models\Invoice::all() as $invoice) {
+            $completed = Payment::where('invoice_id', $invoice->id)
+                ->where('status', Payment::STATUS_COMPLETED)
+                ->sum('amount_paid');
+
+            $this->assertEqualsWithDelta(
+                $completed,
+                (float) $invoice->paid_amount,
+                0.01,
+                "{$invoice->invoice_no}: paid_amount does not match the payments actually recorded against it."
+            );
+        }
+    }
+
+    public function test_no_seeded_invoice_collects_more_than_it_billed(): void
+    {
+        $this->runSeeder();
+
+        foreach (\App\Models\Invoice::all() as $invoice) {
+            $this->assertLessThanOrEqual(
+                (float) $invoice->total_amount + 0.01,
+                (float) $invoice->paid_amount,
+                "{$invoice->invoice_no} collects more than it charged."
+            );
+        }
+    }
+
+    public function test_seeded_payment_values_are_ones_the_app_itself_accepts(): void
+    {
+        // GCash, Maya, BDO Bank and Credit Card were seeded, and the payment
+        // form rejects all four — so the payments dashboard's headline donut was
+        // labelled with the very providers the narrowing removed, while Card and
+        // E-wallet had no examples at all.
+        $this->runSeeder();
+
+        $this->assertSame(
+            0,
+            Payment::whereNotIn('payment_method', BillingSettings::paymentMethods())->count(),
+            'A seeded payment uses a method the payment form cannot record.'
+        );
+
+        $this->assertSame(
+            0,
+            Payment::whereNotIn('payer', BillingSettings::genericPayers())->count(),
+            'A seeded payment uses a payer outside the canonical list.'
+        );
+    }
+
+    public function test_the_refund_demo_case_is_a_real_paired_reversal(): void
+    {
+        // Refunds used to be picked at random from a status list, which is how
+        // they ended up against invoices marked Paid in full. The controller's
+        // own refund marks the original AND writes a reversal.
+        $this->runSeeder();
+
+        $refunds = Payment::where('status', Payment::STATUS_REFUNDED)->get();
+
+        $this->assertGreaterThanOrEqual(
+            2,
+            $refunds->count(),
+            'Refund reconciliation is undemonstrable without a paired original and reversal.'
+        );
+
+        foreach ($refunds as $refund) {
+            $this->assertIsInt($refund->invoice_id, "{$refund->receipt_no} is not tied to an invoice.");
+            $this->assertGreaterThan(0, (float) $refund->amount_paid);
+        }
+
+        // A refund must never still be counted in its invoice's paid_amount.
+        foreach (\App\Models\Invoice::all() as $invoice) {
+            $completed = Payment::where('invoice_id', $invoice->id)
+                ->where('status', Payment::STATUS_COMPLETED)
+                ->sum('amount_paid');
+            $this->assertEqualsWithDelta($completed, (float) $invoice->paid_amount, 0.01);
+        }
+    }
+
+    public function test_outbound_mail_is_off_in_the_demo_seed(): void
+    {
+        // Patient addresses are seeded at @mail.com, a live free-mail provider,
+        // and both of these were '1' — so clicking Send on a demo invoice would
+        // have mailed a real third party.
+        $this->runSeeder();
+
+        foreach (['send_invoice_email', 'notify_claim_status'] as $key) {
+            $this->assertSame(
+                '0',
+                (string) \App\Models\Setting::where('setting_key', $key)->value('setting_value'),
+                "{$key} must default to off in a seed whose patient addresses are deliverable."
+            );
+        }
+    }
+
+    public function test_the_invoice_ledger_spans_more_than_one_week(): void
+    {
+        // Every seeded invoice used to carry a July date, so the receivables
+        // aging chart had a single filled bucket.
+        $this->runSeeder();
+
+        $dates = \App\Models\Invoice::pluck('invoice_date')
+            ->map(fn ($d) => \Illuminate\Support\Carbon::parse($d)->toDateString())
+            ->unique();
+
+        $this->assertGreaterThanOrEqual(
+            4,
+            $dates->count(),
+            'Invoices all landing on one or two dates makes the aging report a single bar.'
+        );
     }
 }
