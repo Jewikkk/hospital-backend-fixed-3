@@ -260,16 +260,16 @@
 
                         <div class="ed-capacity-item">
                             <div class="ed-mini-donut-wrap"><canvas id="erUtilizationMiniDonut"></canvas></div>
-                            <p>ER Utilization Rate</p>
+                            <p>Emergency Admissions Share</p>
                             <strong>{{ $capacityDonuts['er'][0] }}%</strong>
-                            <span class="delta">Emergency share of admissions</span>
+                            <span class="delta">Emergency admissions as a share of all admissions</span>
                         </div>
 
                         <div class="ed-capacity-item">
                             <div class="ed-mini-donut-wrap"><canvas id="orUtilizationMiniDonut"></canvas></div>
-                            <p>OR Utilization Rate</p>
+                            <p>Surgery Admissions Share</p>
                             <strong>{{ $capacityDonuts['surgery'][0] }}%</strong>
-                            <span class="delta">Surgery share of admissions</span>
+                            <span class="delta">Surgery admissions as a share of all admissions</span>
                         </div>
 
                     </div>

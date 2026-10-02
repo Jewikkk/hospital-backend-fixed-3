@@ -71,7 +71,7 @@
 
         <div class="oa-kpi-card">
             <div class="oa-kpi-icon pink"><i class="fa-solid fa-truck-medical"></i></div>
-            <p class="oa-kpi-label">ER Utilization Rate</p>
+            <p class="oa-kpi-label">Emergency Admissions Share</p>
             <h3 class="oa-kpi-value">{{ $stats['er_utilization'] }}%</h3>
             @php $d = $deltas['er_utilization'] ?? 0; @endphp
             <div class="oa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }} pp <span>vs previous period</span></div>
@@ -80,7 +80,7 @@
 
         <div class="oa-kpi-card">
             <div class="oa-kpi-icon teal"><i class="fa-solid fa-scissors"></i></div>
-            <p class="oa-kpi-label">Surgery Utilization</p>
+            <p class="oa-kpi-label">Surgery Admissions Share</p>
             <h3 class="oa-kpi-value">{{ $stats['surgery_utilization'] }}%</h3>
             @php $d = $deltas['surgery_utilization'] ?? 0; @endphp
             <div class="oa-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }} pp <span>vs previous period</span></div>
@@ -157,12 +157,12 @@
                 <li>
                     <div class="oa-mini-donut-wrap"><canvas id="capErUtilDonut"></canvas></div>
                     @php $d = $deltas['er_utilization'] ?? 0; @endphp
-                    <div><p>ER Utilization Rate</p><strong>{{ $stats['er_utilization'] }}%</strong><span class="delta {{ $d >= 0 ? 'up' : 'down' }}">{{ $d >= 0 ? '&#8593;' : '&#8595;' }} {{ abs($d) }} pp vs previous period</span></div>
+                    <div><p>Emergency Admissions Share</p><strong>{{ $stats['er_utilization'] }}%</strong><span class="delta {{ $d >= 0 ? 'up' : 'down' }}">{{ $d >= 0 ? '&#8593;' : '&#8595;' }} {{ abs($d) }} pp vs previous period</span></div>
                 </li>
                 <li>
                     <div class="oa-mini-donut-wrap"><canvas id="capOrUtilDonut"></canvas></div>
                     @php $d = $deltas['surgery_utilization'] ?? 0; @endphp
-                    <div><p>OR Utilization Rate</p><strong>{{ $stats['surgery_utilization'] }}%</strong><span class="delta {{ $d >= 0 ? 'up' : 'down' }}">{{ $d >= 0 ? '&#8593;' : '&#8595;' }} {{ abs($d) }} pp vs previous period</span></div>
+                    <div><p>Surgery Admissions Share</p><strong>{{ $stats['surgery_utilization'] }}%</strong><span class="delta {{ $d >= 0 ? 'up' : 'down' }}">{{ $d >= 0 ? '&#8593;' : '&#8595;' }} {{ abs($d) }} pp vs previous period</span></div>
                 </li>
             </ul>
         </div>
@@ -172,14 +172,14 @@
     <div class="oa-bottom-row">
 
         <div class="oa-bottom-card">
-            <div class="oa-bottom-card-header"><h4>Operating Room Utilization</h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
+            <div class="oa-bottom-card-header"><h4>Surgery Admissions</h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
     @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
         <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
     @endforeach
 </select></div>
             <div class="oa-donut-wrap">
                 <canvas id="orUtilizationDonut"></canvas>
-                <div class="oa-donut-center"><strong>{{ $stats['surgery_utilization'] }}%</strong><p>Utilization</p></div>
+                <div class="oa-donut-center"><strong>{{ $stats['surgery_utilization'] }}%</strong><p>of admissions</p></div>
             </div>
             @php
                 $surgeryRow = collect($deptStats)->firstWhere('name', 'Surgery') ?? ['admissions' => 0];
@@ -217,17 +217,21 @@
         </div>
 
         <div class="oa-bottom-card">
-            <div class="oa-bottom-card-header"><h4>ER Performance Overview <span class="proto-badge">Sample</span></h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
+            <div class="oa-bottom-card-header"><h4>Emergency Admissions Overview</h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
     @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
         <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
     @endforeach
 </select></div>
 
+            {{-- The Sample badge came off here because both figures were
+                 already live: emergency admissions counted from the period, and
+                 their share of all admissions. The card was honest; its title
+                 claimed an ER department the app has no concept of. --}}
             <div class="oa-stat-grid-2x2">
                 <div><p>Emergency Admissions</p><strong>{{ number_format($flowEmergency) }}</strong><span class="delta">Live this period</span></div>
-                <div><p>ER Share of Admissions</p><strong>{{ $stats['er_utilization'] }}%</strong><span class="delta">Live this period</span></div>
+                <div><p>Emergency Admissions Share</p><strong>{{ $stats['er_utilization'] }}%</strong><span class="delta">Live this period</span></div>
             </div>
-            <a href="{{ route('analytics.operational') }}" class="oa-view-report-link">View ER Analytics <i class="fa-solid fa-arrow-right"></i></a>
+            <a href="{{ route('analytics.operational') }}" class="oa-view-report-link">View Admissions Analytics <i class="fa-solid fa-arrow-right"></i></a>
         </div>
 
         <div class="oa-bottom-card">
