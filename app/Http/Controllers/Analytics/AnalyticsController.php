@@ -587,7 +587,29 @@ class AnalyticsController extends Controller
             'mf_ratio' => $femaleCount > 0 ? round($maleCount / $femaleCount, 2) . ' : 1' : ($maleCount > 0 ? '—' : '0 : 0'),
             'avg_visits' => $totalPatients > 0 ? round($admissionCount / $totalPatients, 1) : 0,
             'conversion' => $totalPatients > 0 ? round(($newPatients / $totalPatients) * 100, 1) : 0,
+            'chronic_condition_patients' => (clone $patientScope())
+                ->whereExists(function ($sub) {
+                    $sub->select(DB::raw(1))->from('patients_conditions')
+                        ->whereColumn('patients_conditions.patient_id', 'patients.id');
+                })
+                ->count(),
         ];
+
+        // Patient origin from patients.address_city. The column is encrypted at
+        // rest, so it cannot be grouped in SQL; the model decrypts on read and
+        // the grouping is done here over the filtered patient set.
+        $originCities = (clone $patientScope())->get(['address_city'])
+            ->map(fn ($patient) => trim((string) $patient->address_city))
+            ->map(fn ($city) => $city === '' ? 'Not recorded' : $city);
+        $originTotal = $originCities->count();
+        $patientOrigin = $originTotal > 0
+            ? $originCities->countBy()->sortDesc()->take(8)
+                ->map(fn ($count, $city) => [
+                    'name' => $city,
+                    'count' => $count,
+                    'pct' => round(($count / $originTotal) * 100, 1),
+                ])->values()
+            : collect();
 
         // Top diagnoses + departments (period + filters apply).
         $diagQuery = $admissionScope()->whereNotNull('diagnosis')->where('diagnosis', '!=', '');
@@ -686,7 +708,7 @@ class AnalyticsController extends Controller
             'stats', 'period', 'chartLabels', 'chartNew', 'chartReturning', 'chartActive', 'deltas',
             'ageBuckets', 'genderCounts', 'overview', 'topDiagnoses', 'deptBreakdown',
             'insuranceMix', 'visitBuckets', 'cohortTable', 'sparks', 'rangeLabel',
-            'departments', 'providers', 'filters', 'newVsReturning'
+            'departments', 'providers', 'filters', 'newVsReturning', 'patientOrigin'
         ));
     }
 

@@ -163,7 +163,7 @@
                 <li><i class="fa-solid fa-venus-mars"></i><span>Male to Female Ratio</span><strong>{{ $overview['mf_ratio'] }}</strong></li>
                 <li><i class="fa-solid fa-hospital-user"></i><span>Average Visits per Patient</span><strong>{{ $overview['avg_visits'] }}</strong></li>
                 <li><i class="fa-solid fa-user-check"></i><span>New Patient Conversion Rate</span><strong>{{ $overview['conversion'] }}%</strong></li>
-                <li><i class="fa-solid fa-notes-medical"></i><span>Chronic Condition Patients <span class="proto-badge">Sample</span></span><strong>—</strong></li>
+                <li><i class="fa-solid fa-notes-medical"></i><span>Patients With a Recorded Condition</span><strong>{{ number_format($overview['chronic_condition_patients']) }}</strong></li>
             </ul>
         </div>
 
@@ -206,17 +206,16 @@
         </div>
 
         <div class="pa-bottom-card">
-            <div class="pa-bottom-card-header"><h4>Patient Origin <span class="sub">(Top Locations)</span> <span class="proto-badge">Sample</span></h4></div>
+            <div class="pa-bottom-card-header"><h4>Patient Origin <span class="sub">(from Recorded Address)</span></h4></div>
             <div class="table-responsive">
                 <table class="pa-mini-table">
-                    <thead><tr><th>Location</th><th>Patients</th><th>%</th></tr></thead>
+                    <thead><tr><th>City / Municipality</th><th>Patients</th><th>%</th></tr></thead>
                     <tbody>
-                        <tr><td>City Proper</td><td>4,856</td><td>38.9%</td></tr>
-                        <tr><td>North District</td><td>2,145</td><td>17.2%</td></tr>
-                        <tr><td>South District</td><td>1,986</td><td>15.9%</td></tr>
-                        <tr><td>East District</td><td>1,482</td><td>11.9%</td></tr>
-                        <tr><td>West District</td><td>1,026</td><td>8.2%</td></tr>
-                        <tr><td>Rural Areas</td><td>987</td><td>7.9%</td></tr>
+                        @forelse ($patientOrigin as $origin)
+                            <tr><td>{{ $origin['name'] }}</td><td>{{ number_format($origin['count']) }}</td><td>{{ $origin['pct'] }}%</td></tr>
+                        @empty
+                            <tr><td colspan="3" class="text-center">No recorded addresses yet.</td></tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>
