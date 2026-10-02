@@ -133,26 +133,12 @@
             </ul>
         </div>
 
-        <div class="oa-chart-card">
-            <div class="oa-chart-header"><h4>Bed Occupancy Rate by Unit <span class="proto-badge">Sample</span></h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
-    @foreach(['this_month'=>'This Month','last_7_days'=>'Last 7 Days','last_30_days'=>'Last 30 Days','this_quarter'=>'This Quarter','this_year'=>'This Year','all_time'=>'All Time'] as $key => $label)
-        <option value="{{ $key }}" {{ ($period ?? 'this_month') === $key ? 'selected' : '' }}>{{ $label }}</option>
-    @endforeach
-</select></div>
-            <div class="table-responsive">
-                <table class="oa-mini-table">
-                    <thead><tr><th>Unit</th><th>Occ.</th><th>Cap.</th><th>Rate</th></tr></thead>
-                    <tbody>
-                        <tr><td>Medical Ward</td><td>124</td><td>150</td><td><div class="oa-rate-cell"><div class="oa-rate-track"><span class="oa-rate-fill" style="width:82.7%;"></span></div><span>82.7%</span></div></td></tr>
-                        <tr><td>Surgical Ward</td><td>98</td><td>120</td><td><div class="oa-rate-cell"><div class="oa-rate-track"><span class="oa-rate-fill" style="width:81.7%;"></span></div><span>81.7%</span></div></td></tr>
-                        <tr><td>ICU</td><td>24</td><td>30</td><td><div class="oa-rate-cell"><div class="oa-rate-track"><span class="oa-rate-fill" style="width:80.0%;"></span></div><span>80.0%</span></div></td></tr>
-                        <tr><td>Pediatrics</td><td>36</td><td>50</td><td><div class="oa-rate-cell"><div class="oa-rate-track"><span class="oa-rate-fill" style="width:72.0%;"></span></div><span>72.0%</span></div></td></tr>
-                        <tr><td>Maternity</td><td>28</td><td>40</td><td><div class="oa-rate-cell"><div class="oa-rate-track"><span class="oa-rate-fill" style="width:70.0%;"></span></div><span>70.0%</span></div></td></tr>
-                        <tr><td>NICU</td><td>16</td><td>20</td><td><div class="oa-rate-cell"><div class="oa-rate-track"><span class="oa-rate-fill" style="width:80.0%;"></span></div><span>80.0%</span></div></td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
+        {{-- "Bed Occupancy Rate by Unit" removed. All six rows were literal markup
+             (Medical Ward 124/150, ICU 24/30, NICU 16/20, ...) against a
+             hospital with no ward, bed or census table. bedCapacity() is one
+             hospital-wide setting, so a per-unit rate has no denominator. The
+             hospital-wide Bed Occupancy Rate in the Capacity Overview below it
+             is live and stays. --}}
 
         <div class="oa-chart-card">
             <div class="oa-chart-header"><h4>Capacity Overview</h4><select class="oa-period-select" onchange="window.location.href='{{ route('analytics.operational') }}?period='+this.value">
@@ -167,10 +153,7 @@
                     @php $d = $deltas['bed_occupancy'] ?? 0; @endphp
                     <div><p>Bed Occupancy Rate</p><strong>{{ $stats['bed_occupancy'] }}%</strong><span class="delta {{ $d >= 0 ? 'up' : 'down' }}">{{ $d >= 0 ? '&#8593;' : '&#8595;' }} {{ abs($d) }} pp vs previous period</span></div>
                 </li>
-                <li>
-                    <div class="oa-mini-donut-wrap"><canvas id="capIcuOccDonut"></canvas></div>
-                    <div><p>ICU Occupancy Rate <span class="proto-badge">Sample</span></p><strong>—</strong><span class="delta">No ICU census tracked yet</span></div>
-                </li>
+                {{-- ICU Occupancy removed: no census source, as above. --}}
                 <li>
                     <div class="oa-mini-donut-wrap"><canvas id="capErUtilDonut"></canvas></div>
                     @php $d = $deltas['er_utilization'] ?? 0; @endphp
@@ -204,7 +187,8 @@
             <ul class="oa-mini-legend">
                 <li><span class="lbl"><span class="dot" style="background:var(--primary);"></span>Surgery Admissions</span><strong>{{ number_format($surgeryRow['admissions']) }}</strong></li>
                 <li><span class="lbl"><span class="dot" style="background:#0FA98A;"></span>Share of Admissions</span><strong>{{ $stats['surgery_utilization'] }}%</strong></li>
-                <li><span class="lbl"><span class="dot" style="background:#94A3B8;"></span>OR Hours <span class="proto-badge">Sample</span></span><strong>—</strong></li>
+                {{-- OR Hours removed: the app has no theatre, no case durations and no
+             scheduling, so there is nothing to count hours from. --}}
             </ul>
         </div>
 
@@ -354,7 +338,8 @@
             sparks: @json($sparks ?? []),
             donuts: {
                 bedOccupancy: @json([$stats['bed_occupancy'] ?? 0, max(0, 100 - ($stats['bed_occupancy'] ?? 0))]),
-                icuOccupancy: [0, 100],
+                // No icuOccupancy key: the ICU capacity item was removed
+                // because no census source exists for it.
                 erUtilization: @json([$stats['er_utilization'] ?? 0, max(0, 100 - ($stats['er_utilization'] ?? 0))]),
                 orUtilization: @json([$stats['surgery_utilization'] ?? 0, max(0, 100 - ($stats['surgery_utilization'] ?? 0))])
             }

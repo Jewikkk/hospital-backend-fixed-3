@@ -28,7 +28,6 @@ buildEdSparkline("sparkALOS", ((window.edChartData||{}).sparks||{}).alos||[0,0,0
 buildEdSparkline("sparkBedOccupancy", ((window.edChartData||{}).sparks||{}).bedOccupancy||[0,0,0,0,0,0,0], "#7C5CFC");
 buildEdSparkline("sparkRevenueGrowth", ((window.edChartData||{}).sparks||{}).revenueGrowth||[0,0,0,0,0,0,0], "#D97706");
 buildEdSparkline("sparkApprovalRate", ((window.edChartData||{}).sparks||{}).approvalRate||[0,0,0,0,0,0,0], "#0FA98A");
-buildEdSparkline("sparkSatisfaction", ((window.edChartData||{}).sparks||{}).satisfaction||[0,0,0,0,0,0,0], "#E0538A");
 
 function buildEdDonut(canvasId, data, colors, cutout) {
     const ctx = document.getElementById(canvasId);
@@ -45,7 +44,6 @@ function buildEdDonut(canvasId, data, colors, cutout) {
 
 buildEdDonut("riskDistributionDonut", ((window.edChartData||{}).donuts||{}).riskDistribution||[0,0,100], ["#DC2626", "#D97706", "#0AA66A"]);
 buildEdDonut("bedOccupancyMiniDonut", ((window.edChartData||{}).donuts||{}).bedOccupancy||[0,100], ["#7C5CFC", "#EEF2F1"], "76%");
-buildEdDonut("icuOccupancyMiniDonut", ((window.edChartData||{}).donuts||{}).icuOccupancy||[0,100], ["#DC2626", "#EEF2F1"], "76%");
 buildEdDonut("erUtilizationMiniDonut", ((window.edChartData||{}).donuts||{}).erUtilization||[0,100], ["#0AA66A", "#EEF2F1"], "76%");
 buildEdDonut("orUtilizationMiniDonut", ((window.edChartData||{}).donuts||{}).orUtilization||[0,100], ["#2563EB", "#EEF2F1"], "76%");
 buildEdDonut("ageDistributionDonut", ((window.edChartData||{}).donuts||{}).ageDistribution||[0,0,0,0,0,0], ["#94A3B8", "#7C5CFC", "#2563EB", "#0AA66A", "#D97706", "#E0538A"], "60%");

@@ -77,14 +77,13 @@
             <div class="ed-kpi-spark"><canvas id="sparkApprovalRate"></canvas></div>
         </div>
 
-        <div class="ed-kpi-card">
-            <div class="ed-kpi-icon pink"><i class="fa-regular fa-face-smile"></i></div>
-            <p class="ed-kpi-label">Patient Satisfaction <span class="proto-badge">Sample</span></p>
-            <h3 class="ed-kpi-value">94.1%</h3>
-            @php $d = $deltas['satisfaction'] ?? 0; @endphp
-            <div class="ed-kpi-trend {{ $d >= 0 ? 'up' : 'down' }}"><i class="fa-solid fa-arrow-{{ $d >= 0 ? 'up' : 'down' }}"></i> {{ abs($d) }}% <span>vs previous period</span></div>
-            <div class="ed-kpi-spark"><canvas id="sparkSatisfaction"></canvas></div>
-        </div>
+        {{-- Patient Satisfaction was removed here. It rendered a hardcoded
+             94.1% against `$deltas['satisfaction']`, which the controller sets
+             to a literal 0, so the trend arrow showed a fabricated +/-0% against
+             a fabricated value. There is no survey table and nothing in the app
+             records a satisfaction score, so there is nothing to wire it to.
+             Same reasoning as #58's expense widgets: remove rather than invent a
+             source table to fill. --}}
 
     </div>
 
@@ -129,11 +128,11 @@
                     <p class="ed-patients-sub">High readmission risk<br>in selected period</p>
                 </div>
 
-                <p class="ed-predictive-col-label" style="margin-top:16px;">Model Performance <span class="proto-badge">Sample</span></p>
-                <div class="ed-model-perf-row">
-                    <div><p>Accuracy</p><strong>91.4%</strong></div>
-                    <div><p>AUC-ROC</p><strong>0.93</strong></div>
-                </div>
+                {{-- Model Performance removed. It claimed 91.4% accuracy and
+                     0.93 AUC-ROC for a scorer whose own caption three lines below
+                     reads "rule-based risk bands - no trained model yet". There is
+                     no trained model and no evaluation harness in the codebase, so
+                     those figures measured nothing. The honest caption stays. --}}
                 <p class="ed-model-quality">Rule-based risk bands — no trained model yet</p>
             </div>
 
@@ -254,12 +253,10 @@
                             <span class="delta {{ $d >= 0 ? 'up' : 'down' }}">{{ $d >= 0 ? '&#8593;' : '&#8595;' }} {{ abs($d) }} pp vs previous period</span>
                         </div>
 
-                        <div class="ed-capacity-item">
-                            <div class="ed-mini-donut-wrap"><canvas id="icuOccupancyMiniDonut"></canvas></div>
-                            <p>ICU Occupancy Rate <span class="proto-badge">Sample</span></p>
-                            <strong>—</strong>
-                            <span class="delta">No ICU census tracked yet</span>
-                        </div>
+                        {{-- ICU Occupancy removed. There is no ward, bed or census table, and
+                             bedCapacity() is a single hospital-wide setting, so
+                             an ICU occupancy rate has no denominator to divide
+                             by. Nothing to wire it to. --}}
 
                         <div class="ed-capacity-item">
                             <div class="ed-mini-donut-wrap"><canvas id="erUtilizationMiniDonut"></canvas></div>
@@ -462,7 +459,8 @@
             donuts: {
                 riskDistribution: @json([$bandHigh ?? 0, $bandMedium ?? 0, $bandLow ?? 0]),
                 bedOccupancy: @json($capacityDonuts['bed'] ?? [0, 100]),
-                icuOccupancy: [0, 100],
+                // No icuOccupancy key: the ICU capacity item was removed
+                // because there is no census source for it.
                 erUtilization: @json($capacityDonuts['er'] ?? [0, 100]),
                 orUtilization: @json($capacityDonuts['surgery'] ?? [0, 100]),
                 ageDistribution: @json(array_values($ageGroups ?? [])),

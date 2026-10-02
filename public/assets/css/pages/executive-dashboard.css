@@ -132,7 +132,9 @@
 
 .ed-kpi-strip{
     display:grid;
-    grid-template-columns:repeat(6, minmax(0, 1fr));
+    /* Five KPIs since Patient Satisfaction was removed: no satisfaction
+       survey source exists, and the card rendered a hardcoded 94.1%. */
+    grid-template-columns:repeat(5, minmax(0, 1fr));
     gap:20px;
     margin-bottom:28px;
 }
@@ -2014,7 +2016,9 @@
 
 .ed-capacity-grid{
     display:grid;
-    grid-template-columns:1fr 1fr;
+    /* Three items since ICU Occupancy was removed: one row instead of a
+       2x2 with an empty cell. */
+    grid-template-columns:repeat(3, minmax(0, 1fr));
     gap:16px;
 }
 

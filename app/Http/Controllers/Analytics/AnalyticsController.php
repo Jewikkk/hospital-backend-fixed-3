@@ -380,7 +380,9 @@ class AnalyticsController extends Controller
 
                 return $decided > 0 ? round(($approved / $decided) * 100, 1) : 0;
             }),
-            'satisfaction' => [0, 0, 0, 0, 0, 0, 0],
+            // No 'satisfaction' spark: the Patient Satisfaction KPI was removed.
+            // The sparkline was always a flat zero array feeding a hardcoded
+            // 94.1% card, so the chart and the number were unrelated.
         ];
 
         // Chart data — monthly revenue for the last 6 months
@@ -403,7 +405,7 @@ class AnalyticsController extends Controller
             'bed_occupancy' => round($this->occupancyPct($currentInpatients) - $this->occupancyPct($prevCensus), 1),
             'revenue_growth' => $stats['revenue_growth'],
             'insurance_approval' => round($approvalRate - $prevApprovalRate, 1),
-            'satisfaction' => 0,
+            // No 'satisfaction' delta: same removal as the KPI card.
             'period_revenue' => $this->pctDelta($periodRevenue, $prevRevenue),
         ];
 

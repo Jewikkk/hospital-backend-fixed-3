@@ -42,7 +42,6 @@ function buildOaDonut(canvasId, data, colors, cutout) {
 const oaDonuts = ((window.oaChartData || {}).donuts || {});
 buildOaDonut("orUtilizationDonut", oaDonuts.orUtilization || [0, 100], ["#0AA66A", "#EEF2F1"], "72%");
 buildOaDonut("capBedOccDonut", oaDonuts.bedOccupancy || [0, 100], ["#7C5CFC", "#EEF2F1"], "70%");
-buildOaDonut("capIcuOccDonut", oaDonuts.icuOccupancy || [0, 100], ["#DC2626", "#EEF2F1"], "70%");
 buildOaDonut("capErUtilDonut", oaDonuts.erUtilization || [0, 100], ["#0AA66A", "#EEF2F1"], "70%");
 buildOaDonut("capOrUtilDonut", oaDonuts.orUtilization || [0, 100], ["#2563EB", "#EEF2F1"], "70%");
 
