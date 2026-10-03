@@ -1,0 +1,78 @@
+/* ======================================================
+   STEP-UP VERIFICATION FIELDS
+   pages/billing/partials/stepup-fields.blade.php
+
+   Included by three pages in two modules - the Billing page's void form,
+   the Archive's per-invoice restore modal, and the Payments page's refund
+   form. Its styling used to live in billing.css, which only the first of
+   those three loads: on Payments the fields fell back to Bootstrap's
+   .form-control-sm and rendered as two thin full-width bars with the hint
+   text butted straight against them and no label at all.
+
+   So it is a shared component here. One definition, three pages, and it can
+   never drift back into appearing on only one of them.
+   ====================================================== */
+
+.stepup-fields{
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+    margin:0 0 14px;
+    padding:16px;
+    background:var(--bg-soft);
+    border:1px solid var(--border-input);
+    border-radius:12px;
+}
+
+.stepup-heading{
+    margin:0;
+    font-size:13px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.stepup-field{
+    display:flex;
+    flex-direction:column;
+    gap:7px;
+    min-width:0;
+}
+
+.stepup-field label{
+    font-size:12px;
+    font-weight:600;
+    color:var(--text-muted);
+}
+
+/* Outranks Bootstrap's .form-control-sm, which is the cramped padding this
+   replaced. Width is pinned so the field cannot be squeezed by a flex parent. */
+.stepup-field input{
+    width:100%;
+    min-width:0;
+    border:1px solid var(--border-input);
+    background:var(--white);
+    border-radius:10px;
+    /* 11px 14px, not the 6px 10px of a -sm control. These are the two
+       fields standing between an operator and money moving, and they were
+       sized like a filter chip in a table toolbar. */
+    padding:11px 14px;
+    font-size:13.5px;
+    line-height:1.4;
+    color:var(--text-primary);
+}
+
+.stepup-field input:focus{
+    outline:none;
+    border-color:var(--primary);
+    box-shadow:0 0 0 3px var(--primary-soft, rgba(10, 166, 106, .12));
+}
+
+.stepup-field input::placeholder{
+    color:var(--text-light);
+}
+
+.stepup-note{
+    font-size:11.5px;
+    line-height:1.5;
+    color:var(--text-light);
+}

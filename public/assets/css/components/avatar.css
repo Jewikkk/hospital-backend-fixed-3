@@ -1,0 +1,53 @@
+/* ======================================================
+   AVATAR — the monogram that replaces patient photos.
+
+   Every patient avatar used to be an <img> pointing at a
+   public avatar service. Two problems, both of them real
+   rather than cosmetic:
+
+   1. Those services serve photographs of strangers. A
+      hospital record showing a stock photo as its patient
+      is a fabricated identifier, and the photos have no
+      relationship to the person in the row.
+   2. It is a third-party request on every row of every
+      list, from a hospital network that may not reach the
+      internet at all - so the page silently loses its
+      faces, or worse, leaks a list of patient names to
+      somebody else's server.
+
+   A monogram is generated from the name, needs no network,
+   and is stable: the same person is always the same colour,
+   so a name can be recognised across screens by its colour
+   before the text is read.
+   ====================================================== */
+
+.avatar{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    flex:0 0 auto;
+    inline-size:var(--avatar-size, 40px);
+    block-size:var(--avatar-size, 40px);
+    border-radius:50%;
+    background:var(--avatar-bg, var(--primary-light));
+    color:var(--avatar-fg, var(--primary-dark));
+    font-size:calc(var(--avatar-size, 40px) * .38);
+    font-weight:700;
+    line-height:1;
+    letter-spacing:.02em;
+    text-transform:uppercase;
+    /* The name is always rendered next to this, so announcing it again
+       would just make a screen reader say it twice. */
+    user-select:none;
+    overflow:hidden;
+}
+
+/* Slightly softer edge than a hard border: the monogram is a block of
+   colour, not a photograph, so it should read as a chip. */
+.avatar--ring{
+    box-shadow:inset 0 0 0 1px rgba(15, 23, 42, .06);
+}
+
+.avatar--square{
+    border-radius:12px;
+}

@@ -68,7 +68,7 @@
 
     <div class="nav-dropdown-wrap">
         <button class="profile profile-btn" id="profileMenuBtn" data-no-global-action aria-label="My Account" title="My Account" style="background:none;border:none;cursor:pointer;text-align:left;">
-            <img src="https://ui-avatars.com/api/?name={{ urlencode(auth()->user()->name ?? 'Admin') }}&background=0AA66A&color=fff" alt="Profile">
+            @include('partials.avatar', ['name' => auth()->user()->name ?? 'Admin', 'size' => 45])
             <div>
                 <h6>{{ auth()->user()->name ?? 'Administrator' }}</h6>
                 <small>{{ auth()->user()->role ?? 'System Administrator' }}</small>

@@ -226,7 +226,7 @@
                 <p class="bill-section-label">Patient Information</p>
 
                 <div class="bill-patient-block">
-                    <img class="bill-patient-photo" src="https://i.pravatar.cc/80?img=12" alt="{{ $summaryInvoice->patient->full_name }}">
+                    @include('partials.avatar', ['name' => $summaryInvoice->patient->full_name, 'size' => 48])
                     <div>
                         <div class="bill-patient-name-row">
                             {{ $summaryInvoice->patient->full_name }}
@@ -297,7 +297,7 @@
                     <form action="{{ route('billing.invoices.void', $summaryInvoice) }}" method="POST" class="bill-void-form">
                         @include('partials.idem-key')
                         @csrf
-                        @include('pages.billing.partials.stepup-fields')
+                        @include('pages.billing.partials.stepup-fields', ['stepUpAction' => 'voiding '.$summaryInvoice->invoice_no, 'stepUpId' => 'void'])
                         <button type="submit" class="btn-bill-outline full-width danger" data-no-global-action onclick="return confirm('Void invoice {{ $summaryInvoice->invoice_no }}? It moves to Billing > Archive and can be restored the same way.');">
                             <i class="fa-solid fa-ban"></i>
                             Void Invoice

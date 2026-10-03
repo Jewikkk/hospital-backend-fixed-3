@@ -27,7 +27,7 @@
         @endphp
 
         <div class="lab-preview-patient">
-            <img src="https://ui-avatars.com/api/?name={{ urlencode($previewPatient->full_name ?? 'Patient') }}&background=0AA66A&color=fff" alt="">
+            @include('partials.avatar', ['name' => $previewPatient->full_name ?? 'Patient', 'size' => 48])
             <div>
                 <h5>{{ $previewPatient->full_name ?? '—' }}</h5>
                 <p>ID: {{ $previewPatient->patient_no ?? '—' }} <span class="badge-gender {{ Str::lower($previewPatient->gender ?? '') }}">{{ $previewPatient->gender ?? '—' }}</span> {{ $previewPatient->age ?? '—' }} years</p>

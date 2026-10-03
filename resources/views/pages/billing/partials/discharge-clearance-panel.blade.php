@@ -27,8 +27,8 @@
         @endphp
 
         <div class="dc-detail-section">
-            <div class="dc-patient-block">
-                <img src="https://i.pravatar.cc/48?u={{ $clearance->patient_id }}" alt="{{ $clearance->patient->full_name ?? 'Patient' }}">
+<div class="dc-patient-block">
+                @include('partials.avatar', ['name' => $clearance->patient->full_name ?? 'Patient', 'size' => 52])
                 <div>
                     <div class="dc-patient-name-row">
                         <h6>{{ $clearance->patient->full_name ?? 'No patient selected' }}</h6>

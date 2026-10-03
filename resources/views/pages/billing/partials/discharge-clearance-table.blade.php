@@ -46,7 +46,7 @@
                 <tr data-clearance-id="{{ $clearance->id }}" data-patient="{{ $clearance->patient->patient_no ?? '' }}" class="{{ (int) ($selectedClearanceId ?? 0) === (int) $clearance->id ? 'selected' : '' }}">
                     <td>
                         <div class="dc-patient-cell">
-                            <img src="https://i.pravatar.cc/48?u={{ $clearance->patient_id }}" alt="{{ $clearance->patient->full_name }}">
+                            @include('partials.avatar', ['name' => $clearance->patient->full_name, 'size' => 36])
                             <div>
                                 <div class="name">{{ $clearance->patient->full_name }}</div>
                                 <div class="id">ID: {{ $clearance->patient->patient_no ?? '-' }}</div>

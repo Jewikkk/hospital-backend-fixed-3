@@ -246,7 +246,7 @@
                 <div class="pay-detail-section">
                     <h6>Patient Information</h6>
                     <div class="pay-patient-block">
-                        <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="{{ $summaryPayment->patient->full_name }}">
+                        @include('partials.avatar', ['name' => $summaryPayment->patient->full_name, 'size' => 52])
                         <div>
                             <div class="pay-patient-name-row">
                                 <h6>{{ $summaryPayment->patient->full_name }}</h6>
@@ -286,7 +286,7 @@
                     <form action="{{ route('billing.payments.refund', $summaryPayment) }}" method="POST" class="pay-refund-form">
                         @include('partials.idem-key')
                         @csrf
-                        @include('pages.billing.partials.stepup-fields')
+                        @include('pages.billing.partials.stepup-fields', ['stepUpAction' => 'a refund of '.$summaryPayment->receipt_no, 'stepUpId' => 'refund'])
                         <button type="submit" class="btn-pay-danger" data-no-global-action onclick="return confirm('Refund payment {{ $summaryPayment->receipt_no }}? This backs the amount out of the invoice.');"><i class="fa-solid fa-rotate-left"></i> Refund Payment</button>
                     </form>
                 @endif

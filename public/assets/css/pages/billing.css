@@ -530,20 +530,11 @@
     opacity:.75;
 }
 
+/* Step-up verification fields live in components/stepup.css, which app.css
+   loads on every page. They were defined here only, so the Payments page's
+   refund form - which includes the same partial - rendered them unstyled. */
+
 /* ---- Step-up verification fields (void / restore / refund) ---- */
-
-.stepup-fields{
-    display:flex;
-    flex-direction:column;
-    gap:8px;
-    margin-bottom:10px;
-}
-
-.stepup-note{
-    font-size:11px;
-    color:var(--text-light);
-    line-height:1.5;
-}
 .bill-tag{
     display:inline-block;
     padding:4px 12px;
@@ -678,13 +669,7 @@
     border-bottom:1px solid var(--border-hairline);
 }
 
-.bill-patient-photo{
-    width:48px;
-    height:48px;
-    min-width:48px;
-    border-radius:50%;
-    object-fit:cover;
-}
+/* The patient chip is partials/avatar.blade.php, sized at the call site. */
 
 .bill-patient-name-row{
     display:flex;

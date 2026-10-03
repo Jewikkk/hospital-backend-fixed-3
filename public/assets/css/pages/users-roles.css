@@ -1,6 +1,6 @@
-﻿/* ======================================================
-   INSURANCE CLAIMS â€” PENDING CLAIMS
-   (self-contained page stylesheet â€” same structural
+/* ======================================================
+   INSURANCE CLAIMS — PENDING CLAIMS
+   (self-contained page stylesheet — same structural
    pattern as payments.css / discharge-clearance.css:
    every component used on this page is namespaced with a
    "ur-" prefix and fully defined here, using the shared
@@ -962,8 +962,8 @@
 
 /* ==========================================
    RESPONSIVE
-   14-inch laptop range (~1440â€“1536px viewport) is the
-   primary target â€” the base rules above already hold up
+   14-inch laptop range (~1440–1536px viewport) is the
+   primary target — the base rules above already hold up
    at that width. Breakpoints below only adjust narrower
    tablets/phones.
 ========================================== */
@@ -1032,7 +1032,7 @@
 }
 
 /* ======================================================
-   CLAIMS DASHBOARD â€” additional components
+   CLAIMS DASHBOARD — additional components
    (main grid, chart cards, gauge, pipeline, activities,
    quick actions, AI insights)
 ====================================================== */
@@ -1625,7 +1625,7 @@
 }
 
 /* ======================================================
-   USERS & ROLES â€” additional components
+   USERS & ROLES — additional components
 ====================================================== */
 
 .ur-verified-badge{ color:var(--primary); font-size:18px; }
@@ -1700,7 +1700,7 @@
 .ur-table tbody tr:last-child td{ border-bottom:none; }
 
 .ur-user-cell{ display:flex; align-items:center; gap:10px; }
-.ur-user-cell img{ width:32px; height:32px; border-radius:50%; object-fit:cover; }
+.ur-user-cell .avatar{ width:32px; height:32px; }
 .ur-user-cell span{ font-weight:600; color:var(--text-dark); }
 
 .ur-role-tag{

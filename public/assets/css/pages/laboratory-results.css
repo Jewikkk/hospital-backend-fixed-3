@@ -678,11 +678,9 @@
     border-bottom:1px solid var(--border-hairline);
 }
 
-.lab-preview-patient img{
+.lab-preview-patient .avatar{
     width:48px;
     height:48px;
-    border-radius:50%;
-    object-fit:cover;
     flex-shrink:0;
 }
 

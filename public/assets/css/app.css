@@ -22,6 +22,10 @@
 @import url('components/cards.css');
 @import url('components/breadcrumb.css');
 @import url('components/toast.css');
+/* Step-up and the monogram avatar are partials included by pages in three
+   different modules, so their styling cannot live in any one page's file. */
+@import url('components/stepup.css');
+@import url('components/avatar.css');
 
 /* Mobile responsiveness safety net â€” see file header for how
    this works across every module without per-page changes. */

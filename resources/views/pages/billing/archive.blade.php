@@ -98,7 +98,7 @@
                                                         ({{ number_format((float) $invoice->total_amount, 2) }}).
                                                         The original reversal payment is kept as financial history.
                                                     </p>
-                                                    @include('pages.billing.partials.stepup-fields')
+                                                    @include('pages.billing.partials.stepup-fields', ['stepUpAction' => 'restoring '.$invoice->invoice_no, 'stepUpId' => 'restore-'.$invoice->id])
                                                 </div>
                                                 <div class="modal-footer">
                                                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>

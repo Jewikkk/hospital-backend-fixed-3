@@ -618,13 +618,6 @@
     gap:12px;
 }
 
-.pay-patient-block img{
-    width:52px;
-    height:52px;
-    border-radius:50%;
-    object-fit:cover;
-}
-
 .pay-patient-name-row{
     display:flex;
     align-items:center;

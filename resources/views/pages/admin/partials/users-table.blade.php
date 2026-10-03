@@ -31,7 +31,7 @@
             @forelse ($users as $user)
                 <tr>
                     <td>{{ $user->emp_id }}</td>
-                    <td><div class="ur-user-cell"><img src="https://ui-avatars.com/api/?name={{ urlencode($user->name) }}&background=2563EB&color=fff" alt=""><span>{{ $user->name }}</span></div></td>
+                    <td><div class="ur-user-cell">@include('partials.avatar', ['name' => $user->name, 'size' => 32])<span>{{ $user->name }}</span></div></td>
                     <td><span class="ur-role-tag {{ $roleClasses[$user->role] ?? 'physician' }}">{{ $user->role }}</span></td>
                     <td>{{ $user->department }}</td>
                     <td>{{ $user->email }}</td>
