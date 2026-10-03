@@ -293,6 +293,77 @@ class InsuranceSettlementTest extends TestCase
         $this->assertSame(0, Payment::where('payment_method', 'Insurance')->count());
     }
 
+    // ---------------------------------------------------------------
+// Every screen that prints a balance prints the same one
+// ---------------------------------------------------------------
+
+    public function test_the_ledger_and_statement_agree_with_the_discharge_gate(): void
+    {
+        $patient = $this->makePatient();
+        $this->makeInvoice($patient, 100000, 20000);
+        $claim = $this->makeClaim($patient, null, 80000);
+        $this->approve($claim, 60000)->assertSessionHasNoErrors();
+
+        $expected = 20000.0;
+        $balance = new PatientBalance;
+
+        $this->assertSame($expected, $balance->outstanding($patient->id));
+        $this->assertSame($expected, $balance->outstandingForDischarge($patient->id));
+
+        $officer = $this->makeUser('Billing Officer');
+
+        // An approved claim used to leave the statement showing the patient
+        // owing the whole invoice while the discharge screen beside it had
+        // already cleared them: the ledger counted invoices and payments, and
+        // had no row for the insurance that had been approved.
+        $ledger = $this->actingAs($officer)->get(route('billing.patient-ledger', $patient));
+        $ledger->assertOk();
+        $ledger->assertSee('Insurance Covered');
+        $ledger->assertSee('60,000.00');
+        $ledger->assertSee('Insurance Credit');
+        $ledger->assertSee('approved, awaiting remittance');
+
+        $statement = $this->actingAs($officer)->get(route('billing.statement-of-account', $patient));
+        $statement->assertOk();
+        $statement->assertSee('60,000.00');
+
+        foreach ([$ledger, $statement] as $page) {
+            $content = $page->getContent();
+
+            // The outstanding card, once the page's own thousands separators
+            // are applied. 100,000.00 - 20,000.00 - 60,000.00.
+            $this->assertStringContainsString(
+                '20,000.00',
+                $content,
+                'The balance printed here must be the insurance-adjusted one, not the cash running total.'
+            );
+        }
+    }
+
+    public function test_a_void_credit_leaves_the_ledger_and_the_balance_agreeing(): void
+    {
+        $patient = $this->makePatient();
+        $this->makeInvoice($patient, 100000, 0);
+        $claim = $this->makeClaim($patient, null, 100000);
+        $this->approve($claim, 80000)->assertSessionHasNoErrors();
+
+        $this->actingAs($this->makeUser('Claims Officer'))
+            ->post(route('claims.reject', $claim), [
+                'rejection_reason' => 'Coverage denied',
+                'amount_rejected' => 100000,
+            ])
+            ->assertSessionHasNoErrors();
+
+        // A voided approval must not linger as a credit row on the statement,
+        // or it would keep crediting a patient whose balance says otherwise.
+        $statement = $this->actingAs($this->makeUser('Billing Officer'))
+            ->get(route('billing.statement-of-account', $patient));
+
+        $statement->assertOk();
+        $statement->assertDontSee('approved, awaiting remittance');
+        $statement->assertSee('100,000.00');
+    }
+
     public function test_recording_a_remittance_requires_billing_permission(): void
     {
         $patient = $this->makePatient();

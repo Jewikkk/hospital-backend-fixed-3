@@ -70,11 +70,21 @@
                     <label>Total Payments</label>
                     <div class="value green">&#8369;{{ number_format($totalPayments, 2) }}</div>
                 </div>
+                <div class="soa-totals-card">
+                    <label>Insurance Covered</label>
+                    <div class="value green">&#8369;{{ number_format($totalInsured, 2) }}</div>
+                </div>
             </div>
 
             <div class="soa-outstanding">
                 <label>Outstanding Balance</label>
                 <div class="value">&#8369;{{ number_format($outstandingBalance, 2) }}</div>
+                <p style="margin:.35rem 0 0;font-size:11px;color:var(--text-secondary)">
+                    Charges less payments less insurance approved &mdash; the same figure the discharge clearance screen uses.
+                    @if ($unappliedCash > 0)
+                        A further &#8369;{{ number_format($unappliedCash, 2) }} was received in advance and is not yet applied to a bill.
+                    @endif
+                </p>
             </div>
 
             <div class="cd-card">

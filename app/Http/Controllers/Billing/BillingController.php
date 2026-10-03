@@ -60,58 +60,12 @@ class BillingController extends Controller
             abort(403, 'You do not have access to this patient ledger.');
         }
 
-        $invoices = Invoice::whereIn('id', $viewableIds ?: [0])
-            ->orderBy('invoice_date')
-            ->get()
-            ->map(fn ($inv) => [
-                'date' => $inv->invoice_date,
-                'type' => 'Invoice',
-                'reference' => $inv->invoice_no,
-                'description' => $inv->department . ' — ' . $inv->invoice_no,
-                'debit' => (float) $inv->total_amount,
-                'credit' => 0.0,
-                'status' => $inv->status,
-                'model' => $inv,
-            ]);
-
-        $payments = Payment::where('patient_id', $patient->id)
-            ->orderBy('payment_date')
-            ->get()
-            ->map(fn ($pay) => [
-                'date' => $pay->payment_date,
-                'type' => $pay->status === Payment::STATUS_REFUNDED
-                    ? 'Reversal (' . ($pay->payment_method === 'Void' ? 'Void' : 'Refund') . ')'
-                    : 'Payment',
-                'reference' => $pay->receipt_no,
-                'description' => 'Payment via ' . $pay->payment_method . ($pay->payer ? " ({$pay->payer})" : ''),
-                'debit' => 0.0,
-                // Collected lens: only Completed payments credit the
-                // ledger. Pending rows and Refunded reversals stay
-                // visible with their status badge but credit 0.
-                'credit' => $pay->status === Payment::STATUS_COMPLETED ? (float) $pay->amount_paid : 0.0,
-                'status' => $pay->status,
-                'model' => $pay,
-            ]);
-
-        $transactions = $invoices->concat($payments)->sortBy('date')->values();
-
-        $runningBalance = 0.0;
-        $transactions = $transactions->map(function ($tx) use (&$runningBalance) {
-            $runningBalance += $tx['debit'] - $tx['credit'];
-            $tx['balance'] = round($runningBalance, 2);
-            return $tx;
-        });
-
-        $totalCharges = (float) $invoices->sum('debit');
-        $totalPayments = (float) $payments->sum('credit');
-        $outstandingBalance = round($totalCharges - $totalPayments, 2);
+        $ledger = $this->accountLedger($patient, $viewableIds ?: [0], true);
 
         // Issue #50 Secure Design — audit ledger views (who looked at whose ledger).
         $this->logBillingActivity($request, "Viewed patient ledger for patient #{$patient->id}", 'Info', json_encode(['patient_id' => $patient->id]));
 
-        return view('pages.billing.patient-ledger', compact(
-            'patient', 'transactions', 'totalCharges', 'totalPayments', 'outstandingBalance'
-        ));
+        return view('pages.billing.patient-ledger', array_merge($ledger, ['patient' => $patient]));
     }
 
     public function statementOfAccount(Request $request, Patient $patient)
@@ -135,17 +89,42 @@ class BillingController extends Controller
             abort(403, 'You do not have access to this statement of account.');
         }
 
-        $invoices = Invoice::whereIn('id', $viewableIds ?: [0])
+        $ledger = $this->accountLedger($patient, $viewableIds ?: [0]);
+
+        // Issue #50 Secure Design — audit statement views.
+        $this->logBillingActivity($request, "Viewed statement of account for patient #{$patient->id}", 'Info', json_encode(['patient_id' => $patient->id]));
+
+        return view('pages.billing.statement-of-account', array_merge($ledger, ['patient' => $patient]));
+    }
+
+    /**
+     * One transaction list for the patient ledger and the statement of account.
+     *
+     * Both pages used to build their own rows from invoices and payments alone,
+     * so an insured patient read as though they owed the full invoice: the
+     * approved claim that had already taken PHP 40,000 off their balance
+     * appeared nowhere on the statement standing next to the discharge screen
+     * that had cleared them. Insurance credits are rows here now, and the
+     * balance card at the top is PatientBalance's, which is the same number the
+     * discharge gate uses - one definition, three screens.
+     *
+     * @param  array<int,int>  $viewableIds
+     * @return array<string,mixed>
+     */
+    private function accountLedger(Patient $patient, array $viewableIds, bool $withModels = false): array
+    {
+        $invoices = Invoice::whereIn('id', $viewableIds)
             ->orderBy('invoice_date')
             ->get()
             ->map(fn ($inv) => [
                 'date' => $inv->invoice_date,
                 'type' => 'Invoice',
                 'reference' => $inv->invoice_no,
-                'description' => $inv->department . ' — ' . $inv->invoice_no,
+                'description' => $inv->department.' — '.$inv->invoice_no,
                 'debit' => (float) $inv->total_amount,
                 'credit' => 0.0,
                 'status' => $inv->status,
+                'model' => $withModels ? $inv : null,
             ]);
 
         $payments = Payment::where('patient_id', $patient->id)
@@ -154,37 +133,72 @@ class BillingController extends Controller
             ->map(fn ($pay) => [
                 'date' => $pay->payment_date,
                 'type' => $pay->status === Payment::STATUS_REFUNDED
-                    ? 'Reversal (' . ($pay->payment_method === 'Void' ? 'Void' : 'Refund') . ')'
+                    ? 'Reversal ('.($pay->payment_method === 'Void' ? 'Void' : 'Refund').')'
                     : 'Payment',
                 'reference' => $pay->receipt_no,
-                'description' => 'Payment via ' . $pay->payment_method,
+                'description' => 'Payment via '.$pay->payment_method.($pay->payer ? " ({$pay->payer})" : ''),
                 'debit' => 0.0,
                 // Collected lens: only Completed payments credit the
-                // statement. Pending rows and Refunded reversals stay
+                // ledger. Pending rows and Refunded reversals stay
                 // visible with their status badge but credit 0.
                 'credit' => $pay->status === Payment::STATUS_COMPLETED ? (float) $pay->amount_paid : 0.0,
                 'status' => $pay->status,
+                'model' => $withModels ? $pay : null,
             ]);
 
-        $transactions = $invoices->concat($payments)->sortBy('date')->values();
+        // Insurance: a credit the patient no longer owes. Void credits are
+        // excluded because a withdrawn approval stops crediting, exactly as it
+        // does in PatientBalance.
+        $credits = InsuranceCredit::with('claim')
+            ->where('patient_id', $patient->id)
+            ->where('status', '!=', InsuranceCredit::STATUS_VOID)
+            ->orderBy('created_at')
+            ->get()
+            ->map(fn ($credit) => [
+                'date' => $credit->settled_on ?? $credit->created_at?->copy()->startOfDay(),
+                'type' => 'Insurance Credit',
+                'reference' => $credit->claim?->claim_no ?? '—',
+                'description' => ($credit->claim?->insurance_provider ?? 'Insurer').' — approved, '
+                    .($credit->status === InsuranceCredit::STATUS_SETTLED ? 'remitted' : 'awaiting remittance'),
+                'debit' => 0.0,
+                'credit' => (float) $credit->amount,
+                'status' => $credit->status,
+                'model' => $withModels ? $credit : null,
+            ]);
+
+        $transactions = $invoices->concat($payments)->concat($credits)->sortBy('date')->values();
 
         $runningBalance = 0.0;
         $transactions = $transactions->map(function ($tx) use (&$runningBalance) {
             $runningBalance += $tx['debit'] - $tx['credit'];
             $tx['balance'] = round($runningBalance, 2);
+
             return $tx;
         });
 
-        $totalCharges = (float) $invoices->sum('debit');
-        $totalPayments = (float) $payments->sum('credit');
-        $outstandingBalance = round($totalCharges - $totalPayments, 2);
+        $balance = new PatientBalance;
 
-        // Issue #50 Secure Design — audit statement views.
-        $this->logBillingActivity($request, "Viewed statement of account for patient #{$patient->id}", 'Info', json_encode(['patient_id' => $patient->id]));
-
-        return view('pages.billing.statement-of-account', compact(
-            'patient', 'transactions', 'totalCharges', 'totalPayments', 'outstandingBalance'
-        ));
+        return [
+            'transactions' => $transactions,
+            'totalCharges' => $balance->billed($patient->id),
+            'totalPayments' => $balance->paid($patient->id),
+            'totalInsured' => $balance->insuranceCovered($patient->id),
+            // The account balance, not the cash ledger's own running total. The
+            // two differ only where cash was taken before there was a bill to
+            // apply it to (an advance payment, an insurer remittance at patient
+            // level), which is cash in hand and not a settled invoice.
+            'outstandingBalance' => $balance->outstanding($patient->id),
+            // Advance cash reduces the ledger's running total but is not yet
+            // against any invoice, so the difference is stated rather than left
+            // to be discovered.
+            'unappliedCash' => round(
+                (float) Payment::where('patient_id', $patient->id)
+                    ->whereNull('invoice_id')
+                    ->where('status', Payment::STATUS_COMPLETED)
+                    ->sum('amount_paid'),
+                2
+            ),
+        ];
     }
 
 public function showInvoice(Request $request, Invoice $invoice)

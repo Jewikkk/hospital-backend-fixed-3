@@ -73,10 +73,21 @@
                     <div class="value green">&#8369;{{ number_format($totalPayments, 2) }}</div>
                 </div>
                 <div class="ledger-summary-card">
+                    <label>Insurance Covered</label>
+                    <div class="value green">&#8369;{{ number_format($totalInsured, 2) }}</div>
+                </div>
+                <div class="ledger-summary-card">
                     <label>Outstanding Balance</label>
                     <div class="value {{ $outstandingBalance > 0 ? 'orange' : 'green' }}">&#8369;{{ number_format($outstandingBalance, 2) }}</div>
                 </div>
             </div>
+
+            <p style="margin:.25rem 0 1rem;font-size:11px;color:var(--text-secondary)">
+                The balance is charges less payments less insurance approved &mdash; the same figure the discharge clearance screen uses.
+                @if ($unappliedCash > 0)
+                    A further &#8369;{{ number_format($unappliedCash, 2) }} was received in advance and is not yet applied to a bill.
+                @endif
+            </p>
 
             <div class="cd-card">
                 <div class="cd-card-header">
