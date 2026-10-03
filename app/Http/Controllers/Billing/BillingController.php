@@ -202,7 +202,17 @@ class BillingController extends Controller
                 'admission' => $inv->admission,
             ]);
 
-        $payments = Payment::where('patient_id', $patient->id)
+        // invoice and invoice.admission are eager loaded: the rows below read the
+        // admission a payment settled, and AppServiceProvider disables lazy
+        // loading outside production, so a lazy read here is a 500, not a
+        // slow query. withTrashed because a payment against a voided invoice
+        // still belongs to that stay and should not lose its attribution.
+        $payments = Payment::with([
+            'invoice' => fn ($q) => $q->withTrashed()->with(
+                'admission:id,admission_no,department,admission_date,discharge_date,status'
+            ),
+        ])
+            ->where('patient_id', $patient->id)
             ->orderBy('payment_date')
             ->get()
             ->map(fn ($pay) => [

@@ -170,6 +170,75 @@ class AccountLedgerProfileTest extends TestCase
         $this->assertStringContainsString($invoiceB->invoice_no, $html);
     }
 
+    /**
+     * Regression guard for a 500 on both documents.
+     *
+     * The ledger rows read the admission a payment settled. Reading it without
+     * eager loading throws LazyLoadingViolationException - but only once a
+     * query returns more than one row, because that is when Builder::hydrate
+     * marks the models strict (Builder.php: `if (count($items) > 1)`).
+     *
+     * A test with a single payment therefore passes against broken code, while
+     * any real patient with several payments gets a 500. So these fixtures
+     * deliberately create more than one payment per patient.
+     */
+    public function test_several_payments_do_not_lazy_load_and_break_either_document(): void
+    {
+        $user = $this->makeUser();
+        $patient = $this->makePatient();
+        $admission = $this->makeAdmission($patient, 'Cardiology', now()->subDays(30)->toDateString());
+
+        $invoice = $this->makeInvoice($patient, $admission, 9000.00, now()->subDays(28)->toDateString());
+
+        // Three rows in one result set is what makes the strictness apply.
+        foreach ([1000.00, 1500.00, 250.00] as $index => $amount) {
+            $this->makePayment(
+                $invoice,
+                $patient,
+                $amount,
+                now()->subDays(20 - $index)->toDateString()
+            );
+        }
+
+        $this->assertGreaterThan(
+            1,
+            Payment::where('patient_id', $patient->id)->count(),
+            'This test only bites when the payments query returns more than one row.'
+        );
+
+        $ledger = $this->ledgerHtml($user, $patient);
+        $this->assertStringContainsString($admission->admission_no, $ledger);
+        $this->assertStringNotContainsString('Patient-level (not tied to a stay)', $ledger);
+
+        $this->assertStringContainsString(
+            number_format(9000.00, 2),
+            $this->statementHtml($user, $patient)
+        );
+    }
+
+    /**
+     * A payment against a voided invoice must still be attributed to the stay
+     * it settled, so the attribution reads the invoice withTrashed.
+     */
+    public function test_a_payment_against_a_voided_invoice_still_names_its_stay(): void
+    {
+        $user = $this->makeUser();
+        $patient = $this->makePatient();
+        $admission = $this->makeAdmission($patient, 'Cardiology', now()->subDays(40)->toDateString());
+
+        $voided = $this->makeInvoice($patient, $admission, 5000.00, now()->subDays(38)->toDateString());
+        $this->makePayment($voided, $patient, 1000.00, now()->subDays(30)->toDateString());
+        $this->makePayment($voided, $patient, 2000.00, now()->subDays(25)->toDateString());
+        $voided->delete();
+
+        $html = $this->ledgerHtml($user, $patient);
+
+        // The invoice is gone from the money, but the payments that settled it
+        // still belong to the admission, so the stay still shows a credit.
+        $this->assertStringContainsString($admission->admission_no, $html);
+        $this->assertStringNotContainsString($voided->invoice_no, $html);
+    }
+
     public function test_a_payment_is_attributed_to_the_stay_it_settles(): void
     {
         $user = $this->makeUser();
