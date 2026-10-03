@@ -2392,6 +2392,15 @@
    instead of the grid guessing from position. */
 .ss-panel-grid.ss-security-grid{
     grid-template-columns:1fr 1fr;
+    /* Equal heights. Ragged bottoms - a short card ending 350px above its
+       neighbour - read as a hole in the layout; two cards the same height read
+       as two cards, whatever the difference in content. */
+    align-items:stretch;
+}
+
+/* A toggle list that is the first thing under a heading needs to clear it. */
+.ss-panel-card h4 + .ss-feature-list{
+    margin-top:16px;
 }
 
 .ss-panel-card.ss-full{
@@ -2586,6 +2595,22 @@
 .ss-upload-box i{ color:var(--text-light); font-size:18px; }
 .ss-upload-box p{ font-size:12.5px; font-weight:600; color:var(--text-secondary); }
 .ss-upload-box span{ font-size:10.5px; color:var(--text-light); line-height:1.4; }
+
+/* Switch with a caption beside it.
+   .ss-switch is a 38px box whose <span> is the slider track, so the caption has
+   to be a sibling - inside the label it gets squeezed into that box and wraps
+   over whatever follows. */
+.ss-switch-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    min-height:22px;
+}
+
+.ss-switch-row > span{
+    font-size:13px;
+    color:var(--text-primary);
+}
 
 /* ---- Feature toggle list ---- */
 

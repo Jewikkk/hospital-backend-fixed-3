@@ -442,11 +442,21 @@
                             </div>
                             <div class="ss-form-field">
                                 <label>Require a second factor</label>
-                                <label class="ss-switch">
-                                    <input type="checkbox" name="billing_stepup_requires_mfa" value="1"
-                                        {{ old('billing_stepup_requires_mfa', ($settings['billing_stepup_requires_mfa'] ?? '0') === '1' ? '1' : '') === '1' ? 'checked' : '' }}>
+                                {{-- The text belongs BESIDE the switch, not inside it.
+                                     .ss-switch is a 38px box and its span is the
+                                     slider track; a bare <span> here wrapped
+                                     "No password fallback" into three lines inside
+                                     that box and over the hint beneath it. This was
+                                     the only switch on the page missing
+                                     class="ss-slider". --}}
+                                <div class="ss-switch-row">
+                                    <label class="ss-switch">
+                                        <input type="checkbox" name="billing_stepup_requires_mfa" value="1"
+                                            {{ old('billing_stepup_requires_mfa', ($settings['billing_stepup_requires_mfa'] ?? '0') === '1' ? '1' : '') === '1' ? 'checked' : '' }}>
+                                        <span class="ss-slider"></span>
+                                    </label>
                                     <span>No password fallback</span>
-                                </label>
+                                </div>
                                 <span class="ss-hint">
                                     Off by default: if MFA enrollment is not required for billing
                                     roles, an officer with no authenticator would otherwise be
@@ -507,7 +517,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="ss-panel-card" style="margin-top:20px;">
+                <div class="ss-panel-card ss-constrained" style="margin-top:20px;">
                     <h4>Password Policy</h4>
                     <p class="ss-panel-sub">Configure password requirements for all users. Changes are enforced immediately on registration and password change.</p>
                     <div class="ss-form-grid four-up">
