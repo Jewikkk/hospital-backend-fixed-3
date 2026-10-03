@@ -811,9 +811,12 @@ class AdminController extends Controller
             'first_day_of_week' => ['nullable', Rule::in(['Sunday','Monday'])],
             'number_format' => ['nullable', Rule::in(['1,234.56','1.234,56'])],
             'measurement_units' => ['nullable', Rule::in(['Metric (kg, cm)','Imperial (lb, in)'])],
-            'session_timeout' => ['nullable', Rule::in(['15','30','60','120'])],
+            'session_timeout' => ['nullable', Rule::in(['2','15','30','60','120'])],
             'max_login_attempts' => ['nullable', Rule::in(['3','5','10'])],
-            'idle_session_timeout' => ['nullable', Rule::in(['15','30','60','120'])],
+            // 2 minutes is the default: shared ward workstations make an
+            // unattended session a patient-privacy exposure, so the short option
+            // has to be selectable or the default cannot be kept.
+            'idle_session_timeout' => ['nullable', Rule::in(['2','15','30','60','120'])],
             'max_concurrent_sessions' => ['nullable', Rule::in(['1','3','5','10'])],
             'account_lockout_duration' => ['nullable', Rule::in(['15','30','60'])],
             'ip_restriction' => ['nullable', Rule::in(['Disabled','Enabled'])],

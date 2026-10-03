@@ -2383,11 +2383,18 @@
     grid-template-columns:1fr 1fr;
 }
 
-/* Security: 3 cards flow without leaving an empty cell */
+/* Security: four cards pair up 2x2.
+   This used to force the LAST card to span both columns, which was written for
+   three cards and misfires at four: the third card sat alone in the left column
+   with a hole beside it, and the fourth stretched the full width under both.
+   Now nothing is auto-spanned, so the row count is whatever the card count
+   makes it, and a card that genuinely needs the width asks for it with .ss-full
+   instead of the grid guessing from position. */
 .ss-panel-grid.ss-security-grid{
     grid-template-columns:1fr 1fr;
 }
-.ss-panel-grid.ss-security-grid .ss-panel-card:last-child{
+
+.ss-panel-card.ss-full{
     grid-column:1 / -1;
 }
 
@@ -2448,6 +2455,21 @@
     grid-template-columns:1fr;
 }
 
+/* Four fields that belong on one row.
+   auto-fit/minmax(260px) put three on the first row and orphaned the fourth on
+   a row of its own, which read as a mistake rather than a layout. An explicit
+   column count keeps the row intact and then folds predictably. */
+.ss-form-grid.four-up{
+    grid-template-columns:repeat(4, minmax(0, 1fr));
+}
+
+/* Below four comfortable columns, step down rather than squeezing. */
+@media (max-width:1400px){
+    .ss-form-grid.four-up{
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+    }
+}
+
 /* Keep wide single-card tabs readable on large screens */
 #ss-panel-hospital .ss-form-grid,
 #ss-panel-billing .ss-form-grid,
@@ -2461,12 +2483,34 @@
     grid-column:1 / -1;
 }
 
+/* Label, control, hint - in that order, evenly spaced.
+   There was no rule for .ss-form-field at all, so the only spacing came from the
+   label's margin-bottom and the hint had none. On the Security tab that ran a
+   hint paragraph straight into the next field's label, which is what looked like
+   overlapping text in the Step-up card. */
+.ss-form-field{
+    display:flex;
+    flex-direction:column;
+    gap:7px;
+    min-width:0;
+}
+
+/* The explanatory line under a control. Unstyled before, so it rendered at body
+   size and colour directly against the next field. */
+.ss-hint{
+    display:block;
+    font-size:11.5px;
+    line-height:1.55;
+    color:var(--text-light);
+}
+
 .ss-form-field label{
     display:block;
     font-size:12px;
     font-weight:600;
     color:var(--text-secondary);
-    margin-bottom:8px;
+    /* Spacing is the field's gap now; a margin here would double it. */
+    margin-bottom:0;
 }
 
 .ss-input{
@@ -2550,6 +2594,9 @@
     display:flex;
     flex-direction:column;
     gap:16px;
+    /* A label at the far left and a switch at the far right of a 1500px card
+       reads as two unrelated things. Bounded, it reads as one setting. */
+    max-width:640px;
 }
 
 .ss-feature-list li{
@@ -2752,7 +2799,8 @@
     .ss-panel-grid.ss-notifications-grid,
     .ss-panel-grid.ss-security-grid,
     .ss-panel-grid.ss-maintenance-grid{ grid-template-columns:1fr; }
-    .ss-panel-grid.ss-security-grid .ss-panel-card:last-child{ grid-column:auto; }
+    /* One column, so nothing needs to span - including a card that asked to. */
+    .ss-panel-card.ss-full{ grid-column:auto; }
     .ss-panel-card{ padding:20px; }
 }
 
@@ -2761,7 +2809,9 @@
 }
 
 @media (max-width:768px){
-    .ss-form-grid{ grid-template-columns:1fr; }
+    .ss-form-grid,
+    .ss-form-grid.four-up{ grid-template-columns:1fr; }
+    .ss-feature-list{ max-width:none; }
     .ss-footer-bar{ flex-direction:column; align-items:flex-start; gap:6px; }
     .ss-footer-bar .right{ margin-left:0; }
 }

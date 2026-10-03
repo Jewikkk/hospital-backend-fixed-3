@@ -290,7 +290,7 @@
                         <ul class="ss-kv-list">
                             <li><i class="fa-solid fa-fingerprint"></i><span>Two-Factor Authentication (MFA)</span><strong>{{ ($settings['mfa_required_all'] ?? '1') == '1' ? 'Required for all users' : ((($settings['mfa_required_admins'] ?? '1') == '1') ? 'Required for Admins' : 'Optional') }}</strong></li>
                             <li><i class="fa-solid fa-lock"></i><span>Account Lockout Duration</span><strong>{{ $settings['account_lockout_duration'] ?? '30' }} minutes</strong></li>
-                            <li><i class="fa-regular fa-clock"></i><span>Idle Session Timeout</span><strong>{{ $settings['idle_session_timeout'] ?? '30' }} minutes</strong></li>
+                            <li><i class="fa-regular fa-clock"></i><span>Idle Session Timeout</span><strong>{{ $settings['idle_session_timeout'] ?? '2' }} minutes</strong></li>
                             <li><i class="fa-solid fa-network-wired"></i><span>IP Restriction</span><strong>{{ $settings['ip_restriction'] ?? 'Disabled' }}</strong></li>
                             <li><i class="fa-solid fa-user-group"></i><span>Allow concurrent sessions</span><strong>{{ $settings['max_concurrent_sessions'] ?? '3' }} sessions</strong></li>
                             <li><i class="fa-regular fa-file-lines"></i><span>Audit Log Retention</span><strong>{{ $settings['audit_log_retention_days'] ?? '365' }} days</strong></li>
@@ -463,11 +463,18 @@
                             <div class="ss-form-field">
                                 <label>Idle Session Timeout</label>
                                 <select class="ss-input" name="idle_session_timeout">
-                                    <option value="15" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '30') === '15' ? 'selected' : '' }}>15 Minutes</option>
-                                    <option value="30" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '30') === '30' ? 'selected' : '' }}>30 Minutes</option>
-                                    <option value="60" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '30') === '60' ? 'selected' : '' }}>60 Minutes</option>
-                                    <option value="120" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '30') === '120' ? 'selected' : '' }}>120 Minutes</option>
+                                    <option value="2" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '2') === '2' ? 'selected' : '' }}>2 Minutes (default)</option>
+                                    <option value="15" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '2') === '15' ? 'selected' : '' }}>15 Minutes</option>
+                                    <option value="30" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '2') === '30' ? 'selected' : '' }}>30 Minutes</option>
+                                    <option value="60" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '2') === '60' ? 'selected' : '' }}>60 Minutes</option>
+                                    <option value="120" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '2') === '120' ? 'selected' : '' }}>120 Minutes</option>
                                 </select>
+                                <span class="ss-hint">
+                                    How long a session survives without activity. Two minutes is
+                                    deliberate: this runs on shared ward workstations, so an
+                                    unattended session is a patient-privacy exposure. Raise it if
+                                    staff are interrupted mid-task.
+                                </span>
                             </div>
                             <div class="ss-form-field">
                                 <label>Max Concurrent Sessions</label>
@@ -503,7 +510,7 @@
                 <div class="ss-panel-card" style="margin-top:20px;">
                     <h4>Password Policy</h4>
                     <p class="ss-panel-sub">Configure password requirements for all users. Changes are enforced immediately on registration and password change.</p>
-                    <div class="ss-form-grid">
+                    <div class="ss-form-grid four-up">
                         <div class="ss-form-field">
                             <label>Minimum length</label>
                             <select class="ss-input" name="password_min_length">

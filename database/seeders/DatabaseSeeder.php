@@ -1794,7 +1794,11 @@ class DatabaseSeeder extends Seeder
             ['sso_enabled', '0', 'security'],
             // Privacy: no 30-day MFA/device bypass on shared workstations.
             ['remember_device', '0', 'security'],
-            ['idle_session_timeout', '30', 'security'],
+            // Two minutes, not thirty. This runs on shared ward workstations:
+            // an unlocked session left behind is a patient-privacy exposure, and
+            // 30 minutes is long enough for someone to walk away from a keyboard
+            // and come back to a stranger's chart.
+            ['idle_session_timeout', '2', 'security'],
             ['max_concurrent_sessions', '3', 'security'],
             ['account_lockout_duration', '30', 'security'],
             ['ip_restriction', 'Disabled', 'security'],

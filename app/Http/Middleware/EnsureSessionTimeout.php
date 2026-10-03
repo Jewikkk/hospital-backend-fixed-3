@@ -65,16 +65,33 @@ class EnsureSessionTimeout
     public function handle(Request $request, Closure $next): Response
     {
         if (Auth::check()) {
-            $timeoutMinutes = (int)(Setting::where('setting_key', 'idle_session_timeout')->value('setting_value') ?? 30);
-            $lastActivity = $request->session()->get('last_activity');
-            $now = time();
-            if ($lastActivity && ($now - $lastActivity) > $timeoutMinutes * 60) {
-                Auth::logout();
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
-                return redirect()->route('login')->withErrors(['email' => 'Session expired due to inactivity. Please log in again.']);
+            // The notification bell fetches every 30 seconds from any open tab.
+            // That is the browser checking a counter, not a person doing
+            // something, so it must not count as activity: otherwise a session
+            // on an unattended ward workstation stays alive forever, which is
+            // precisely what an idle timeout is for.
+            //
+            // Skipping it entirely (rather than only the check) also means the
+            // expiry lands on the next genuine action, so somebody returning to
+            // a tab is told why they are back at the login screen - instead of
+            // the session quietly dying under a background fetch they never saw.
+            if (! $request->routeIs('notifications.live')) {
+                // Default 2 minutes when the setting row is missing. Clinical systems
+                // are shared workstations: an unlocked session left behind at a
+                // nurses' station is a patient-privacy exposure, so the safe answer
+                // to "no configuration" is the short one, not a forgiving default.
+                $timeoutMinutes = (int)(Setting::where('setting_key', 'idle_session_timeout')->value('setting_value') ?? 2);
+                $lastActivity = $request->session()->get('last_activity');
+                $now = time();
+                if ($lastActivity && ($now - $lastActivity) > $timeoutMinutes * 60) {
+                    Auth::logout();
+                    $request->session()->invalidate();
+                    $request->session()->regenerateToken();
+
+                    return redirect()->route('login')->withErrors(['email' => 'Session expired due to inactivity. Please log in again.']);
+                }
+                $request->session()->put('last_activity', $now);
             }
-            $request->session()->put('last_activity', $now);
 
             // IP restriction check — enforced when setting Enabled
             if (! self::ipAllowed($request)) {
