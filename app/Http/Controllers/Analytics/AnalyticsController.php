@@ -17,14 +17,25 @@ use App\Models\Report;
 use App\Models\ScheduledReport;
 use App\Models\Setting;
 use App\Services\ReadmissionRiskService;
+use App\Services\ReportDateWindow;
+use App\Services\ReportRenderer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class AnalyticsController extends Controller
 {
+    /**
+     * Reports are rendered into real files now, so the renderer is shared by the
+     * generate action, the download action and the scheduled runner. One
+     * renderer means a report produced by the scheduler is byte-identical to one
+     * produced by hand.
+     */
+    public function __construct(private readonly ReportRenderer $reportRenderer) {}
+
     protected array $periodOptions = [
         'this_month' => 'This Month',
         'last_7_days' => 'Last 7 Days',
@@ -1284,167 +1295,146 @@ class AnalyticsController extends Controller
         return view('pages.analytics.reports', compact('reports', 'scheduledReports'));
     }
 
-    public function generateReport(GenerateReportRequest $request)
+public function generateReport(GenerateReportRequest $request)
     {
         abort_unless(auth()->user()->canEditModule('analytics'), 403, 'You do not have permission to manage reports.');
 
         $validated = $request->validated();
-        $format = $validated['format'] ?? $request->format ?? 'PDF';
+
+        // The label is derived from the dates now, never typed in. A title that
+        // can disagree with the filter is exactly what made a "May 01 - May 31"
+        // report able to contain today's rows without anyone noticing.
+        $dateFrom = $validated['date_from'] ?? null;
+        $dateTo = $validated['date_to'] ?? null;
+        $window = ReportDateWindow::parse($dateFrom, $dateTo);
 
         $report = Report::create([
             'report_name' => $validated['report_name'],
             'category' => $validated['category'],
             'generated_by' => Auth::user()->name ?? 'Administrator',
             'generated_at' => Carbon::now(),
-            'date_range' => $validated['date_range'] ?? $request->date_range ?? 'Last 30 days',
-            'format' => ucfirst(strtolower($format)),
-            'size' => '—',
-            'status' => 'Generated',
+            'date_from' => $window->hasStart() ? $window->start->toDateString() : null,
+            'date_to' => $window->hasEnd() ? $window->end->toDateString() : null,
+            'date_range' => $window->label(),
+            // The format stored is the format produced. Storing the requested
+            // label instead is how a row came to say "Excel" while the artifact
+            // was a PDF.
+            'format' => $this->reportRenderer->normaliseFormat($validated['format'] ?? 'PDF'),
+            // Measured after rendering, not guessed up front.
+            'status' => Report::STATUS_GENERATED,
         ]);
+
+        try {
+            $artifact = $this->reportRenderer->render($report);
+        } catch (\Throwable $e) {
+            // A report that could not be produced is recorded as failed and
+            // reported as failed. The old path wrote 'Generated' with size '—'
+            // and toasted success while producing nothing at all.
+            $report->update([
+                'status' => Report::STATUS_FAILED,
+                'size' => null,
+                'size_bytes' => null,
+            ]);
+
+            report($e);
+
+            $message = 'The report could not be generated: '.$e->getMessage();
+
+            return $request->wantsJson()
+                ? response()->json(['success' => false, 'report' => $report, 'message' => $message], 422)
+                : back()->with('error', $message);
+        }
+
+        $report->update([
+            'file_path' => $artifact['path'],
+            'file_name' => $artifact['file_name'],
+            'size_bytes' => $artifact['bytes'],
+            'size' => $this->humanBytes($artifact['bytes']),
+            'row_count' => $artifact['row_count'],
+            'status' => Report::STATUS_GENERATED,
+        ]);
+
+        $message = sprintf(
+            'Report generated: %s (%s, %d record%s).',
+            $artifact['file_name'],
+            $report->humanSize(),
+            $artifact['row_count'],
+            $artifact['row_count'] === 1 ? '' : 's'
+        );
 
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
-                'report' => $report,
-                'message' => 'Report generated successfully.',
+                'report' => $report->fresh(),
+                'message' => $message,
             ]);
         }
 
-        return redirect()->route('analytics.reports')->with('success', 'Report generated successfully.');
+        return redirect()->route('analytics.reports')->with('success', $message);
     }
 
+    /**
+     * Serve the generated artifact.
+     *
+     * The bytes come from the file the row records, not from a string rebuilt on
+     * request. If the file has gone missing the report is regenerated, because
+     * the alternative is handing back something that does not match what the row
+     * describes.
+     */
     public function downloadReport(Report $report)
     {
-        $format = Str::lower($report->format);
-        $filename = strtolower(str_replace(' ', '-', $report->report_name)) . '.' . ($format === 'excel' ? 'csv' : $format);
-        $mimeTypes = ['pdf' => 'application/pdf', 'excel' => 'application/vnd.ms-excel', 'csv' => 'text/csv'];
-        $mime = $mimeTypes[$format] ?? 'text/plain';
+        abort_unless(auth()->user()->canAccessModule('analytics'), 403, 'You do not have access to analytics reports.');
 
-        // Build real analytics data based on report category (replaces placeholder)
-        $category = Str::lower($report->category ?? '');
+        $format = $this->reportRenderer->normaliseFormat($report->format);
 
-        // Use a temp stream to build CSV/text with real DB rows
-        $handle = fopen('php://temp', 'r+');
-        // Header meta
-        fputcsv($handle, ['Report', $report->report_name]);
-        fputcsv($handle, ['Category', $report->category]);
-        fputcsv($handle, ['Generated By', $report->generated_by]);
-        fputcsv($handle, ['Generated At', $report->generated_at ? Carbon::parse($report->generated_at)->format('Y-m-d H:i:s') : now()->format('Y-m-d H:i:s')]);
-        fputcsv($handle, ['Date Range', $report->date_range]);
-        fputcsv($handle, ['Status', $report->status]);
-        fputcsv($handle, []); // blank line
+        if (! $report->hasArtifact()) {
+            try {
+                $artifact = $this->reportRenderer->render($report);
+                $report->update([
+                    'file_path' => $artifact['path'],
+                    'file_name' => $artifact['file_name'],
+                    'size_bytes' => $artifact['bytes'],
+                    'size' => $this->humanBytes($artifact['bytes']),
+                    'row_count' => $artifact['row_count'],
+                ]);
+            } catch (\Throwable $e) {
+                report($e);
 
-        if (Str::contains($category, 'patient') || Str::contains($category, 'emr') || Str::contains($category, 'clinical')) {
-            // Patient / EMR report - real patient list
-            fputcsv($handle, ['Patient No', 'Patient Name', 'Gender', 'Status', 'Admissions', 'Last Visit']);
-            Patient::withCount('admissions')->orderBy('last_name')->limit(100)->get()->each(function ($p) use ($handle) {
-                fputcsv($handle, [
-                    $p->patient_no,
-                    $p->full_name,
-                    $p->gender,
-                    $p->status,
-                    $p->admissions_count,
-                    $p->last_visit_at ? Carbon::parse($p->last_visit_at)->format('Y-m-d') : '',
-                ]);
-            });
-            fputcsv($handle, []);
-            fputcsv($handle, ['Summary', 'Total Patients', Patient::count(), 'Active', Patient::where('status', '!=', 'Discharged')->count()]);
-        } elseif (Str::contains($category, 'financial') || Str::contains($category, 'finance')) {
-            // Financial report - real invoices/payments
-            fputcsv($handle, ['Invoice No', 'Patient', 'Department', 'Invoice Date', 'Total', 'Paid', 'Balance', 'Status']);
-            Invoice::with('patient')->orderByDesc('invoice_date')->limit(100)->get()->each(function ($inv) use ($handle) {
-                fputcsv($handle, [
-                    $inv->invoice_no,
-                    $inv->patient->full_name ?? '',
-                    $inv->department,
-                    $inv->invoice_date ? $inv->invoice_date->format('Y-m-d') : '',
-                    number_format((float) $inv->total_amount, 2, '.', ''),
-                    number_format((float) $inv->paid_amount, 2, '.', ''),
-                    number_format((float) $inv->balance, 2, '.', ''),
-                    $inv->status,
-                ]);
-            });
-            fputcsv($handle, []);
-            fputcsv($handle, ['Summary', 'Total Billed', number_format((float) Invoice::sum('total_amount'), 2, '.', ''), 'Total Collected', number_format((float) Invoice::sum('paid_amount'), 2, '.', ''), 'Outstanding', number_format((float) Invoice::sum('total_amount') - (float) Invoice::sum('paid_amount'), 2, '.', '')]);
-        } elseif (Str::contains($category, 'insurance') || Str::contains($category, 'claim')) {
-            // Insurance claims report
-            fputcsv($handle, ['Claim No', 'Patient', 'Provider', 'Type', 'Date Filed', 'Amount Claimed', 'Status', 'Next Action']);
-            Claim::with('patient')->orderByDesc('date_filed')->limit(100)->get()->each(function ($c) use ($handle) {
-                fputcsv($handle, [
-                    $c->claim_no,
-                    $c->patient->full_name ?? '',
-                    $c->insurance_provider,
-                    $c->claim_type,
-                    $c->date_filed ? Carbon::parse($c->date_filed)->format('Y-m-d') : '',
-                    number_format((float) $c->amount_claimed, 2, '.', ''),
-                    $c->status,
-                    $c->next_action,
-                ]);
-            });
-            fputcsv($handle, []);
-            $approvalRate = Claim::whereIn('status', ['Approved', 'Rejected'])->count() > 0 ? round(Claim::where('status', 'Approved')->count() / Claim::whereIn('status', ['Approved', 'Rejected'])->count() * 100, 1) : 0;
-            fputcsv($handle, ['Summary', 'Total Claims', Claim::count(), 'Approved', Claim::where('status', 'Approved')->count(), 'Rejected', Claim::where('status', 'Rejected')->count(), 'Approval Rate', $approvalRate . '%']);
-        } elseif (Str::contains($category, 'operational')) {
-            // Operational analytics
-            $allAdmissions = Admission::all(['admission_date', 'discharge_date', 'department', 'admission_type']);
-            $total = $allAdmissions->count();
-            $avgLos = $this->averageLengthOfStay($allAdmissions);
-            $surgeryCnt = $allAdmissions->where('department', 'Surgery')->count();
-            $erCnt = $allAdmissions->where('admission_type', 'Emergency')->count();
-            fputcsv($handle, ['Metric', 'Value']);
-            fputcsv($handle, ['Total Admissions', $total]);
-            fputcsv($handle, ['Total Discharges', Admission::whereNotNull('discharge_date')->count()]);
-            fputcsv($handle, ['Avg Length of Stay (days)', $avgLos]);
-            fputcsv($handle, ['ER Utilization %', $total > 0 ? round($erCnt / $total * 100, 1) : 0]);
-            fputcsv($handle, ['Surgery Utilization %', $total > 0 ? round($surgeryCnt / $total * 100, 1) : 0]);
-            fputcsv($handle, ['Bed Occupancy (current admitted)', Admission::whereNull('discharge_date')->count()]);
-            fputcsv($handle, []);
-            fputcsv($handle, ['Department', 'Admissions', 'Avg LOS']);
-            Department::all()->each(function ($dept) use ($handle) {
-                $deptAds = Admission::where('department', $dept->name)->get(['admission_date', 'discharge_date']);
-                fputcsv($handle, [$dept->name, $deptAds->count(), $this->averageLengthOfStay($deptAds)]);
-            });
-        } else {
-            // Analytics / generic - include key KPIs
-            $totalPatients = Patient::count();
-            $totalAdmissions = Admission::count();
-            $totalClaims = Claim::count();
-            $totalInvoices = Invoice::count();
-            $totalRevenue = (float) Invoice::sum('total_amount');
-            $totalCollected = (float) Invoice::sum('paid_amount');
-            fputcsv($handle, ['Metric', 'Value']);
-            fputcsv($handle, ['Total Patients', $totalPatients]);
-            fputcsv($handle, ['Total Admissions', $totalAdmissions]);
-            fputcsv($handle, ['Total Claims', $totalClaims]);
-            fputcsv($handle, ['Total Invoices', $totalInvoices]);
-            fputcsv($handle, ['Total Billed', number_format($totalRevenue, 2, '.', '')]);
-            fputcsv($handle, ['Total Collected', number_format($totalCollected, 2, '.', '')]);
-            fputcsv($handle, ['Collection Rate %', $totalRevenue > 0 ? round($totalCollected / $totalRevenue * 100, 1) : 0]);
-            fputcsv($handle, ['Approval Rate %', Claim::whereIn('status', ['Approved', 'Rejected'])->count() > 0 ? round(Claim::where('status', 'Approved')->count() / Claim::whereIn('status', ['Approved', 'Rejected'])->count() * 100, 1) : 0]);
+                return back()->with('error', 'This report could not be produced: '.$e->getMessage());
+            }
         }
 
-        rewind($handle);
-        $content = stream_get_contents($handle);
-        fclose($handle);
+        $path = (string) $report->fresh()->file_path;
 
-        // For PDF, wrap CSV in simple text header (real data, not placeholder)
-        if ($format === 'pdf') {
-            // Keep CSV content but serve as PDF mime - it contains real data, not placeholder
-            // Prepend a plain-text header for PDF viewers that expect text
-            $content = "HIMS Analytics Report - " . $report->report_name . "\nGenerated: " . now()->format('Y-m-d H:i:s') . "\n\n" . $content;
+        $this->logAnalyticsActivity($report, 'Downloaded report '.$report->report_name);
+
+        return Storage::disk('local')->download(
+            $path,
+            $report->file_name ?: $this->reportRenderer->fileName($report, $format),
+            [
+                'Content-Type' => $this->reportRenderer->mimeType($format),
+            ]
+        );
+    }
+
+    /** Measured display size. Never invented. */
+    private function humanBytes(int $bytes): string
+    {
+        return $bytes >= 1048576
+            ? round($bytes / 1048576, 1).' MB'
+            : round(max(1, $bytes) / 1024, 1).' KB';
+    }
+
+    private function logAnalyticsActivity(Report $report, string $action): void
+    {
+        try {
+            activity()
+                ->causedBy(auth()->user())
+                ->performedOn($report)
+                ->log($action);
+        } catch (\Throwable) {
+            // An audit write must never be the reason a download fails.
         }
-
-        // Persist the real payload size so the reports table shows measured
-        // values instead of a placeholder.
-        $bytes = strlen($content);
-        $report->update(['size' => $bytes >= 1048576
-            ? round($bytes / 1048576, 1) . ' MB'
-            : round(max(1, $bytes) / 1024, 1) . ' KB']);
-
-        return response($content, 200, [
-            'Content-Type' => $mime,
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-        ]);
     }
 
     public function storeSchedule(ReportScheduleRequest $request)

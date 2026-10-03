@@ -6,6 +6,9 @@
     <link rel="stylesheet" href="{{ asset('assets/css/pages/reports.css') }}">
     <style>
         .rp-generating { opacity: 0.6; pointer-events: none; }
+           /* A report with no artifact yet: clicking regenerates and downloads it,
+              so the affordance is dashed rather than plain, and the title says so. */
+           .rp-download-pending { opacity: .65; border-bottom: 1px dashed currentColor; }
         .rp-schedule-actions { display: flex; gap: 6px; }
         .rp-schedule-actions button, .rp-schedule-actions a { background: none; border: 1px solid var(--border-color, #e5e7eb); border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 12px; color: var(--text-secondary); transition: all 0.15s; }
         .rp-schedule-actions button:hover, .rp-schedule-actions a:hover { background: var(--bg-secondary, #f8fafc); border-color: var(--text-secondary); }
@@ -72,12 +75,14 @@
                 </select>
             </div>
             <div class="rp-field">
-                <label>Report Type</label>
+                {{-- Both filters are read by reports.js. They were previously
+                     decorative: the selects had no name and nothing ever looked
+                     at them, so choosing one appeared to do nothing. --}}
+                <label for="rpFilterType">Report Type</label>
                 <select class="rp-select" id="rpFilterType">
                     <option value="">All Types</option>
                     <option value="PDF">PDF</option>
-                    <option value="Excel">Excel</option>
-                    <option value="CSV">CSV</option>
+                    <option value="CSV">CSV / Excel</option>
                 </select>
             </div>
             <div class="rp-field rp-filters-actions">
@@ -158,22 +163,39 @@
                         <tbody id="rpReportsBody">
                             @forelse ($reports as $report)
                                 @php($icon = $reportIcon($report->category))
-                                <tr data-category="{{ $report->category }}" data-name="{{ Str::lower($report->report_name) }}">
+                                <tr data-category="{{ $report->category }}" data-format="{{ Str::upper($report->format) }}" data-name="{{ Str::lower($report->report_name) }}">
                                     <td><span class="rp-row-icon"><i class="fa-solid {{ $icon[0] }}"></i></span></td>
                                     <td><span class="rp-report-name">{{ $report->report_name }}</span></td>
                                     <td><span class="rp-cat-tag {{ $icon[1] }}">{{ $report->category }}</span></td>
                                     <td>{{ $report->generated_by }}</td>
                                     <td>{{ $report->generated_at ? $report->generated_at->format('M d, Y h:i A') : '--' }}</td>
-                                    <td>{{ $report->date_range }}</td>
+                                    <td>{{ $report->resolvedPeriod() }}</td>
                                     <td><span class="rp-format-tag {{ Str::lower($report->format) }}">{{ $report->format }}</span></td>
-                                    <td>{{ $report->size }}</td>
-                                    <td><div class="rp-row-actions"><a href="{{ route('analytics.reports.download', $report) }}" title="Download" class="rp-download-btn"><i class="fa-solid fa-download"></i></a></div></td>
+                                    <td>{{ $report->humanSize() }}</td>
+                                    {{-- A report with no artifact yet has nothing to download; the
+                                         download action regenerates it on demand, so the link is
+                                         honest about which of the two it is about to do. --}}
+                                    <td>
+                                        <div class="rp-row-actions">
+                                            <a href="{{ route('analytics.reports.download', $report) }}"
+                                               title="{{ $report->hasArtifact() ? 'Download '.$report->format : 'Generate and download '.$report->format }}"
+                                               class="rp-download-btn{{ $report->hasArtifact() ? '' : ' rp-download-pending' }}">
+                                                <i class="fa-solid fa-download"></i>
+                                            </a>
+                                        </div>
+                                    </td>
                                 </tr>
                             @empty
                                 <tr>
                                     <td colspan="9" class="text-center">No generated reports found.</td>
                                 </tr>
                             @endforelse
+                            {{-- Shown by reports.js when the active filters exclude
+                                 every row, so an empty result reads as "nothing
+                                 matched" rather than "there are no reports". --}}
+                            <tr id="rpNoMatches" style="display:none">
+                                <td colspan="9" class="text-center">No reports match the current filters.</td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>

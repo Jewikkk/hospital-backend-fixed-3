@@ -60,7 +60,10 @@ document.addEventListener("DOMContentLoaded", function () {
             categoryItems.forEach(function (c) { c.classList.remove("active"); });
             item.classList.add("active");
             var filter = item.getAttribute("data-filter") || "";
-            filterReportRows(filter, document.getElementById("rpSearchBox").value);
+            // Keep the dropdown in step with the sidebar, then filter on all
+            // three controls at once.
+            if (catSelect) catSelect.value = filter;
+            applyFilters();
         });
     });
 
@@ -70,22 +73,53 @@ document.addEventListener("DOMContentLoaded", function () {
     var searchBox = document.getElementById("rpSearchBox");
     if (searchBox) {
         searchBox.addEventListener("input", function () {
-            var activeCat = document.querySelector(".rp-category-list li.active");
-            var catFilter = activeCat ? (activeCat.getAttribute("data-filter") || "") : "";
-            filterReportRows(catFilter, searchBox.value);
+            applyFilters();
         });
     }
 
-    function filterReportRows(category, search) {
+    // ==========================================
+    // Filter selects
+    // ==========================================
+    // Both selects drive the same row filter. They were previously reset by
+    // "Clear Filters" but never read, so choosing a category or a format looked
+    // like it worked and did nothing.
+    var catSelect = document.getElementById("rpFilterCategory");
+    var typeSelect = document.getElementById("rpFilterType");
+
+    function activeFilters() {
+        return {
+            category: catSelect ? (catSelect.value || "") : "",
+            format: typeSelect ? (typeSelect.value || "") : "",
+            search: searchBox ? (searchBox.value || "") : ""
+        };
+    }
+
+    function applyFilters() {
+        var f = activeFilters();
+        filterReportRows(f.category, f.search, f.format);
+    }
+
+    if (catSelect) catSelect.addEventListener("change", applyFilters);
+    if (typeSelect) typeSelect.addEventListener("change", applyFilters);
+
+    function filterReportRows(category, search, format) {
         var rows = document.querySelectorAll("#rpReportsBody tr[data-category]");
         var term = (search || "").toLowerCase();
+        var fmt = (format || "").toUpperCase();
+        var shown = 0;
         rows.forEach(function (row) {
             var rowCat = row.getAttribute("data-category") || "";
             var rowName = row.getAttribute("data-name") || "";
+            var rowFmt = row.getAttribute("data-format") || "";
             var matchCat = !category || rowCat === category;
             var matchSearch = !term || rowName.indexOf(term) !== -1;
-            row.style.display = (matchCat && matchSearch) ? "" : "none";
+            var matchFmt = !fmt || rowFmt === fmt;
+            var visible = matchCat && matchSearch && matchFmt;
+            row.style.display = visible ? "" : "none";
+            if (visible) shown++;
         });
+        var empty = document.getElementById("rpNoMatches");
+        if (empty) empty.style.display = shown === 0 ? "" : "none";
     }
 
     // ==========================================
@@ -102,7 +136,7 @@ document.addEventListener("DOMContentLoaded", function () {
             categoryItems.forEach(function (c) { c.classList.remove("active"); });
             var allItem = document.querySelector(".rp-category-list li[data-filter='']");
             if (allItem) allItem.classList.add("active");
-            filterReportRows("", "");
+            applyFilters();
             HIMS.toast("Filters cleared.", { type: "success" });
         });
     }

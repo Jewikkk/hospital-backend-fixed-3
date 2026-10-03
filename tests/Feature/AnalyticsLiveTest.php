@@ -168,9 +168,23 @@ class AnalyticsLiveTest extends TestCase
 
         $download = $this->actingAs($analyst)->get(route('analytics.reports.download', $reportId));
         $download->assertOk();
-        $size = \App\Models\Report::find($reportId)->size;
-        $this->assertMatchesRegularExpression('/^\d+(\.\d+)? (KB|MB)$/', $size);
-        $expectedKb = round(max(1, strlen($download->getContent())) / 1024, 1) . ' KB';
-        $this->assertSame($expectedKb, $size);
+
+        $report = \App\Models\Report::find($reportId);
+
+        // The size is now recorded when the artifact is written, so it is
+        // compared against the file rather than against a response body that
+        // arrives in chunks.
+        $this->assertNotNull($report->file_path);
+        $bytes = \Illuminate\Support\Facades\Storage::disk('local')->size($report->file_path);
+
+        $this->assertSame($bytes, $report->size_bytes);
+        $this->assertGreaterThan(0, $bytes);
+
+        // And the displayed string is derived from that measurement.
+        $this->assertMatchesRegularExpression('/^\d+(\.\d+)? (KB|MB)$/', $report->size);
+        $expectedKb = $bytes >= 1048576
+            ? round($bytes / 1048576, 1).' MB'
+            : round(max(1, $bytes) / 1024, 1).' KB';
+        $this->assertSame($expectedKb, $report->size);
     }
 }

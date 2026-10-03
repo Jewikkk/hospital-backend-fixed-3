@@ -1703,13 +1703,24 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
+        // Seeded report rows describe reports that were never produced.
+        //
+        // They used to carry a date_range label that no query filtered on and a
+        // size like "3.24 MB" for a file that was never written, so the reports
+        // list opened with six confident-looking rows that all 302'd to nothing
+        // on download. Now the label is derived from the dates (or absent) and
+        // the size is left null, which the UI renders as "—" and the download
+        // link treats as "generate me".
+        //
+        // A panel can tell the difference between "this system produced these"
+        // and "somebody typed these in".
         $reports = [
-            ['Readmission Intelligence Report', 'Analytics', 'Dr. Maria Santos', '2026-05-31 08:00:00', 'May 01 - May 31', 'PDF', '3.24 MB'],
-            ['Monthly Financial Summary', 'Finance', 'Jane Smith', '2026-05-31 09:00:00', 'May 01 - May 31', 'PDF', '1.85 MB'],
-            ['Patient Registry Export', 'EMR', 'Ramon Cruz', '2026-05-30 10:00:00', 'All time', 'Excel', '2.10 MB'],
-            ['Claims Status Report', 'Insurance', 'Ana Lopez', '2026-05-30 11:00:00', 'May 01 - May 31', 'PDF', '0.98 MB'],
-            ['Operational Performance', 'Analytics', 'Dr. Maria Santos', '2026-05-29 14:00:00', 'Q2 2026', 'PDF', '4.12 MB'],
-            ['Department Scorecard', 'Analytics', 'Michael Tan', '2026-05-28 15:00:00', 'May 2026', 'PDF', '1.34 MB'],
+            ['Readmission Intelligence Report', 'Analytics', 'Dr. Maria Santos', '2026-05-31 08:00:00', 'May 01 - May 31', 'PDF'],
+            ['Monthly Financial Summary', 'Finance', 'Jane Smith', '2026-05-31 09:00:00', 'May 01 - May 31', 'PDF'],
+            ['Patient Registry Export', 'EMR', 'Ramon Cruz', '2026-05-30 10:00:00', 'All time', 'CSV'],
+            ['Claims Status Report', 'Insurance', 'Ana Lopez', '2026-05-30 11:00:00', 'May 01 - May 31', 'PDF'],
+            ['Operational Performance', 'Analytics', 'Dr. Maria Santos', '2026-05-29 14:00:00', 'Q2 2026', 'PDF'],
+            ['Department Scorecard', 'Analytics', 'Michael Tan', '2026-05-28 15:00:00', 'May 2026', 'PDF'],
         ];
         foreach ($reports as $r) {
             Report::create([
@@ -1719,23 +1730,32 @@ class DatabaseSeeder extends Seeder
                 'generated_at' => $r[3],
                 'date_range' => $r[4],
                 'format' => $r[5],
-                'size' => $r[6],
+                // No artifact was produced, so there is nothing to measure.
+                'size' => null,
+                'size_bytes' => null,
+                'row_count' => null,
                 'status' => 'Generated',
             ]);
         }
 
+        // category and format are set because a schedule that cannot name what to
+        // produce is a label rather than a job. next_run is in the past on
+        // purpose: the scheduler picks these up on its next pass and produces
+        // real artifacts, which is the point of wiring it up at all.
         $schedReports = [
-            ['Readmission Intelligence Report', 'Weekly', '2026-06-01', 'Active'],
-            ['Monthly Financial Summary', 'Monthly', '2026-06-01', 'Active'],
-            ['Daily Revenue Report', 'Daily', '2026-06-01', 'Active'],
-            ['Claims Performance Report', 'Weekly', '2026-06-02', 'Paused'],
+            ['Readmission Intelligence Report', 'Analytics', 'PDF', 'Weekly', '2026-06-01', 'Active'],
+            ['Monthly Financial Summary', 'Finance', 'PDF', 'Monthly', '2026-06-01', 'Active'],
+            ['Daily Revenue Report', 'Finance', 'PDF', 'Daily', '2026-06-01', 'Active'],
+            ['Claims Performance Report', 'Insurance', 'PDF', 'Weekly', '2026-06-02', 'Paused'],
         ];
         foreach ($schedReports as $s) {
             ScheduledReport::create([
                 'report_name' => $s[0],
-                'frequency' => $s[1],
-                'next_run' => $s[2],
-                'status' => $s[3],
+                'category' => $s[1],
+                'format' => $s[2],
+                'frequency' => $s[3],
+                'next_run' => $s[4],
+                'status' => $s[5],
             ]);
         }
 
