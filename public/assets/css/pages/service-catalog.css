@@ -9,6 +9,50 @@
    whole billing.css, so nothing here leaks into another page.
    ====================================================== */
 
+/* ---- Icon sizing guard ----
+   An icon's rendered size comes from one thing only: the font-size of the
+   element. Nothing here sets one, so an icon inherits from whatever the
+   cascade hands it - and a single oversized value paints a glyph the size of
+   the viewport, which is exactly what a breadcrumb separator did on this page:
+   one <i class="fa-solid fa-chevron-right"> blew up to fill the screen and
+   pushed the rest of the document below the fold with it.
+
+   Pinned per region rather than globally, so this cannot leak. The separator
+   keeps the shared 9px from components/breadcrumb.css, which is the size it is
+   meant to be - stated here so the value cannot be lost by cascade order. */
+
+.sc-header-row i,
+.sc-filters i,
+.sc-alert i,
+.sc-gap-row i,
+.sc-table-card i,
+.sc-table-card h4 i,
+.sc-btn-primary i,
+.sc-btn-outline i{
+    font-size:14px;
+    line-height:1;
+}
+
+.sc-header-row .breadcrumb-sep{
+    font-size:9px;
+}
+
+.sc-input-icon i{
+    font-size:13px;
+}
+
+/* Belt and braces for any inline svg a future field adds: 1em, never "fill the
+   column". */
+.sc-header-row svg,
+.sc-filters svg,
+.sc-alert svg,
+.sc-gap-row svg,
+.sc-table-card svg{
+    width:1em;
+    height:1em;
+    flex:0 0 auto;
+}
+
 /* ---- Header ---- */
 
 .sc-header-row{
@@ -250,7 +294,6 @@
 
 .sc-input-icon i{
     color:var(--text-light);
-    font-size:13px;
 }
 
 .sc-input-icon input{

@@ -160,18 +160,26 @@ class ServiceCatalogTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $this->assertStringContainsString('data-no-tomselect', $html, 'A filter dropdown must not depend on the Tom Select CDN for its arrow.');
-        $this->assertSame(
-            2,
-            substr_count($html, 'data-no-tomselect'),
-            'Both filter dropdowns should stay native; only they were oversized.'
-        );
+        // Every select on the page, dialogs included: none of them is a list
+        // worth searching, and all of them would otherwise depend on a CDN
+        // stylesheet for the shape of their arrow.
+        preg_match_all('/<select\b[^>]*>/i', $html, $selects);
+
+        $this->assertNotEmpty($selects[0]);
+
+        foreach ($selects[0] as $select) {
+            $this->assertStringContainsString(
+                'data-no-tomselect',
+                $select,
+                "This select must stay native: {$select}"
+            );
+        }
 
         // Bootstrap's .form-control is what made them full-width.
         $this->assertStringNotContainsString('class="form-control" name="q"', $html);
 
-        // Ids must stay unique within this page's own markup: the modals reuse the
-        // same fields, so the filter row needs its own - otherwise every
+        // Ids must stay unique within this page's own markup: the modals reuse
+        // the same fields, so the filter row needs its own - otherwise every
         // <label for> in a dialog binds to the filter's control instead.
         // (The layout's own markup is out of scope here.)
         preg_match_all('/\bid="(sc[^"]*)"/', $html, $matches);
@@ -190,6 +198,16 @@ class ServiceCatalogTest extends TestCase
             '/\.sc-field select\s*\{[^}]*max-width:\s*100%/s',
             $css,
             'A dropdown must never be allowed to exceed its column.'
+        );
+
+        // An icon's rendered size is its font-size and nothing else, so leaving
+        // it to the cascade is what let a single breadcrumb chevron paint at
+        // the size of the viewport - and push the rest of the page below the
+        // fold with it.
+        $this->assertMatchesRegularExpression(
+            '/\.sc-header-row i[^{]*\{[^}]*font-size:/s',
+            $css,
+            'Icons on this page must have a pinned size.'
         );
     }
 
