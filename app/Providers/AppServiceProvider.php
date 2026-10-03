@@ -14,9 +14,11 @@ use App\Services\AuditLogger;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
@@ -154,6 +156,32 @@ class AppServiceProvider extends ServiceProvider
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning('Failed to record logout activity', ['error' => $e->getMessage()]);
             }
+        });
+
+        // Flood guard for the unauthenticated auth endpoints (login, MFA
+        // challenge, resend, password reset, register).
+        //
+        // These routes used to carry throttle:5,1. For a guest that middleware
+        // keys on the IP alone and counts every request, including successful
+        // ones, so on one hospital network - every workstation behind the same
+        // gateway - six staff signing in during the same minute meant the sixth
+        // was answered with a bare "429 Too Many Requests" page before any
+        // application code ran. It was a per-IP limit doing a per-account job.
+        //
+        // The per-account protection already exists, and it explains itself:
+        // LoginRequest keys on email + IP and returns trans('auth.throttle'),
+        // MfaChallengeController keys on the pending user and says how many
+        // seconds to wait, EmailOtpService allows one code per user per minute.
+        // Those are the real limits.
+        //
+        // So this is deliberately loose: its only job is to stop a script
+        // hammering the endpoints. Anything near a shift-change login volume
+        // must get through, or the limit becomes a denial of service against
+        // the hospital's own staff.
+        // Fully qualified: the file already imports the Request *facade*, which
+        // is a different class from the request instance a limiter receives.
+        RateLimiter::for('auth-flood', function (\Illuminate\Http\Request $request) {
+            return Limit::perMinute(30)->by('auth-flood|'.$request->ip());
         });
     }
 }
