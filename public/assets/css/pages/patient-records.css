@@ -470,7 +470,13 @@
 }
 
 .btn-view-full-timeline{
+    /* display:block matters here. As an inline box the vertical padding
+       overflowed its line box, so the button's border box rode up over the
+       last timeline entry's description, and width:100% was ignored so the
+       button shrink-wrapped its label instead of filling the card. */
+    display:block;
     width:100%;
+    text-align:center;
     border:1px solid var(--border-card);
     background:var(--white);
     color:var(--primary);
