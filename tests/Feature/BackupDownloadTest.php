@@ -31,6 +31,33 @@ class BackupDownloadTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * Archives are built inside a throwaway directory rather than the real
+     * storage/backups. Writing fixtures into the live backup directory leaves
+     * real .zip files next to real history rows, which is indistinguishable from
+     * genuine backups - and the first version of this test did exactly that,
+     * leaving hims_backup_export.zip and hims_backup_legacy.zip behind.
+     */
+    private string $backupDir;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->backupDir = storage_path('framework/testing/backups-'.uniqid());
+        File::ensureDirectoryExists($this->backupDir);
+        Config::set('backup.dir', $this->backupDir);
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->backupDir) && File::isDirectory($this->backupDir)) {
+            File::deleteDirectory($this->backupDir);
+        }
+
+        parent::tearDown();
+    }
+
     private function makeAdmin(): User
     {
         $user = User::factory()->create();
@@ -72,17 +99,6 @@ class BackupDownloadTest extends TestCase
             'storage_path' => $storagePath,
             'encryption_algorithm' => BackupService::ALGORITHM,
         ]);
-    }
-
-    protected function tearDown(): void
-    {
-        foreach (File::allFiles(BackupService::dir()) as $file) {
-            if (str_contains($file->getFilename(), 'hims_backup_test')) {
-                File::delete($file->getPathname());
-            }
-        }
-
-        parent::tearDown();
     }
 
     // ---- A real archive really downloads ----------------------------------
@@ -307,5 +323,194 @@ class BackupDownloadTest extends TestCase
         $this->assertSame('0.3 KB', BackupService::formatBytes(300));
         $this->assertSame('1.5 MB', BackupService::formatBytes(1572864));
         $this->assertStringNotContainsString('0.0 MB', BackupService::formatBytes(71680));
+    }
+
+    // ---- Readable export ---------------------------------------------------
+    //
+    // The archives are AES-256 and Windows Explorer cannot read WinZip AES: it
+    // lists the entry and its size, then fails the extraction with an
+    // unspecified error, which reads as an empty file. 7-Zip opens it, but
+    // assuming the recipient has it installed is not good enough.
+
+    private function makeDumpArchive(string $name = 'hims_backup_export'): BackupHistory
+    {
+        $zipPath = $this->makeArchive($name, "CREATE TABLE patients (id INT);\nINSERT INTO patients VALUES (1);\n");
+
+        return $this->makeHistory($name, BackupService::relative($zipPath));
+    }
+
+    public function test_the_dump_can_be_read_back_with_the_configured_passphrase(): void
+    {
+        $backup = $this->makeDumpArchive();
+
+        $dump = BackupService::readDump($backup);
+
+        $this->assertStringContainsString('CREATE TABLE patients', $dump['sql']);
+        $this->assertCount(1, $dump['entries']);
+        $this->assertStringEndsWith('database.sql', $dump['entries'][0]['name']);
+        $this->assertGreaterThan(0, $dump['archive_bytes']);
+    }
+
+    public function test_reading_a_missing_archive_fails_loudly(): void
+    {
+        $backup = $this->makeHistory('never-existed', null);
+
+        $this->expectException(\RuntimeException::class);
+
+        BackupService::readDump($backup);
+    }
+
+    public function test_an_admin_can_export_a_readable_copy_after_stepping_up(): void
+    {
+        $admin = $this->makeAdmin();
+        $backup = $this->makeDumpArchive();
+
+        // UserFactory sets the password to exactly 'password'.
+        $response = $this->actingAs($admin)->post(route('admin.backup-restore.export-readable', $backup), [
+            'password' => 'password',
+        ]);
+
+        $response->assertOk();
+        $this->assertStringContainsString('application/sql', (string) $response->headers->get('content-type'));
+        $this->assertStringContainsString('READABLE.sql', (string) $response->headers->get('content-disposition'));
+        $this->assertStringContainsString('CREATE TABLE patients', $response->getContent());
+
+        // A plaintext dump of every patient record must not be cached anywhere
+        // on the way out.
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('cache-control'));
+    }
+
+    public function test_an_export_without_verification_is_refused_and_logged(): void
+    {
+        $admin = $this->makeAdmin();
+        $backup = $this->makeDumpArchive();
+
+        $response = $this->actingAs($admin)->post(route('admin.backup-restore.export-readable', $backup));
+
+        $response->assertRedirect();
+        $response->assertSessionHas('error');
+
+        // activity_logs stores the text in `action`, with severity/status beside it.
+        $this->assertDatabaseHas('activity_logs', [
+            'action' => 'Rejected readable backup export - step-up not satisfied',
+            'severity' => 'Warning',
+            'status' => 'Failed',
+        ]);
+    }
+
+    public function test_a_billing_step_up_does_not_authorise_a_data_export(): void
+    {
+        $admin = $this->makeAdmin();
+        $backup = $this->makeDumpArchive();
+
+        // Satisfy a billing step-up the ordinary way, over HTTP.
+        $invoice = \App\Models\Invoice::create([
+            'invoice_no' => 'INV-STEP-'.strtoupper(uniqid()),
+            'patient_id' => $this->makePatientForExport()->id,
+            'department' => 'Cardiology',
+            'invoice_date' => now()->toDateString(),
+            'total_amount' => 100,
+            'paid_amount' => 0,
+            'status' => 'Unpaid',
+        ]);
+
+        $this->actingAs($admin)->post(route('billing.invoices.void', $invoice), [
+            'password' => 'password',
+            'reason' => 'step-up seeding for a test',
+        ]);
+
+        // That verification is genuinely fresh.
+        $this->assertTrue(
+            (new \App\Services\StepUp)->isFresh(request()),
+            'Voiding an invoice should have opened the freshness window.'
+        );
+
+        // It must still not authorise releasing the database.
+        $this->actingAs($admin)
+            ->post(route('admin.backup-restore.export-readable', $backup))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('activity_logs', [
+            'action' => 'Rejected readable backup export - step-up not satisfied',
+        ]);
+    }
+
+    private function makePatientForExport(): \App\Models\Patient
+    {
+        return \App\Models\Patient::create([
+            'patient_no' => 'P-EXP-'.strtoupper(uniqid()),
+            'first_name' => 'Export',
+            'last_name' => 'Subject',
+            'birth_date' => '1990-04-04',
+            'gender' => 'Male',
+        ]);
+    }
+
+    public function test_exporting_is_logged_as_a_warning_with_the_operator(): void
+    {
+        $admin = $this->makeAdmin();
+        $backup = $this->makeDumpArchive();
+
+        $this->actingAs($admin)->post(route('admin.backup-restore.export-readable', $backup), [
+            'password' => 'password',
+        ])->assertOk();
+
+        $log = \App\Models\ActivityLog::where('action', 'like', 'Exported readable database dump%')->first();
+
+        $this->assertNotNull($log, 'Releasing the whole database in plaintext must leave a trail.');
+        $this->assertSame('Warning', $log->severity);
+        $this->assertSame($admin->id, $log->user_id);
+
+        // And the record says what was released.
+        $details = is_array($log->details) ? $log->details : (json_decode((string) $log->details, true) ?: []);
+        $this->assertSame($backup->id, $details['backup_id'] ?? null);
+        $this->assertGreaterThan(0, $details['dump_bytes'] ?? 0);
+    }
+
+    public function test_a_user_without_admin_cannot_export(): void
+    {
+        $clinician = User::factory()->create();
+        $clinician->forceFill(['role' => 'Physician', 'status' => 'Active'])->save();
+
+        $backup = $this->makeDumpArchive();
+
+        $this->actingAs($clinician->refresh())
+            ->post(route('admin.backup-restore.export-readable', $backup), ['password' => 'password'])
+            ->assertForbidden();
+    }
+
+    public function test_exporting_a_missing_archive_says_so_rather_than_erroring(): void
+    {
+        $admin = $this->makeAdmin();
+        $ghost = $this->makeHistory('Full Backup - May 31, 2026', null);
+
+        $response = $this->actingAs($admin)
+            ->post(route('admin.backup-restore.export-readable', $ghost), ['password' => 'password']);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('error');
+    }
+
+    public function test_the_encrypted_download_is_unchanged_by_the_export_option(): void
+    {
+        $admin = $this->makeAdmin();
+        $backup = $this->makeDumpArchive();
+
+        $download = $this->actingAs($admin)->get(route('admin.backup-restore.download', $backup));
+
+        $download->assertOk();
+
+        // The archive on disk stays encrypted. A plaintext export is a separate,
+        // audited action and must not quietly rewrite the stored artifact.
+        $body = $download->streamedContent() ?: $download->getContent();
+        $this->assertStringStartsWith("PK\x03\x04", $body);
+        $this->assertStringNotContainsString('CREATE TABLE patients', $body);
+
+        // And reading it still requires the passphrase.
+        $this->assertStringContainsString(
+            'CREATE TABLE patients',
+            BackupService::readDump($backup->fresh())['sql']
+        );
     }
 }

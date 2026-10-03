@@ -219,6 +219,13 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         Route::post('/backup-restore/run', [AdminController::class, 'runBackup'])->name('backup-restore.run');
         Route::post('/backup-restore/{backup}/restore', [AdminController::class, 'restoreBackup'])->name('backup-restore.restore');
         Route::get('/backup-restore/{backup}/download', [AdminController::class, 'downloadBackup'])->name('backup-restore.download');
+
+        // A decrypted copy of the dump. POST, not GET, and behind its own
+        // step-up verification: this releases every patient record in plaintext,
+        // which is a different order of act from handing over a ciphertext
+        // nobody can read without the vaulted key.
+        Route::post('/backup-restore/{backup}/export-readable', [AdminController::class, 'exportReadableBackup'])
+            ->name('backup-restore.export-readable');
     });
 });
 

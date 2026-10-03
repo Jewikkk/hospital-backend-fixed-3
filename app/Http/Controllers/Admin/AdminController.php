@@ -12,10 +12,13 @@ use App\Models\BackupSchedule;
 use App\Models\Department;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\MfaService;
 use App\Services\PasswordPolicy;
+use App\Services\StepUp;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -1466,6 +1469,113 @@ public function downloadBackup(BackupHistory $backup): BinaryFileResponse|Redire
             'Content-Type' => 'application/zip',
             'X-Backup-Encryption' => (string) ($backup->encryption_algorithm ?: \App\Services\BackupService::ALGORITHM),
             'X-Backup-Size-Bytes' => (string) $sizeBytes,
+        ]);
+    }
+
+    /**
+     * Hand over the database dump in plaintext.
+     *
+     * The archives are AES-256, which is correct for a file containing every
+     * patient record and useless to anyone without the vaulted key. It is also
+     * true that Windows Explorer cannot read WinZip AES: it lists the entry and
+     * its size, then fails the extraction with an unspecified error, which reads
+     * as an empty or corrupt file. Assuming the recipient has 7-Zip installed is
+     * not good enough.
+     *
+     * So this produces a readable copy on request. What that costs:
+     *
+     * - the archive on disk is untouched and stays encrypted;
+     * - the caller must be an administrator AND satisfy a step-up verification
+     *   for this exact action. The shared freshness window is deliberately
+     *   ignored here: it is generous on purpose so one verification can cover a
+     *   burst of billing work, and that generosity does not extend to releasing
+     *   the whole database;
+     * - the handover is written to the audit log with the operator, the backup,
+     *   and the size of what left.
+     */
+    public function exportReadableBackup(Request $request, BackupHistory $backup): Response|RedirectResponse
+    {
+        if (!auth()->check() || !auth()->user()->canEditModule('admin')) {
+            abort(403, 'You do not have permission to export backups.');
+        }
+
+        if (!\App\Services\BackupService::hasArtifact($backup)) {
+            return back()->with('error', 'The archive for this backup is no longer on disk, so there is nothing to export.');
+        }
+
+        $stepUp = new StepUp;
+
+        if (! $stepUp->canStepUp(auth()->user())) {
+            return back()->with('error', 'This action requires multi-factor authentication, which is not set up on your account.');
+        }
+
+        // Action-scoped, not the shared window: see the docblock.
+        if (! $stepUp->isFreshFor($request, StepUp::ACTION_EXPORT_BACKUP)) {
+            $code = (string) $request->input('code', '');
+            $password = (string) $request->input('password', '');
+
+            $verified = false;
+
+            if (MfaService::hasEnabledMfa(auth()->user()) && $code !== '') {
+                $verified = $stepUp->verify($request, $code, StepUp::ACTION_EXPORT_BACKUP, [
+                    'backup_id' => $backup->id,
+                    'backup_name' => $backup->backup_name,
+                ]);
+            } elseif ($password !== '' && Hash::check($password, auth()->user()->password)) {
+                $stepUp->markVerified($request, auth()->user(), StepUp::ACTION_EXPORT_BACKUP, [
+                    'backup_id' => $backup->id,
+                    'backup_name' => $backup->backup_name,
+                ], 'password');
+                $verified = true;
+            }
+
+            if (! $verified) {
+                \App\Services\AuditLogger::log(
+                    'Rejected readable backup export - step-up not satisfied',
+                    'Security',
+                    ['backup_id' => $backup->id, 'backup_name' => $backup->backup_name],
+                    'Warning',
+                    'Failed',
+                    auth()->user()
+                );
+
+                return back()->with('error', 'Confirm this export with your MFA code or your password. A decrypted copy of the whole database is being released.');
+            }
+        }
+
+        try {
+            $dump = \App\Services\BackupService::readDump($backup);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->with('error', 'This backup could not be read: '.$e->getMessage());
+        }
+
+        \App\Services\AuditLogger::log(
+            "Exported readable database dump from backup: {$backup->backup_name}",
+            'Administration',
+            [
+                'backup_id' => $backup->id,
+                'archive_bytes' => $dump['archive_bytes'],
+                'dump_bytes' => strlen($dump['sql']),
+                'entries' => count($dump['entries']),
+                'note' => 'Plaintext database dump released to an authenticated administrator.',
+            ],
+            'Warning',
+            'Success',
+            auth()->user()
+        );
+
+        $filename = str_replace(' ', '-', $backup->backup_name).'-READABLE.sql';
+
+        return response($dump['sql'], 200, [
+            'Content-Type' => 'application/sql',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            // A plaintext dump of every patient record must not sit in a proxy
+            // cache or a browser disk cache on the way out.
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, private',
+            'Pragma' => 'no-cache',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 }

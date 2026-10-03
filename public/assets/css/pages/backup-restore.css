@@ -1925,3 +1925,22 @@
     opacity:.4;
     cursor:not-allowed;
 }
+/* Readable-export control. Visually distinct from the encrypted download so
+   the two are never confused: one is a ciphertext nobody can read without the
+   vaulted key, the other is the whole database in plain text. */
+.bkr-export-form{ display:inline-flex; align-items:center; gap:6px; }
+.bkr-export-form .stepup-fields{
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    margin:0;
+}
+.bkr-export-form .stepup-heading{ display:none; }
+.bkr-row-actions button[title^="Export a readable"]{
+    border-color:var(--border-warning,#fde68a);
+    color:#b45309;
+}
+.bkr-row-actions button[title^="Export a readable"]:hover{
+    border-color:#b45309;
+    color:#92400e;
+}

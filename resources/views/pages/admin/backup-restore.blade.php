@@ -172,19 +172,26 @@
                 <div><h4>Backup History</h4><p class="bkr-card-sub">List of all system backups.</p></div>
             </div>
 
-            {{-- Stated here because "the archive is empty" is the natural
-                 conclusion when a downloaded file will not open. These archives are
-                 AES-256 encrypted: Windows Explorer's built-in ZIP reader cannot read
-                 that format at all and reports the file as empty or damaged. 7-Zip or
-                 WinZip opens it with the passphrase from BACKUP_ENCRYPTION_KEY. --}}
+            {{-- Stated here because "the archive is empty" is the natural conclusion when
+                 a downloaded file will not open. These archives are AES-256 encrypted, and Windows
+                 Explorer's built-in ZIP reader cannot read that format at all: it lists the entry
+                 and its size, then fails the extraction with an unspecified error. If you have
+                 7-Zip or WinZip, the Download button opens it with the passphrase. If you do not,
+                 the Export button hands you the same dump as readable SQL after a confirmation. --}}
             <div class="bkr-notice">
                 <i class="fa-solid fa-lock"></i>
                 <div>
                     <strong>Archives are encrypted (AES-256).</strong>
-                    Windows Explorer's built-in ZIP reader cannot open this format and will
-                    report the file as empty or damaged. Use 7-Zip or WinZip and enter the
-                    passphrase from <code>BACKUP_ENCRYPTION_KEY</code> in <code>.env</code>
-                    (the value after <code>base64:</code>).
+                    Explorer's built-in unzip <em>cannot</em> open this format — it will show the file
+                    inside, then fail with an unspecified error. That is a Windows limitation, not a
+                    damaged file. Use the
+                    @canEdit('admin')
+                        <strong>Export</strong> button for a readable copy (it asks you to confirm, and is logged against your account), or open the
+                    @else
+                        Export
+                    @endcanEdit
+                    download in 7-Zip using the passphrase from <code>BACKUP_ENCRYPTION_KEY</code>
+                    in <code>.env</code> (the value after <code>base64:</code>).
                     @if (\App\Services\BackupService::supportsEncryption())
                         <span class="bkr-notice-ok"><i class="fa-solid fa-circle-check"></i> This server's PHP build supports AES-256.</span>
                     @else
@@ -219,6 +226,26 @@
                                            title="Download encrypted archive (AES-256, opens in 7-Zip with the passphrase)">
                                             <i class="fa-solid fa-download"></i>
                                         </a>
+                                        @canEdit('admin')
+                                            {{-- A second way in, for when 7-Zip is not installed. Windows
+                                                 Explorer cannot extract WinZip AES at all, so the encrypted
+                                                 download above is unreadable on a stock machine. This posts
+                                                 and demands its own step-up verification: it releases every
+                                                 patient record in plaintext. --}}
+                                            <form method="POST" action="{{ route('admin.backup-restore.export-readable', $item) }}"
+                                                  class="bkr-export-form"
+                                                  data-no-global-action
+                                                  onsubmit="return confirm('Export a READABLE copy of {{ $item->backup_name }}?\n\nThis is the whole hospital database in plain text, on this machine. It is logged against your account. Delete it when you are done.');">
+                                                @csrf
+                                                @include('pages.billing.partials.stepup-fields', [
+                                                    'stepUpAction' => 'a readable copy of '.$item->backup_name,
+                                                    'stepUpId' => 'export-'.$item->id,
+                                                ])
+                                                <button type="submit" title="Export a readable (unencrypted) copy — requires confirmation">
+                                                    <i class="fa-solid fa-file-export"></i>
+                                                </button>
+                                            </form>
+                                        @endcanEdit
                                     @else
                                         {{-- No link at all. A disabled control would still be a promise. --}}
                                         <span class="bkr-action-missing"

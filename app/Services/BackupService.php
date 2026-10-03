@@ -242,6 +242,85 @@ public static function retentionDays(?string $backupType = null): int
     return max(1, (int) config('backup.retention_days', 30));
 }
 
+    /**
+     * The dump inside an archive, decrypted, with the paths and sizes of
+     * everything else in it.
+     *
+     * The archives are AES-256, which is the right default for a file holding
+     * every patient record. It is also true that Windows Explorer's built-in ZIP
+     * reader cannot read WinZip AES at all: it lists the entry and its size from
+     * the central directory, then fails the extraction with an unspecified error,
+     * which looks exactly like an empty or corrupt file. 7-Zip opens it, but
+     * that is not something to assume of whoever is handed the archive.
+     *
+     * So this reads the dump out with the configured passphrase for someone who
+     * has already proved who they are. The archive on disk stays encrypted and
+     * is never modified; only the copy handed to the operator is plaintext, and
+     * handing it over is audited at the call site.
+     *
+     * @return array{sql:string, entries:array<int,array{name:string,size:int}>, archive_bytes:int}
+     *
+     * @throws \RuntimeException when the archive is missing, unreadable, or the
+     *                           passphrase does not open it.
+     */
+    public static function readDump(BackupHistory $backup): array
+    {
+        $path = self::resolve($backup);
+
+        if ($path === null || ! File::exists($path)) {
+            throw new \RuntimeException('The archive for this backup is no longer on disk.');
+        }
+
+        $zip = new ZipArchive();
+
+        if ($zip->open($path) !== true) {
+            throw new \RuntimeException('The archive could not be opened.');
+        }
+
+        $password = self::requireKey();
+        $zip->setPassword($password);
+
+        $entries = [];
+        $sql = null;
+
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $stat = $zip->statIndex($i);
+            $name = (string) $zip->getNameIndex($i);
+
+            if ($stat === false || str_ends_with($name, '/')) {
+                continue;
+            }
+
+            $entries[] = ['name' => $name, 'size' => (int) ($stat['size'] ?? 0)];
+
+            if ($sql === null && str_ends_with(strtolower($name), '.sql')) {
+                $contents = $zip->getFromIndex($i);
+
+                if ($contents === false) {
+                    $zip->close();
+
+                    throw new \RuntimeException(
+                        'The archive is locked. It needs the BACKUP_ENCRYPTION_KEY passphrase to read.'
+                    );
+                }
+
+                $sql = $contents;
+            }
+        }
+
+        $zip->close();
+
+        if ($sql === null) {
+            throw new \RuntimeException('This archive contains no database dump.');
+        }
+
+        return [
+            'sql' => $sql,
+            'entries' => $entries,
+            'archive_bytes' => (int) filesize($path),
+        ];
+    }
+
     public static function checksum(string $path): string
     {
         $hash = hash_file('sha256', $path);

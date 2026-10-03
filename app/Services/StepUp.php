@@ -43,6 +43,42 @@ class StepUp
     public const ACTION_REFUND = 'refund_payment';
 
     /**
+     * Writing a decrypted copy of the database outside the archive.
+     *
+     * Separate from the billing actions because the generic freshness window is
+     * deliberately generous: one verification covers a burst of related billing
+     * work. That is reasonable for voiding an invoice and not reasonable here,
+     * where a verification from five minutes ago would hand over a plaintext copy
+     * of every patient record. This action demands its own verification.
+     */
+    public const ACTION_EXPORT_BACKUP = 'export_backup';
+
+    /** Remembers which action the current verification actually authorised. */
+    public const ACTION_SESSION_KEY = 'billing.stepup_verified_action';
+
+    /**
+     * True only when the current verification window was opened for this exact
+     * action by this account.
+     *
+     * Use instead of isFresh() for anything that releases data rather than
+     * moving money.
+     */
+    public function isFreshFor(Request $request, string $action, ?User $user = null): bool
+    {
+        $user ??= $request->user();
+
+        if (! $user) {
+            return false;
+        }
+
+        if ($request->session()->get(self::ACTION_SESSION_KEY) !== $action) {
+            return false;
+        }
+
+        return $this->isFresh($request, $user);
+    }
+
+    /**
      * True when this account may satisfy a step-up at all.
      *
      * With the MFA requirement on, an unenrolled account cannot - the caller
@@ -132,6 +168,9 @@ class StepUp
     {
         $request->session()->put(self::SESSION_KEY, now()->toIso8601String());
         $request->session()->put(self::SESSION_KEY.'_user', $user->id);
+        // Which action this window authorises, so isFreshFor() can tell a billing
+        // burst apart from an approval to release data.
+        $request->session()->put(self::ACTION_SESSION_KEY, $action);
 
         AuditLogger::log(
             'Step-up verification passed',
@@ -147,7 +186,7 @@ class StepUp
 
     public function clear(Request $request): void
     {
-        $request->session()->forget([self::SESSION_KEY, self::SESSION_KEY.'_user']);
+        $request->session()->forget([self::SESSION_KEY, self::SESSION_KEY.'_user', self::ACTION_SESSION_KEY]);
     }
 
     /**
