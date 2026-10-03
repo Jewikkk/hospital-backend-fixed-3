@@ -1684,24 +1684,37 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
+        // Two failed runs are seeded, and nothing else.
+        //
+        // The previous six rows claimed Success with invented sizes ("85.42 GB",
+        // "250.30 GB") and no file behind them. Every one of them rendered a
+        // Download link, and clicking it produced a 302 with no attachment and
+        // zero bytes, because the archive never existed. A backup list that opens
+        // with six confident-looking rows that all download nothing is worse
+        // than an empty one: it looks like working history.
+        //
+        // A failure is worth seeding because it is a real state the UI must
+        // handle. A success with no artifact is not a state worth pretending in.
         $history = [
-            ['Full Backup - May 31, 2026', 'Full', '2026-05-31 02:30:00', '85.42 GB', 'Success', 'System'],
-            ['Incremental Backup - May 31, 2026', 'Incremental', '2026-05-31 08:00:00', '12.10 GB', 'Success', 'System'],
-            ['Transaction Log - May 31, 2026', 'Transaction Log', '2026-05-31 08:15:00', '350 MB', 'Success', 'System'],
-            ['Full Backup - May 30, 2026', 'Full', '2026-05-30 02:30:00', '84.90 GB', 'Success', 'System'],
-            ['Archive - Apr 30, 2026', 'Archive', '2026-04-30 01:00:00', '250.30 GB', 'Success', 'System'],
-            ['Full Backup - May 29, 2026', 'Full', '2026-05-29 02:30:00', '84.11 GB', 'Failed', 'System'],
+            ['Full Backup - May 31, 2026', 'Full', '2026-05-31 02:30:00', 'Failed', 'System', 'mysqldump exited with code 2: access denied for user'],
+            ['Full Backup - May 29, 2026', 'Full', '2026-05-29 02:30:00', 'Failed', 'System', 'Archive could not be created: disk write failed'],
         ];
         foreach ($history as $h) {
             BackupHistory::create([
                 'backup_name' => $h[0],
                 'backup_type' => $h[1],
                 'run_at' => $h[2],
-                'size' => $h[3],
-                'status' => $h[4],
-                'created_by' => $h[5],
+                // No artifact means no size. Inventing one is what made this
+                // table unreadable.
+                'size' => null,
+                'status' => $h[3],
+                'created_by' => $h[4],
+                'storage_path' => null,
+                'encryption_algorithm' => \App\Services\BackupService::ALGORITHM,
             ]);
         }
+
+        $this->command?->info('  Backup history: 2 failed runs seeded. Run "php artisan admin:backup-run" or use Admin > Backup & Restore to produce a real archive.');
 
         // Seeded report rows describe reports that were never produced.
         //

@@ -1055,15 +1055,20 @@ class AdminController extends Controller
         $history = BackupHistory::orderByDesc('run_at')->paginate(10);
         $used = round(collect(File::allFiles(storage_path('app')))->sum(fn ($f) => $f->getSize()) / 1048576, 2);
 
-        // Storage breakdown donut
-        $backupDir = storage_path('backups');
+        // Storage breakdown donut. The backup directory comes from the service so
+        // the figure on screen is the directory actually being written to, and
+        // uploads are measured across every leaf that exists rather than only
+        // storage/app/public, which this application never creates.
+        $backupDir = \App\Services\BackupService::dir();
         $backupSize = File::isDirectory($backupDir)
             ? round(collect(File::allFiles($backupDir))->sum(fn ($f) => $f->getSize()) / 1048576, 2)
             : 0;
-        $publicDir = storage_path('app/public');
-        $filesSize = File::isDirectory($publicDir)
-            ? round(collect(File::allFiles($publicDir))->sum(fn ($f) => $f->getSize()) / 1048576, 2)
-            : 0;
+        $filesSize = round(
+            collect(\App\Services\BackupService::uploadDirectories())
+                ->flatMap(fn (string $dir) => File::isDirectory($dir) ? File::allFiles($dir) : [])
+                ->sum(fn ($f) => $f->getSize()) / 1048576,
+            2
+        );
         $logsDir = storage_path('logs');
         $logsSize = File::isDirectory($logsDir)
             ? round(collect(File::allFiles($logsDir))->sum(fn ($f) => $f->getSize()) / 1048576, 2)
@@ -1196,7 +1201,7 @@ class AdminController extends Controller
             }
             File::put($sqlFile, $result->output());
 
-            // 2. Zip the database dump + storage/app/public (AES-256 encrypted)
+            // 2. Zip the database dump + every uploaded file (AES-256 encrypted)
             $zip = new ZipArchive();
             if ($zip->open($zipFile, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
                 throw new \RuntimeException('Could not create zip archive.');
@@ -1207,14 +1212,19 @@ class AdminController extends Controller
             $zip->addFile($sqlFile, $dbEntry);
             \App\Services\BackupService::encryptEntry($zip, $dbEntry, $zipPassword);
 
-            $publicPath = storage_path('app/public');
-            if (File::isDirectory($publicPath)) {
-                $files = File::allFiles($publicPath);
-                foreach ($files as $file) {
-                    $relative = ltrim(str_replace($publicPath, '', $file->getPathname()), '\\/');
-                    $entry = "{$backupName}/storage/{$relative}";
+            // Uploaded files come from every leaf that exists, not a hardcoded
+            // storage/app/public. That directory does not exist in this
+            // application, so the archive used to contain the database and nothing
+            // else - a restore would have silently lost every uploaded document
+            // while reporting success.
+            $archivedFiles = 0;
+            foreach (\App\Services\BackupService::uploadDirectories() as $label => $directory) {
+                foreach (File::allFiles($directory) as $file) {
+                    $relative = ltrim(str_replace($directory, '', $file->getPathname()), '\\/');
+                    $entry = "{$backupName}/storage/{$label}/{$relative}";
                     $zip->addFile($file->getPathname(), $entry);
                     \App\Services\BackupService::encryptEntry($zip, $entry, $zipPassword);
+                    $archivedFiles++;
                 }
             }
 
@@ -1224,8 +1234,13 @@ class AdminController extends Controller
             File::delete($sqlFile);
 
             // 4. Record in backup_history (checksum + expiry for retention)
-            $fileSize = round(File::size($zipFile) / 1048576, 2).' MB';
-            $retentionDays = \App\Services\BackupService::retentionDays();
+            $sizeBytes = File::size($zipFile);
+            $fileSize = \App\Services\BackupService::formatBytes($sizeBytes);
+            // Retention belongs to the schedule that owns this backup type. It
+            // used to be the minimum across every active schedule, so a 3-day
+            // transaction log shortened the life of every archive including the
+            // yearly one.
+            $retentionDays = \App\Services\BackupService::retentionDays('Full Backup');
             $backup = BackupHistory::create([
                 'backup_name' => $backupName,
                 'backup_type' => 'Full Backup',
@@ -1233,7 +1248,9 @@ class AdminController extends Controller
                 'size' => $fileSize,
                 'status' => 'Success',
                 'created_by' => $request->user()->name,
-                'storage_path' => "backups/{$backupName}.zip",
+                // Stored relative to the storage directory so a moved deployment
+                // still finds its archives.
+                'storage_path' => \App\Services\BackupService::relative($zipFile),
                 'checksum_sha256' => \App\Services\BackupService::checksum($zipFile),
                 'encryption_algorithm' => \App\Services\BackupService::ALGORITHM,
                 'encrypted_at' => now(),
@@ -1243,11 +1260,22 @@ class AdminController extends Controller
             \App\Services\AuditLogger::log(
                 "Created backup: {$backupName} ({$fileSize})",
                 'Administration',
-                ['backup_id' => $backup->id, 'file' => basename($zipFile), 'size' => $fileSize, 'algorithm' => \App\Services\BackupService::ALGORITHM],
+                [
+                    'backup_id' => $backup->id,
+                    'file' => basename($zipFile),
+                    'size' => $fileSize,
+                    'size_bytes' => $sizeBytes,
+                    'archived_files' => $archivedFiles,
+                    'algorithm' => \App\Services\BackupService::ALGORITHM,
+                ],
                 'Info', 'Success', $request->user()
             );
 
-            return back()->with('success', "Backup created successfully: {$backupName} ({$fileSize}).");
+            $extra = $archivedFiles > 0
+                ? ', '.$archivedFiles.' uploaded file(s) included'
+                : ', no uploaded files were present';
+
+            return back()->with('success', "Backup created successfully: {$backupName} ({$fileSize}{$extra}).");
 
         } catch (\Throwable $e) {
             BackupHistory::create([
@@ -1280,14 +1308,17 @@ class AdminController extends Controller
             abort(403, 'You do not have permission to restore backups.');
         }
 
-        // Validate backup name to prevent path traversal via tampered DB value
-        if (str_contains($backup->backup_name, '..') || str_contains($backup->backup_name, '/') || str_contains($backup->backup_name, '\\')) {
+        // The archive's location comes from the row's recorded storage_path, not from
+        // re-deriving it from the display name. Rebuilding it is what let a row
+        // and its file drift apart until every download 302'd to nothing.
+        $zipPath = \App\Services\BackupService::resolve($backup);
+
+        if ($zipPath === null) {
             abort(400, 'Invalid backup name.');
         }
 
-        $zipPath = storage_path("backups/{$backup->backup_name}.zip");
-        if (!File::exists($zipPath)) {
-            return back()->with('error', "Backup file not found on disk.");
+        if (! File::exists($zipPath)) {
+            return back()->with('error', 'The archive for this backup is no longer on disk. It may have been pruned by retention, in which case the history row is kept for the audit trail only.');
         }
 
         try {
@@ -1405,25 +1436,36 @@ class AdminController extends Controller
         }
     }
 
-    /**
-     * Download a backup file.
-     */
-    public function downloadBackup(BackupHistory $backup): BinaryFileResponse|RedirectResponse
+/**
+ * Download a backup archive.
+ *
+ * The archive is AES-256 encrypted, which Windows Explorer's built-in ZIP reader
+ * cannot open at all - it reports the file as empty or damaged. 7-Zip or WinZip
+ * will open it with the passphrase. The UI says so, because "the file is empty"
+ * was the natural conclusion when nothing on the page mentioned it.
+ */
+public function downloadBackup(BackupHistory $backup): BinaryFileResponse|RedirectResponse
     {
         if (!auth()->check() || !auth()->user()->canEditModule('admin')) {
             abort(403, 'You do not have permission to download backups.');
         }
 
-        // Validate backup name to prevent path traversal
-        if (str_contains($backup->backup_name, '..') || str_contains($backup->backup_name, '/') || str_contains($backup->backup_name, '\\')) {
+        $zipPath = \App\Services\BackupService::resolve($backup);
+
+        if ($zipPath === null) {
             abort(400, 'Invalid backup name.');
         }
 
-        $zipPath = storage_path("backups/{$backup->backup_name}.zip");
         if (!File::exists($zipPath)) {
-            return back()->with('error', "Backup file not found on disk.");
+            return back()->with('error', 'The archive for this backup is no longer on disk. It may have been pruned by retention, in which case the history row is kept for the audit trail only.');
         }
 
-        return response()->download($zipPath, "{$backup->backup_name}.zip");
+        $sizeBytes = File::size($zipPath);
+
+        return response()->download($zipPath, "{$backup->backup_name}.zip", [
+            'Content-Type' => 'application/zip',
+            'X-Backup-Encryption' => (string) ($backup->encryption_algorithm ?: \App\Services\BackupService::ALGORITHM),
+            'X-Backup-Size-Bytes' => (string) $sizeBytes,
+        ]);
     }
 }

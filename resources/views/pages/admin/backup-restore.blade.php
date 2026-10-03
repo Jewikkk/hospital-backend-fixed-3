@@ -172,25 +172,64 @@
                 <div><h4>Backup History</h4><p class="bkr-card-sub">List of all system backups.</p></div>
             </div>
 
+            {{-- Stated here because "the archive is empty" is the natural
+                 conclusion when a downloaded file will not open. These archives are
+                 AES-256 encrypted: Windows Explorer's built-in ZIP reader cannot read
+                 that format at all and reports the file as empty or damaged. 7-Zip or
+                 WinZip opens it with the passphrase from BACKUP_ENCRYPTION_KEY. --}}
+            <div class="bkr-notice">
+                <i class="fa-solid fa-lock"></i>
+                <div>
+                    <strong>Archives are encrypted (AES-256).</strong>
+                    Windows Explorer's built-in ZIP reader cannot open this format and will
+                    report the file as empty or damaged. Use 7-Zip or WinZip and enter the
+                    passphrase from <code>BACKUP_ENCRYPTION_KEY</code> in <code>.env</code>
+                    (the value after <code>base64:</code>).
+                    @if (\App\Services\BackupService::supportsEncryption())
+                        <span class="bkr-notice-ok"><i class="fa-solid fa-circle-check"></i> This server's PHP build supports AES-256.</span>
+                    @else
+                        <span class="bkr-notice-bad"><i class="fa-solid fa-triangle-exclamation"></i> This server's PHP build lacks AES support — encryption cannot be applied.</span>
+                    @endif
+                </div>
+            </div>
+
             <div class="table-responsive">
                 <table class="bkr-table">
                     <thead><tr><th>Backup Name</th><th>Type</th><th>Date &amp; Time</th><th>Size</th><th>Status</th><th>Created By</th><th>Actions</th></tr></thead>
                     <tbody>
 
                         @forelse ($history as $item)
+                            @php
+                                // Whether the archive is really on disk. A row can
+                                // outlive its file: prune keeps the row for the audit trail and
+                                // deletes the archive, and a run that failed never had one. Offering
+                                // Download for those produced a 302 with no attachment and zero bytes.
+                                $hasArchive = \App\Services\BackupService::hasArtifact($item);
+                            @endphp
                             <tr>
                                 <td><div class="bkr-type-cell"><span class="icon green small"><i class="fa-solid fa-database"></i></span><span>{{ $item->backup_name }}</span></div></td>
                                 <td>{{ $item->backup_type }}</td>
                                 <td>{{ $item->run_at ? $item->run_at->format('M d, Y') : '-' }}</td>
-                                <td>{{ $item->size }}</td>
+                                <td>{{ $item->size ?? '-' }}</td>
                                 <td><span class="bkr-status-pill {{ Str::lower($item->status) === 'success' ? 'active' : Str::lower($item->status) }}">{{ $item->status }}</span></td>
                                 <td>{{ $item->created_by }}</td>
                                 <td><div class="bkr-row-actions">
-                                    <a href="{{ route('admin.backup-restore.download', $item) }}" title="Download"><i class="fa-solid fa-download"></i></a>
+                                    @if ($hasArchive)
+                                        <a href="{{ route('admin.backup-restore.download', $item) }}"
+                                           title="Download encrypted archive (AES-256, opens in 7-Zip with the passphrase)">
+                                            <i class="fa-solid fa-download"></i>
+                                        </a>
+                                    @else
+                                        {{-- No link at all. A disabled control would still be a promise. --}}
+                                        <span class="bkr-action-missing"
+                                              title="{{ $item->status === 'Failed' ? 'This run failed, so no archive was produced.' : 'The archive is no longer on disk - it was removed by retention. The row is kept as an audit record.' }}">
+                                            <i class="fa-solid fa-circle-minus"></i>
+                                        </span>
+                                    @endif
                                     @canEdit('admin')
                                     <form method="POST" action="{{ route('admin.backup-restore.restore', $item) }}" style="display:inline;" onsubmit="return confirm('Restore from {{ $item->backup_name }}? This will overwrite current data.')">
                                         @csrf
-                                        <button type="submit" title="Restore"><i class="fa-solid fa-rotate"></i></button>
+                                        <button type="submit" title="Restore" @disabled(! $hasArchive)><i class="fa-solid fa-rotate"></i></button>
                                     </form>
                                     @endcanEdit
                                 </div></td>

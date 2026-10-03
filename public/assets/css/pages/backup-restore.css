@@ -1880,3 +1880,48 @@
 @media (max-width:480px){
     .bkr-stat-strip{ grid-template-columns:1fr; }
 }
+
+/* ---- Encryption notice + missing-archive marker -------------------------
+   Windows Explorer cannot read a WinZip AES-256 archive at all and reports it
+   as empty or damaged, so the page has to say what format this is before
+   someone downloads a file and concludes it is broken. */
+
+.bkr-notice{
+    display:flex;
+    gap:10px;
+    align-items:flex-start;
+    margin:0 0 14px;
+    padding:11px 13px;
+    border:1px solid var(--border-warning,#fde68a);
+    background:var(--bg-warning,#fefce8);
+    border-radius:10px;
+    font-size:12px;
+    line-height:1.55;
+    color:#78350f;
+}
+.bkr-notice > i{ margin-top:2px; color:#b45309; }
+.bkr-notice code{
+    background:rgba(120,53,15,.10);
+    padding:1px 4px;
+    border-radius:4px;
+    font-size:11px;
+}
+.bkr-notice-ok{ display:block; margin-top:4px; color:#047857; }
+.bkr-notice-bad{ display:block; margin-top:4px; color:#b91c1c; font-weight:600; }
+
+/* A row whose archive is gone. Present but visibly inert, so the column does
+   not look like it failed to render. */
+.bkr-action-missing{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width:26px;
+    height:26px;
+    border-radius:7px;
+    color:#9ca3af;
+    cursor:not-allowed;
+}
+.bkr-row-actions button[disabled]{
+    opacity:.4;
+    cursor:not-allowed;
+}
