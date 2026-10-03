@@ -854,3 +854,28 @@
         grid-template-columns:1fr;
     }
 }
+/* ---- BMI badge ----------------------------------------------------------
+   The number itself is plain text so it is not carried by colour alone; the
+   band beside it is what the colour refers to. */
+
+.bmi-flag{
+    display:inline-block;
+    margin-left:6px;
+    padding:1px 7px;
+    border-radius:999px;
+    font-size:11px;
+    font-weight:600;
+    letter-spacing:.01em;
+}
+.bmi-flag.bmi-normal{
+    background:#d1fae5;
+    color:#065f46;
+}
+.bmi-flag.bmi-low{
+    background:#dbeafe;
+    color:#1e40af;
+}
+.bmi-flag.bmi-high{
+    background:#fef3c7;
+    color:#92400e;
+}

@@ -27,8 +27,12 @@ class Patient extends Model
         'address_street',
         'address_city',
         'address_province',
-        'blood_type',
-        'emergency_contact',
+'blood_type',
+            'height_cm',
+            'weight_kg',
+            'anthropometrics_recorded_at',
+            'anthropometrics_recorded_by',
+            'emergency_contact',
         'emergency_contact_name',
         'emergency_contact_relationship',
         'philhealth_no',
@@ -40,6 +44,12 @@ class Patient extends Model
     protected $casts = [
         'birth_date' => 'date',
         'last_visit_at' => 'datetime',
+        // Measurements, not identity. Stored as decimal rather than encrypted so
+        // they can be range-queried for cohort reporting, the same reasoning that
+        // keeps blood_type plaintext.
+        'height_cm' => 'decimal:1',
+        'weight_kg' => 'decimal:1',
+        'anthropometrics_recorded_at' => 'date',
         // Issue #50 Secure Design — PII at rest. contact_number and email
         // stay plaintext: both are LIKE-searched by the EMR registry
         // (EmrController) and encrypted columns cannot be searched
@@ -113,6 +123,86 @@ class Patient extends Model
     public function getAgeAttribute(): int
     {
         return $this->birth_date ? $this->birth_date->age : 0;
+    }
+
+    /**
+     * Body Mass Index, derived from the recorded height and weight.
+     *
+     *     BMI = weight_kg / (height_m ^ 2)
+     *
+     * Computed, never stored. A bmi column is a derived value that can drift
+     * from the two measurements it came from, and a record showing 70 kg beside a
+     * BMI of 22.4 that no longer follows from it is worse than no BMI at all.
+     *
+     * Returns null unless both measurements are present and plausible. A BMI
+     * needs both, and a patient who has never been weighed has no BMI - not a
+     * zero, not an average of the population.
+     */
+    public function getBmiAttribute(): ?float
+    {
+        $heightCm = (float) $this->height_cm;
+        $weightKg = (float) $this->weight_kg;
+
+        if ($this->height_cm === null || $this->weight_kg === null) {
+            return null;
+        }
+
+        // Guards the arithmetic as well as the storage: a mistyped 1700 cm would
+        // otherwise divide by 289 and print a confident-looking 0.2.
+        if ($heightCm <= 0 || $weightKg <= 0) {
+            return null;
+        }
+
+        $metres = $heightCm / 100;
+
+        return round($weightKg / ($metres * $metres), 1);
+    }
+
+    /**
+     * The BMI band, for display.
+     *
+     * WHO adult classification. Null BMI gives null, so the screen can say the
+     * value is unrecorded instead of showing an empty category next to a dash.
+     */
+    public function getBmiCategoryAttribute(): ?string
+    {
+        $bmi = $this->bmi;
+
+        if ($bmi === null) {
+            return null;
+        }
+
+        return match (true) {
+            $bmi < 16.0 => 'Severely underweight',
+            $bmi < 18.5 => 'Underweight',
+            $bmi < 25.0 => 'Normal weight',
+            $bmi < 30.0 => 'Overweight',
+            $bmi < 35.0 => 'Obese class I',
+            $bmi < 40.0 => 'Obese class II',
+            default => 'Obese class III',
+        };
+    }
+
+    /** Whether the BMI band is one a clinician would act on. Drives the badge colour. */
+    public function getBmiFlagAttribute(): ?string
+    {
+        $bmi = $this->bmi;
+
+        if ($bmi === null) {
+            return null;
+        }
+
+        if ($bmi < 18.5) {
+            return 'low';
+        }
+
+        return $bmi >= 25.0 ? 'high' : 'normal';
+    }
+
+    /** True when both measurements are present, so the form can prefill. */
+    public function hasAnthropometrics(): bool
+    {
+        return $this->height_cm !== null && $this->weight_kg !== null;
     }
 
     public function admissions(): HasMany

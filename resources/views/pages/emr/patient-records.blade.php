@@ -268,11 +268,51 @@
                         <div class="analytics-card">
                             <div class="analytics-header">
                                 <h4>Patient Summary</h4>
+                                @canEdit('emr')
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#anthropometricsModal"
+                                            title="Record height and weight, from which BMI is calculated">
+                                        <i class="fa-solid fa-ruler-combined"></i> Measure
+                                    </button>
+                                @endcanEdit
                             </div>
                             <ul class="kv-list">
                                 <li><span>Date of Birth</span><strong>{{ $patient->birth_date ? $patient->birth_date->format('F d, Y') . ' (' . $patient->age . ')' : '-' }}</strong></li>
                                 <li><span>Gender</span><strong>{{ $patient->gender }}</strong></li>
                                 <li><span>Blood Type</span><strong>{{ $patient->blood_type ?? '—' }}</strong></li>
+                                {{-- BMI is derived from height_cm and weight_kg by the model. It is
+                                     never stored, so this figure cannot disagree with the two
+                                     measurements shown beside it. --}}
+                                <li>
+                                    <span>Height / Weight</span>
+                                    <strong>
+                                        @if ($patient->hasAnthropometrics())
+                                            {{ rtrim(rtrim(number_format((float) $patient->height_cm, 1), '0'), '.') }} cm
+                                            &bull;
+                                            {{ rtrim(rtrim(number_format((float) $patient->weight_kg, 1), '0'), '.') }} kg
+                                        @else
+                                            <span style="color:var(--text-secondary)">Not measured</span>
+                                        @endif
+                                    </strong>
+                                </li>
+                                <li>
+                                    <span>BMI @if ($patient->bmi !== null) <small style="color:var(--text-secondary)">(kg/m²)</small> @endif</span>
+                                    <strong>
+                                        @if ($patient->bmi === null)
+                                            <span style="color:var(--text-secondary)">—</span>
+                                        @else
+                                            {{ number_format($patient->bmi, 1) }}
+                                            <span class="bmi-flag bmi-{{ $patient->bmi_flag }}">{{ $patient->bmi_category }}</span>
+                                            @if ($patient->anthropometrics_recorded_at)
+                                                <small style="color:var(--text-secondary);font-weight:400">
+                                                    measured {{ $patient->anthropometrics_recorded_at->format('M d, Y') }}
+                                                    @if ($patient->anthropometrics_recorded_by)
+                                                        by {{ $patient->anthropometrics_recorded_by }}
+                                                    @endif
+                                                </small>
+                                            @endif
+                                        @endif
+                                    </strong>
+                                </li>
                                 <li><span>Civil Status</span><strong>{{ $socialHistory->marital_status ?? '—' }}</strong></li>
                                 <li><span>Occupation</span><strong>{{ $socialHistory->occupation ?? '—' }}</strong></li>
                                 <li><span>Contact Number</span><strong>@canEdit('emr'){{ $patient->contact_number ?? '—' }}@else{{ $patient->contact_number ? \App\Services\PiiMasker::maskPhone($patient->contact_number) : '—' }}@endcanEdit</strong></li>
@@ -639,6 +679,59 @@
                     </div>
                 </form>
             </div>
+        </div>
+    @endcanEdit
+
+    @canEdit('emr')
+        {{-- Anthropometrics are measured once and belong to the patient rather than
+             to a visit, so they are edited here rather than on the vital signs
+             chart. There is no BMI field: it is computed from the two below. --}}
+        <div class="modal fade" id="anthropometricsModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius:16px;border:none;">
+                <form action="{{ route('emr.patients.anthropometrics.update', $patient) }}" method="POST" data-no-global-action>
+                    @csrf
+                    <div class="modal-header" style="border-bottom:1px solid var(--border-lighter);">
+                        <h5 class="modal-title" style="font-weight:700;">Record Height &amp; Weight</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        @if ($errors->any() && ($errors->has('height_cm') || $errors->has('weight_kg')))
+                            <div class="alert alert-danger py-2 px-3" style="font-size:13px;">
+                                @foreach ($errors->all() as $error)
+                                    <div>{{ $error }}</div>
+                                @endforeach
+                            </div>
+                        @endif
+
+                        <div class="row g-3">
+                            <div class="col-6">
+                                <label class="form-label" for="anthroHeight">Height (cm)</label>
+                                <input type="number" step="0.1" min="30" max="250" id="anthroHeight" name="height_cm"
+                                       class="form-control" value="{{ old('height_cm', $patient->height_cm) }}"
+                                       placeholder="e.g. 170">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label" for="anthroWeight">Weight (kg)</label>
+                                <input type="number" step="0.1" min="1" max="400" id="anthroWeight" name="weight_kg"
+                                       class="form-control" value="{{ old('weight_kg', $patient->weight_kg) }}"
+                                       placeholder="e.g. 70">
+                            </div>
+                        </div>
+
+                        <p class="mt-3 mb-0" style="font-size:12px;color:var(--text-secondary);">
+                            Both or neither &mdash; BMI cannot be calculated from one measurement.
+                            Leave both blank to clear the record.
+                            BMI is calculated from these two values and is never entered by hand.
+                        </p>
+                    </div>
+                    <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Measurements</button>
+                    </div>
+                </form>
+            </div>
+        </div>
         </div>
     @endcanEdit
     </div>

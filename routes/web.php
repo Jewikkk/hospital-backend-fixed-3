@@ -69,6 +69,9 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         Route::post('patients/import', [EmrController::class, 'importPatients'])->name('patients.import');
         Route::get('patient-records', [EmrController::class, 'patientRecords'])->name('patient-records');
         Route::post('patient-records/notes', [EmrController::class, 'storeNote'])->name('patient-records.notes.store');
+
+    // Height and weight, from which BMI is derived rather than stored.
+    Route::post('patients/{patient}/anthropometrics', [EmrController::class, 'updateAnthropometrics'])->name('patients.anthropometrics.update');
         Route::get('admission-history', [EmrController::class, 'admissionHistory'])->name('admission-history');
         Route::get('admission-history/export', [EmrController::class, 'exportAdmissionHistory'])->name('admission-history.export');
         Route::post('admissions', [EmrController::class, 'storeAdmission'])->name('admissions.store');

@@ -341,35 +341,91 @@ class LabPageHonestyTest extends TestCase
         );
     }
 
-    public function test_the_forms_default_values_are_now_submittable(): void
+public function test_a_result_can_only_be_recorded_where_the_screen_no_longer_offers_it(): void
     {
-        // Every option in the interpretation select must satisfy the server
-        // rule, so submitting the form with its own defaults cannot fail.
-        $html = $this->recordResultFormHtml();
-
-        preg_match('/<select name="interpretation".*?<\/select>/s', $html, $select);
-
-        $this->assertNotEmpty($select, 'Expected an interpretation select.');
-
-        preg_match_all('/<option value="([^"]*)"/', $select[0], $options);
-
-        $this->assertNotEmpty($options[1]);
-
-        foreach ($options[1] as $value) {
-            $this->assertNotSame('', $value, 'An empty option value cannot satisfy a required rule.');
-            $this->assertContains($value, ['Normal', 'Low', 'High', 'Critical', 'Abnormal']);
-        }
-    }
-
-    private function recordResultFormHtml(): string
-    {
+        // The form is gone, so this now guards the API seam: a lab system posts a
+        // result, the first one moves a Pending request to Processing, and the
+        // screen renders what arrived without offering to change it.
         $user = $this->makeUser('Physician');
-        [$patient, $request] = $this->makeLabRequest('defaults');
+        [$patient, $request] = $this->makeLabRequest('post', []);
+        $request->update(['status' => 'Pending']);
+        $token = $user->createToken('lab-integration')->plainTextToken;
 
-        return $this->actingAs($user)
+        $this->assertSame('Pending', $request->fresh()->status);
+
+        $response = $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson("/api/emr/lab-requests/{$request->id}/results", [
+                'parameter' => 'Hemoglobin',
+                'result' => '13.5 g/dL',
+                'reference_range' => '12.0 - 16.0 g/dL',
+                'interpretation' => 'Normal',
+            ]);
+
+        $response->assertCreated();
+        $response->assertJsonPath('request_status', 'Processing');
+
+        $this->assertDatabaseHas('laboratory_results', [
+            'request_id' => $request->id,
+            'parameter' => 'Hemoglobin',
+            'result' => '13.5 g/dL',
+        ]);
+
+        $html = $this->actingAs($user)
             ->get(route('emr.laboratory-results.show', $request))
             ->assertOk()
             ->getContent();
+
+        $this->assertStringContainsString('13.5 g/dL', $html);
+        $this->assertStringNotContainsString('Add Result', $html);
+    }
+
+    public function test_a_released_request_refuses_further_results(): void
+    {
+        $user = $this->makeUser('Physician');
+        [$patient, $request] = $this->makeLabRequest('released', []);
+        $request->update(['status' => 'Released']);
+
+        $token = $user->createToken('lab-integration')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson("/api/emr/lab-requests/{$request->id}/results", [
+                'parameter' => 'Sodium',
+                'result' => '138',
+                'reference_range' => '135-145',
+                'interpretation' => 'Normal',
+            ])
+            ->assertStatus(422);
+
+        $this->assertDatabaseMissing('laboratory_results', [
+            'request_id' => $request->id,
+        ]);
+    }
+
+    public function test_the_integration_endpoint_needs_a_token_and_emr_access(): void
+    {
+        $user = $this->makeUser('Physician');
+        [$patient, $request] = $this->makeLabRequest('auth');
+
+        $payload = [
+            'parameter' => 'Sodium',
+            'result' => '138',
+            'reference_range' => '135-145',
+            'interpretation' => 'Normal',
+        ];
+
+        // Unauthenticated.
+        $this->postJson("/api/emr/lab-requests/{$request->id}/results", $payload)
+            ->assertUnauthorized();
+
+        // Authenticated, but a role with no EMR access.
+        $cashier = $this->makeUser('Cashier / Finance Officer');
+        $this->withHeader('Authorization', 'Bearer '.$cashier->createToken('x')->plainTextToken)
+            ->postJson("/api/emr/lab-requests/{$request->id}/results", $payload)
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('laboratory_results', [
+            'request_id' => $request->id,
+        ]);
     }
 
     public function test_recording_a_result_persists_all_four_fields(): void
@@ -429,7 +485,7 @@ class LabPageHonestyTest extends TestCase
             ->assertSessionHasErrors('interpretation');
     }
 
-    public function test_the_record_result_form_marks_both_fields_required(): void
+    public function test_the_request_screen_offers_no_way_to_type_a_result(): void
     {
         $user = $this->makeUser('Physician');
         [$patient, $request] = $this->makeLabRequest('form');
@@ -439,17 +495,67 @@ class LabPageHonestyTest extends TestCase
             ->assertOk()
             ->getContent();
 
+        // Results are reported by the laboratory system. A reference range and an
+        // interpretation belong to the lab that ran the test; a hand-entered one
+        // is a clinical value with no provenance, so there is no form to fill in.
+        $this->assertStringNotContainsString('Add Result', $html);
+        $this->assertStringNotContainsString('Record Result', $html);
+        $this->assertStringNotContainsString('name="reference_range"', $html);
+        $this->assertStringNotContainsString('name="interpretation"', $html);
+        $this->assertStringNotContainsString('name="parameter"', $html);
+
+        // And the screen says where results come from, rather than leaving an
+        // empty table that reads as a system with nothing to report.
+        $this->assertStringContainsString('laboratory system', $html);
+
         $this->assertStringNotContainsString('Not specified', $html);
-        $this->assertMatchesRegularExpression(
-            '/name="reference_range"[^>]*required/',
-            $html,
-            'The reference range input must be required to match the server rule.'
-        );
-        $this->assertMatchesRegularExpression(
-            '/name="interpretation"[^>]*required/',
-            $html,
-            'The interpretation select must be required to match the server rule.'
-        );
+    }
+
+    public function test_the_api_seam_enforces_the_same_rules_as_the_removed_form(): void
+    {
+        // The form used to mark reference_range and interpretation required
+        // because the columns are NOT NULL and a result with no range cannot be
+        // interpreted. That rule now lives in one place, so it has to hold for
+        // the integration too - otherwise removing the form quietly loosened it.
+        $user = $this->makeUser('Physician');
+        [$patient, $request] = $this->makeLabRequest('api-rules');
+        $user->createToken('lab-integration')->plainTextToken;
+
+        $token = $user->createToken('lab-integration')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson("/api/emr/lab-requests/{$request->id}/results", [
+                'parameter' => 'Sodium',
+                'result' => '138',
+                'interpretation' => 'Normal',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('reference_range');
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson("/api/emr/lab-requests/{$request->id}/results", [
+                'parameter' => 'Sodium',
+                'result' => '138',
+                'reference_range' => '135-145',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('interpretation');
+
+        // An interpretation outside the allowed set is refused, so the integration
+        // cannot invent a clinical flag.
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson("/api/emr/lab-requests/{$request->id}/results", [
+                'parameter' => 'Sodium',
+                'result' => '138',
+                'reference_range' => '135-145',
+                'interpretation' => 'Excellent',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('interpretation');
+
+        $this->assertDatabaseMissing('laboratory_results', [
+            'request_id' => $request->id,
+        ]);
     }
 
     public function test_the_first_result_moves_a_pending_request_to_processing(): void

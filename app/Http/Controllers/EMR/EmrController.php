@@ -52,31 +52,23 @@ class EmrController extends Controller
     {
         abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
 
-        $validated = $request->validate([
-            'parameter' => ['required', 'string', 'max:255'],
-            'result' => ['required', 'string', 'max:255'],
-            // Both columns are NOT NULL in the schema (no ->nullable() on the
-            // migration), while the form's interpretation select defaults to
-            // "Not specified" (an empty value). Under MySQL
-            // STRICT_TRANS_TABLES that combination was a 500 on the default
-            // path: submitting the form with its own defaults failed. A result
-            // without a reference range cannot be interpreted, so requiring
-            // both is also the correct rule rather than a workaround.
-            'reference_range' => ['required', 'string', 'max:255'],
-            'interpretation' => ['required', 'string', Rule::in(['Normal', 'Low', 'High', 'Critical', 'Abnormal'])],
-        ]);
-
-        $result = $labRequest->results()->create($validated);
-
-        if ($labRequest->status === 'Pending') {
-            $labRequest->update(['status' => 'Processing']);
+        // The request screen no longer offers a form for this: results are
+        // reported by the laboratory system through the API. The route stays
+        // because the seeded data and several tests write results this way, and
+        // it now shares one implementation with the API so the two paths cannot
+        // drift apart and become different validation rules.
+        try {
+            $result = app(\App\Services\LabResultRecorder::class)
+                ->record($labRequest, $request->all(), $request->user());
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['parameter' => $e->getMessage()]);
         }
 
         $this->logPatientActivity(
             $request,
-            "Recorded lab result {$validated['parameter']} for request {$labRequest->request_no}",
+            "Recorded lab result {$result->parameter} for request {$labRequest->request_no}",
             'Info',
-            json_encode(['request_id' => $labRequest->id, 'request_no' => $labRequest->request_no, 'parameter' => $validated['parameter']])
+            json_encode(['request_id' => $labRequest->id, 'request_no' => $labRequest->request_no, 'parameter' => $result->parameter])
         );
 
         return back()->with('status', "Result '{$result->parameter}' recorded for {$labRequest->request_no}.");
@@ -1117,6 +1109,74 @@ class EmrController extends Controller
 
         return redirect()->route('emr.patient-records', ['patient' => $request->patient_id])
             ->with('success', 'Note added successfully.');
+    }
+
+    /**
+     * Record height and weight. BMI is derived from these two by the model, so
+     * there is no third value to keep in step with them.
+     *
+     * The bounds are the point of the validation, not decoration: a centimetre
+     * typo of 1700 divides by 289 and prints a confident-looking BMI of 0.2,
+     * which is the kind of number a clinician could act on.
+     */
+    public function updateAnthropometrics(Request $request, Patient $patient)
+    {
+        abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
+
+        $validated = $request->validate([
+            'height_cm' => ['nullable', 'numeric', 'min:30', 'max:250'],
+            'weight_kg' => ['nullable', 'numeric', 'min:1', 'max:400'],
+        ], [
+            'height_cm.min' => 'Height must be between 30 cm and 250 cm. A value outside that is a typing error, not a measurement.',
+            'height_cm.max' => 'Height must be between 30 cm and 250 cm.',
+            'weight_kg.min' => 'Weight must be between 1 kg and 400 kg.',
+            'weight_kg.max' => 'Weight must be between 1 kg and 400 kg.',
+        ]);
+
+        // Both or neither. BMI needs both, and storing one without the other
+        // leaves a patient looking half-measured rather than unmeasured.
+        if (filled($validated['height_cm'] ?? null) xor filled($validated['weight_kg'] ?? null)) {
+            return back()->withErrors([
+                'height_cm' => 'Enter both height and weight, or clear both. BMI cannot be calculated from one.',
+            ])->withInput();
+        }
+
+        $height = $validated['height_cm'] ?? null;
+        $weight = $validated['weight_kg'] ?? null;
+
+        $patient->forceFill([
+            'height_cm' => $height,
+            'weight_kg' => $weight,
+            // Stamped so a figure that later changes is explicable.
+            'anthropometrics_recorded_at' => ($height !== null || $weight !== null) ? today() : null,
+            'anthropometrics_recorded_by' => ($height !== null || $weight !== null)
+                ? (auth()->user()->name ?? 'System')
+                : null,
+        ])->save();
+
+        $this->logPatientActivity(
+            $request,
+            $patient->fresh()->bmi === null
+                ? "Cleared anthropometric measurements for patient #{$patient->id}"
+                : sprintf(
+                    'Recorded height %s cm / weight %s kg (BMI %s) for patient #%d',
+                    $height,
+                    $weight,
+                    $patient->fresh()->bmi,
+                    $patient->id
+                ),
+            'Info',
+            json_encode([
+                'patient_id' => $patient->id,
+                'height_cm' => $height,
+                'weight_kg' => $weight,
+                'bmi' => $patient->fresh()->bmi,
+            ])
+        );
+
+        return back()->with('success', $patient->fresh()->bmi === null
+            ? 'Anthropometric measurements cleared.'
+            : sprintf('Measurements saved. BMI %.1f (%s).', $patient->fresh()->bmi, $patient->fresh()->bmi_category));
     }
 
     public function admissionHistory()

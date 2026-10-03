@@ -93,42 +93,22 @@
                 <div class="cd-card">
                     <div class="cd-card-header"><h4>Lab Results</h4></div>
                     <div class="cd-card-body">
-                        <p class="text-muted">No results recorded for this request yet.</p>
+                        {{-- No form here on purpose. A result is reported by the
+                             laboratory system, not typed in by whoever has this screen
+                             open: reference ranges and interpretations belong to the
+                             lab that ran the test, and a hand-entered one is a
+                             clinical value with no provenance. Results arrive via
+                             POST /api/emr/lab-requests/{id}/results and appear here. --}}
+                        <p class="text-muted mb-1">No results reported for this request yet.</p>
+                        <p class="text-muted" style="font-size:12px">
+                            <i class="fa-solid fa-satellite-dish"></i>
+                            Results are received from the laboratory system and appear here automatically.
+                            Nothing on this screen can be edited &mdash; if a value looks wrong, ask the laboratory to
+                            reissue it rather than amending it here.
+                        </p>
                     </div>
                 </div>
             @endif
-
-            @canEdit('emr')
-                @if (!in_array($labRequest->status, ['Released', 'Cancelled'], true))
-                    <div class="cd-card">
-                        <div class="cd-card-header"><h4>Record Result</h4></div>
-                        <div class="cd-card-body">
-                            <form action="{{ route('emr.laboratory-results.results.store', $labRequest) }}" method="POST">
-                                @csrf
-                                <div class="row g-3">
-                                    <div class="col-md-6"><label class="form-label">Parameter <span class="text-danger">*</span></label><input type="text" name="parameter" class="form-control" value="{{ old('parameter') }}" placeholder="e.g. Hemoglobin" required></div>
-                                    <div class="col-md-6"><label class="form-label">Result <span class="text-danger">*</span></label><input type="text" name="result" class="form-control" value="{{ old('result') }}" placeholder="e.g. 13.5 g/dL" required></div>
-                                    <div class="col-md-6"><label class="form-label">Reference Range <span class="text-danger">*</span></label><input type="text" name="reference_range" class="form-control" value="{{ old('reference_range') }}" placeholder="e.g. 12.0 – 16.0 g/dL" required></div>
-                                    <div class="col-md-6">
-                                        {{-- Required: the column is NOT NULL, and a result
-                                             without a reference range cannot be interpreted.
-                                             The old "Not specified" default meant submitting
-                                             the form with its own defaults hit a 500. --}}
-                                        <label class="form-label">Interpretation <span class="text-danger">*</span></label>
-                                        <select name="interpretation" class="form-select" required>
-                                            @foreach (['Normal', 'Low', 'High', 'Critical', 'Abnormal'] as $interpOption)
-                                                <option value="{{ $interpOption }}" @selected(old('interpretation') === $interpOption)>{{ $interpOption }}</option>
-                                            @endforeach
-                                        </select>
-                                    </div>
-                                </div>
-                                <button type="submit" class="btn btn-primary mt-3" data-no-global-action><i class="fa-solid fa-plus"></i> Add Result</button>
-                            </form>
-                        </div>
-                    </div>
-                @endif
-            @endcanEdit
-
         </div>
 
         <div class="cd-sidebar">

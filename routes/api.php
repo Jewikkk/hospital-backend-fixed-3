@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\Analytics\SummaryController;
 use App\Http\Controllers\Api\Auth\TokenController;
 use App\Http\Controllers\Api\Billing\InvoiceController;
 use App\Http\Controllers\Api\Claims\ClaimController;
+use App\Http\Controllers\Api\EMR\LabResultController;
 use App\Http\Controllers\Api\EMR\PatientController;
 use Illuminate\Support\Facades\Route;
 
@@ -22,6 +23,12 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::prefix('emr')->middleware('module:emr')->group(function () {
         Route::get('/patients', [PatientController::class, 'index']);
         Route::get('/patients/{patient}', [PatientController::class, 'show']);
+
+        // Laboratory results arrive from the laboratory system, so this is the
+        // write path. There is deliberately no form on the request screen: a
+        // result is either reported by the lab or it is not there.
+        Route::get('/lab-requests/{labRequest}/results', [LabResultController::class, 'index']);
+        Route::post('/lab-requests/{labRequest}/results', [LabResultController::class, 'store']);
     });
 
     Route::prefix('billing')->middleware('module:billing')->group(function () {
