@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Admission;
 use App\Models\Claim;
 use App\Models\DischargeClearance;
+use App\Models\Invoice;
 use App\Models\LaboratoryRequest;
 use App\Models\Patient;
 use App\Models\Payment;
@@ -43,6 +44,20 @@ class WorkflowTest extends TestCase
     {
         $officer = $this->makeUser('Claims Officer');
         $patient = $this->makePatient();
+
+        // A claim has to be backed by a finalized bill. Filing one against a
+        // patient with no billing history was previously accepted and only
+        // surfaced later, inside approve(), when the credit could not be raised.
+        Invoice::create([
+            'invoice_no' => 'INV-WF-' . uniqid(),
+            'patient_id' => $patient->id,
+            'department' => 'Internal Medicine',
+            'invoice_date' => now()->toDateString(),
+            'total_amount' => 5000,
+            'paid_amount' => 0,
+            'status' => Invoice::STATUS_UNPAID,
+            'finalized_at' => now(),
+        ]);
 
         $this->actingAs($officer)->post(route('claims.store'), [
             'patient_id' => $patient->id,

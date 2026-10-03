@@ -421,7 +421,19 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Amount Claimed (PHP) <span class="text-danger">*</span></label>
-                                <input type="number" step="0.01" min="0.01" name="amount_claimed" class="form-control" value="{{ old('amount_claimed') }}" required>
+                                <input type="number" step="0.01" min="0.01" name="amount_claimed" id="claimAmountClaimed"
+                                       class="form-control" value="{{ old('amount_claimed') }}" required>
+                                {{-- Pre-filled from the finalized bill for the selected
+                                     admission. amount_claimed used to be typed by hand
+                                     with nothing checking it, and an over-stated figure
+                                     did not fail at filing - it failed later inside
+                                     approve(), because the credit cannot exceed what was
+                                     billed. The server refuses it now too; this just
+                                     saves retyping it. --}}
+                                <div class="form-text" id="claimAmountHint">
+                                    Pick a patient and admission to see what they have been
+                                    billed for that stay.
+                                </div>
                             </div>
                             <div class="col-12">
                                 <p style="font-size:12px;color:var(--text-secondary);margin:0;">A unique claim number will be assigned automatically and the claim enters the review queue as Pending.</p>
@@ -457,5 +469,68 @@
                 if (!window.confirm(form.getAttribute("data-confirm"))) e.preventDefault();
             });
         });
+
+        // Suggest the claim amount from what the patient has actually been
+        // billed for the selected stay, instead of asking someone to invent it.
+        // Server-side refusal in storeClaim() is the real guarantee; this only
+        // saves the retyping.
+        (function () {
+            var amount = document.getElementById("claimAmountClaimed");
+            var hint = document.getElementById("claimAmountHint");
+            var patient = document.getElementById("fileClaimModal").querySelector("[name='patient_id']");
+            var admission = document.getElementById("fileClaimModal").querySelector("[name='admission_id']");
+            var money = function (n) { return "PHP " + Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+            var touched = false;
+
+            if (!amount || !hint || !patient || !admission) return;
+
+            amount.addEventListener("input", function () { touched = true; });
+
+            function refresh() {
+                if (!patient.value) {
+                    hint.textContent = "Pick a patient and admission to see what they have been billed for that stay.";
+                    return;
+                }
+
+                var url = new URL("{{ route('claims.claimable') }}", window.location.origin);
+                url.searchParams.set("patient_id", patient.value);
+                if (admission.value) url.searchParams.set("admission_id", admission.value);
+
+                hint.textContent = "Checking the bill…";
+
+                fetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin" })
+                    .then(function (r) { return r.ok ? r.json() : Promise.reject(r); })
+                    .then(function (data) {
+                        if (!data.has_bill) {
+                            hint.textContent = "No finalized bill for that stay, so there is nothing to claim yet. Finalize the bill first.";
+                            amount.removeAttribute("max");
+                            return;
+                        }
+                        if (data.outstanding <= 0.01) {
+                            hint.textContent = "Billed " + money(data.billed) + ", fully paid — nothing left to claim.";
+                            amount.removeAttribute("max");
+                            return;
+                        }
+
+                        // Leave a typed amount alone. Only fill a blank, and only
+                        // once, so the officer's own entry is never overwritten.
+                        if (!touched && !amount.value) {
+                            amount.value = data.suggested.toFixed(2);
+                        }
+                        amount.setAttribute("max", data.suggested.toFixed(2));
+
+                        hint.textContent = "Outstanding on this stay: " + money(data.outstanding)
+                            + (data.outstanding < data.billed
+                                ? " of " + money(data.billed) + " billed."
+                                : " billed.");
+                    })
+                    .catch(function () {
+                        hint.textContent = "Could not read the billed amount. Enter it from the invoice.";
+                    });
+            }
+
+            patient.addEventListener("change", function () { touched = false; refresh(); });
+            admission.addEventListener("change", refresh);
+        })();
     </script>
 @endpush

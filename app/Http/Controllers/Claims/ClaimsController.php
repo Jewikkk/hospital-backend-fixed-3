@@ -986,6 +986,48 @@ class ClaimsController extends Controller
      * number uses the configured format; the provider defaults to the
      * System Settings default when left blank.
      */
+    /**
+     * What this patient/admission has actually been billed, for the claim form
+     * to pre-fill.
+     *
+     * Without it the officer either retypes a figure off an invoice or guesses -
+     * and a guess that is too high does not fail at filing, it fails later inside
+     * approve(), because the credit cannot exceed what was billed.
+     */
+    public function claimable(Request $request)
+    {
+        $this->authorizeClaimsEdit();
+
+        $validated = $request->validate([
+            'patient_id' => ['required', 'integer', 'exists:patients,id'],
+            'admission_id' => ['nullable', 'integer', 'exists:admissions,id'],
+        ]);
+
+        $patientId = (int) $validated['patient_id'];
+        $admissionId = ! empty($validated['admission_id']) ? (int) $validated['admission_id'] : null;
+
+        if ($admissionId) {
+            $admission = Admission::find($admissionId);
+
+            if ($admission && (int) $admission->patient_id !== $patientId) {
+                return response()->json(['message' => 'That admission belongs to another patient.'], 422);
+            }
+        }
+
+        $scope = $this->claimableFor($patientId, $admissionId);
+
+        // The suggestion is what is still OWED, not what was billed. Filing for
+        // money the patient has already paid hands the insurer a claim against a
+        // settled bill.
+        return response()->json([
+            'admission_scoped' => $admissionId !== null,
+            'billed' => $scope['billed'],
+            'outstanding' => $scope['outstanding'],
+            'suggested' => max(0.0, round($scope['outstanding'], 2)),
+            'has_bill' => $scope['billed'] > 0,
+        ]);
+    }
+
     public function storeClaim(Request $request)
     {
         $this->authorizeClaimsEdit();
@@ -1004,6 +1046,33 @@ class ClaimsController extends Controller
             if ($admission && (int) $admission->patient_id !== (int) $validated['patient_id']) {
                 return back()->withErrors(['admission_id' => 'The selected admission does not belong to the chosen patient.'])->withInput();
             }
+        }
+
+        // Refuse a claim for more than is outstanding, here at filing, with a
+        // message naming the real figures - rather than accepting it and letting
+        // approve() fail opaquely later when the credit cannot be raised.
+        //
+        // `?? null` because validate() omits an absent nullable key entirely
+        // rather than returning it as null.
+        $scope = $this->claimableFor(
+            (int) $validated['patient_id'],
+            isset($validated['admission_id']) ? (int) $validated['admission_id'] : null
+        );
+
+        if ($scope['billed'] <= 0) {
+            return back()->withErrors([
+                'amount_claimed' => 'This patient has no finalized bill for that stay, so there is nothing to claim. Finalize the bill first.',
+            ])->withInput();
+        }
+
+        if ((float) $validated['amount_claimed'] > $scope['outstanding'] + 0.01) {
+            return back()->withErrors([
+                'amount_claimed' => sprintf(
+                    'That is more than is outstanding on this account. Billed PHP %s, still outstanding PHP %s.',
+                    number_format($scope['billed'], 2),
+                    number_format(max(0.0, $scope['outstanding']), 2)
+                ),
+            ])->withInput();
         }
 
         $claimData = [
@@ -1157,6 +1226,46 @@ class ClaimsController extends Controller
     }
 
     /**
+     * What a claim may legitimately ask for, derived from real billing.
+     *
+     * `amount_claimed` used to be typed by hand with nothing checking it against
+     * a bill, and it was the only figure in the claim workflow never derived from
+     * anything. The consequences were concrete: raiseInsuranceCredit() refuses an
+     * approval larger than what was billed, so an over-stated claim makes the
+     * APPROVE action itself fail - and the seeder had to clamp its own claims
+     * because of it.
+     *
+     * Scoped to the claim's admission where there is one. A patient with two
+     * stays must not be able to file one claim that silently covers both.
+     *
+     * Draft invoices are excluded by Invoice's global scope, so only posted bills
+     * count: a claim cannot be filed against a bill nobody has finalized.
+     *
+     * @return array{billed: float, outstanding: float, admission: int|null}
+     */
+    public function claimableFor(?int $patientId, ?int $admissionId = null): array
+    {
+        if (! $patientId) {
+            return ['billed' => 0.0, 'outstanding' => 0.0, 'admission' => null];
+        }
+
+        $query = Invoice::where('patient_id', $patientId);
+
+        if ($admissionId) {
+            $query->where('admission_id', $admissionId);
+        }
+
+        $billed = (float) (clone $query)->sum('total_amount');
+        $paid = (float) (clone $query)->sum('paid_amount');
+
+        return [
+            'billed' => round($billed, 2),
+            'outstanding' => round($billed - $paid, 2),
+            'admission' => $admissionId,
+        ];
+    }
+
+    /**
      * Raise the insurance credit for an approved claim.
      *
      * Returns null when the patient has nothing billed yet. The claim
@@ -1177,13 +1286,29 @@ class ClaimsController extends Controller
             return $existing;
         }
 
-        $billed = (float) Invoice::where('patient_id', $claim->patient_id)->sum('total_amount');
+        // Admission-scoped where the claim is. A patient-level cap would let one
+        // stay's bill absorb another stay's claim, and the reverse.
+        $scope = $this->claimableFor(
+            (int) $claim->patient_id,
+            $claim->admission_id ? (int) $claim->admission_id : null
+        );
+        $billed = $scope['billed'];
 
         if ($billed <= 0 || $approved <= 0) {
             return null;
         }
 
-        $credited = (float) InsuranceCredit::where('patient_id', $claim->patient_id)->counting()->sum('amount');
+        // Only credits already raised against the same stay count against this
+        // stay's allowance. A claim with no admission falls back to the ones
+        // with no admission, so an outpatient claim is still capped by something.
+        $credited = (float) InsuranceCredit::where('patient_id', $claim->patient_id)
+            ->when(
+                $claim->admission_id,
+                fn ($q) => $q->where('admission_id', $claim->admission_id),
+                fn ($q) => $q->whereNull('admission_id')
+            )
+            ->counting()
+            ->sum('amount');
 
         if ($credited + $approved > $billed + 0.01) {
             throw new \RuntimeException(sprintf(

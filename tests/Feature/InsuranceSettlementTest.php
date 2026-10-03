@@ -53,11 +53,18 @@ class InsuranceSettlementTest extends TestCase
         ]);
     }
 
-    private function makeInvoice(Patient $patient, float $total, float $paid = 0.0): Invoice
+    /**
+     * @param  Admission|null  $admission  links the bill to a stay, which is what
+     *                                         makes a claim admission-scoped. Left
+     *                                         null the bill is account-wide, which is
+     *                                         what an outpatient claim relies on.
+     */
+    private function makeInvoice(Patient $patient, float $total, float $paid = 0.0, ?Admission $admission = null): Invoice
     {
         return Invoice::create([
             'invoice_no' => 'INV-INS-'.uniqid(),
             'patient_id' => $patient->id,
+            'admission_id' => $admission?->id,
             'department' => 'Internal Medicine',
             'invoice_date' => now()->toDateString(),
             'total_amount' => $total,
@@ -101,7 +108,10 @@ class InsuranceSettlementTest extends TestCase
             'admission_date' => now()->subDay(),
             'status' => 'Admitted',
         ]);
-        $this->makeInvoice($patient, 100000, 0);
+        // Linked to the stay, because the claim is: the credit allowance is
+        // admission-scoped, so an unlinked bill would read as "nothing billed
+        // for this admission".
+        $this->makeInvoice($patient, 100000, 0, $admission);
         $claim = $this->makeClaim($patient, $admission, 100000);
 
         $this->assertSame(100000.0, (new PatientBalance)->outstanding($patient->id));
@@ -352,7 +362,7 @@ class InsuranceSettlementTest extends TestCase
             'admission_date' => now()->subDays(2),
             'status' => 'Admitted',
         ]);
-        $this->makeInvoice($patient, 100000, 0);
+        $this->makeInvoice($patient, 100000, 0, $admission);
 
         $clearance = DischargeClearance::create([
             'patient_id' => $patient->id,
@@ -451,7 +461,7 @@ class InsuranceSettlementTest extends TestCase
             'admission_date' => now(),
             'status' => 'Admitted',
         ]);
-        $this->makeInvoice($patient, 100000, 0);
+        $this->makeInvoice($patient, 100000, 0, $admission);
 
         $payload = [
             'patient_id' => $patient->id,
@@ -479,6 +489,7 @@ class InsuranceSettlementTest extends TestCase
             'admission_date' => now(),
             'status' => 'Admitted',
         ]);
+        $this->makeInvoice($patient, 100000, 0, $admission);
 
         $payload = [
             'patient_id' => $patient->id,
@@ -505,6 +516,9 @@ class InsuranceSettlementTest extends TestCase
     public function test_claims_without_an_admission_are_not_deduped(): void
     {
         $patient = $this->makePatient();
+        // No admission on the claim, so the claimable allowance is the whole
+        // account rather than one stay.
+        $this->makeInvoice($patient, 9000, 0);
         $payload = [
             'patient_id' => $patient->id,
             'insurance_provider' => 'PhilHealth',

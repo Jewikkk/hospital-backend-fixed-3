@@ -162,6 +162,9 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         Route::get('/documents/data', [ClaimsController::class, 'documentsData'])->name('documents.data');
         Route::get('/documents/{document}/download', [ClaimsController::class, 'downloadClaimDocument'])->name('documents.download');
         Route::post('/', [ClaimsController::class, 'storeClaim'])->name('store');
+        // What this patient/admission has actually been billed, so the claim
+        // form can suggest an amount instead of asking someone to invent one.
+        Route::get('/claimable', [ClaimsController::class, 'claimable'])->name('claimable');
         Route::get('/export', [ClaimsController::class, 'exportClaims'])->name('export');
         Route::post('/documents', [ClaimsController::class, 'storeClaimDocument'])->name('documents.store');
         Route::get('/documents/export', [ClaimsController::class, 'exportDocuments'])->name('documents.export');
