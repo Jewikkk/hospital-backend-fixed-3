@@ -1445,9 +1445,14 @@ public function generateReport(GenerateReportRequest $request)
 
         $schedule = ScheduledReport::create([
             'report_name' => $validated['report_name'],
+            // What to produce. Without these the run command has nothing to
+            // build, which is why next_run used to be the only thing this form
+            // wrote.
+            'category' => $validated['category'] ?? 'Analytics',
+            'format' => $this->reportRenderer->normaliseFormat($validated['format'] ?? 'PDF'),
             'frequency' => ucfirst(strtolower($validated['frequency'])),
             'next_run' => $this->computeNextRun($validated['frequency']),
-            'status' => 'Active',
+            'status' => ScheduledReport::STATUS_ACTIVE,
         ]);
 
         if ($request->wantsJson()) {
@@ -1469,6 +1474,8 @@ public function generateReport(GenerateReportRequest $request)
 
         $schedule->update([
             'report_name' => $validated['report_name'],
+            'category' => $validated['category'] ?? $schedule->category ?? 'Analytics',
+            'format' => $this->reportRenderer->normaliseFormat($validated['format'] ?? $schedule->format ?? 'PDF'),
             'frequency' => ucfirst(strtolower($validated['frequency'])),
             'next_run' => $this->computeNextRun($validated['frequency']),
         ]);
@@ -1594,17 +1601,24 @@ public function generateReport(GenerateReportRequest $request)
         return redirect()->route('analytics.reports')->with('success', 'Schedule status updated.');
     }
 
-    protected function computeNextRun(string $frequency): Carbon
-    {
-        $now = Carbon::now();
-        return match (Str::lower($frequency)) {
-            'daily' => $now->copy()->addDay()->setTime(8, 0),
-            'weekly' => $now->copy()->next(Carbon::MONDAY)->setTime(9, 0),
-            'monthly' => $now->copy()->addMonth()->startOfMonth()->setTime(10, 0),
-            'quarterly' => $now->copy()->addMonths(3)->startOfQuarter()->setTime(10, 0),
-            default => $now->copy()->addWeek()->setTime(8, 0),
-        };
-    }
+    /**
+ * When this schedule should next fire.
+ *
+ * Delegates to ScheduledReport::nextOccurrence so there is one definition of how
+ * a frequency advances. This used to be a second, different implementation
+ * living in the controller, which is how the form and the runner could disagree
+ * about when something is due.
+ *
+ * The old version set a clock time (08:00, 09:00, 10:00) that nothing ever read:
+ * isDue() compares whole days, because a Daily schedule due at 08:00 should be
+ * considered due for that whole day rather than only in the minute after it.
+ */
+protected function computeNextRun(string $frequency): Carbon
+{
+    $schedule = new ScheduledReport(['frequency' => ucfirst(strtolower($frequency))]);
+
+    return $schedule->nextOccurrence();
+}
 
     protected function pctDelta(float $current, float $previous): float
     {

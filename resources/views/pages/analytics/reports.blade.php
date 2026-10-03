@@ -211,14 +211,42 @@
                     </div>
                     <div class="table-responsive">
                         <table class="rp-schedule-table">
-                            <thead><tr><th></th><th>Report Name</th><th>Frequency</th><th>Next Run</th><th>Status</th><th>Actions</th></tr></thead>
+                            <thead><tr><th></th><th>Report</th><th>Frequency</th><th>Next Run</th><th>Last Run</th><th>Status</th><th>Actions</th></tr></thead>
                             <tbody id="rpScheduleBody">
                                 @forelse ($scheduledReports as $schedule)
                                     <tr data-schedule-id="{{ $schedule->id }}">
                                         <td><i class="fa-regular fa-circle"></i></td>
-                                        <td>{{ $schedule->report_name }}</td>
+                                        <td>
+                                            {{ $schedule->report_name }}
+                                            {{-- What this schedule actually produces. Without it the
+                                                 row only said "Monthly Financial Summary" on a
+                                                 weekly cadence, with no indication of the content. --}}
+                                            <div style="font-size:11px;color:var(--text-secondary)">
+                                                {{ $schedule->category ?: 'Analytics' }} &bull; {{ $schedule->format ?: 'PDF' }}
+                                            </div>
+                                        </td>
                                         <td>{{ $schedule->frequency }}</td>
-                                        <td>{{ $schedule->next_run ? $schedule->next_run->format('M d, Y') : '--' }}</td>
+                                        <td>
+                                            {{ $schedule->next_run ? $schedule->next_run->format('M d, Y') : '--' }}
+                                            @if ($schedule->isDue() && $schedule->isActive())
+                                                <div style="font-size:11px;color:#b45309"><i class="fa-solid fa-clock"></i> due now</div>
+                                            @endif
+                                        </td>
+                                        {{-- last_run is what turns "Active" into a claim you can check.
+                                             It was not stored before, so a schedule could not be
+                                             distinguished from one that had never produced anything. --}}
+                                        <td>
+                                            @if ($schedule->last_run)
+                                                {{ $schedule->last_run->format('M d, Y H:i') }}
+                                            @else
+                                                <span style="color:var(--text-secondary)">Never</span>
+                                            @endif
+                                            @if ($schedule->last_error)
+                                                <div style="font-size:11px;color:#dc2626" title="{{ $schedule->last_error }}">
+                                                    <i class="fa-solid fa-triangle-exclamation"></i> {{ \Illuminate\Support\Str::limit($schedule->last_error, 40) }}
+                                                </div>
+                                            @endif
+                                        </td>
                                         <td><span class="rp-status-pill {{ Str::lower($schedule->status) }}">{{ $schedule->status }}</span></td>
                                         <td>
                                             @canEdit('analytics')
@@ -270,9 +298,24 @@
         <div class="modal-box">
             <h3>Schedule Report</h3>
             <form id="rpScheduleForm">
-                <label>Report Name</label>
-                <input type="text" name="report_name" required placeholder="e.g. Weekly Financial Summary">
-                <label>Frequency</label>
+<label>Report Name</label>
+                   <input type="text" name="report_name" required placeholder="e.g. Weekly Financial Summary">
+                   {{-- Category and format decide what the scheduler actually builds.
+                        Without them the form only recorded a name and a cadence. --}}
+                   <label>Report Category</label>
+                   <select name="category" required>
+                       <option value="Patient">Patient Reports</option>
+                       <option value="Financial" selected>Financial Reports</option>
+                       <option value="Operational">Operational Reports</option>
+                       <option value="Insurance">Insurance Reports</option>
+                       <option value="Analytics">Analytics / Summary</option>
+                   </select>
+                   <label>Output Format</label>
+                   <select name="format" required>
+                       <option value="PDF" selected>PDF</option>
+                       <option value="CSV">CSV</option>
+                   </select>
+                   <label>Frequency</label>
                 <select name="frequency" required>
                     <option value="Daily">Daily</option>
                     <option value="Weekly">Weekly</option>

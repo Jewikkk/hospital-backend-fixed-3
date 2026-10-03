@@ -35,3 +35,10 @@ Schedule::command('mfa:prune-codes')->dailyAt('04:30');
 // Receivables aging: invoices whose due date has passed become Overdue.
 // Runs just after midnight so "overdue today" reflects the new day.
 Schedule::command('billing:refresh-overdue')->dailyAt('00:10');
+
+// Scheduled reports: produces the artifacts whose next_run has arrived.
+// next_run used to be written by the schedules form and read by nothing, so a
+// "Monthly Financial Summary" sat Active forever and produced no report at all.
+// Hourly rather than daily because a Daily schedule that only gets one pass a
+// day is at the mercy of the window the scheduler happens to restart in.
+Schedule::command('reports:run-due')->hourly();
