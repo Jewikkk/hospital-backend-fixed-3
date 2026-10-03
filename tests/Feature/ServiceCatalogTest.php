@@ -211,6 +211,73 @@ class ServiceCatalogTest extends TestCase
         );
     }
 
+    /**
+ * Pagination has to look like the rest of the application and behave like it.
+ *
+ * This page was the only one in the codebase using Laravel's own ->links(),
+ * which emits raw Bootstrap markup the theme styles nowhere - so the price list
+ * had pagination no other page had. Every other list renders the same footer:
+ * a "Showing X to Y of Z" line, then square numbered controls with a filled
+ * primary for the current page.
+ *
+ * The links are anchors rather than the JS buttons those tables use, because
+ * this list is server-paginated over a GET form - which means the filters have
+ * to survive the jump, or page 2 silently shows the unfiltered list.
+ */
+public function test_the_footer_and_pagination_match_the_module_and_keep_the_filters(): void
+    {
+        for ($i = 1; $i <= 30; $i++) {
+            ServiceCatalog::create([
+                'code' => 'LAB-'.$i,
+                'name' => 'Panel '.$i,
+                'category' => ServiceCatalog::CATEGORY_LABORATORY,
+                'unit' => 'test',
+                'price' => 100.0 + $i,
+                'department' => '',
+            ]);
+        }
+
+        $html = $this->actingAs($this->billingUser())
+            ->get(route('billing.service-catalog.index', ['q' => 'Panel', 'category' => 'Laboratory']))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('Showing 1 to 25 of 30 results', $html);
+        $this->assertStringContainsString('sc-table-footer', $html);
+        $this->assertStringContainsString('sc-pagination', $html);
+
+        // Laravel's own paginator must be gone: it is Bootstrap markup this
+        // theme has no rules for, which is how it ended up here in the first place.
+        $this->assertStringNotContainsString('class="pagination"', $html);
+        $this->assertStringNotContainsString('rel="next"', $html);
+
+        // Current page filled, marked for assistive tech, and every jump
+        // carries the filters.
+        $this->assertMatchesRegularExpression(
+            '/class="active"[^>]*aria-current="page"[^>]*>\s*1\s*</',
+            $html
+        );
+
+        preg_match_all('/href="([^"]*page=2[^"]*)"/', $html, $links);
+
+        $this->assertNotEmpty($links[0], 'No link to page 2 was rendered.');
+
+        foreach ($links[0] as $href) {
+            $this->assertStringContainsString('q=Panel', $href, "Pagination dropped the search term: {$href}");
+            $this->assertStringContainsString('category=Laboratory', $href, "Pagination dropped the category filter: {$href}");
+        }
+
+        $css = file_get_contents(public_path('assets/css/pages/service-catalog.css'));
+
+        foreach (['.sc-table-footer', '.sc-pagination a', '.sc-pagination a.active'] as $selector) {
+            $this->assertStringContainsString(
+                $selector,
+                $css,
+                "The pagination control '{$selector}' has no styling, so it cannot match the module's."
+            );
+        }
+    }
+
     public function test_a_billing_officer_can_add_a_price(): void
     {
         $this->actingAs($this->billingUser())

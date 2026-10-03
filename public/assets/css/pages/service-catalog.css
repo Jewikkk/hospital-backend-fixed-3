@@ -339,16 +339,15 @@
     margin:0;
 }
 
-.sc-count{
-    font-size:12px;
-    color:var(--text-secondary);
-}
-
 .sc-table{
     width:100%;
     border-collapse:collapse;
 }
 
+/* Header, rows and hover are the module's table values, lifted from
+   billing.css .bill-table so a price row and an invoice row are
+   indistinguishable. Deliberately no `cursor:pointer`: those rows open a
+   record, these ones do not. */
 .sc-table thead th{
     text-align:left;
     color:var(--text-light);
@@ -356,13 +355,9 @@
     text-transform:uppercase;
     letter-spacing:.03em;
     font-weight:600;
-    padding:0 10px 11px;
-    border-bottom:1px solid var(--border-subtle);
+    padding:0 10px 12px;
+    border-bottom:1px solid var(--border-lighter);
     white-space:nowrap;
-}
-
-.sc-table thead th.text-end{
-    text-align:right;
 }
 
 .sc-table tbody td{
@@ -371,6 +366,11 @@
     color:var(--text-primary);
     border-bottom:1px solid var(--border-subtle);
     vertical-align:middle;
+    white-space:nowrap;
+}
+
+.sc-table tbody tr{
+    transition:.15s;
 }
 
 .sc-table tbody tr:last-child td{
@@ -396,12 +396,6 @@
 .sc-name{
     font-weight:600;
     color:var(--text-dark);
-}
-
-.sc-price{
-    font-weight:600;
-    color:var(--text-dark);
-    white-space:nowrap;
 }
 
 /* A deactivated row stays legible but visibly out of the price list. */
@@ -444,8 +438,73 @@
     color:var(--text-light);
 }
 
-.sc-pager{
+/* ---- Footer + pagination ----
+   billing.css .bill-table-footer / .bill-pagination, with anchors instead of
+   the JS buttons those tables use: this list is server-paginated over a GET
+   form, so a page link has to carry the filters with it.
+
+   The theme has no styling for Laravel's own ->links() output anywhere, which
+   is why this page was the only one in the application showing raw Bootstrap
+   pagination. */
+
+.sc-table-footer{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:12px;
     margin-top:18px;
+    padding-top:18px;
+    border-top:1px solid var(--border-hairline);
+}
+
+.sc-table-footer .showing{
+    font-size:13px;
+    color:var(--text-secondary);
+}
+
+.sc-pagination{
+    display:flex;
+    align-items:center;
+    gap:6px;
+}
+
+.sc-pagination a{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-width:32px;
+    height:32px;
+    padding:0 8px;
+    border-radius:8px;
+    border:1px solid var(--border-input);
+    background:var(--white);
+    color:var(--text-secondary);
+    font-size:13px;
+    font-weight:600;
+    text-decoration:none;
+    transition:.2s;
+}
+
+.sc-pagination a:hover:not(.active):not(.disabled){
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.sc-pagination a.active{
+    background:var(--primary);
+    border-color:var(--primary);
+    color:var(--on-primary);
+}
+
+.sc-pagination a.disabled{
+    opacity:.5;
+    pointer-events:none;
+}
+
+.sc-pagination .ellipsis{
+    color:var(--text-light);
+    padding:0 4px;
 }
 
 /* ---- Modal fields ---- */

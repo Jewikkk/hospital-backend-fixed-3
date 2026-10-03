@@ -6,6 +6,39 @@
     <link rel="stylesheet" href="{{ asset('assets/css/pages/service-catalog.css') }}">
 @endpush
 
+@php
+    /**
+     * The page window every other table in this application renders: all of
+     * them, then first / current +/- 2 / last with ellipses. Kept identical so
+     * this list paginates the way the invoice, payment and receipt lists do.
+     */
+    $currentPage = $rows->currentPage();
+    $lastPage = $rows->lastPage();
+    $pageNumbers = [];
+
+    if ($lastPage <= 7) {
+        $pageNumbers = range(1, $lastPage);
+    } else {
+        $pageNumbers = [1];
+        $start = max(2, $currentPage - 2);
+        $end = min($lastPage - 1, $currentPage + 2);
+
+        if ($start > 2) {
+            $pageNumbers[] = '...';
+        }
+
+        for ($i = $start; $i <= $end; $i++) {
+            $pageNumbers[] = $i;
+        }
+
+        if ($end < $lastPage - 1) {
+            $pageNumbers[] = '...';
+        }
+
+        $pageNumbers[] = $lastPage;
+    }
+@endphp
+
 @section('content')
 
     <div class="sc-header-row no-print">
@@ -115,7 +148,6 @@
     <div class="sc-table-card">
         <div class="sc-table-header">
             <h4><i class="fa-solid fa-tags"></i> Prices</h4>
-            <span class="sc-count">{{ number_format($rows->total()) }} {{ Str::plural('row', $rows->total()) }}</span>
         </div>
 
         <div class="table-responsive">
@@ -127,9 +159,9 @@
                         <th>Category</th>
                         <th>Unit</th>
                         <th>Department</th>
-                        <th class="text-end">Price</th>
-                        <th>State</th>
-                        <th class="text-end">Actions</th>
+                        <th>Price</th>
+                        <th>Status</th>
+                        <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -140,7 +172,7 @@
                             <td>{{ $row->category }}</td>
                             <td>{{ $row->unit }}</td>
                             <td>{{ $row->department_label }}</td>
-                            <td class="text-end sc-price">PHP {{ number_format((float) $row->price, 2) }}</td>
+                            <td>&#8369;{{ number_format((float) $row->price, 2) }}</td>
                             <td>
                                 @if ($row->active)
                                     <span class="sc-pill active">Active</span>
@@ -148,7 +180,7 @@
                                     <span class="sc-pill inactive">Inactive</span>
                                 @endif
                             </td>
-                            <td class="text-end">
+                            <td>
                                 @canEdit('billing')
                                     <div class="sc-actions">
                                         <button type="button" class="sc-btn-outline sc-btn-sm"
@@ -175,7 +207,33 @@
             </table>
         </div>
 
-        <div class="sc-pager">{{ $rows->links() }}</div>
+        <div class="sc-table-footer">
+            <span class="showing">Showing {{ $rows->firstItem() ?? 0 }} to {{ $rows->lastItem() ?? 0 }} of {{ number_format($rows->total()) }} results</span>
+
+            @if ($rows->lastPage() > 1)
+                <div class="sc-pagination">
+                    <a class="{{ $rows->onFirstPage() ? 'disabled' : '' }}"
+                       href="{{ $rows->onFirstPage() ? '#' : $rows->previousPageUrl() }}"
+                       aria-disabled="{{ $rows->onFirstPage() ? 'true' : 'false' }}"
+                       aria-label="Previous page"><i class="fa-solid fa-chevron-left"></i></a>
+
+                    @foreach ($pageNumbers as $pageNumber)
+                        @if ($pageNumber === '...')
+                            <span class="ellipsis">&hellip;</span>
+                        @elseif ($pageNumber === $currentPage)
+                            <a class="active" href="{{ $rows->url($pageNumber) }}" aria-current="page">{{ $pageNumber }}</a>
+                        @else
+                            <a href="{{ $rows->url($pageNumber) }}">{{ $pageNumber }}</a>
+                        @endif
+                    @endforeach
+
+                    <a class="{{ $rows->hasMorePages() ? '' : 'disabled' }}"
+                       href="{{ $rows->hasMorePages() ? $rows->nextPageUrl() : '#' }}"
+                       aria-disabled="{{ $rows->hasMorePages() ? 'false' : 'true' }}"
+                       aria-label="Next page"><i class="fa-solid fa-chevron-right"></i></a>
+                </div>
+            @endif
+        </div>
     </div>
 
 @canEdit('billing')
