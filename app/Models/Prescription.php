@@ -11,6 +11,7 @@ class Prescription extends Model
     protected $fillable = [
         'rx_no',
         'patient_id',
+        'admission_id',
         'prescribed_by',
         'date_prescribed',
         'priority',

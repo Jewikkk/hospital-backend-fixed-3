@@ -11,6 +11,7 @@ class LaboratoryRequest extends Model
     protected $fillable = [
         'request_no',
         'patient_id',
+        'admission_id',
         'test_type',
         'department',
         'requested_by',
