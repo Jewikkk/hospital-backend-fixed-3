@@ -134,6 +134,65 @@ class ServiceCatalogTest extends TestCase
             ->assertSee('2,600.00');
     }
 
+    /**
+     * The filter row is a layout, and it has broken twice.
+     *
+     * It was a wrapping flex row holding Bootstrap .form-control elements, which
+     * are width:100% - so every control, including the two dropdowns, stretched
+     * to the full width of the page and stacked one per row, three words each.
+     *
+     * Both dropdowns were also upgraded to Tom Select, whose caret is sized by a
+     * CDN stylesheet: while that request is in flight the control is already
+     * upgraded but unstyled, and the arrow renders as a screen-filling chevron.
+     * They are short static lists, so they stay native - the theme styles a bare
+     * select identically - and opt out explicitly.
+     */
+    public function test_the_filter_controls_are_bounded_and_do_not_depend_on_the_cdn(): void
+    {
+        ServiceCatalog::create([
+            'code' => 'LAB-CBC', 'name' => 'Complete Blood Count',
+            'category' => ServiceCatalog::CATEGORY_LABORATORY, 'unit' => 'test',
+            'price' => 350.00, 'department' => '',
+        ]);
+
+        $html = $this->actingAs($this->billingUser())
+            ->get(route('billing.service-catalog.index'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('data-no-tomselect', $html, 'A filter dropdown must not depend on the Tom Select CDN for its arrow.');
+        $this->assertSame(
+            2,
+            substr_count($html, 'data-no-tomselect'),
+            'Both filter dropdowns should stay native; only they were oversized.'
+        );
+
+        // Bootstrap's .form-control is what made them full-width.
+        $this->assertStringNotContainsString('class="form-control" name="q"', $html);
+
+        // Ids must stay unique within this page's own markup: the modals reuse the
+        // same fields, so the filter row needs its own - otherwise every
+        // <label for> in a dialog binds to the filter's control instead.
+        // (The layout's own markup is out of scope here.)
+        preg_match_all('/\bid="(sc[^"]*)"/', $html, $matches);
+        $duplicates = array_keys(array_filter(array_count_values($matches[1]), fn ($n) => $n > 1));
+
+        $this->assertSame([], $duplicates, 'Duplicate element ids: '.implode(', ', $duplicates));
+
+        $css = file_get_contents(public_path('assets/css/pages/service-catalog.css'));
+
+        $this->assertMatchesRegularExpression(
+            '/\.sc-filters-grid\s*\{[^}]*display:\s*grid/s',
+            $css,
+            'The filter row must be a grid so each control owns a column.'
+        );
+        $this->assertMatchesRegularExpression(
+            '/\.sc-field select\s*\{[^}]*max-width:\s*100%/s',
+            $css,
+            'A dropdown must never be allowed to exceed its column.'
+        );
+    }
+
     public function test_a_billing_officer_can_add_a_price(): void
     {
         $this->actingAs($this->billingUser())

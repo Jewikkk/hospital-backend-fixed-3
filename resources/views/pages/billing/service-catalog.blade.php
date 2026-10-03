@@ -8,9 +8,12 @@
 
 @section('content')
 
-    <div class="page-header-row">
+    <div class="sc-header-row no-print">
         <div>
-            <h1 class="page-title">Billing &amp; Discharge <span class="page-title-sep">/</span> Price List</h1>
+            <div class="sc-title-row">
+                <h1 class="sc-title">Billing &amp; Discharge <span class="sc-title-sep">/</span> Price List</h1>
+                <span class="sc-secure-badge"><i class="fa-solid fa-lock"></i> Rates are versioned</span>
+            </div>
             <p class="breadcrumb">
                 <a href="{{ route('dashboard') }}">Dashboard</a>
                 <i class="fa-solid fa-chevron-right breadcrumb-sep"></i>
@@ -19,8 +22,8 @@
                 <span class="current">Price List</span>
             </p>
         </div>
-        <div class="page-header-actions">
-            <a href="{{ route('billing.billing') }}" class="btn-outline-pill"><i class="fa-solid fa-arrow-left"></i> Billing</a>
+        <div class="sc-header-actions">
+            <a href="{{ route('billing.billing') }}" class="sc-btn-outline"><i class="fa-solid fa-arrow-left"></i> Billing</a>
         </div>
     </div>
 
@@ -39,105 +42,141 @@
 
     <div class="alert alert-info sc-alert" role="alert">
         <i class="fa-solid fa-circle-info"></i>
-        Generated bills price themselves from this list. A charge the EMR records
+        <span>Generated bills price themselves from this list. A charge the EMR records
         that has no active price here is reported as <strong>needs a price</strong>
-        and left off the invoice — it is never added at PHP 0.00.
+        and left off the invoice &mdash; it is never added at PHP 0.00.
         <strong>Prices are immutable once used.</strong> To change a rate, add the new
         row and deactivate the old one, so bills that already used it keep the rate
-        they were raised at.
+        they were raised at.</span>
     </div>
 
-    <div class="sc-gap-row">
+    <div class="sc-gap-row no-print">
         @foreach ($categories as $category)
             @php $count = (int) ($categoryCounts[$category] ?? 0); @endphp
-            <div class="sc-gap-chip {{ $count > 0 ? 'ok' : 'missing' }}">
-                <span class="lbl">{{ $category }}</span>
-                <strong>{{ $count > 0 ? $count.' active' : 'Nothing priced' }}</strong>
+            <div class="sc-gap-card {{ $count > 0 ? 'ok' : 'missing' }}">
+                <span class="sc-gap-dot"></span>
+                <div>
+                    <p class="sc-gap-label">{{ $category }}</p>
+                    <p class="sc-gap-value">{{ $count > 0 ? $count.' active' : 'Nothing priced' }}</p>
+                </div>
             </div>
         @endforeach
     </div>
 
-    <form method="GET" action="{{ route('billing.service-catalog.index') }}" class="sc-filters">
-        <input type="text" name="q" value="{{ request('q') }}" class="form-control" placeholder="Search by name or code…">
-        <select name="category" class="form-control">
-            <option value="">All categories</option>
-            @foreach ($categories as $category)
-                <option value="{{ $category }}" @selected(request('category') === $category)>{{ $category }}</option>
-            @endforeach
-        </select>
-        <select name="department" class="form-control">
-            <option value="">All departments</option>
-            <option value="{{ \App\Models\ServiceCatalog::GENERIC_DEPARTMENT }}" @selected(request('department') === \App\Models\ServiceCatalog::GENERIC_DEPARTMENT)>All departments (catch-all)</option>
-            @foreach ($departments as $department)
-                <option value="{{ $department }}" @selected(request('department') === $department)>{{ $department }}</option>
-            @endforeach
-        </select>
-        <button type="submit" class="btn-outline-pill"><i class="fa-solid fa-magnifying-glass"></i> Filter</button>
-        @canEdit('billing')
-            <button type="button" class="btn-primary-pill" data-no-global-action data-bs-toggle="modal" data-bs-target="#addCatalogItemModal">
-                <i class="fa-solid fa-plus"></i> Add price
-            </button>
-        @endcanEdit
+    <form method="GET" action="{{ route('billing.service-catalog.index') }}" class="sc-filters no-print">
+        <div class="sc-filters-grid">
+            <div class="sc-field sc-field-wide">
+                <label for="scFilterQ">Search</label>
+                <div class="sc-input-icon">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="scFilterQ" name="q" value="{{ request('q') }}" placeholder="Name or code&hellip;">
+                </div>
+            </div>
+
+            <div class="sc-field">
+                <label for="scFilterCategory">Category</label>
+                {{-- Native, not Tom Select: both lists are short and static, and the
+                     enhanced control's arrow is sized by a CDN stylesheet. When that
+                     request is slow the select is already upgraded but unstyled, and
+                     the arrow renders as a full-screen chevron. The theme styles a
+                     bare select identically (components/dropdown-enhance.css GLOBAL
+                     UNIFY), so nothing is lost. --}}
+                <select id="scFilterCategory" name="category" data-no-tomselect>
+                    <option value="">All categories</option>
+                    @foreach ($categories as $category)
+                        <option value="{{ $category }}" @selected(request('category') === $category)>{{ $category }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div class="sc-field">
+                <label for="scFilterDepartment">Department</label>
+                <select id="scFilterDepartment" name="department" data-no-tomselect>
+                    <option value="">All departments</option>
+                    <option value="{{ \App\Models\ServiceCatalog::GENERIC_DEPARTMENT }}" @selected(request('department') === \App\Models\ServiceCatalog::GENERIC_DEPARTMENT)>All departments (catch-all)</option>
+                    @foreach ($departments as $department)
+                        <option value="{{ $department }}" @selected(request('department') === $department)>{{ $department }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div class="sc-field sc-field-actions">
+                <button type="submit" class="sc-btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Filter</button>
+                <a href="{{ route('billing.service-catalog.index') }}" class="sc-btn-outline"><i class="fa-solid fa-rotate-left"></i> Reset</a>
+                @canEdit('billing')
+                    <button type="button" class="sc-btn-primary" data-no-global-action data-bs-toggle="modal" data-bs-target="#addCatalogItemModal">
+                        <i class="fa-solid fa-plus"></i> Add price
+                    </button>
+                @endcanEdit
+            </div>
+        </div>
     </form>
 
-    <div class="table-responsive">
-        <table class="table align-middle sc-table">
-            <thead>
-                <tr>
-                    <th>Code</th>
-                    <th>Item</th>
-                    <th>Category</th>
-                    <th>Unit</th>
-                    <th>Department</th>
-                    <th class="text-end">Price</th>
-                    <th>State</th>
-                    <th class="text-end">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($rows as $row)
-                    <tr class="{{ $row->active ? '' : 'sc-inactive' }}">
-                        <td><code>{{ $row->code }}</code></td>
-                        <td>{{ $row->name }}</td>
-                        <td>{{ $row->category }}</td>
-                        <td>{{ $row->unit }}</td>
-                        <td>{{ $row->department_label }}</td>
-                        <td class="text-end">PHP {{ number_format((float) $row->price, 2) }}</td>
-                        <td>
-                            @if ($row->active)
-                                <span class="sc-pill active">Active</span>
-                            @else
-                                <span class="sc-pill inactive">Inactive</span>
-                            @endif
-                        </td>
-                        <td class="text-end">
-                            @canEdit('billing')
-                                <div class="sc-actions">
-                                    <button type="button" class="btn-outline-pill btn-sm"
-                                            data-bs-toggle="modal" data-bs-target="#editCatalogItemModal"
-                                            data-item="{{ $row->toJson() }}">Edit</button>
-                                    <form method="POST" action="{{ route('billing.service-catalog.toggle', $row->id) }}"
-                                          data-no-global-action data-confirm="Deactivate {{ $row->name }}? Bills that already used it keep the rate.">
-                                        @csrf
-                                        <input type="hidden" name="_idem_key" value="{{ bin2hex(random_bytes(16)) }}">
-                                        <button type="submit" class="btn-outline-pill btn-sm">
-                                            {{ $row->active ? 'Deactivate' : 'Reactivate' }}
-                                        </button>
-                                    </form>
-                                </div>
-                            @endcanEdit
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="8" class="text-center sc-empty">No prices match this filter.</td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
+    <div class="sc-table-card">
+        <div class="sc-table-header">
+            <h4><i class="fa-solid fa-tags"></i> Prices</h4>
+            <span class="sc-count">{{ number_format($rows->total()) }} {{ Str::plural('row', $rows->total()) }}</span>
+        </div>
 
-    <div class="sc-pager">{{ $rows->links() }}</div>
+        <div class="table-responsive">
+            <table class="sc-table">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Item</th>
+                        <th>Category</th>
+                        <th>Unit</th>
+                        <th>Department</th>
+                        <th class="text-end">Price</th>
+                        <th>State</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($rows as $row)
+                        <tr class="{{ $row->active ? '' : 'sc-inactive' }}">
+                            <td><code class="sc-code">{{ $row->code }}</code></td>
+                            <td class="sc-name">{{ $row->name }}</td>
+                            <td>{{ $row->category }}</td>
+                            <td>{{ $row->unit }}</td>
+                            <td>{{ $row->department_label }}</td>
+                            <td class="text-end sc-price">PHP {{ number_format((float) $row->price, 2) }}</td>
+                            <td>
+                                @if ($row->active)
+                                    <span class="sc-pill active">Active</span>
+                                @else
+                                    <span class="sc-pill inactive">Inactive</span>
+                                @endif
+                            </td>
+                            <td class="text-end">
+                                @canEdit('billing')
+                                    <div class="sc-actions">
+                                        <button type="button" class="sc-btn-outline sc-btn-sm"
+                                                data-bs-toggle="modal" data-bs-target="#editCatalogItemModal"
+                                                data-item="{{ $row->toJson() }}">Edit</button>
+                                        <form method="POST" action="{{ route('billing.service-catalog.toggle', $row->id) }}"
+                                              data-no-global-action data-confirm="Deactivate {{ $row->name }}? Bills that already used it keep the rate.">
+                                            @csrf
+                                            <input type="hidden" name="_idem_key" value="{{ bin2hex(random_bytes(16)) }}">
+                                            <button type="submit" class="sc-btn-outline sc-btn-sm">
+                                                {{ $row->active ? 'Deactivate' : 'Reactivate' }}
+                                            </button>
+                                        </form>
+                                    </div>
+                                @endcanEdit
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="8" class="text-center sc-empty">No prices match this filter.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        <div class="sc-pager">{{ $rows->links() }}</div>
+    </div>
 
 @canEdit('billing')
     <div class="modal fade" id="addCatalogItemModal" tabindex="-1" aria-hidden="true">
@@ -154,8 +193,8 @@
                         @include('pages.billing.partials.catalog-fields')
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn-outline-pill" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn-primary-pill">Add price</button>
+                        <button type="button" class="sc-btn-outline" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="sc-btn-primary">Add price</button>
                     </div>
                 </form>
             </div>
@@ -175,11 +214,11 @@
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
-                        @include('pages.billing.partials.catalog-fields', ['editMode' => true])
+                        @include('pages.billing.partials.catalog-fields', ['idPrefix' => 'scEdit', 'editMode' => true])
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn-outline-pill" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn-primary-pill">Save changes</button>
+                        <button type="button" class="sc-btn-outline" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="sc-btn-primary">Save changes</button>
                     </div>
                 </form>
             </div>

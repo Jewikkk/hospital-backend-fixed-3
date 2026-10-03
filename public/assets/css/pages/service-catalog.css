@@ -1,12 +1,120 @@
 /* ======================================================
    PRICE LIST — Billing module
-   Page styles for resources/views/pages/billing/
-   service-catalog.blade.php. Uses the shared design
-   tokens from assets/css/variables.css.
-====================================================== */
+   resources/views/pages/billing/service-catalog.blade.php
+
+   Modelled on the Billing page (pages/billing.css): same 16px
+   cards, same filter grid with labelled fields, same table
+   inside a card with a header strip, same pill buttons. The
+   page keeps its own stylesheet rather than pulling in the
+   whole billing.css, so nothing here leaks into another page.
+   ====================================================== */
+
+/* ---- Header ---- */
+
+.sc-header-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:16px;
+    flex-wrap:wrap;
+    margin-bottom:18px;
+}
+
+.sc-title-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+.sc-title{
+    font-size:26px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+    line-height:1.2;
+}
+
+.sc-title-sep{
+    color:var(--text-light);
+    font-weight:400;
+}
+
+.sc-secure-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    background:var(--primary-light);
+    color:var(--primary-dark);
+    border-radius:20px;
+    padding:4px 11px;
+    font-size:11px;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.sc-header-actions{
+    display:flex;
+    align-items:center;
+    gap:10px;
+}
+
+/* ---- Buttons: the billing module's pills ---- */
+
+.sc-btn-primary,
+.sc-btn-outline{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    padding:10px 16px;
+    border-radius:12px;
+    font-size:13px;
+    font-weight:600;
+    text-decoration:none;
+    cursor:pointer;
+    transition:.2s;
+    white-space:nowrap;
+}
+
+.sc-btn-primary{
+    background:var(--primary);
+    color:var(--on-primary);
+    border:1px solid var(--primary);
+}
+
+.sc-btn-primary:hover{
+    background:var(--primary-hover);
+    border-color:var(--primary-hover);
+    color:var(--on-primary);
+}
+
+.sc-btn-outline{
+    background:var(--white);
+    color:var(--text-primary);
+    border:1px solid var(--border-card);
+}
+
+.sc-btn-outline:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+.sc-btn-sm{
+    padding:6px 12px;
+    font-size:12px;
+    border-radius:9px;
+}
+
+/* ---- Alerts ---- */
 
 .sc-alert{
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
     margin:0 0 16px;
+    font-size:13px;
+    line-height:1.55;
 }
 
 .sc-alert ul{
@@ -14,97 +122,272 @@
     padding-left:18px;
 }
 
-/* ---- Category gap summary ---- */
+/* ---- Category coverage ---- */
 
 .sc-gap-row{
     display:grid;
-    grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));
-    gap:12px;
-    margin-bottom:20px;
+    grid-template-columns:repeat(auto-fit, minmax(190px, 1fr));
+    gap:14px;
+    margin-bottom:18px;
 }
 
-.sc-gap-chip{
-    border:1px solid var(--border-card);
-    border-radius:12px;
-    padding:12px 14px;
-    background:var(--white);
+.sc-gap-card{
     display:flex;
-    flex-direction:column;
-    gap:4px;
+    align-items:center;
+    gap:11px;
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:14px 16px;
 }
 
-.sc-gap-chip .lbl{
+.sc-gap-dot{
+    width:10px;
+    height:10px;
+    border-radius:50%;
+    flex:0 0 auto;
+    background:var(--success);
+}
+
+.sc-gap-card.missing{
+    border-color:var(--danger-border);
+}
+
+.sc-gap-card.missing .sc-gap-dot{
+    background:var(--danger-red);
+}
+
+.sc-gap-label{
     font-size:11px;
-    text-transform:uppercase;
-    letter-spacing:.04em;
-    color:var(--text-light);
     font-weight:600;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+    color:var(--text-secondary);
+    margin:0 0 2px;
 }
 
-.sc-gap-chip strong{
-    font-size:15px;
+.sc-gap-value{
+    font-size:16px;
     font-weight:700;
     color:var(--text-dark);
+    margin:0;
+    line-height:1.2;
 }
 
-.sc-gap-chip.missing{
-    border-color:var(--danger-red);
-}
-
-.sc-gap-chip.missing strong{
+.sc-gap-card.missing .sc-gap-value{
     color:var(--danger-red);
 }
 
-/* ---- Filters ---- */
+/* ---- Filters ----
+   A four-column grid rather than a wrapping flex row. Bootstrap's
+   .form-control is width:100%, which in a flex row stretched each
+   control to the full page width and stacked the two dropdowns on
+   their own lines, two thirds of a screen tall for three words. Here
+   each field owns one grid column and the dropdowns are the width of
+   their longest option. */
 
 .sc-filters{
-    display:flex;
-    flex-wrap:wrap;
-    gap:10px;
-    align-items:center;
-    margin-bottom:16px;
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:20px;
+    margin-bottom:22px;
 }
 
-.sc-filters .form-control{
-    min-width:190px;
+.sc-filters-grid{
+    display:grid;
+    grid-template-columns:minmax(240px, 1.6fr) minmax(150px, .8fr) minmax(150px, .8fr) auto;
+    gap:16px;
+    align-items:end;
+}
+
+.sc-field{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    min-width:0;
+}
+
+.sc-field label{
+    display:block;
+    font-size:12px;
+    font-weight:600;
+    color:var(--text-muted);
+    margin:0;
+}
+
+/* Belt and braces: whatever a browser or a framework hands these
+   controls, they stay inside their column instead of spanning it. */
+.sc-field input,
+.sc-field select{
+    width:100%;
+    max-width:100%;
+    min-width:0;
+}
+
+.sc-field select{
+    /* The theme's native-select rule sets appearance:none and its own
+       chevron background. Kept intact - only the sizing is ours. */
+    padding-right:34px;
+    text-overflow:ellipsis;
+}
+
+.sc-input-icon{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--bg-soft);
+    border:1px solid var(--border-input);
+    border-radius:10px;
+    padding:0 12px;
+    transition:.2s;
+}
+
+.sc-input-icon:focus-within{
+    border-color:var(--primary);
+    box-shadow:0 0 0 3px var(--primary-soft, rgba(10, 166, 106, .12));
+}
+
+.sc-input-icon i{
+    color:var(--text-light);
+    font-size:13px;
+}
+
+.sc-input-icon input{
+    border:none;
+    background:none;
+    padding:11px 0;
+    font-size:14px;
+    color:var(--text-primary);
+    outline:none;
+}
+
+.sc-field-actions{
+    flex-direction:row;
+    gap:10px;
+    align-items:center;
 }
 
 /* ---- Table ---- */
 
-.sc-table code{
+.sc-table-card{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+}
+
+.sc-table-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+    margin-bottom:18px;
+}
+
+.sc-table-header h4{
+    display:flex;
+    align-items:center;
+    gap:9px;
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+.sc-count{
     font-size:12px;
+    color:var(--text-secondary);
+}
+
+.sc-table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+.sc-table thead th{
+    text-align:left;
+    color:var(--text-light);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    font-weight:600;
+    padding:0 10px 11px;
+    border-bottom:1px solid var(--border-subtle);
+    white-space:nowrap;
+}
+
+.sc-table thead th.text-end{
+    text-align:right;
+}
+
+.sc-table tbody td{
+    padding:14px 10px;
+    font-size:13.5px;
+    color:var(--text-primary);
+    border-bottom:1px solid var(--border-subtle);
+    vertical-align:middle;
+}
+
+.sc-table tbody tr:last-child td{
+    border-bottom:none;
+}
+
+.sc-table tbody tr:hover{
+    background:var(--bg-soft);
+}
+
+.sc-code{
+    display:inline-block;
+    font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size:11.5px;
+    letter-spacing:.02em;
     background:var(--info-bg);
     color:var(--info);
-    padding:2px 6px;
-    border-radius:5px;
+    padding:3px 8px;
+    border-radius:6px;
+    white-space:nowrap;
+}
+
+.sc-name{
+    font-weight:600;
+    color:var(--text-dark);
+}
+
+.sc-price{
+    font-weight:600;
+    color:var(--text-dark);
+    white-space:nowrap;
 }
 
 /* A deactivated row stays legible but visibly out of the price list. */
 .sc-inactive td{
-    opacity:.55;
+    opacity:.6;
 }
 
 .sc-pill{
     display:inline-block;
-    font-size:11px;
-    font-weight:700;
-    padding:3px 10px;
-    border-radius:999px;
+    font-size:12px;
+    font-weight:600;
+    padding:5px 13px;
+    border-radius:30px;
+    white-space:nowrap;
 }
 
 .sc-pill.active{
-    background:var(--success-bg-tint);
-    color:var(--success);
+    background:var(--primary-light);
+    color:var(--primary-dark);
 }
 
 .sc-pill.inactive{
     background:var(--border-lighter);
-    color:var(--text-light);
+    color:var(--text-secondary);
 }
 
 .sc-actions{
     display:flex;
-    gap:6px;
+    gap:8px;
     justify-content:flex-end;
     align-items:center;
 }
@@ -114,7 +397,7 @@
 }
 
 .sc-empty{
-    padding:28px 12px;
+    padding:34px 12px;
     color:var(--text-light);
 }
 
@@ -130,40 +413,25 @@
     gap:16px;
 }
 
-.sc-field{
-    display:flex;
-    flex-direction:column;
-    gap:6px;
-}
-
-.sc-field label{
-    font-size:12px;
-    font-weight:600;
-    color:var(--text-secondary);
-}
-
-.sc-field .req{
-    color:var(--danger-red);
-}
-
-.sc-field input,
-.sc-field select{
-    border:1px solid var(--border-card);
-    border-radius:9px;
-    padding:10px 12px;
-    font-size:13px;
-    background:var(--white);
-    color:var(--text-dark);
+.sc-fields input,
+.sc-fields select{
+    border:1px solid var(--border-input);
+    background:var(--bg-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    font-size:13.5px;
+    color:var(--text-primary);
     width:100%;
 }
 
-.sc-field input:focus,
-.sc-field select:focus{
-    outline:2px solid var(--primary);
-    outline-offset:1px;
+.sc-fields input:focus,
+.sc-fields select:focus{
+    outline:none;
+    border-color:var(--primary);
+    box-shadow:0 0 0 3px var(--primary-soft, rgba(10, 166, 106, .12));
 }
 
-.sc-field input:disabled{
+.sc-fields input:disabled{
     background:var(--border-lighter);
     color:var(--text-light);
     cursor:not-allowed;
@@ -175,13 +443,41 @@
     line-height:1.45;
 }
 
+/* ---- Responsive ---- */
+
+@media (max-width:1100px){
+    .sc-filters-grid{
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+    }
+
+    .sc-field-actions{
+        grid-column:1 / -1;
+    }
+}
+
 @media (max-width:768px){
-    .sc-fields{
+    .sc-title{
+        font-size:21px;
+    }
+
+    .sc-filters-grid{
         grid-template-columns:1fr;
     }
 
-    .sc-filters .form-control{
-        min-width:0;
-        width:100%;
+    .sc-field-actions{
+        flex-wrap:wrap;
+    }
+
+    .sc-gap-row{
+        grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));
+    }
+
+    .sc-table-card,
+    .sc-filters{
+        padding:16px;
+    }
+
+    .sc-fields{
+        grid-template-columns:1fr;
     }
 }

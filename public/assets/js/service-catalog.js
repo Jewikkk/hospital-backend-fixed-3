@@ -22,7 +22,9 @@
 
             form.action = form.action.replace(/\/\d+$/, '/' + encodeURIComponent(item.id || ''));
 
-            var code = form.querySelector('#scCode');
+            // Scoped to the edit form: the Add dialog renders the same fields
+            // with their own ids on the same page.
+            var code = form.querySelector('#scEditCode');
             var fields = {
                 name: item.name,
                 category: item.category,
