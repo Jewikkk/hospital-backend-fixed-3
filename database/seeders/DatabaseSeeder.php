@@ -33,7 +33,9 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Models\VitalSign;
 use App\Services\BillingSettings;
+use App\Services\BillGenerator;
 use App\Services\ChargeCatalog;
+use App\Services\InvoiceFinalizer;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
@@ -49,11 +51,18 @@ class DatabaseSeeder extends Seeder
         $this->seedServiceCatalog();
         $this->seedPatients();
         $this->seedAdmissions();
+
+        // Before billing, deliberately. A bill is derived from the chart, so the
+        // lab results and dispensed medication it charges for have to already
+        // exist. Seeded in the other order, every bill would have priced room
+        // and the physician's fee and silently omitted the lab and pharmacy
+        // lines the patient actually received.
+        $this->seedLabsAndRx();
+
         $this->seedBilling();
         $this->seedDischargeClearances();
         $this->seedClaims();
         $this->seedClaimDocuments();
-        $this->seedLabsAndRx();
         $this->seedAdministration();
     }
 
@@ -592,19 +601,37 @@ class DatabaseSeeder extends Seeder
         $departments = ['Internal Medicine', 'Cardiology', 'Surgery', 'Ob-GYN', 'Pediatrics', 'Orthopedics', 'ENT'];
         $diagnoses = ['Hypertension, Type 2 Diabetes', 'Cholelithiasis', 'Pneumonia', 'Inguinal Hernia', 'Acute Bronchitis', 'Dengue Fever', 'Varicose Veins', 'Asthma Exacerbation'];
 
+        // The curated ward, dated relative to today so that it is actually
+        // current.
+        //
+        // These seven stays used to be pinned to one fixed week in July 2026,
+        // which quietly made the demo's "current patients" three months stale:
+        // their lab work and their prescriptions are all ordered in the last
+        // four weeks, i.e. long after they were discharged, so nothing they
+        // received belonged to their stay. That was invisible while billing
+        // asked "did this patient ever have a lab request?" and charged a flat
+        // 3200. Now that charges are derived from the chart, an admission and a
+        // lab request that disagree about when they happened produce a bill with
+        // no laboratory or pharmacy line on it - so the ward has to be recent
+        // for the derivation to have anything to derive.
+        //
+        // Three are completed stays, which carry the finalized bills, and four
+        // are still open, which is what leaves unreviewed drafts waiting in the
+        // billing queue for someone to work through.
+        //
         // Attending physicians below are the two seeded Physician accounts. The
         // original rows named a Hospital Administrator, a Cashier, a Data
         // Analyst and a Medical Records Officer as the clinician of record.
         // The Pediatrics admission moved to patient 18 (Diego Ramos, born
         // 2016) because patient 8 is an adult.
         $rows = [
-            ['ADM-2026-1248', 1, '2026-07-10 09:00:00', '2026-07-13 15:00:00', 'Emergency', 'Internal Medicine', '402', 'A', 'Dr. Allen Reyes', 'Discharged', 'Hypertension, Type 2 Diabetes'],
-            ['ADM-2026-1247', 2, '2026-07-08 10:00:00', '2026-07-12 11:00:00', 'Elective', 'Surgery', '302', 'B', 'Dr. Jose Tan', 'Discharged', 'Cholelithiasis'],
-            ['ADM-2026-1246', 3, '2026-07-11 08:30:00', null, 'Emergency', 'Cardiology', '512', 'A', 'Dr. Allen Reyes', 'Admitted', 'Acute Myocardial Infarction'],
-            ['ADM-2026-1245', 5, '2026-07-09 14:00:00', null, 'Emergency', 'Internal Medicine', '404', 'B', 'Dr. Jose Tan', 'Admitted', 'Severe Pneumonia'],
-            ['ADM-2026-1244', 18, '2026-07-11 07:45:00', null, 'Observation', 'Pediatrics', '208', 'A', 'Dr. Allen Reyes', 'Admitted', 'Dengue Fever'],
-            ['ADM-2026-1243', 11, '2026-07-10 16:20:00', null, 'Elective', 'Orthopedics', '610', 'B', 'Dr. Jose Tan', 'Admitted', 'Hip Replacement'],
-            ['ADM-2026-1242', 13, '2026-07-06 09:30:00', '2026-07-09 12:00:00', 'Elective', 'Surgery', '310', 'A', 'Dr. Allen Reyes', 'Discharged', 'Inguinal Hernia'],
+            ['ADM-2026-1248', 1, now()->subDays(3)->setTime(9, 0), now()->subHours(4), 'Emergency', 'Internal Medicine', '402', 'A', 'Dr. Allen Reyes', 'Discharged', 'Hypertension, Type 2 Diabetes'],
+            ['ADM-2026-1247', 2, now()->subDays(6)->setTime(10, 0), now()->subDays(2)->setTime(11, 0), 'Elective', 'Surgery', '302', 'B', 'Dr. Jose Tan', 'Discharged', 'Cholelithiasis'],
+            ['ADM-2026-1246', 3, now()->subDays(6)->setTime(8, 30), null, 'Emergency', 'Cardiology', '512', 'A', 'Dr. Allen Reyes', 'Admitted', 'Acute Myocardial Infarction'],
+            ['ADM-2026-1245', 5, now()->subDays(7)->setTime(14, 0), null, 'Emergency', 'Internal Medicine', '404', 'B', 'Dr. Jose Tan', 'Admitted', 'Severe Pneumonia'],
+            ['ADM-2026-1244', 18, now()->subDays(5)->setTime(7, 45), null, 'Observation', 'Pediatrics', '208', 'A', 'Dr. Allen Reyes', 'Admitted', 'Dengue Fever'],
+            ['ADM-2026-1243', 11, now()->subDays(16)->setTime(16, 20), null, 'Elective', 'Orthopedics', '610', 'B', 'Dr. Jose Tan', 'Admitted', 'Hip Replacement'],
+            ['ADM-2026-1242', 13, now()->subDays(20)->setTime(9, 30), now()->subDays(16)->setTime(12, 0), 'Elective', 'Surgery', '310', 'A', 'Dr. Allen Reyes', 'Discharged', 'Inguinal Hernia'],
         ];
 
         foreach ($rows as $r) {
@@ -726,25 +753,32 @@ class DatabaseSeeder extends Seeder
      *
      * Everything below is computed rather than typed, so the rows agree with
      * each other and with what the app's own write paths would have produced.
+     *
+     * The bills themselves are no longer assembled here either. This used to
+     * price each stay from a private copy of the room and physician rates and
+     * charge a flat "3200 if the patient ever had a lab request" - a number that
+     * existed only in this file, which is how the create-invoice form came to
+     * ask a human to remember a peso figure. It now calls BillGenerator and
+     * InvoiceFinalizer: the same two classes the Billing page and the Discharge
+     * Clearance panel call, reading the same price list off service_catalog and
+     * recording which released lab result or dispensed drug produced each line.
+     *
+     * That is why seedLabsAndRx() has to run BEFORE this (see run()): a bill
+     * derived from a chart cannot include lab work and medication that has not
+     * been recorded yet.
      */
     private function seedBilling(): void
     {
-        // Per-department daily room rate and professional fee. Room & Board is
-        // then scaled by how long the patient actually stayed.
-        $profiles = [
-            'Internal Medicine' => ['daily' => 1800.00, 'professional' => 6500.00],
-            'Cardiology' => ['daily' => 2200.00, 'professional' => 8500.00],
-            'Surgery' => ['daily' => 2600.00, 'professional' => 12000.00],
-            'Pediatrics' => ['daily' => 1500.00, 'professional' => 5200.00],
-            'Orthopedics' => ['daily' => 2400.00, 'professional' => 10500.00],
-            'Ob-GYN' => ['daily' => 1900.00, 'professional' => 7800.00],
-            'ENT' => ['daily' => 1600.00, 'professional' => 5800.00],
-        ];
-
-        // How much of each invoice gets collected, chosen per invoice so the
-        // ledger shows a spread of Paid / Partially Paid / Unpaid / Overdue
-        // without any status being written by hand.
-        $settlementPlan = [1.0, 0.6, 0.0, 0.3, 1.0, 0.0, 1.0, 0.45, 0.0, 1.0];
+        // How much of each bill gets collected, chosen per bill so the ledger
+        // shows a spread of Paid / Partially Paid / Unpaid / Overdue without any
+        // status being written by hand.
+        //
+        // Only two bills settle in full, and that is deliberate: an insurer is
+        // not asked to pay for a bill the hospital has already collected in
+        // cash, so a fully paid invoice now carries no claim at all (see
+        // seedClaims). With every other invoice collected in full the claims
+        // module would have had nothing in it to demonstrate.
+        $settlementPlan = [1.0, 0.6, 0.0, 0.3, 0.6, 0.0, 1.0, 0.45, 0.0, 0.6];
 
         // Canonical lists only. The old seeder used GCash, Maya, BDO Bank and
         // Credit Card, which the payment form rejects, so the payments
@@ -755,58 +789,58 @@ class DatabaseSeeder extends Seeder
 
         // Discharged admissions: a completed stay is what produces a bill with a
         // real length of stay behind it.
+        //
+        // The curated ward above (ADM-2026-*) comes first and unconditionally,
+        // then the most recent historical ones fill the rest. Taking the ten
+        // most recent discharges overall would push one of the curated stays
+        // out - it discharged a fortnight ago - and with it the one released
+        // lab result that stay was admitted for, so which bills carried a
+        // laboratory line would have depended on how many random historical
+        // stays happened to be more recent than a fixed date.
         $admissions = Admission::whereNotNull('discharge_date')
-            ->orderBy('discharge_date')
-            ->limit(count($settlementPlan))
-            ->get();
+            ->where('admission_no', 'like', 'ADM-2026-%')
+            ->orderByDesc('discharge_date')
+            ->get()
+            ->concat(
+                Admission::whereNotNull('discharge_date')
+                    ->where('admission_no', 'like', 'ADM-HIST-%')
+                    ->orderByDesc('discharge_date')
+                    ->get()
+            )
+            ->take(count($settlementPlan));
+
+        // Posted through the same code that posts a real bill, so finalized_at,
+        // the cleared draft key and the audit trail all exist because the rules
+        // produced them rather than because they were typed in.
+        $actor = User::where('role', 'Billing Officer')
+            ->where('status', 'Active')
+            ->orderBy('id')
+            ->first();
+
+        $generator = new BillGenerator;
+        $finalizer = new InvoiceFinalizer;
 
         $receiptSeq = 0;
 
         foreach ($admissions as $index => $admission) {
-            $profile = $profiles[$admission->department] ?? $profiles['Internal Medicine'];
+            $patient = Patient::find($admission->patient_id);
 
-            $days = max(1, (int) $admission->discharge_date->diffInDays($admission->admission_date) + 1);
-
-            $items = [
-                ['description' => 'Room & Board ('.$days.' '.($days === 1 ? 'day' : 'days').')', 'amount' => round($profile['daily'] * $days, 2)],
-                ['description' => 'Professional Fee', 'amount' => $profile['professional']],
-            ];
-
-            // Only charge for what the patient actually received.
-            if (LaboratoryRequest::where('patient_id', $admission->patient_id)->exists()) {
-                $items[] = ['description' => 'Laboratory Services', 'amount' => 3200.00];
+            if (! $patient) {
+                continue;
             }
-            if (Prescription::where('patient_id', $admission->patient_id)->exists()) {
-                $items[] = ['description' => 'Medications', 'amount' => 5600.00];
+
+            // The same call the Billing page and the Discharge Clearance panel
+            // make. Prices come from service_catalog via ChargeBuilder, and the
+            // lines record which lab result or dispensed drug produced them.
+            ['invoice' => $invoice] = $generator->ensureDraft($patient, $admission);
+
+            if (! $invoice || ! $invoice->isDraft()) {
+                continue;
             }
-            $items[] = ['description' => 'Pharmacy & Supplies', 'amount' => 2400.00];
 
-            // The same derivation storeInvoice uses. Tax sits on top of the
-            // subtotal; the previous "VAT-inclusive" comment here disagreed
-            // with both this function and the controller.
-            $pricing = BillingSettings::computeInvoiceTotal($items);
-            $total = $pricing['total'];
+            $inv = $finalizer->finalize($invoice, $actor, 'Posted from the patient chart when the demo data was seeded');
 
-            $invoiceDate = $admission->discharge_date->copy()->startOfDay();
-            $dueDate = BillingSettings::dueDateFor($invoiceDate);
-
-            $inv = Invoice::create([
-                'invoice_no' => $this->seedInvoiceNo($invoiceDate, $index),
-                'patient_id' => $admission->patient_id,
-                'admission_id' => $admission->id,
-                'department' => $admission->department,
-                'invoice_date' => $invoiceDate->toDateString(),
-                'due_date' => $dueDate->toDateString(),
-                'total_amount' => $total,
-                'tax_rate' => $pricing['tax_rate'],
-                'tax_amount' => $pricing['tax_amount'],
-                'paid_amount' => 0,
-                'status' => 'Unpaid',
-            ]);
-
-            foreach ($items as $item) {
-                $inv->items()->create($item);
-            }
+            $total = (float) $inv->total_amount;
 
             // Split the target settlement into 2-3 payments, each a share of
             // what is still outstanding, so the last lands on the target exactly
@@ -832,7 +866,7 @@ class DatabaseSeeder extends Seeder
                         'invoice_id' => $inv->id,
                         'patient_id' => $inv->patient_id,
                         'payment_date' => min(
-                            $invoiceDate->copy()->addDays($p * 3),
+                            $inv->invoice_date->copy()->addDays($p * 3),
                             today()
                         )->toDateString(),
                         'payment_method' => $methods[array_rand($methods)],
@@ -885,20 +919,28 @@ class DatabaseSeeder extends Seeder
                     : ($paid + 0.01 < $total ? 'Partially Paid' : 'Paid'),
             ]);
         }
+
+        // Stays that are still open get their draft and NO finalization, which
+        // is the point: the billing queue a reviewer opens should have something
+        // in it. A patient still in the ward accrues charges, BillGenerator
+        // assembles them from the chart, and a person has to look at the lines
+        // and post the bill. Seeding them as finalized instead would have
+        // posted a receivable for care that has not finished being delivered,
+        // and would have left the whole review-and-finalize workflow with
+        // nothing to demonstrate.
+        foreach (Admission::whereNull('discharge_date')->orderBy('admission_date')->get() as $admission) {
+            $patient = Patient::find($admission->patient_id);
+
+            if ($patient) {
+                $generator->ensureDraft($patient, $admission);
+            }
+        }
     }
 
     /**
-     * Invoice number in the format BillingController::nextInvoiceNo() produces,
-     * anchored to the invoice's own date rather than to today.
+     * Invoice numbers are no longer minted here: BillGenerator numbers them
+     * through BillingSequence, exactly as a bill generated in the UI is.
      */
-    private function seedInvoiceNo(Carbon $date, int $sequence): string
-    {
-        return BillingSettings::invoicePrefix()
-            .$date->format('Y-md')
-            .'-'
-            .str_pad((string) (1500 + $sequence), 4, '0', STR_PAD_LEFT);
-    }
-
     private function seedReceiptNo(int $sequence): string
     {
         return BillingSettings::receiptPrefix()
@@ -916,12 +958,20 @@ class DatabaseSeeder extends Seeder
      */
     private function seedDischargeClearances(): void
     {
+        // Each row is the clearance for one of the curated admissions above, so
+        // its dates move with that admission's: a discharge planned for today
+        // belongs to a patient who is still in the ward, and a clearance dated
+        // three months ago was attached to a stay that has not happened yet.
+        //
+        // The fifth row also named a patient who does not hold that admission
+        // (patient 8 against patient 18's bed) and a physician who was not its
+        // attending of record - the attending is Dr. Allen Reyes.
         $clearanceRows = [
-            [1, 1, '402', 'A', 'Dr. Maria Santos', '2026-07-13', 92, 'Waiting Billing', '2026-07-12 08:00:00'],
-            [2, 2, '302', 'B', 'Dr. Ramon Cruz', '2026-07-12', 100, 'Ready for Discharge', '2026-07-12 07:30:00'],
-            [3, 3, '512', 'A', 'Dr. Allen Reyes', '2026-07-13', 78, 'Pending Insurance', '2026-07-11 17:00:00'],
-            [5, 4, '404', 'B', 'Dr. Maria Santos', '2026-07-14', 64, 'Pending Pharmacy', '2026-07-11 15:30:00'],
-            [8, 5, '208', 'A', 'Dr. Liza Garcia', '2026-07-13', 55, 'Pending Laboratory', '2026-07-11 14:00:00'],
+            [1, 1, '402', 'A', 'Dr. Allen Reyes', now()->toDateString(), 92, 'Ready for Discharge', now()->subDay()->setTime(8, 0)],
+            [2, 2, '302', 'B', 'Dr. Jose Tan', now()->subDays(2)->toDateString(), 100, 'Ready for Discharge', now()->subDays(3)->setTime(7, 30)],
+            [3, 3, '512', 'A', 'Dr. Allen Reyes', now()->toDateString(), 78, 'Pending Insurance', now()->subDay()->setTime(17, 0)],
+            [5, 4, '404', 'B', 'Dr. Jose Tan', now()->toDateString(), 64, 'Pending Pharmacy', now()->subDays(2)->setTime(15, 30)],
+            [18, 5, '208', 'A', 'Dr. Allen Reyes', now()->toDateString(), 55, 'Pending Laboratory', now()->subDays(2)->setTime(14, 0)],
         ];
         foreach ($clearanceRows as $c) {
             DischargeClearance::create([
@@ -985,18 +1035,46 @@ class DatabaseSeeder extends Seeder
             return;
         }
 
+        // Two counters: one numbers the claims, the other walks the plan so the
+        // statuses, providers and reviewers are spread over the claims that
+        // exist rather than over invoice rows that were skipped.
         $sequence = 0;
+        $planIndex = 0;
 
-        foreach ($invoices as $index => $invoice) {
-            [$status, $nextAction] = $plan[$index % count($plan)];
-
-            $provider = $providers[$index % count($providers)];
+        foreach ($invoices as $invoice) {
+            $provider = $providers[$planIndex % count($providers)];
             $admission = $invoice->admission;
 
-            // Never claim more than was billed for this admission.
+            // What the insurer is asked for is what the patient still OWES on
+            // that stay: billed, less what they have already paid.
+            //
+            // It used to be a share of the billed total, which quietly assumed
+            // nobody had paid anything. On an invoice the patient had settled in
+            // full that produced a claim for money already in the till, and the
+            // approval credited it on top of the payment - so the patient's
+            // balance went negative (PHP -4,242.39 on one seeded account) from
+            // one bill being counted twice. ClaimsController::raiseInsuranceCredit()
+            // now refuses that outright, and so does the claim form, which will
+            // not file for more than the outstanding amount.
             $billed = (float) $invoice->total_amount;
-            $claimed = round($billed * (0.75 + (($index % 4) * 0.08)), 2);
-            $claimed = min($claimed, $billed);
+            $settled = (float) Payment::where('invoice_id', $invoice->id)
+                ->where('status', Payment::STATUS_COMPLETED)
+                ->sum('amount_paid');
+            $outstanding = max(0.0, round($billed - $settled, 2));
+
+            // Nothing left to claim against, so no claim: an insurer is not
+            // asked to pay for a bill the hospital has already collected.
+            if ($outstanding <= 0) {
+                continue;
+            }
+
+            // The plan cycles over the claims that do exist, not over invoices.
+            [$status, $nextAction] = $plan[$planIndex % count($plan)];
+            $claimIndex = $planIndex;
+            $planIndex++;
+
+            $claimed = round($outstanding * (0.75 + (($claimIndex % 4) * 0.08)), 2);
+            $claimed = min($claimed, $outstanding);
 
             $approved = 0.0;
             $rejected = 0.0;
@@ -1010,12 +1088,12 @@ class DatabaseSeeder extends Seeder
             // writes. 'Pending' was seeded as a payment_status, but the app only
             // ever writes 'Awaiting Remittance' there.
             $settlement = ['None', 'None', 'None', 'None', 'None', 'Paid', 'Partially Paid', 'Awaiting Remittance', 'None', 'None', 'None', 'Paid'];
-            $paymentStatus = $settlement[$index % count($settlement)] === 'None' ? null : $settlement[$index % count($settlement)];
+            $paymentStatus = $settlement[$claimIndex % count($settlement)] === 'None' ? null : $settlement[$claimIndex % count($settlement)];
 
             if ($status === 'Approved') {
                 // Approved but not always settled in full: a percentage the
                 // insurer honoured, never more than was claimed.
-                $approved = round($claimed * [1.0, 0.95, 0.88][$index % 3], 2);
+                $approved = round($claimed * [1.0, 0.95, 0.88][$claimIndex % 3], 2);
                 $approved = min($approved, $claimed);
                 $dateApproved = $invoice->invoice_date->copy()->addDays(5)->toDateString();
 
@@ -1026,8 +1104,8 @@ class DatabaseSeeder extends Seeder
 
             if ($status === 'Rejected') {
                 $rejected = $claimed;
-                $rejectionReason = ['Missing Documents', 'Coding Error', 'Invalid Coverage', 'Duplicate Claim', 'Expired Policy'][$index % 5];
-                $appealStatus = ['Eligible', 'Not Eligible'][$index % 2];
+                $rejectionReason = ['Missing Documents', 'Coding Error', 'Invalid Coverage', 'Duplicate Claim', 'Expired Policy'][$claimIndex % 5];
+                $appealStatus = ['Eligible', 'Not Eligible'][$claimIndex % 2];
             }
 
             $filed = $invoice->invoice_date->copy()->subDays(1);
@@ -1049,7 +1127,7 @@ class DatabaseSeeder extends Seeder
                 'date_paid' => $datePaid,
                 'days_pending' => $status === 'Pending' ? max(0, (int) $filed->diffInDays(today())) : 0,
                 'rejection_reason' => $rejectionReason,
-                'reviewer' => in_array($status, ['Rejected', 'Approved'], true) ? $reviewers[$index % 2] : null,
+                'reviewer' => in_array($status, ['Rejected', 'Approved'], true) ? $reviewers[$claimIndex % 2] : null,
                 'appeal_status' => $appealStatus,
                 // One live claim per admission + type, the key
                 // ClaimsController::claimDedupeKey() builds. Cleared on
@@ -1064,16 +1142,30 @@ class DatabaseSeeder extends Seeder
 
             // An approved claim with no credit makes the settlement flow
             // unreachable and the discharge gate charge a patient cash for
-            // insurer-covered care. The amount is what the insurer owes, and it
-            // is capped so it can never exceed what that patient was billed.
+            // insurer-covered care. The amount is what the insurer owes.
+            //
+            // Capped against the CLAIM'S OWN STAY, which is the guard
+            // ClaimsController::raiseInsuranceCredit() applies. The cap used to be
+            // patient-wide, so with a patient holding two admissions the credit
+            // for the second one was squeezed by the first one's approval and
+            // silently dropped - leaving an approved claim that the app itself
+            // would have refused to credit, and a settlement flow that could not
+            // be reached from the demo.
             if ($status === 'Approved' && $approved > 0) {
-                $alreadyCredited = (float) InsuranceCredit::where('patient_id', $invoice->patient_id)
-                    ->counting()
-                    ->sum('amount');
+                $scope = $invoice->admission_id
+                    ? ['patient_id' => $invoice->patient_id, 'admission_id' => $invoice->admission_id]
+                    : ['patient_id' => $invoice->patient_id, 'admission_id' => null];
 
-                $patientBilled = (float) Invoice::where('patient_id', $invoice->patient_id)->sum('total_amount');
+                $alreadyCredited = (float) InsuranceCredit::where($scope)->counting()->sum('amount');
 
-                $credit = min($approved, max(0, $patientBilled - $alreadyCredited));
+                $stayBilled = (float) Invoice::where('patient_id', $invoice->patient_id)
+                    ->when(
+                        $invoice->admission_id,
+                        fn ($q) => $q->where('admission_id', $invoice->admission_id)
+                    )
+                    ->sum('total_amount');
+
+                $credit = min($approved, max(0, $stayBilled - $alreadyCredited));
 
                 if ($credit > 0) {
                     InsuranceCredit::create([
@@ -1338,6 +1430,40 @@ class DatabaseSeeder extends Seeder
         return [0.0, 1.0];
     }
 
+    /**
+     * The admission a piece of dated clinical work belongs to, or null.
+     *
+     * A lab ordered or a drug prescribed while the patient was occupying a bed
+     * belongs to that stay, and that is the stay it has to be billed to. Work
+     * outside every stay window is outpatient and is left unlinked, which is
+     * also why ChargeBuilder falls back to the date range for records created
+     * before the admission_id column existed.
+     */
+    private function stayContaining(int $patientId, Carbon $when): ?int
+    {
+        $moment = $when->copy()->startOfDay();
+
+        $admission = Admission::where('patient_id', $patientId)
+            ->whereDate('admission_date', '<=', $moment)
+            ->where(function ($query) use ($moment) {
+                $query->whereNull('discharge_date')
+                    ->orWhereDate('discharge_date', '>=', $moment);
+            })
+            // The curated ward (ADM-2026-*) first, then most recent.
+            //
+            // The forty historical stays are drawn for random patients with
+            // random dates, so a patient can appear to be occupying two beds on
+            // the same day - one of them a real, curated admission. Billing has
+            // no way to resolve that, and must not be asked to: the record of
+            // the stay a patient is actually in wins, and only then does the
+            // filler get a say.
+            ->orderByRaw("case when admission_no like 'ADM-2026-%' then 0 else 1 end")
+            ->orderByDesc('admission_date')
+            ->first();
+
+        return $admission?->id;
+    }
+
     private function seedLabsAndRx(): void
     {
         // Fixed seed: the *values* must be reproducible so a panel can be told
@@ -1394,6 +1520,11 @@ class DatabaseSeeder extends Seeder
                 'priority' => $r[4],
                 'status' => $status,
                 'date_requested' => $requestedAt,
+                // The stay this was ordered during. Billing charges a released
+                // result to the stay it belongs to, and this was the only
+                // reason the old seeder billed "3200 if the patient ever had a
+                // lab request": there was no link to ask.
+                'admission_id' => $this->stayContaining((int) $r[1], $requestedAt),
             ]);
 
             foreach ($profiles[$r[2]] ?? [] as $parameter => $profile) {
@@ -1426,6 +1557,9 @@ class DatabaseSeeder extends Seeder
                 'date_prescribed' => $rx[3],
                 'priority' => $rx[4],
                 'status' => $rx[5],
+                // Charged to the stay the script was written for, not to
+                // whichever admission the patient happens to have next.
+                'admission_id' => $this->stayContaining((int) $rx[1], Carbon::parse($rx[3])),
             ]);
 
             // Allergies first: Amoxicillin is a penicillin-class antibiotic

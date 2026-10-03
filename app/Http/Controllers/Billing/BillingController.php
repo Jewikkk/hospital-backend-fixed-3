@@ -22,6 +22,7 @@ use App\Services\BillGenerator;
 use App\Services\BillingSequence;
 use App\Services\BillingSettings;
 use App\Services\ChargeSet;
+use App\Services\InvoiceFinalizer;
 use App\Services\MfaService;
 use App\Services\PatientBalance;
 use App\Services\StepUp;
@@ -1584,63 +1585,12 @@ private function unpricedNotice(ChargeSet $charges): string
             }
         }
 
-        DB::transaction(function () use ($invoice, $request, $validated) {
-            $locked = Invoice::withDrafts()->where('id', $invoice->id)->lockForUpdate()->firstOrFail();
+        // The posting itself lives in InvoiceFinalizer so that the seeder posts
+        // its bills through the same code. Step-up stays here, because
+        // re-authentication belongs to the request and the person making it.
+        $locked = (new InvoiceFinalizer)->finalize($invoice, $request->user(), $validated['reason']);
 
-            if (! $locked->isDraft()) {
-                throw new \RuntimeException("Invoice {$locked->invoice_no} was already finalized.");
-            }
-
-            if ($locked->items->isEmpty()) {
-                throw new \RuntimeException('This draft has no line items, so there is nothing to post.');
-            }
-
-            // Re-price from the lines as they now stand. A draft may have been
-            // adjusted by hand since it was generated, and the stored total has
-            // to be the sum of what is actually on the bill - including VAT,
-            // which computeInvoiceTotal adds on top of the subtotal.
-            $pricing = BillingSettings::computeInvoiceTotal(
-                $locked->items->map(fn ($item) => ['amount' => (float) $item->amount])->all()
-            );
-
-            $locked->forceFill([
-                'status' => Invoice::STATUS_UNPAID,
-                // Cleared, so the unique index frees up and a fresh draft can be
-                // generated for this stay if more charges land.
-                'open_draft_key' => null,
-                'total_amount' => $pricing['total'],
-                'tax_rate' => $pricing['tax_rate'],
-                'tax_amount' => $pricing['tax_amount'],
-                'finalized_at' => now(),
-                'finalized_by' => $request->user()->id,
-            ])->save();
-
-            // A finalized bill with a null due date would never age, so make
-            // sure the terms are applied now rather than at generation time.
-            $locked->due_date = BillingSettings::dueDateFor($locked->invoice_date ?? now());
-
-            if ($locked->refreshOverdueStatus()) {
-                $locked->save();
-            }
-
-            $this->logBillingActivity(
-                $request,
-                "Finalized invoice {$locked->invoice_no} as a receivable (PHP ".number_format((float) $locked->total_amount, 2).", reason: {$validated['reason']})",
-                'Warning',
-                json_encode([
-                    'invoice_id' => $locked->id,
-                    'invoice_no' => $locked->invoice_no,
-                    'patient_id' => $locked->patient_id,
-                    'admission_id' => $locked->admission_id,
-                    'total_amount' => (float) $locked->total_amount,
-                    'finalized_by' => $request->user()->id,
-                    'finalized_at' => now()->toIso8601String(),
-                    'reason' => $validated['reason'],
-                ])
-            );
-        });
-
-        $emailNote = $this->maybeEmailInvoice($invoice->refresh());
+        $emailNote = $this->maybeEmailInvoice($locked);
 
         return back()->with('status', "Invoice {$invoice->invoice_no} finalized and posted as a receivable".($emailNote ? $emailNote : '.'));
     }

@@ -178,6 +178,192 @@ class SeederSmokeTest extends TestCase
      * from the refund path at BillingController:2003-2010.
      */
 
+    /**
+     * ---- Bills derived from the chart ----
+     *
+     * seedBilling() used to assemble each invoice from a private copy of the
+     * room and physician rates and charge a flat "3200 if the patient ever had a
+     * lab request" — a rate list that existed nowhere else in the codebase, and a
+     * laboratory charge identical for one cheap urinalysis and for a full panel
+     * plus a PCR. It also wrote 'Unpaid' straight in, so the demo data never
+     * passed through the draft-to-receivable transition the application
+     * enforces.
+     *
+     * It now calls BillGenerator and InvoiceFinalizer, so every seeded line
+     * names the price-list row it came from and the clinical record it came
+     * from. These are the assertions that would fail if that regressed to typed
+     * numbers.
+     */
+    public function test_every_seeded_bill_was_priced_from_the_catalog_with_provenance(): void
+    {
+        $this->runSeeder();
+
+        // withDrafts(): a draft is half-generated on purpose and must satisfy
+        // the same provenance rules, so the review queue cannot contain a bill
+        // whose numbers nobody can account for.
+        $invoices = \App\Models\Invoice::withDrafts()->with('items')->get();
+
+        $this->assertGreaterThan(0, $invoices->count());
+
+        foreach ($invoices as $invoice) {
+            foreach ($invoice->items as $item) {
+                $this->assertNotNull(
+                    $item->catalog_item_id,
+                    "{$invoice->invoice_no}: the line '{$item->description}' has no price-list row behind it, so its {$item->amount} came from nowhere."
+                );
+                $this->assertNotNull(
+                    $item->source_type,
+                    "{$invoice->invoice_no}: the line '{$item->description}' records no source, so it cannot be traced to an admission, a lab result or a dispensed drug."
+                );
+                $this->assertNotSame(
+                    \App\Models\InvoiceItem::SOURCE_MANUAL,
+                    $item->source_type,
+                    "{$invoice->invoice_no}: a seeded line is hand-entered, which is the thing the seeder no longer does."
+                );
+                $this->assertGreaterThan(
+                    0,
+                    (float) $item->amount,
+                    "{$invoice->invoice_no}: '{$item->description}' was billed at zero. An unpriced charge has to be reported to the reviewer, not billed as free."
+                );
+            }
+        }
+    }
+
+    public function test_every_seeded_receivable_was_finalized_rather_than_declared(): void
+    {
+        $this->runSeeder();
+
+        foreach (\App\Models\Invoice::get() as $invoice) {
+            $this->assertNotNull(
+                $invoice->finalized_at,
+                "{$invoice->invoice_no} is receivable but carries no finalization, so it skipped the posting step the application requires."
+            );
+            $this->assertNull(
+                $invoice->open_draft_key,
+                "{$invoice->invoice_no} is finalized but still holds a draft key, which would block a fresh draft for that stay."
+            );
+        }
+    }
+
+    public function test_at_least_one_seeded_bill_charges_for_lab_or_pharmacy_work(): void
+    {
+        $this->runSeeder();
+
+        $clinical = \App\Models\InvoiceItem::whereIn('source_type', [
+            \App\Models\InvoiceItem::SOURCE_LAB,
+            \App\Models\InvoiceItem::SOURCE_PHARMACY,
+        ])->count();
+
+        $this->assertGreaterThan(
+            0,
+            $clinical,
+            'No seeded bill carries a laboratory or pharmacy line, so the derivation the whole feature rests on is invisible in the demo.'
+        );
+    }
+
+    public function test_a_stay_still_open_is_left_with_an_unreviewed_draft(): void
+    {
+        $this->runSeeder();
+
+        // The review queue a billing officer opens has to have something in it.
+        $open = \App\Models\Admission::whereNull('discharge_date')->get();
+        $this->assertGreaterThan(0, $open->count());
+
+        foreach ($open as $admission) {
+            $draft = \App\Models\Invoice::drafts()
+                ->where('admission_id', $admission->id)
+                ->first();
+
+            $this->assertNotNull(
+                $draft,
+                "Admission {$admission->admission_no} is still in the ward but has no draft bill waiting for review."
+            );
+            $this->assertNull(
+                $draft->finalized_at,
+                "Admission {$admission->admission_no} is still open, so its bill must not be receivable yet."
+            );
+        }
+    }
+
+    public function test_a_draft_is_not_money(): void
+    {
+        $this->runSeeder();
+
+        $drafts = \App\Models\Invoice::withDrafts()->where('status', \App\Models\Invoice::STATUS_DRAFT)->get();
+        $this->assertGreaterThan(0, $drafts->count());
+
+        $balance = new \App\Services\PatientBalance;
+
+        foreach ($drafts as $draft) {
+            // What the patient owes, computed without the draft in sight: the
+            // global scope on Invoice already hides it, so this is the figure
+            // the balance has to reproduce.
+            //
+            // Asserting a flat zero would be wrong - these patients have
+            // finalized bills of their own. What matters is that the draft
+            // contributes nothing to their balance.
+            $receivableIds = \App\Models\Invoice::where('patient_id', $draft->patient_id)->pluck('id');
+
+            $expected = (float) \App\Models\Invoice::where('patient_id', $draft->patient_id)->sum('total_amount')
+                - (float) Payment::whereIn('invoice_id', $receivableIds)
+                    ->where('status', Payment::STATUS_COMPLETED)->sum('amount_paid')
+                - (float) InsuranceCredit::where('patient_id', $draft->patient_id)->counting()->sum('amount');
+
+            $this->assertEqualsWithDelta(
+                $expected,
+                (float) $balance->outstanding($draft->patient_id),
+                0.01,
+                "{$draft->invoice_no} is an unreviewed draft, so it must not change what the patient owes."
+            );
+        }
+    }
+
+    public function test_no_seeded_patient_is_left_owing_a_negative_balance(): void
+    {
+        $this->runSeeder();
+
+        $balance = new \App\Services\PatientBalance;
+
+        foreach (Patient::pluck('id') as $patientId) {
+            $outstanding = (float) $balance->outstanding($patientId);
+
+            $this->assertGreaterThanOrEqual(
+                0,
+                $outstanding,
+                "Patient {$patientId} owes ".number_format($outstanding, 2).', which means something was counted twice - most likely an insurance credit raised against a bill already settled in cash.'
+            );
+        }
+    }
+
+    public function test_no_seeded_claim_asks_for_more_than_is_still_owed(): void
+    {
+        $this->runSeeder();
+
+        foreach (Claim::get() as $claim) {
+            $billed = (float) \App\Models\Invoice::where('invoices.patient_id', $claim->patient_id)
+                ->when($claim->admission_id, fn ($q) => $q->where('invoices.admission_id', $claim->admission_id))
+                ->sum('total_amount');
+
+            $paid = (float) \App\Models\Invoice::where('invoices.patient_id', $claim->patient_id)
+                ->when($claim->admission_id, fn ($q) => $q->where('invoices.admission_id', $claim->admission_id))
+                ->join('payments', 'payments.invoice_id', '=', 'invoices.id')
+                ->where('payments.status', Payment::STATUS_COMPLETED)
+                ->sum('payments.amount_paid');
+
+            $this->assertGreaterThan(
+                0,
+                $billed - $paid,
+                "{$claim->claim_no} is filed against a stay with nothing left owing, so it asks an insurer to pay for a bill already collected."
+            );
+
+            $this->assertLessThanOrEqual(
+                $billed - $paid + 0.01,
+                (float) $claim->amount_claimed,
+                "{$claim->claim_no} claims more than the patient still owes on that stay."
+            );
+        }
+    }
+
     public function test_every_seeded_invoice_total_is_the_sum_of_its_line_items(): void
     {
         $this->runSeeder();

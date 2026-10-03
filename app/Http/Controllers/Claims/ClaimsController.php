@@ -1292,9 +1292,9 @@ class ClaimsController extends Controller
             (int) $claim->patient_id,
             $claim->admission_id ? (int) $claim->admission_id : null
         );
-        $billed = $scope['billed'];
+        $outstanding = $scope['outstanding'];
 
-        if ($billed <= 0 || $approved <= 0) {
+        if ($outstanding <= 0 || $approved <= 0) {
             return null;
         }
 
@@ -1310,11 +1310,18 @@ class ClaimsController extends Controller
             ->counting()
             ->sum('amount');
 
-        if ($credited + $approved > $billed + 0.01) {
+        // Capped at what is still OWED, not at what was billed. A credit is
+        // money the insurer gave back against the patient's debt, so crediting
+        // the part the patient already paid in cash is not a discount - it is
+        // collecting twice for one bill, and it drove the balance negative. The
+        // claim form already refuses to file for more than the outstanding
+        // amount; this is the same bound enforced at the point the credit is
+        // actually raised, so an approval cannot go round it.
+        if ($credited + $approved > $outstanding + 0.01) {
             throw new \RuntimeException(sprintf(
-                'the approved amount (PHP %s) would exceed the remaining billed amount (PHP %s).',
+                'the approved amount (PHP %s) would exceed the remaining outstanding amount (PHP %s) on that stay.',
                 number_format($approved, 2),
-                number_format(max(0, $billed - $credited), 2)
+                number_format(max(0, $outstanding - $credited), 2)
             ));
         }
 
