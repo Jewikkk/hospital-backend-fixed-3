@@ -101,6 +101,12 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         Route::get('/', [BillingController::class, 'billing'])->name('billing');
         Route::get('/invoices/export', [BillingController::class, 'exportInvoices'])->name('invoices.export');
         Route::post('/invoices', [BillingController::class, 'storeInvoice'])->middleware('idempotency')->name('invoices.store');
+        // Generate a bill from the chart. The same endpoint serves the Billing
+        // page and the Discharge Clearance panel: BillGenerator::ensureDraft()
+        // returns the stay's existing draft rather than making a second one, and
+        // a unique index on invoices.open_draft_key is what enforces it.
+        Route::post('/invoices/generate', [BillingController::class, 'generateBill'])->middleware('idempotency')->name('invoices.generate');
+        Route::post('/invoices/{invoice}/regenerate', [BillingController::class, 'regenerateBill'])->middleware('idempotency')->name('invoices.regenerate');
         Route::put('/invoices/{invoice}', [BillingController::class, 'updateInvoice'])->middleware('idempotency')->name('invoices.update');
         // Finalize a reviewed draft: promotes it to a receivable. Requires
         // billing authority plus step-up MFA on the operator's own account.

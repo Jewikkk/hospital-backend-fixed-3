@@ -18,7 +18,10 @@ use App\Models\Payment;
 use App\Models\Patient;
 use App\Models\Setting;
 use App\Services\AuditLogger;
+use App\Services\BillGenerator;
+use App\Services\BillingSequence;
 use App\Services\BillingSettings;
+use App\Services\ChargeSet;
 use App\Services\MfaService;
 use App\Services\PatientBalance;
 use App\Services\StepUp;
@@ -726,7 +729,7 @@ public function showInvoice(Request $request, Invoice $invoice)
         // current page, so rows can show "Balance settled — ready to clear"
         // without auto-advancing the manual checklist workflow. Same
         // invoice lens as the finalize gate (billed - paid <= 0.01).
-        $balanceSettled = $this->settlementMapForClearances($clearances);
+        $balanceSettled = $this->billStateMapForClearances($clearances);
 
         // The detail panel follows an explicit selection rather than "the
         // first row". Row clicks send clearance_id so the panel and its
@@ -1241,7 +1244,7 @@ public function showInvoice(Request $request, Invoice $invoice)
 
         $invoice = DB::transaction(function () use ($validated, $pricing, $total, $invoiceDate, $patientId, $admissionId) {
             // Lock sequence generation inside transaction to prevent duplicate invoice_no under concurrency
-            $invoiceNo = $this->nextInvoiceNo();
+            $invoiceNo = app(BillingSequence::class)->nextInvoiceNo();
 
             $inv = Invoice::create([
                 'invoice_no' => $invoiceNo,
@@ -1378,8 +1381,135 @@ public function showInvoice(Request $request, Invoice $invoice)
         return back()->with('status', "Draft invoice {$invoice->invoice_no} updated. Finalize it to post it as a receivable.");
     }
 
-    /**
-     * Post a reviewed draft as a receivable.
+/**
+ * Generate this patient's bill from the chart.
+ *
+ * Reachable from the Billing page and from the Discharge Clearance panel, and
+ * both call BillGenerator::ensureDraft() - the same method, which returns the
+ * existing draft for a stay rather than making a second one. That is why the
+ * two buttons can never produce two invoices for one admission.
+ *
+ * Idempotency middleware is not the thing making that safe: it replays a repeat
+ * of the *same* submission. Two people clicking for the same stay are two
+ * different submissions, and the guarantee there comes from the unique index on
+ * open_draft_key plus the patient row lock inside the generator.
+ */
+public function generateBill(Request $request)
+{
+    abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to generate invoices.');
+
+    $validated = $request->validate([
+        'patient_id' => ['required', 'exists:patients,id'],
+        'admission_id' => ['nullable', 'exists:admissions,id'],
+    ]);
+
+    $patient = Patient::findOrFail($validated['patient_id']);
+    $admission = ! empty($validated['admission_id']) ? Admission::find($validated['admission_id']) : null;
+
+    if ($admission && (int) $admission->patient_id !== (int) $patient->id) {
+        return back()->withErrors([
+            'admission_id' => 'The selected admission does not belong to the chosen patient.',
+        ])->withInput();
+    }
+
+        $result = app(BillGenerator::class)->ensureDraft($patient, $admission);
+        $invoice = $result['invoice'];
+        $charges = $result['charges'];
+
+        if (! $invoice) {
+            // Nothing priced means nothing was assembled. The gaps still have to be
+            // named, because "no bill" on its own is not something a billing officer
+            // can act on - they need to know which charge is missing a price.
+            return back()->with(
+                'status',
+                'No chargeable activity found, so no draft was created.'
+                .($charges->hasUnpriced() ? ' '.$this->unpricedNotice($charges) : '')
+            );
+        }
+
+        $this->logBillingActivity(
+            $request,
+            $result['created']
+                ? "Generated draft invoice {$invoice->invoice_no} for patient #{$patient->id} from the chart"
+                : "Opened existing draft invoice {$invoice->invoice_no} for patient #{$patient->id}",
+            'Info',
+            json_encode([
+                'invoice_id' => $invoice->id,
+                'invoice_no' => $invoice->invoice_no,
+                'patient_id' => $patient->id,
+                'admission_id' => $admission?->id,
+                'created' => $result['created'],
+                'lines' => $charges->count(),
+                'unpriced' => count($charges->unpriced),
+                'subtotal' => $charges->subtotal(),
+            ])
+        );
+
+    $note = $charges->hasUnpriced()
+        ? ' '.$this->unpricedNotice($charges)
+        : '';
+
+    return back()->with(
+        'status',
+        ($result['created']
+            ? "Draft {$invoice->invoice_no} generated with {$charges->count()} line".($charges->count() === 1 ? '' : 's').'.'
+            : "Draft {$invoice->invoice_no} already exists for this stay.").$note
+    );
+}
+
+/**
+ * Rebuild a draft from the chart, throwing away manual adjustments.
+ *
+ * Deliberately a separate action from generateBill: regenerating discards lines a
+ * person typed by hand, which must be their decision and not a side effect of
+ * pressing the same button twice.
+ */
+public function regenerateBill(Request $request, Invoice $invoice)
+{
+    abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to generate invoices.');
+
+    try {
+        $result = app(BillGenerator::class)->regenerate($invoice);
+    } catch (\RuntimeException $e) {
+        return back()->withErrors(['status' => $e->getMessage()]);
+    }
+
+    $draft = $result['invoice'];
+    $charges = $result['charges'];
+
+    $this->logBillingActivity(
+        $request,
+        "Regenerated draft invoice {$draft->invoice_no} from the chart",
+        'Warning',
+        json_encode([
+            'invoice_id' => $draft->id,
+            'invoice_no' => $draft->invoice_no,
+            'lines' => $charges->count(),
+            'unpriced' => count($charges->unpriced),
+            'subtotal' => $charges->subtotal(),
+        ])
+    );
+
+    $note = $charges->hasUnpriced() ? ' '.$this->unpricedNotice($charges) : '';
+
+    return back()->with(
+        'status',
+        "Draft {$draft->invoice_no} rebuilt from the chart with {$charges->count()} line".($charges->count() === 1 ? '' : 's').'. Any manual adjustments were discarded.'.$note
+    );
+}
+
+private function unpricedNotice(ChargeSet $charges): string
+{
+    $labels = collect($charges->unpriced)->pluck('description')->unique()->take(4);
+
+    return count($charges->unpriced).' recorded charge'.(count($charges->unpriced) === 1 ? '' : 's')
+        .' could not be priced and '.($labels->implode(', '))
+        .' '.($labels->count() === 1 ? 'is' : 'are')
+        .' not on the draft — nothing was billed at zero. Price them on the Price List page, then regenerate.';
+}
+
+/**
+ * Post a reviewed draft as a receivable.
      *
      * This is the gate that makes automatic billing safe. Before it, an invoice
      * became money the instant it was inserted - which is why the create form
@@ -1583,7 +1713,7 @@ public function showInvoice(Request $request, Invoice $invoice)
                     }
                 }
 
-                $receiptNo = $this->nextReceiptNo();
+                $receiptNo = app(BillingSequence::class)->nextReceiptNo();
                 // "Auto-generate receipt on full payment": ON (default) completes the
                 // receipt immediately; OFF leaves it Pending for manual confirmation.
                 // An explicit status choice in the form always wins.
@@ -1665,7 +1795,7 @@ public function showInvoice(Request $request, Invoice $invoice)
                     throw new \RuntimeException('Payment exceeds the total outstanding balance of PHP '.number_format($totalOpen, 2).'.');
                 }
 
-                $receiptNo = fn () => $this->nextReceiptNo();
+                $receiptNo = fn () => app(BillingSequence::class)->nextReceiptNo();
                 $common = [
                     'patient_id' => $validated['patient_id'],
                     'payment_date' => $validated['payment_date'],
@@ -1800,7 +1930,7 @@ public function showInvoice(Request $request, Invoice $invoice)
                 $credit->loadMissing('claim');
 
                 $payment = Payment::create([
-                    'receipt_no' => $this->nextReceiptNo(),
+                    'receipt_no' => app(BillingSequence::class)->nextReceiptNo(),
                     // Insurance money settles the claim, not a single invoice,
                     // so it is posted at patient level.
                     'invoice_id' => null,
@@ -2034,17 +2164,25 @@ public function showInvoice(Request $request, Invoice $invoice)
      */
     private function patientOutstanding(?int $patientId): float
     {
-        return (new PatientBalance)->outstanding($patientId);
+return (new PatientBalance)->outstanding($patientId);
     }
 
-    /**
-     * Page-scoped settlement map for the discharge-clearance list:
-     * [patient_id => true when invoice balance <= 0.01]. One grouped
-     * query (no N+1). Read-only hint data only — the checklist workflow
-     * stays fully manual; finalizeDischarge() keeps the authoritative
-     * locked balance check.
+/**
+     * Per-patient bill state for the discharge clearance panel.
+     *
+     * Answers the question the Billing checklist step actually turns on: has this
+     * patient's bill been raised, is a draft sitting waiting on someone, and what
+     * do they still owe?
+     *
+     * The balance comes from PatientBalance rather than a raw SUM over the
+     * invoices table. The two disagree whenever insurance is involved - this one
+     * subtracts approved coverage, the other does not - and a hint that says
+     * "balance outstanding" beside a gate that is about to wave the patient
+     * through is worse than no hint at all.
+     *
+     * @return array<int, array{draft: \App\Models\Invoice|null, receivables: int, outstanding: float, settled: bool}>
      */
-    private function settlementMapForClearances($clearances): array
+    private function billStateMapForClearances($clearances): array
     {
         $patientIds = collect($clearances instanceof \Illuminate\Contracts\Pagination\Paginator
             ? $clearances->items()
@@ -2059,17 +2197,34 @@ public function showInvoice(Request $request, Invoice $invoice)
             return [];
         }
 
-        $balances = Invoice::whereIn('patient_id', $patientIds)
-            ->selectRaw('patient_id, SUM(total_amount) - SUM(paid_amount) AS bal')
-            ->groupBy('patient_id')
-            ->pluck('bal', 'patient_id');
+        $drafts = Invoice::drafts()
+            ->whereIn('patient_id', $patientIds)
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy('patient_id');
 
-        $settled = [];
+        // No withDrafts(): a receivables count that included drafts would tell a
+        // reviewer a patient owes money for a bill nobody has approved.
+        $receivableCounts = Invoice::query()
+            ->whereIn('patient_id', $patientIds)
+            ->selectRaw('patient_id, COUNT(*) as total')
+            ->groupBy('patient_id')
+            ->pluck('total', 'patient_id');
+
+        $balance = new PatientBalance;
+        $state = [];
+
         foreach ($patientIds as $id) {
-            $settled[$id] = round((float) ($balances[$id] ?? 0), 2) <= 0.01;
+            $outstanding = $balance->outstandingForDischarge((int) $id);
+            $state[$id] = [
+                'draft' => $drafts->get($id)?->first(),
+                'receivables' => (int) ($receivableCounts[$id] ?? 0),
+                'outstanding' => $outstanding,
+                'settled' => $outstanding <= PatientBalance::EPSILON,
+            ];
         }
 
-        return $settled;
+        return $state;
     }
 
     /**
@@ -2217,7 +2372,7 @@ public function refundPayment(Request $request, Payment $payment)
         DB::transaction(function () use ($payment) {
             $locked = Payment::where('id', $payment->id)->lockForUpdate()->firstOrFail();
             $reversal = Payment::create([
-                'receipt_no' => $this->nextReceiptNo(),
+                'receipt_no' => app(BillingSequence::class)->nextReceiptNo(),
                 'invoice_id' => $locked->invoice_id,
                 'patient_id' => $locked->patient_id,
                 'payment_date' => now()->toDateString(),
@@ -2306,7 +2461,7 @@ public function refundPayment(Request $request, Payment $payment)
             $before = $locked->only(['invoice_no', 'patient_id', 'total_amount', 'paid_amount', 'status']);
 
             $payment = Payment::create([
-                'receipt_no' => $this->nextReceiptNo(),
+                'receipt_no' => app(BillingSequence::class)->nextReceiptNo(),
                 'invoice_id' => $locked->id,
                 'patient_id' => $locked->patient_id,
                 'payment_date' => now()->toDateString(),
@@ -2490,99 +2645,6 @@ public function refundPayment(Request $request, Payment $payment)
         };
 
         return response()->stream($callback, 200, $headers);
-    }
-
-    /**
-     * Issue #50 Secure Design — atomic counter from the locked
-     * billing_sequences row. Concurrent creators serialize on the row lock
-     * instead of racing on SELECT COUNT; the unique constraint plus the
-     * exists-loop below remain as a backstop.
-     */
-    private function nextSequence(string $name): int
-    {
-        return DB::transaction(function () use ($name) {
-            for ($attempt = 0; $attempt < 3; $attempt++) {
-                $row = DB::table('billing_sequences')->where('name', $name)->lockForUpdate()->first();
-                if ($row) {
-                    $next = (int) $row->last_number + 1;
-                    DB::table('billing_sequences')->where('name', $name)->update([
-                        'last_number' => $next,
-                        'updated_at' => now(),
-                    ]);
-
-                    return $next;
-                }
-
-                $next = 1 + $this->maxExistingSequenceSuffix($name);
-                try {
-                    DB::table('billing_sequences')->insert([
-                        'name' => $name,
-                        'last_number' => $next,
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]);
-
-                    return $next;
-                } catch (\Illuminate\Database\QueryException $e) {
-                    // Lost first-create race: retry and take the locked path.
-                    continue;
-                }
-            }
-
-            // Fallback: re-read locked row (should be unreachable).
-            $row = DB::table('billing_sequences')->where('name', $name)->lockForUpdate()->first();
-
-            return $row ? ((int) $row->last_number + 1) : 1;
-        });
-    }
-
-    /**
-     * Highest numeric suffix already stored (including soft-deleted rows,
-     * whose numbers are never reused) for a sequence prefix, so a fresh
-     * counter starts above legacy data.
-     */
-    private function maxExistingSequenceSuffix(string $prefix): int
-    {
-        $invoicePrefix = BillingSettings::invoicePrefix();
-        if ($prefix !== '' && str_starts_with($prefix, $invoicePrefix)) {
-            return (int) Invoice::withTrashed()->where('invoice_no', 'like', $prefix . '%')
-                ->get(['invoice_no'])
-                ->map(fn ($inv) => (int) substr($inv->invoice_no, strlen($prefix)))
-                ->max();
-        }
-
-        return (int) Payment::where('receipt_no', 'like', $prefix . '%')
-            ->get(['receipt_no'])
-            ->map(fn ($p) => (int) substr($p->receipt_no, strlen($prefix)))
-            ->max();
-    }
-
-    private function nextInvoiceNo(): string
-    {
-        // Format: {prefix}YYYY-MMDD-#### (default INV-2026-0811-0007).
-        // Prefix comes from System Settings > Billing > Invoice Number Prefix.
-        $prefix = BillingSettings::invoicePrefix() . now()->format('Y') . '-' . now()->format('md') . '-';
-        $seq = $this->nextSequence($prefix);
-        do {
-            $candidate = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
-            $seq++;
-            // withTrashed: voided (soft-deleted) numbers are never reused.
-        } while (Invoice::withTrashed()->where('invoice_no', $candidate)->exists());
-
-        return $candidate;
-    }
-
-    private function nextReceiptNo(): string
-    {
-        // Format: {prefix}YYYY-#### (default RCPT-2026-0459) from Billing settings.
-        $prefix = BillingSettings::receiptPrefix() . now()->format('Y') . '-';
-        $seq = $this->nextSequence($prefix);
-        do {
-            $candidate = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
-            $seq++;
-        } while (Payment::where('receipt_no', $candidate)->exists());
-
-        return $candidate;
     }
 
     /**

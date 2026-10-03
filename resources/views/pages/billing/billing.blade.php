@@ -190,6 +190,10 @@
                         Export
                     </button>
                     @canEdit('billing')
+                        <button class="btn-bill-outline" data-bs-toggle="modal" data-bs-target="#generateInvoiceModal" title="Build the bill from the patient's chart instead of typing it">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            Generate Bill
+                        </button>
                         <button class="btn-bill-primary" data-bs-toggle="modal" data-bs-target="#createInvoiceModal">
                             <i class="fa-solid fa-plus"></i>
                             Create Invoice
@@ -421,6 +425,72 @@
     </div>
 
     @canEdit('billing')
+        <!-- Generate Bill Modal. The same endpoint serves Discharge Clearance;
+             BillGenerator returns the stay's existing draft rather than making
+             a second one, so this can be pressed twice safely. -->
+        <div class="modal fade" id="generateInvoiceModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <form action="{{ route('billing.invoices.generate') }}" method="POST" id="generateInvoiceForm">
+                        @include('partials.idem-key')
+                        @csrf
+                        <div class="modal-header">
+                            <h5 class="modal-title">Generate bill from the chart</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">
+                                Builds the bill from what the record actually contains — room and board
+                                by length of stay, the professional fee, released lab results and
+                                dispensed medication. Prices come from the
+                                <a href="{{ route('billing.service-catalog.index') }}" target="_blank" rel="noopener">price list</a>;
+                                anything with no price is left off and reported to you, never billed at zero.
+                            </p>
+                            <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">
+                                The result is a <strong>draft</strong>. It is not receivable until you
+                                review it and finalize it.
+                            </p>
+
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <label class="form-label">Patient <span class="text-danger">*</span></label>
+                                    <select name="patient_id" id="generatePatientId" class="form-select" required>
+                                        <option value="" selected disabled>Select patient</option>
+                                        @foreach ($patients as $patientOption)
+                                            <option value="{{ $patientOption->id }}"
+                                                    data-department="{{ $patientOption->department ?? '' }}"
+                                                    @selected(old('patient_id') == $patientOption->id)>{{ $patientOption->patient_no }} — {{ $patientOption->first_name }} {{ $patientOption->last_name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label">Admission</label>
+                                    <select name="admission_id" id="generateAdmissionId" class="form-select">
+                                        <option value="">No admission (outpatient)</option>
+                                        @foreach ($admissions as $admOption)
+                                            <option value="{{ $admOption->id }}" data-patient-id="{{ $admOption->patient_id }}"
+                                                    @selected(old('admission_id') == $admOption->id)>{{ $admOption->admission_no }} — {{ $admOption->patient->patient_no ?? '' }} ({{ $admOption->department }})</option>
+                                        @endforeach
+                                    </select>
+                                    <div class="form-text">
+                                        Room, board and the professional fee come from the stay, so pick
+                                        the admission this bill is for. The same admission always
+                                        returns the same draft.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn-outline-pill" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn-primary-pill" data-no-global-action>
+                                <i class="fa-solid fa-wand-magic-sparkles"></i> Generate draft
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
         <!-- Create Invoice Modal -->
         <div class="modal fade" id="createInvoiceModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg">

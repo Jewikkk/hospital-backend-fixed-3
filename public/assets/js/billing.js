@@ -270,5 +270,51 @@ document.addEventListener("DOMContentLoaded", function () {
         row.classList.add("selected");
 
     });
+    // ---- Generate Bill modal ---------------------------------------------
+    //
+    // Filter the admission list by the chosen patient. Picking a patient whose
+    // admissions are all listed against other people is how a bill ends up on
+    // the wrong stay, and the generator charges room, board and the
+    // professional fee from that admission.
 
+    var genPatient = document.getElementById("generatePatientId");
+    var genAdmission = document.getElementById("generateAdmissionId");
+
+    if (genPatient && genAdmission) {
+        var genAllAdmissions = Array.prototype.map.call(
+            genAdmission.querySelectorAll("option[data-patient-id]"),
+            function (opt) {
+                return { value: opt.value, text: opt.textContent, patientId: opt.getAttribute("data-patient-id") };
+            }
+        );
+
+        genPatient.addEventListener("change", function () {
+            var patientId = genPatient.value;
+            var previous = genAdmission.value;
+
+            // Keep the "no admission" option, then rebuild the rest.
+            while (genAdmission.options.length > 1) {
+                genAdmission.remove(1);
+            }
+
+            var stillThere = false;
+
+            genAllAdmissions.forEach(function (admission) {
+                if (admission.patientId !== patientId) return;
+                var option = document.createElement("option");
+                option.value = admission.value;
+                option.textContent = admission.text;
+                option.setAttribute("data-patient-id", admission.patientId);
+                if (admission.value === previous) {
+                    option.selected = true;
+                    stillThere = true;
+                }
+                genAdmission.appendChild(option);
+            });
+
+            if (!stillThere) {
+                genAdmission.selectedIndex = 0;
+            }
+        });
+    }
 });

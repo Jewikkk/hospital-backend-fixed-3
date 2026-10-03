@@ -24,6 +24,16 @@
         <div class="cd-header-actions">
             @if ($invoice->isDraft())
                 <a href="#" data-bs-toggle="modal" data-bs-target="#finalizeInvoiceModal" class="btn-cdoc-outline" style="background:var(--primary);color:#fff;border-color:var(--primary);"><i class="fa-solid fa-circle-check"></i> Finalize Bill</a>
+                @canEdit('billing')
+                    <form action="{{ route('billing.invoices.regenerate', $invoice) }}" method="POST" style="display:inline;">
+                        @csrf
+                        @include('partials.idem-key')
+                        <button type="submit" class="btn-cdoc-outline" data-no-global-action
+                                onclick="return confirm('Rebuild this draft from the patient\'s chart? Any manual adjustments to its lines will be discarded.')">
+                            <i class="fa-solid fa-rotate"></i> Regenerate
+                        </button>
+                    </form>
+                @endcanEdit
             @endif
             @canEdit('billing')
                 @if ($invoice->isDraft())

@@ -1,5 +1,5 @@
-﻿/* ======================================================
-   BILLING & DISCHARGE â€” DISCHARGE CLEARANCE
+/* ======================================================
+   BILLING & DISCHARGE — DISCHARGE CLEARANCE
 ====================================================== */
 
 .page-content *{
@@ -235,7 +235,7 @@
 
 .dc-filters-grid{
     display:grid;
-    /* five fields since Ward/Floor was removed â€” the last column is
+    /* five fields since Ward/Floor was removed — the last column is
        wider so both mm/dd/yyyy pickers in the date range fit fully */
     grid-template-columns:1.5fr 1fr 1fr 1fr 1.7fr;
     gap:16px;
@@ -1010,8 +1010,8 @@
    RESPONSIVE
 ========================================== */
 
-/* 14-inch laptop range (~1440â€“1536px viewport) is the primary
-   target â€” the base rules above already hold up at that width:
+/* 14-inch laptop range (~1440–1536px viewport) is the primary
+   target — the base rules above already hold up at that width:
    6-across KPIs collapse to 3-across, table+panel sit side by
    side, and the analytics row stays a clean 3-up grid. Only
    wider ultrawide monitors and narrower tablets/phones need
@@ -1031,7 +1031,7 @@
         position:static;
     }
 
-    /* analytics row stays a clean 3-up grid here â€” it no longer
+    /* analytics row stays a clean 3-up grid here — it no longer
        needs to collapse to 2 columns, which was what left the
        3rd card stretching awkwardly on its own row */
 }
@@ -1065,6 +1065,20 @@
 }
 
 @media (max-width:576px){
+
+/* ---- Patient's Bill section ---- */
+
+.dc-bill-actions{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    align-items:center;
+    margin-top:10px;
+}
+
+.dc-bill-actions form{
+    display:inline;
+}
 
     .dc-kpi-strip{
         grid-template-columns:1fr;

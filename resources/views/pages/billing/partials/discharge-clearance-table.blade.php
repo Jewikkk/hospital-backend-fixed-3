@@ -61,7 +61,7 @@
                         <div class="pct">{{ $clearance->progress }}%</div>
                         <div class="dc-progress-track"><span class="dc-progress-fill" style="width:{{ $clearance->progress }}%;"></span></div>
                     </td>
-                    <td><span class="dc-status-pill {{ $dcStatusClass($clearance->status) }}">{{ $clearance->status }}</span>@if (($balanceSettled[$clearance->patient_id] ?? false) && $clearance->status !== 'Ready for Discharge')<br><span class="dc-check-status cleared" title="All invoices for this patient are settled. Clearance itself stays manual."><i class="fa-solid fa-circle-check"></i> Balance settled — ready to clear</span>@endif</td>
+                    <td><span class="dc-status-pill {{ $dcStatusClass($clearance->status) }}">{{ $clearance->status }}</span>@if (($balanceSettled[$clearance->patient_id]['settled'] ?? false) && $clearance->status !== 'Ready for Discharge')<br><span class="dc-check-status cleared" title="Nothing outstanding on this patient's account, insurance included. Clearance itself stays manual."><i class="fa-solid fa-circle-check"></i> Balance settled — ready to clear</span>@elseif (($balanceSettled[$clearance->patient_id]['draft'] ?? null) && $clearance->status !== 'Ready for Discharge')<br><span class="dc-check-status pending" title="A draft bill is waiting on review. A draft is not receivable and does not block discharge."><i class="fa-solid fa-file-pen"></i> Draft bill awaiting review</span>@endif</td>
                     <td>{{ $clearance->last_updated?->format('M d, Y') ?? '-' }}<br><span class="dc-cell-sub">{{ $clearance->last_updated?->format('h:i A') ?? '' }}</span></td>
                     <td>
                         <div class="dc-row-actions">

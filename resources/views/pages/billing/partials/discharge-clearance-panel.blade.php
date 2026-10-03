@@ -17,9 +17,13 @@
             <p class="dc-checklist-detail">Select a clearance row to view its details.</p>
         </div>
     @else
-        @php
+@php
             $pendingItems = $clearance->checklistItems->reject(fn ($item) => $item->isCleared())->count();
             $isFinalized = $clearance->status === 'Ready for Discharge' && (int) $clearance->progress === 100;
+            // Bill state for this patient, read through PatientBalance - the same
+            // service the finalize gate uses, so the two cannot disagree.
+            $bill = $balanceSettled[$clearance->patient_id] ?? ['draft' => null, 'receivables' => 0, 'outstanding' => 0.0, 'settled' => true];
+            $draftInvoice = $bill['draft'];
         @endphp
 
         <div class="dc-detail-section">
@@ -55,10 +59,72 @@
             <p class="dc-progress-note">{{ $pendingItems }} of {{ max(count($clearance->checklistItems), 1) }} items pending</p>
         </div>
 
+<div class="dc-detail-section">
+            <h6>Patient's Bill</h6>
+
+            @if ($draftInvoice)
+                <p class="dc-checklist-detail">
+                    <span class="dc-check-status pending"><i class="fa-solid fa-file-pen"></i>
+                        Draft {{ $draftInvoice->invoice_no }} awaiting review</span>
+                    — PHP {{ number_format((float) $draftInvoice->total_amount, 2) }} assembled from the chart.
+                    A draft is not receivable and does not block this discharge, but it does
+                    need reviewing and finalizing before the patient is asked to pay it.
+                </p>
+            @elseif ($bill['receivables'] > 0)
+                <p class="dc-checklist-detail">
+                    <span class="dc-check-status {{ $bill['settled'] ? 'cleared' : 'pending' }}">
+                        <i class="fa-solid {{ $bill['settled'] ? 'circle-check' : 'triangle-exclamation' }}"></i>
+                        {{ $bill['settled'] ? 'Balance settled' : 'PHP '.number_format($bill['outstanding'], 2).' outstanding' }}
+                    </span>
+                    — {{ $bill['receivables'] }} finalized {{ \Illuminate\Support\Str::plural('invoice', $bill['receivables']) }} on this account.
+                </p>
+            @else
+                <p class="dc-checklist-detail">
+                    <span class="dc-check-status pending"><i class="fa-solid fa-receipt"></i> No bill raised yet</span>
+                    — nothing has been charged for this stay. Discharge is not blocked by
+                    this, but the stay has to be billed.
+                </p>
+            @endif
+
+            @canEdit('billing')
+                @unless ($isFinalized)
+                    <div class="dc-bill-actions">
+                        {{-- Same endpoint as the Billing page's Generate Bill.
+                             BillGenerator::ensureDraft() returns this stay's existing
+                             draft, so pressing it twice - here or there - can only ever
+                             produce one invoice. --}}
+                        @if ($draftInvoice)
+                            <a href="{{ route('billing.invoices.show', $draftInvoice) }}" class="btn btn-sm btn-outline-primary">
+                                <i class="fa-solid fa-file-pen"></i> Open draft {{ $draftInvoice->invoice_no }}
+                            </a>
+                            <form action="{{ route('billing.invoices.regenerate', $draftInvoice) }}" method="POST" style="display:inline;">
+                                @include('partials.idem-key')
+                                @csrf
+                                <button type="submit" class="btn btn-sm btn-outline-warning" data-no-global-action
+                                        onclick="return confirm('Rebuild this draft from the chart? Any manual adjustments to its lines will be discarded.')">
+                                    <i class="fa-solid fa-rotate"></i> Regenerate
+                                </button>
+                            </form>
+                        @else
+                            <form action="{{ route('billing.invoices.generate') }}" method="POST" style="display:inline;">
+                                @include('partials.idem-key')
+                                @csrf
+                                <input type="hidden" name="patient_id" value="{{ $clearance->patient_id }}">
+                                <input type="hidden" name="admission_id" value="{{ $clearance->admission_id ?? '' }}">
+                                <button type="submit" class="btn btn-sm btn-primary" data-no-global-action>
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i> Generate Bill
+                                </button>
+                            </form>
+                        @endif
+                    </div>
+                @endunless
+            @endcanEdit
+        </div>
+
         <div class="dc-detail-section">
             <h6>Tracked Department Clearances <span class="dc-auto-badge" title="finalizeDischarge blocks while any item is Pending">enforced</span></h6>
-            @if (($balanceSettled[$clearance->patient_id] ?? false) && ! $isFinalized)
-                <p class="dc-checklist-detail"><span class="dc-check-status cleared"><i class="fa-solid fa-circle-check"></i> Balance settled — ready to clear. Invoices are fully paid; department clearance itself stays manual.</span></p>
+            @if (($bill['settled'] ?? false) && ! $isFinalized)
+                <p class="dc-checklist-detail"><span class="dc-check-status cleared"><i class="fa-solid fa-circle-check"></i> Balance settled — ready to clear. Nothing is outstanding on this account, insurance included; department clearance itself stays manual.</span></p>
             @endif
 
             @if ($clearance->checklistItems->isNotEmpty())
