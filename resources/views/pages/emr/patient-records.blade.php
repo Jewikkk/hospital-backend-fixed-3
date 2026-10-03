@@ -8,6 +8,27 @@
 
 @section('content')
 
+    {{-- Resolved once, below: the banner and the script at the foot of the page both
+     need to agree, and asking $errors twice is how a rejected save ends up
+     shouting in one place while the dialog stays shut in the other. --}}
+@php
+    $anthropometricsFailed = $errors->has('height_cm') || $errors->has('weight_kg');
+@endphp
+
+    {{-- Measurement errors are also surfaced here, not only inside the modal. A
+         rejected save that reports itself solely inside a dialog the redirect just
+         closed looks exactly like a save that silently did nothing. --}}
+    @if ($anthropometricsFailed)
+        <div class="alert alert-danger" role="alert" style="margin:0 0 14px">
+            <strong>Those measurements were not saved.</strong>
+            <ul style="margin:6px 0 0;padding-left:18px">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     @php
         $initials = static function ($name) {
             return collect(explode(' ', $name))->take(2)->map(fn ($word) => strtoupper(mb_substr($word, 0, 1)))->implode('');
@@ -290,20 +311,24 @@
                                             &bull;
                                             {{ rtrim(rtrim(number_format((float) $patient->weight_kg, 1), '0'), '.') }} kg
                                         @else
-                                            <span style="color:var(--text-secondary)">Not measured</span>
+                                            {{-- The path to recording a measurement belongs on the value itself,
+                                                 not only on a button in the card header. --}}
+                                            <a href="#" data-bs-toggle="modal" data-bs-target="#anthropometricsModal" style="font-size:12px">Not measured &mdash; record now</a>
                                         @endif
                                     </strong>
                                 </li>
                                 <li>
-                                    <span>BMI @if ($patient->bmi !== null) <small style="color:var(--text-secondary)">(kg/m²)</small> @endif</span>
+                                    <span>BMI @if ($patient->bmi !== null) <small style="color:var(--text-secondary)">(kg/m&sup2;)</small> @endif</span>
                                     <strong>
                                         @if ($patient->bmi === null)
-                                            <span style="color:var(--text-secondary)">—</span>
+                                            {{-- "Not calculated" rather than a dash. A dash next to a
+                                                 label reads as a value of zero, which is a clinical claim. --}}
+                                            <span style="color:var(--text-secondary);font-weight:400">Not calculated</span>
                                         @else
-                                            {{ number_format($patient->bmi, 1) }}
+                                            <span style="font-size:15px">{{ number_format($patient->bmi, 1) }}</span>
                                             <span class="bmi-flag bmi-{{ $patient->bmi_flag }}">{{ $patient->bmi_category }}</span>
                                             @if ($patient->anthropometrics_recorded_at)
-                                                <small style="color:var(--text-secondary);font-weight:400">
+                                                <br><small style="color:var(--text-secondary);font-weight:400">
                                                     measured {{ $patient->anthropometrics_recorded_at->format('M d, Y') }}
                                                     @if ($patient->anthropometrics_recorded_by)
                                                         by {{ $patient->anthropometrics_recorded_by }}
@@ -680,6 +705,11 @@
                 </form>
             </div>
         </div>
+        {{-- This closes .modal itself. Without it the browser keeps parsing, and
+             the next modal on the page becomes a CHILD of #addNoteModal - which is
+             display:none until shown, so opening it appears to do nothing. The
+             unclosed div was harmless while it was the last modal here. --}}
+        </div>
     @endcanEdit
 
     @canEdit('emr')
@@ -744,5 +774,15 @@
     <script>
         // Persist last viewed patient for seamless return via sidebar
         try { localStorage.setItem('emr_last_patient_id', '{{ $patient->id }}'); sessionStorage.setItem('emr_last_patient_id', '{{ $patient->id }}'); } catch(e){}
+
+        // A rejected measurement used to look like nothing happened: the errors
+        // were rendered inside the modal, which was closed by the redirect. Reopen
+        // it, and shout on the page too, so the reason is visible either way.
+        (function () {
+            var failed = @json($anthropometricsFailed);
+            if (!failed || !window.bootstrap) return;
+            var el = document.getElementById('anthropometricsModal');
+            if (el) new bootstrap.Modal(el).show();
+        })();
     </script>
 @endpush

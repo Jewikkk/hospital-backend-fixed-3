@@ -253,7 +253,7 @@ class PatientAnthropometricsTest extends TestCase
         $this->assertStringContainsString('Obese class I', $html);
     }
 
-    public function test_the_patient_record_says_not_measured_rather_than_showing_a_dash_for_bmi(): void
+public function test_the_patient_record_says_not_measured_rather_than_showing_a_dash_for_bmi(): void
     {
         $physician = $this->makeUser();
         $patient = $this->makePatient();
@@ -265,8 +265,93 @@ class PatientAnthropometricsTest extends TestCase
 
         $this->assertStringContainsString('Not measured', $html);
 
+        // A dash next to "BMI" reads as a value of zero, which is a clinical claim.
+        $this->assertStringContainsString('Not calculated', $html);
+
         // And there is no BMI field to type into, because there is nothing to
         // type: BMI follows from the two measurements.
         $this->assertStringNotContainsString('name="bmi"', $html);
+    }
+
+    /**
+     * The bug that made the Measure button look broken.
+     *
+     * #addNoteModal's own .modal div was never closed, so the browser kept
+     * parsing and #anthropometricsModal became a CHILD of it. A Bootstrap modal
+     * inside a display:none modal is still display:none, so the click registered,
+     * Bootstrap set display:block on the child, and nothing appeared - which reads
+     * as "the button does nothing" rather than as broken markup.
+     *
+     * Nothing server-side was wrong: the POST worked, the row saved, and the
+     * summary rendered the value. The whole report was invisible.
+     */
+    public function test_the_measure_modal_is_not_nested_inside_another_modal(): void
+    {
+        $physician = $this->makeUser();
+        $patient = $this->makePatient();
+
+        $html = $this->actingAs($physician)
+            ->get(route('emr.patient-records', ['patient' => $patient->id]))
+            ->assertOk()
+            ->getContent();
+
+        $dom = new \DOMDocument();
+        @$dom->loadHTML($html);
+        $xpath = new \DOMXPath($dom);
+
+        $modal = $xpath->query('//*[@id="anthropometricsModal"]')->item(0);
+        $this->assertNotNull($modal, 'The measurement modal must exist.');
+
+        // Walk up: any ancestor that is itself a .modal means it is nested and
+        // therefore invisible whenever that ancestor is closed. PHP's DOMElement
+        // has no classList, so the class attribute is read directly.
+        for ($node = $modal->parentNode; $node instanceof \DOMElement; $node = $node->parentNode) {
+            $classes = preg_split('/\s+/', trim((string) $node->getAttribute('class')), -1, PREG_SPLIT_NO_EMPTY);
+
+            $this->assertNotContains(
+                'modal',
+                $classes ?: [],
+                'A modal nested inside another .modal never becomes visible.'
+            );
+        }
+
+        // The button that opens it, and a link on the value itself.
+        $this->assertStringContainsString('data-bs-target="#anthropometricsModal"', $html);
+        $this->assertStringContainsString('Not measured &mdash; record now', $html);
+    }
+
+    public function test_a_rejected_measurement_says_so_on_the_page_and_reopens_the_modal(): void
+    {
+        $physician = $this->makeUser();
+        $patient = $this->makePatient();
+
+        $response = $this->actingAs($physician)
+            ->from(route('emr.patient-records', ['patient' => $patient->id]))
+            ->post(route('emr.patients.anthropometrics.update', $patient), [
+                'height_cm' => 1700,
+                'weight_kg' => 70,
+            ]);
+
+        $response->assertRedirect(route('emr.patient-records', ['patient' => $patient->id]));
+
+        // Deliberately no assertSessionHasErrors() here: it consumes the flashed
+        // bag, so the next request would see a clean page and every assertion
+        // below would pass for the wrong reason. The banner and the reopened
+        // dialog are what prove rejection to the person who clicked Save.
+        $html = $this->actingAs($physician)
+            ->get(route('emr.patient-records', ['patient' => $patient->id]))
+            ->assertOk()
+            ->getContent();
+
+        // Nothing was saved.
+        $this->assertNull($patient->fresh()->height_cm);
+
+        // On the page, not only inside a modal the redirect just closed.
+        $this->assertStringContainsString('Those measurements were not saved.', $html);
+        $this->assertStringContainsString('Height must be between 30 cm and 250 cm.', $html);
+
+        // And the modal is reopened so the reason is where the user was looking.
+        $this->assertStringContainsString('var failed = true', $html);
+        $this->assertStringContainsString("getElementById('anthropometricsModal')", $html);
     }
 }
