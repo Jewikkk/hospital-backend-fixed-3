@@ -52,6 +52,30 @@ class SecurityHardeningTest extends TestCase
         }
     }
 
+    public function test_a_security_audit_row_is_not_dressed_as_a_medical_records_event(): void
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill(['role' => 'System Administrator', 'status' => 'Active'])->saveQuietly();
+
+        // StepUp and MfaService both log under 'Security'.
+        AuditLogger::log('Failed step-up verification', 'Security', [], 'Warning', 'Failed', $admin);
+
+        $response = $this->actingAs($admin)->get(route('admin.activity-logs'));
+
+        $response->assertOk();
+        $response->assertSee('Failed step-up verification');
+        $response->assertSee('al-module-tag security', false);
+
+        // The fallback used to be 'emr', so every MFA failure and rate-limited
+        // step-up rendered in the medical-records colour: an audit log that
+        // mislabelled its own security events.
+        $this->assertStringNotContainsString(
+            "al-module-tag ?? 'emr'",
+            file_get_contents(resource_path('views/pages/admin/activity-logs-table.blade.php')),
+            'The activity-log table must not fall back to the EMR colour for an unmapped module.'
+        );
+    }
+
     public function test_observers_cover_crud_without_controller_logs(): void
     {
         $user = User::factory()->create();

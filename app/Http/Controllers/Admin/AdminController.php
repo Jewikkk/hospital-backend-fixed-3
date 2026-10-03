@@ -708,6 +708,11 @@ class AdminController extends Controller
             'Healthcare Analytics' => 'analytics',
             'Authentication' => 'auth',
             'Administration' => 'admin',
+            // Written by StepUp and MfaService. Without this a failed MFA
+            // attempt or a rate-limited step-up rendered as an Electronic
+            // Medical Records event, because the fallback was 'emr' - so the
+            // security rows in an audit log were wearing the wrong colour.
+            'Security' => 'security',
         ];
         $severityClasses = [
             'Info' => 'info',

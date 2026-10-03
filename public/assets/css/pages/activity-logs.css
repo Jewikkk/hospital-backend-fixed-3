@@ -1754,6 +1754,12 @@
 .al-module-tag.analytics{ background:var(--teal-bg); color:var(--teal); }
 .al-module-tag.auth{ background:var(--info-bg-alt); color:var(--info); }
 .al-module-tag.admin{ background:var(--danger-bg); color:var(--danger-red); }
+/* Security carries the rows that matter most - failed MFA, rate-limited and
+   denied step-up - so it gets a heavier red than Administration's pale one. */
+.al-module-tag.security{ background:var(--danger-bg-soft); color:var(--danger-red); }
+/* Fallback for a module with no mapping. Grey, not EMR green: an unrecognised
+   module must not be shown as a medical-records event. */
+.al-module-tag.other{ background:var(--border-neutral); color:var(--text-primary); }
 
 .al-severity-pill{ display:inline-block; padding:4px 11px; border-radius:20px; font-size:11px; font-weight:500; }
 .al-severity-pill.info{ background:var(--info-bg-alt); color:var(--info); }

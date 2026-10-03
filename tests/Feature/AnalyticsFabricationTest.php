@@ -224,8 +224,10 @@ class AnalyticsFabricationTest extends TestCase
 
     public function test_the_or_hours_widget_is_gone(): void
     {
-        // Averages came from a fabricated ~8,400 yearly case count against a
-        // procedures table that exists but is empty in every seed.
+        // Averages came from a fabricated ~8,400 yearly case count standing in
+        // for surgical procedures. There is no procedures table in this schema
+        // at all - operating time is not recorded anywhere - so the figure had
+        // nothing behind it to average.
         foreach (['executive', 'operational'] as $page) {
             $markup = $this->markup("resources/views/pages/analytics/{$page}.blade.php");
 
