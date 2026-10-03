@@ -1,0 +1,187 @@
+/* ======================================================
+   PRICE LIST — Billing module
+   Page styles for resources/views/pages/billing/
+   service-catalog.blade.php. Uses the shared design
+   tokens from assets/css/variables.css.
+====================================================== */
+
+.sc-alert{
+    margin:0 0 16px;
+}
+
+.sc-alert ul{
+    margin:0;
+    padding-left:18px;
+}
+
+/* ---- Category gap summary ---- */
+
+.sc-gap-row{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));
+    gap:12px;
+    margin-bottom:20px;
+}
+
+.sc-gap-chip{
+    border:1px solid var(--border-card);
+    border-radius:12px;
+    padding:12px 14px;
+    background:var(--white);
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+}
+
+.sc-gap-chip .lbl{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.04em;
+    color:var(--text-light);
+    font-weight:600;
+}
+
+.sc-gap-chip strong{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.sc-gap-chip.missing{
+    border-color:var(--danger-red);
+}
+
+.sc-gap-chip.missing strong{
+    color:var(--danger-red);
+}
+
+/* ---- Filters ---- */
+
+.sc-filters{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    align-items:center;
+    margin-bottom:16px;
+}
+
+.sc-filters .form-control{
+    min-width:190px;
+}
+
+/* ---- Table ---- */
+
+.sc-table code{
+    font-size:12px;
+    background:var(--info-bg);
+    color:var(--info);
+    padding:2px 6px;
+    border-radius:5px;
+}
+
+/* A deactivated row stays legible but visibly out of the price list. */
+.sc-inactive td{
+    opacity:.55;
+}
+
+.sc-pill{
+    display:inline-block;
+    font-size:11px;
+    font-weight:700;
+    padding:3px 10px;
+    border-radius:999px;
+}
+
+.sc-pill.active{
+    background:var(--success-bg-tint);
+    color:var(--success);
+}
+
+.sc-pill.inactive{
+    background:var(--border-lighter);
+    color:var(--text-light);
+}
+
+.sc-actions{
+    display:flex;
+    gap:6px;
+    justify-content:flex-end;
+    align-items:center;
+}
+
+.sc-actions form{
+    display:inline;
+}
+
+.sc-empty{
+    padding:28px 12px;
+    color:var(--text-light);
+}
+
+.sc-pager{
+    margin-top:18px;
+}
+
+/* ---- Modal fields ---- */
+
+.sc-fields{
+    display:grid;
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+    gap:16px;
+}
+
+.sc-field{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+}
+
+.sc-field label{
+    font-size:12px;
+    font-weight:600;
+    color:var(--text-secondary);
+}
+
+.sc-field .req{
+    color:var(--danger-red);
+}
+
+.sc-field input,
+.sc-field select{
+    border:1px solid var(--border-card);
+    border-radius:9px;
+    padding:10px 12px;
+    font-size:13px;
+    background:var(--white);
+    color:var(--text-dark);
+    width:100%;
+}
+
+.sc-field input:focus,
+.sc-field select:focus{
+    outline:2px solid var(--primary);
+    outline-offset:1px;
+}
+
+.sc-field input:disabled{
+    background:var(--border-lighter);
+    color:var(--text-light);
+    cursor:not-allowed;
+}
+
+.sc-hint{
+    font-size:11px;
+    color:var(--text-light);
+    line-height:1.45;
+}
+
+@media (max-width:768px){
+    .sc-fields{
+        grid-template-columns:1fr;
+    }
+
+    .sc-filters .form-control{
+        min-width:0;
+        width:100%;
+    }
+}

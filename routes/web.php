@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Analytics\AnalyticsController;
 use App\Http\Controllers\Auth\MfaSetupController;
 use App\Http\Controllers\Billing\BillingController;
+use App\Http\Controllers\Billing\ServiceCatalogController;
 use App\Http\Controllers\Claims\ClaimsController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EMR\EmrController;
@@ -130,6 +131,13 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         Route::get('/billing-reports', [BillingController::class, 'billingReports'])->name('billing-reports');
         Route::get('/patient-ledger/{patient}', [BillingController::class, 'patientLedger'])->name('patient-ledger');
         Route::get('/statement-of-account/{patient}', [BillingController::class, 'statementOfAccount'])->name('statement-of-account');
+        // Price list. Lives in the billing module, not System Settings, because
+        // the officer who sees "this charge needs a price" is the one who has to
+        // be able to price it.
+        Route::get('/service-catalog', [ServiceCatalogController::class, 'index'])->name('service-catalog.index');
+        Route::post('/service-catalog', [ServiceCatalogController::class, 'store'])->middleware('idempotency')->name('service-catalog.store');
+        Route::put('/service-catalog/{catalogItem}', [ServiceCatalogController::class, 'update'])->middleware('idempotency')->name('service-catalog.update');
+        Route::post('/service-catalog/{catalogItem}/toggle', [ServiceCatalogController::class, 'toggle'])->middleware('idempotency')->name('service-catalog.toggle');
     });
 
     // Insurance Claims — Claims Officers, Admins

@@ -28,10 +28,12 @@ use App\Models\Prescription;
 use App\Models\PrescriptionItem;
 use App\Models\Report;
 use App\Models\ScheduledReport;
+use App\Models\ServiceCatalog;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\VitalSign;
 use App\Services\BillingSettings;
+use App\Services\ChargeCatalog;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
@@ -44,6 +46,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->seedUsers();
         $this->seedDepartments();
+        $this->seedServiceCatalog();
         $this->seedPatients();
         $this->seedAdmissions();
         $this->seedBilling();
@@ -52,6 +55,147 @@ class DatabaseSeeder extends Seeder
         $this->seedClaimDocuments();
         $this->seedLabsAndRx();
         $this->seedAdministration();
+    }
+
+    /**
+     * The hospital's price list.
+     *
+     * Until this existed the application had no rates at all: the create-invoice
+     * form asked a human to remember a peso figure, and the only numbers in
+     * the codebase were the $profiles array inside seedBilling() below. Those
+     * same room and professional rates are moved here so the app can read them,
+     * and the laboratory and pharmacy rows are per-item rather than the flat
+     * "3200 if the patient ever had a lab request" probe the old derivation
+     * used - a patient with one cheap urinalysis was charged the same as one
+     * with a full panel plus a PCR.
+     *
+     * department = '' means the row applies to every department, and is the
+     * fallback when no department-specific row exists.
+     */
+    private function seedServiceCatalog(): void
+    {
+        $rows = [];
+
+        // Per-department accommodation and physician fees, taken from the rates
+        // seedBilling() has always assumed, plus a catch-all for departments
+        // that are not in the list.
+        $profiles = [
+            'Internal Medicine' => ['daily' => 1800.00, 'professional' => 6500.00],
+            'Cardiology' => ['daily' => 2200.00, 'professional' => 8500.00],
+            'Surgery' => ['daily' => 2600.00, 'professional' => 12000.00],
+            'Pediatrics' => ['daily' => 1500.00, 'professional' => 5200.00],
+            'Orthopedics' => ['daily' => 2400.00, 'professional' => 10500.00],
+            'Ob-GYN' => ['daily' => 1900.00, 'professional' => 7800.00],
+            'ENT' => ['daily' => 1600.00, 'professional' => 5800.00],
+        ];
+
+        $code = fn (string $prefix, string $department) => strtoupper(
+            $prefix.'-'.strtoupper(str_replace([' ', '&'], ['-', 'AND'], $department))
+        );
+
+        foreach ($profiles as $department => $rates) {
+            $rows[] = [
+                'code' => $code('ROOM', $department),
+                'name' => 'Room & Board',
+                'category' => ServiceCatalog::CATEGORY_ROOM,
+                'unit' => 'day',
+                'price' => $rates['daily'],
+                'department' => $department,
+                'sort' => 10,
+            ];
+            $rows[] = [
+                'code' => $code('PROF', $department),
+                'name' => 'Professional Fee',
+                'category' => ServiceCatalog::CATEGORY_PROFESSIONAL,
+                'unit' => 'item',
+                'price' => $rates['professional'],
+                'department' => $department,
+                'sort' => 10,
+            ];
+        }
+
+        // Catch-alls so a department with no row of its own still resolves.
+        $rows[] = [
+            'code' => 'ROOM-GENERAL',
+            'name' => 'Room & Board',
+            'category' => ServiceCatalog::CATEGORY_ROOM,
+            'unit' => 'day',
+            'price' => 1800.00,
+            'department' => ServiceCatalog::GENERIC_DEPARTMENT,
+            'sort' => 99,
+        ];
+        $rows[] = [
+            'code' => 'PROF-GENERAL',
+            'name' => 'Professional Fee',
+            'category' => ServiceCatalog::CATEGORY_PROFESSIONAL,
+            'unit' => 'item',
+            'price' => 6500.00,
+            'department' => ServiceCatalog::GENERIC_DEPARTMENT,
+            'sort' => 99,
+        ];
+
+        // One row per lab panel the seeder orders. laboratory_requests.test_type
+        // is free text with no foreign key, so ChargeCatalog matches on the
+        // name below; these names must stay in step with labPanelProfiles().
+        $labPanels = [
+            'Complete Blood Count' => 350.00,
+            'Blood Chemistry' => 550.00,
+            'Lipid Profile' => 800.00,
+            'Urinalysis' => 200.00,
+            'COVID-19 RT-PCR' => 1800.00,
+        ];
+        foreach ($labPanels as $panel => $price) {
+            $rows[] = [
+                'code' => 'LAB-'.strtoupper(str_replace([' ', '&', '-'], ['-', 'AND', ''], $panel)),
+                'name' => $panel,
+                'category' => ServiceCatalog::CATEGORY_LABORATORY,
+                'unit' => 'test',
+                'price' => $price,
+                'department' => ServiceCatalog::GENERIC_DEPARTMENT,
+                'sort' => 10,
+            ];
+        }
+
+        // The five medications seedLabsAndRx() prescribes.
+        $medications = [
+            'Paracetamol 500mg' => 12.00,
+            'Amoxicillin 500mg' => 28.00,
+            'Ibuprofen 400mg' => 18.00,
+            'Loratadine 10mg' => 22.00,
+            'Losartan 50mg' => 35.00,
+        ];
+        foreach ($medications as $medication => $price) {
+            $rows[] = [
+                'code' => 'MED-'.strtoupper(str_replace([' ', '-'], ['-', ''], $medication)),
+                'name' => $medication,
+                'category' => ServiceCatalog::CATEGORY_PHARMACY,
+                'unit' => 'item',
+                'price' => $price,
+                'department' => ServiceCatalog::GENERIC_DEPARTMENT,
+                'sort' => 10,
+            ];
+        }
+
+        // Priced but never auto-captured: the old seeder charged this one
+        // unconditionally on every single invoice. It stays available for the
+        // manual line-item form and is deliberately not emitted by
+        // ChargeBuilder, because nothing in the EMR records that supplies
+        // happened.
+        $rows[] = [
+            'code' => 'SUP-PHARMACY',
+            'name' => 'Pharmacy & Supplies',
+            'category' => ServiceCatalog::CATEGORY_SUPPLIES,
+            'unit' => 'item',
+            'price' => 2400.00,
+            'department' => ServiceCatalog::GENERIC_DEPARTMENT,
+            'sort' => 10,
+        ];
+
+        foreach ($rows as $row) {
+            ServiceCatalog::updateOrCreate(['code' => $row['code']], $row + ['active' => true]);
+        }
+
+        ChargeCatalog::flush();
     }
 
     /**

@@ -67,6 +67,7 @@
             <li><a class="submenu-item {{ $route === 'billing.discharge-clearance' ? 'active' : '' }}" href="{{ route('billing.discharge-clearance') }}">Discharge Clearance</a></li>
             <li><a class="submenu-item {{ $route === 'billing.receipts' ? 'active' : '' }}" href="{{ route('billing.receipts') }}">Receipts</a></li>
             <li><a class="submenu-item {{ $route === 'billing.billing-reports' ? 'active' : '' }}" href="{{ route('billing.billing-reports') }}">Billing Reports</a></li>
+            <li><a class="submenu-item {{ $route === 'billing.service-catalog.index' ? 'active' : '' }}" href="{{ route('billing.service-catalog.index') }}">Price List</a></li>
             <li><a class="submenu-item {{ $route === 'billing.archive' ? 'active' : '' }}" href="{{ route('billing.archive') }}">Archive</a></li>
         </ul>
     </div>

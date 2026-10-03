@@ -1,0 +1,221 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\ServiceCatalog;
+use App\Models\User;
+use App\Services\ChargeCatalog;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * The price list has to answer two questions correctly, or automatic charge
+ * capture is worse than manual entry.
+ *
+ * Before this existed there was no price list at all, so the question "what
+ * does a CBC cost" had no answer anywhere in the application and every peso on
+ * every invoice was typed by a human. The second question matters just as much:
+ * a department with no rate of its own must fall back to the catch-all row
+ * rather than resolve to nothing, and a lookup with no match must return null
+ * so the caller reports a missing price instead of silently billing PHP 0.00.
+ */
+class ServiceCatalogTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function billingUser(): User
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['role' => 'Billing Officer', 'status' => 'Active'])->save();
+
+        return $user->refresh();
+    }
+
+    private function catalog(): ChargeCatalog
+    {
+        ChargeCatalog::flush();
+
+        return new ChargeCatalog;
+    }
+
+    public function test_a_department_specific_rate_beats_the_catch_all(): void
+    {
+        ServiceCatalog::create([
+            'code' => 'ROOM-GENERAL', 'name' => 'Room & Board',
+            'category' => ServiceCatalog::CATEGORY_ROOM, 'unit' => 'day',
+            'price' => 1800.00, 'department' => '',
+        ]);
+        ServiceCatalog::create([
+            'code' => 'ROOM-SURGERY', 'name' => 'Room & Board',
+            'category' => ServiceCatalog::CATEGORY_ROOM, 'unit' => 'day',
+            'price' => 2600.00, 'department' => 'Surgery',
+        ]);
+
+        $catalog = $this->catalog();
+
+        $this->assertSame(2600.00, $catalog->priceFor(ServiceCatalog::CATEGORY_ROOM, null, 'Surgery'));
+        $this->assertSame(1800.00, $catalog->priceFor(ServiceCatalog::CATEGORY_ROOM, null, 'Internal Medicine'));
+    }
+
+    public function test_an_unpriced_lookup_returns_null_not_zero(): void
+    {
+        // This distinction is the whole point: a charge nobody priced has to be
+        // visible as unpriced, never quietly added to a bill at PHP 0.00.
+        $catalog = $this->catalog();
+
+        $this->assertNull($catalog->priceFor(ServiceCatalog::CATEGORY_LABORATORY, null, null));
+        $this->assertNull($catalog->priceFor(ServiceCatalog::CATEGORY_ROOM, null, 'Oncology'));
+    }
+
+    public function test_an_inactive_row_is_not_offered_as_a_price(): void
+    {
+        $row = ServiceCatalog::create([
+            'code' => 'LAB-CBC', 'name' => 'Complete Blood Count',
+            'category' => ServiceCatalog::CATEGORY_LABORATORY, 'unit' => 'test',
+            'price' => 350.00, 'department' => '',
+        ]);
+
+        $this->assertSame(350.00, $this->catalog()->priceFor(ServiceCatalog::CATEGORY_LABORATORY));
+
+        $row->update(['active' => false]);
+
+        $this->assertNull($this->catalog()->priceFor(ServiceCatalog::CATEGORY_LABORATORY));
+    }
+
+    public function test_prices_resolve_by_the_free_text_name_the_emr_records(): void
+    {
+        // laboratory_requests.test_type and prescription_items.medication are
+        // free text with no foreign key, so this is how capture will look them up.
+        ServiceCatalog::create([
+            'code' => 'LAB-CBC', 'name' => 'Complete Blood Count',
+            'category' => ServiceCatalog::CATEGORY_LABORATORY, 'unit' => 'test',
+            'price' => 350.00, 'department' => '',
+        ]);
+
+        $catalog = $this->catalog();
+
+        $exact = $catalog->findByName(ServiceCatalog::CATEGORY_LABORATORY, 'Complete Blood Count');
+        $this->assertNotNull($exact);
+        $this->assertSame(350.00, (float) $exact->price);
+
+        $messy = $catalog->findByName(ServiceCatalog::CATEGORY_LABORATORY, '  complete blood count  ');
+        $this->assertNotNull($messy, 'Clinicians rarely match the catalog casing exactly.');
+
+        // An unknown test must resolve to nothing, not to the nearest row.
+        $this->assertNull($catalog->findByName(ServiceCatalog::CATEGORY_LABORATORY, 'MRI'));
+    }
+
+    public function test_spacing_differences_do_not_defeat_a_name_lookup(): void
+    {
+        ServiceCatalog::create([
+            'code' => 'MED-LOSARTAN', 'name' => 'Losartan 50 mg',
+            'category' => ServiceCatalog::CATEGORY_PHARMACY, 'unit' => 'item',
+            'price' => 35.00, 'department' => '',
+        ]);
+
+        $found = $this->catalog()->findByName(ServiceCatalog::CATEGORY_PHARMACY, 'Losartan 50mg');
+
+        $this->assertNotNull($found, 'A dose written without a space must still resolve.');
+        $this->assertSame(35.00, (float) $found->price);
+    }
+
+    public function test_the_page_is_reachable_and_lists_prices(): void
+    {
+        ServiceCatalog::create([
+            'code' => 'ROOM-SURGERY', 'name' => 'Room & Board',
+            'category' => ServiceCatalog::CATEGORY_ROOM, 'unit' => 'day',
+            'price' => 2600.00, 'department' => 'Surgery',
+        ]);
+
+        $this->actingAs($this->billingUser())
+            ->get(route('billing.service-catalog.index'))
+            ->assertOk()
+            ->assertSee('ROOM-SURGERY')
+            ->assertSee('2,600.00');
+    }
+
+    public function test_a_billing_officer_can_add_a_price(): void
+    {
+        $this->actingAs($this->billingUser())
+            ->post(route('billing.service-catalog.store'), [
+                'code' => 'LAB-CBC',
+                'name' => 'Complete Blood Count',
+                'category' => ServiceCatalog::CATEGORY_LABORATORY,
+                'unit' => 'test',
+                'price' => '350.00',
+                'department' => '',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('service_catalog', ['code' => 'LAB-CBC', 'price' => 350.00]);
+    }
+
+    public function test_a_physician_cannot_edit_the_price_list(): void
+    {
+        $physician = User::factory()->create();
+        $physician->forceFill(['role' => 'Physician', 'status' => 'Active'])->save();
+
+        // Physician has billing => NONE, so the module middleware rejects them
+        // before the controller's own permission check is ever reached.
+        $this->actingAs($physician->refresh())
+            ->post(route('billing.service-catalog.store'), [
+                'code' => 'LAB-CBC',
+                'name' => 'Complete Blood Count',
+                'category' => ServiceCatalog::CATEGORY_LABORATORY,
+                'unit' => 'test',
+                'price' => '350.00',
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('service_catalog', 0);
+    }
+
+    public function test_a_used_price_cannot_be_edited_in_place(): void
+    {
+        // Finalized bills point at the catalog row that priced them, so moving
+        // the price would retroactively rewrite what a past invoice says.
+        $row = ServiceCatalog::create([
+            'code' => 'LAB-CBC', 'name' => 'Complete Blood Count',
+            'category' => ServiceCatalog::CATEGORY_LABORATORY, 'unit' => 'test',
+            'price' => 350.00, 'department' => '',
+        ]);
+
+        $this->actingAs($this->billingUser())
+            ->put(route('billing.service-catalog.update', $row->id), [
+                'name' => 'Complete Blood Count (CBC)',
+                'category' => ServiceCatalog::CATEGORY_LABORATORY,
+                'unit' => 'test',
+                'price' => '999.00',
+                'department' => '',
+            ])
+            ->assertRedirect();
+
+        $row->refresh();
+        $this->assertSame(350.00, (float) $row->price, 'The price must not move.');
+        $this->assertSame('Complete Blood Count (CBC)', $row->name, 'Display fields may change.');
+    }
+
+    public function test_a_rate_is_superseded_by_deactivating_it(): void
+    {
+        $old = ServiceCatalog::create([
+            'code' => 'LAB-CBC', 'name' => 'Complete Blood Count',
+            'category' => ServiceCatalog::CATEGORY_LABORATORY, 'unit' => 'test',
+            'price' => 350.00, 'department' => '',
+        ]);
+
+        $this->actingAs($this->billingUser())
+            ->post(route('billing.service-catalog.toggle', $old->id))
+            ->assertRedirect();
+
+        $this->assertFalse($old->refresh()->active);
+        $this->assertNull($this->catalog()->priceFor(ServiceCatalog::CATEGORY_LABORATORY));
+
+        ServiceCatalog::create([
+            'code' => 'LAB-CBC-2027', 'name' => 'Complete Blood Count',
+            'category' => ServiceCatalog::CATEGORY_LABORATORY, 'unit' => 'test',
+            'price' => 395.00, 'department' => '',
+        ]);
+
+        $this->assertSame(395.00, $this->catalog()->priceFor(ServiceCatalog::CATEGORY_LABORATORY));
+    }
+}
