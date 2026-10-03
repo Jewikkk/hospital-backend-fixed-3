@@ -17,7 +17,8 @@ use Tests\TestCase;
  * Issue #50 Secure Design — regression guards.
  *
  * - Discharge checklist blocks finalize until all items Cleared.
- * - Void workflow requires supervisor PIN, records reversal + audit diff.
+ * - Void workflow requires step-up verification on the operator's own account,
+ *   records a reversal plus an audit diff attributed to that operator.
  * - Idempotency-Key replays without duplicating rows; sequences increment.
  * - InvoicePolicy department scoping for read-only roles.
  * - CSP report-only headers, PII encryption at rest, IP fail-closed.
@@ -66,12 +67,115 @@ class SecureDesignTest extends TestCase
         return $clearance->refresh();
     }
 
-    private function setSupervisorPin(string $pin = '2468'): void
+    /**
+     * A user with no second factor enrolled satisfies a step-up by re-entering
+     * their password, which UserFactory sets to exactly 'password'.
+     *
+     * There used to be a `void_supervisor_pin_hash` setting here instead: one
+     * bcrypt hash shared by every member of staff who knew it, recording nobody.
+     * An invoice void left no trace of who authorized it. Step-up verification is
+     * per-account, so the audit row names the operator.
+     */
+private function stepUpPassword(): string
     {
-        Setting::updateOrCreate(
-            ['setting_key' => 'void_supervisor_pin_hash'],
-            ['setting_value' => Hash::make($pin), 'group' => 'security']
-        );
+        return 'password';
+    }
+
+    public function test_void_success_with_step_up_records_reversal_and_audit(): void
+    {
+        $officer = $this->makeUser('Billing Officer');
+        $patient = $this->makePatient();
+        $invoice = $this->makeInvoice($patient, 1000.00, 400.00);
+
+        $response = $this->actingAs($officer)->post(route('billing.invoices.void', $invoice), [
+            'password' => $this->stepUpPassword(),
+            'reason' => 'Duplicate entry',
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $this->assertSoftDeleted('invoices', ['id' => $invoice->id]);
+
+        $reversal = Payment::where('invoice_id', $invoice->id)->where('status', 'Refunded')->firstOrFail();
+        $this->assertSame(400.0, (float) $reversal->amount_paid);
+
+        // Voided invoice drops out of outstanding.
+        $outstanding = (float) Invoice::where('patient_id', $patient->id)->sum('total_amount')
+            - (float) Invoice::where('patient_id', $patient->id)->sum('paid_amount');
+        $this->assertSame(0.0, round($outstanding, 2));
+
+        $this->assertDatabaseHas('activity_logs', ['action' => "Voided invoice {$invoice->invoice_no} (reason: Duplicate entry)"]);
+
+        // The whole point of replacing the shared PIN: the authorization is
+        // attributable to the account that performed it.
+        $this->assertDatabaseHas('activity_logs', [
+            'action' => 'Step-up verification passed',
+            'user_id' => $officer->id,
+        ]);
+    }
+
+    public function test_void_rejects_a_wrong_password(): void
+    {
+        $officer = $this->makeUser('Billing Officer');
+        $invoice = $this->makeInvoice($this->makePatient(), 1000.00, 400.00);
+
+        $this->actingAs($officer)->post(route('billing.invoices.void', $invoice), [
+            'password' => 'not-the-password',
+            'reason' => 'Fraud attempt',
+        ])->assertSessionHasErrors('step_up');
+
+        $this->assertDatabaseHas('invoices', ['id' => $invoice->id, 'deleted_at' => null]);
+        $this->assertSame(0, Payment::where('invoice_id', $invoice->id)->count());
+    }
+
+    public function test_void_requires_a_reason_and_a_verification(): void
+    {
+        $officer = $this->makeUser('Billing Officer');
+        $invoice = $this->makeInvoice($this->makePatient(), 1000.00);
+
+        $this->actingAs($officer)->post(route('billing.invoices.void', $invoice), [
+            'password' => $this->stepUpPassword(),
+        ])->assertSessionHasErrors('reason');
+
+        $this->actingAs($officer)->post(route('billing.invoices.void', $invoice), [
+            'reason' => 'No verification supplied.',
+        ])->assertSessionHasErrors('step_up');
+
+        $this->assertDatabaseHas('invoices', ['id' => $invoice->id, 'deleted_at' => null]);
+    }
+
+    public function test_void_denied_over_json_when_verification_fails(): void
+    {
+        $officer = $this->makeUser('Billing Officer');
+        $invoice = $this->makeInvoice($this->makePatient(), 1000.00);
+
+        $this->actingAs($officer)->postJson(route('billing.invoices.void', $invoice), [
+            'password' => 'wrong',
+            'reason' => 'No step-up',
+        ])->assertStatus(422);
+
+        $this->assertDatabaseHas('invoices', ['id' => $invoice->id, 'deleted_at' => null]);
+    }
+
+    public function test_the_shared_supervisor_pin_is_gone_from_the_codebase(): void
+    {
+        // It could be used by anyone who knew it and recorded nobody, so it must
+        // not linger as a second way in beside the per-account check.
+        $sources = collect([
+            base_path('app'),
+            base_path('resources/views'),
+            base_path('routes'),
+            base_path('database/seeders'),
+        ])->flatMap(fn (string $dir) => str_contains($dir, '/views')
+            ? collect(\Illuminate\Support\Facades\File::allFiles($dir))
+            : \Illuminate\Support\Facades\File::allFiles($dir));
+
+        $offenders = $sources
+            ->filter(fn ($file) => str_contains((string) $file, 'stepup-fields.blade.php') === false)
+            ->filter(fn ($file) => str_contains(file_get_contents($file->getPathname()), 'void_supervisor_pin'))
+            ->map(fn ($file) => str_replace(base_path().'\\', '', $file->getPathname()))
+            ->values();
+
+        $this->assertSame([], $offenders->all(), 'The shared supervisor PIN is still referenced in: '.$offenders->implode(', '));
     }
 
     public function test_finalize_blocked_when_checklist_pending(): void
@@ -118,60 +222,6 @@ class SecureDesignTest extends TestCase
 
         $this->actingAs($officer)->post(route('billing.discharge-clearance.items.reopen', $item));
         $this->assertSame('Pending', $item->refresh()->status);
-    }
-
-    public function test_void_success_with_pin_records_reversal_and_audit(): void
-    {
-        $this->setSupervisorPin();
-        $officer = $this->makeUser('Billing Officer');
-        $patient = $this->makePatient();
-        $invoice = $this->makeInvoice($patient, 1000.00, 400.00);
-
-        $response = $this->actingAs($officer)->post(route('billing.invoices.void', $invoice), [
-            'supervisor_pin' => '2468',
-            'reason' => 'Duplicate entry',
-        ]);
-
-        $response->assertSessionHasNoErrors();
-        $this->assertSoftDeleted('invoices', ['id' => $invoice->id]);
-
-        $reversal = Payment::where('invoice_id', $invoice->id)->where('status', 'Refunded')->firstOrFail();
-        $this->assertSame(400.0, (float) $reversal->amount_paid);
-
-        // Voided invoice drops out of outstanding.
-        $outstanding = (float) Invoice::where('patient_id', $patient->id)->sum('total_amount')
-            - (float) Invoice::where('patient_id', $patient->id)->sum('paid_amount');
-        $this->assertSame(0.0, round($outstanding, 2));
-
-        $this->assertDatabaseHas('activity_logs', ['action' => "Voided invoice {$invoice->invoice_no} (reason: Duplicate entry)"]);
-    }
-
-    public function test_void_rejects_bad_pin(): void
-    {
-        $this->setSupervisorPin();
-        $officer = $this->makeUser('Billing Officer');
-        $invoice = $this->makeInvoice($this->makePatient(), 1000.00, 400.00);
-
-        $this->actingAs($officer)->post(route('billing.invoices.void', $invoice), [
-            'supervisor_pin' => '0000',
-            'reason' => 'Fraud attempt',
-        ])->assertSessionHasErrors('supervisor_pin');
-
-        $this->assertDatabaseHas('invoices', ['id' => $invoice->id, 'deleted_at' => null]);
-        $this->assertSame(0, Payment::where('invoice_id', $invoice->id)->count());
-    }
-
-    public function test_void_denied_when_pin_not_configured(): void
-    {
-        $officer = $this->makeUser('Billing Officer');
-        $invoice = $this->makeInvoice($this->makePatient(), 1000.00);
-
-        $this->actingAs($officer)->postJson(route('billing.invoices.void', $invoice), [
-            'supervisor_pin' => '2468',
-            'reason' => 'No PIN set',
-        ])->assertStatus(422);
-
-        $this->assertDatabaseHas('invoices', ['id' => $invoice->id, 'deleted_at' => null]);
     }
 
     public function test_idempotency_key_prevents_duplicate_payment(): void
@@ -314,16 +364,15 @@ class SecureDesignTest extends TestCase
 
     public function test_void_already_voided_is_denied(): void
     {
-        $this->setSupervisorPin();
         $officer = $this->makeUser('Billing Officer');
         $invoice = $this->makeInvoice($this->makePatient(), 500.00);
 
         $this->actingAs($officer)->post(route('billing.invoices.void', $invoice), [
-            'supervisor_pin' => '2468', 'reason' => 'First void',
+            'password' => $this->stepUpPassword(), 'reason' => 'First void',
         ])->assertSessionHasNoErrors();
 
         $this->actingAs($officer)->post(route('billing.invoices.void', $invoice->id), [
-            'supervisor_pin' => '2468', 'reason' => 'Second void',
+            'password' => $this->stepUpPassword(), 'reason' => 'Second void',
         ])->assertNotFound();
     }
 

@@ -297,9 +297,8 @@
                     <form action="{{ route('billing.invoices.void', $summaryInvoice) }}" method="POST" class="bill-void-form">
                         @include('partials.idem-key')
                         @csrf
-                        <input type="password" name="supervisor_pin" class="form-control form-control-sm" placeholder="Supervisor PIN" autocomplete="off" required minlength="4" maxlength="72">
-                        <input type="text" name="reason" class="form-control form-control-sm" placeholder="Void reason" required maxlength="500">
-                        <button type="submit" class="btn-bill-outline full-width danger" data-no-global-action onclick="return confirm('Void invoice {{ $summaryInvoice->invoice_no }}? It moves to Billing > Archive and can be restored with a supervisor PIN.');">
+                        @include('pages.billing.partials.stepup-fields')
+                        <button type="submit" class="btn-bill-outline full-width danger" data-no-global-action onclick="return confirm('Void invoice {{ $summaryInvoice->invoice_no }}? It moves to Billing > Archive and can be restored the same way.');">
                             <i class="fa-solid fa-ban"></i>
                             Void Invoice
                         </button>

@@ -416,12 +416,44 @@
                         @endif
                     </div>
                     <div class="ss-panel-card">
-                        <h4>Invoice Void PIN</h4>
-                        <p class="ss-panel-sub">Supervisor PIN required to void invoices. Stored as a hash — leave blank to keep the current PIN.</p>
-                        <div class="ss-form-grid one-col">
+                        {{-- Replaces the "Invoice Void PIN" card. A single shared PIN
+                             could be used by anyone who knew it and recorded nobody,
+                             so an invoice void left no trace of who authorized it. --}}
+                        <h4>Step-up Authorization</h4>
+                        <p class="ss-panel-sub">
+                            Finalizing a bill as a receivable, voiding or restoring an invoice,
+                            and refunding a payment all require the operator to re-verify
+                            themselves. It is their own authenticator code, email code or
+                            recovery code — not a shared PIN — so the audit log names the
+                            person who authorized the movement of money.
+                        </p>
+                        <div class="ss-form-grid">
                             <div class="ss-form-field">
-                                <label>New supervisor PIN (min. 4 characters)</label>
-                                <input type="password" class="ss-input" name="void_supervisor_pin" autocomplete="new-password" minlength="4" maxlength="72" placeholder="••••">
+                                <label>Verification window (minutes)</label>
+                                <input type="number" class="ss-input" name="billing_stepup_window_minutes"
+                                       min="1" max="120"
+                                       value="{{ old('billing_stepup_window_minutes', $settings['billing_stepup_window_minutes'] ?? '10') }}">
+                                <span class="ss-hint">
+                                    How long one verification keeps working, so clearing a queue
+                                    of bills does not demand a code per row. 10 minutes is
+                                    deliberately short: the check is about the action in front
+                                    of you, not the session.
+                                </span>
+                            </div>
+                            <div class="ss-form-field">
+                                <label>Require a second factor</label>
+                                <label class="ss-switch">
+                                    <input type="checkbox" name="billing_stepup_requires_mfa" value="1"
+                                        {{ old('billing_stepup_requires_mfa', ($settings['billing_stepup_requires_mfa'] ?? '0') === '1' ? '1' : '') === '1' ? 'checked' : '' }}>
+                                    <span>No password fallback</span>
+                                </label>
+                                <span class="ss-hint">
+                                    Off by default: if MFA enrollment is not required for billing
+                                    roles, an officer with no authenticator would otherwise be
+                                    unable to post a bill at all. On means an account with no
+                                    second factor cannot finalize or void anything until it
+                                    enrols in Profile &rarr; Security.
+                                </span>
                             </div>
                         </div>
                     </div>
@@ -586,6 +618,13 @@
                         <ul class="ss-feature-list">
                             <li><div><strong>Auto-generate receipt on full payment</strong><span>Skip manual receipt creation step</span></div><label class="ss-switch"><input type="checkbox" name="auto_generate_receipt" value="1" {{ ($settings['auto_generate_receipt'] ?? '1') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
                             <li><div><strong>Send invoice copy to patient email</strong><span>Automatically email invoices when generated</span></div><label class="ss-switch"><input type="checkbox" name="send_invoice_email" value="1" {{ ($settings['send_invoice_email'] ?? '1') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
+                            {{-- This key was read by PatientBalance to decide whether an
+                                 approved-but-unremitted insurance credit satisfies the
+                                 discharge gate, but it appeared in no validation list, no
+                                 $allKeys entry, no settingGroup() map and no UI - so the one
+                                 policy that decides whether a hospital holds a bed until the
+                                 insurer actually pays was unreachable from the application. --}}
+                            <li><div><strong>Approved insurance releases a discharge before remittance</strong><span>Off means the insurer's money must actually arrive first</span></div><label class="ss-switch"><input type="checkbox" name="insurance_credit_unblocks_discharge" value="1" {{ ($settings['insurance_credit_unblocks_discharge'] ?? '1') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>
                         </ul>
                     </div>
                 </div>

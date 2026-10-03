@@ -70,14 +70,6 @@ class ArchiveTest extends TestCase
         ]);
     }
 
-    private function setSupervisorPin(string $pin = '2468'): void
-    {
-        Setting::updateOrCreate(
-            ['setting_key' => 'void_supervisor_pin_hash'],
-            ['setting_value' => Hash::make($pin), 'group' => 'security']
-        );
-    }
-
     private function insertFakeSession(int $userId): string
     {
         $id = 'sess_arc_'.uniqid();
@@ -378,14 +370,13 @@ class ArchiveTest extends TestCase
         ]);
     }
 
-    public function test_invoice_archive_page_and_restore_require_supervisor_pin(): void
+    public function test_invoice_archive_page_and_restore_require_step_up(): void
     {
-        $this->setSupervisorPin();
         $officer = $this->makeUser('Billing Officer');
         $invoice = $this->makeInvoice($this->makePatient());
 
         $this->actingAs($officer)->post(route('billing.invoices.void', $invoice), [
-            'supervisor_pin' => '2468',
+            'password' => 'password',
             'reason' => 'Duplicate entry',
         ])->assertSessionHasNoErrors();
         $this->assertSoftDeleted('invoices', ['id' => $invoice->id]);
@@ -395,20 +386,25 @@ class ArchiveTest extends TestCase
         $archivePage->assertSee(route('billing.invoices.restore', $invoice), false);
         $this->assertStringNotContainsString('billing/invoices/'.$invoice->id.'/force-delete', $archivePage->getContent());
 
-        // Bad PIN → session error, still archived.
+        // The void above opened a step-up freshness window, which by design covers a
+        // short burst of related work. Drop it so these exercise the failure
+        // paths rather than sailing through on the earlier verification.
+        $this->flushSession();
+
+        // Wrong verification → error, still archived.
         $this->actingAs($officer)->post(route('billing.invoices.restore', $invoice), [
-            'supervisor_pin' => '0000',
-            'reason' => 'Bad pin',
-        ])->assertSessionHasErrors('supervisor_pin');
+            'password' => 'wrong-password',
+            'reason' => 'Bad verification',
+        ])->assertSessionHasErrors('step_up');
         $this->assertSoftDeleted('invoices', ['id' => $invoice->id]);
 
-        // Missing PIN → validation error.
+        // No verification supplied at all → error.
         $this->actingAs($officer)->post(route('billing.invoices.restore', $invoice), [
-            'reason' => 'No pin',
-        ])->assertSessionHasErrors('supervisor_pin');
+            'reason' => 'No verification',
+        ])->assertSessionHasErrors('step_up');
         $this->assertSoftDeleted('invoices', ['id' => $invoice->id]);
 
-        // Good PIN restores; reversal payment row is preserved.
+        // Correct verification restores; reversal payment row is preserved.
         $refundedBefore = DB::table('payments')
             ->where('invoice_id', $invoice->id)
             ->where('status', 'Refunded')
@@ -416,7 +412,7 @@ class ArchiveTest extends TestCase
         $this->assertSame(1, $refundedBefore);
 
         $this->actingAs($officer)->post(route('billing.invoices.restore', $invoice), [
-            'supervisor_pin' => '2468',
+            'password' => 'password',
             'reason' => 'Wrongly voided',
         ])->assertSessionHasNoErrors();
 

@@ -2346,27 +2346,41 @@ return (new PatientBalance)->outstanding($patientId);
         return back()->withErrors(['notify' => 'Could not notify: SMS notifications are off or the patient has no contact number.']);
     }
 
-    /**
+/**
      * Refund a completed payment: records a Refunded reversal and backs
      * the amount out of the linked invoice (floored at zero, status
-     * recomputed). Requires the supervisor PIN, like invoice voids.
+     * recomputed). Requires step-up authorization, like invoice voids.
+     *
+     * A `reason` is now required here too. It was not before, which meant the
+     * one financial reversal that could move cash without an explanation was
+     * also the one that left no record of why.
      */
-public function refundPayment(Request $request, Payment $payment)
+    public function refundPayment(Request $request, Payment $payment)
     {
         abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to record payments.');
 
         $validated = $request->validate([
-            'supervisor_pin' => ['required', 'string', 'max:72'],
+            'reason' => ['required', 'string', 'max:500'],
+            'code' => ['nullable', 'string', 'max:16'],
+            'password' => ['nullable', 'string', 'max:255'],
+        ], [
+            'reason.required' => 'Say why this payment is being refunded - it is recorded in the audit log.',
         ]);
-        if ($error = $this->checkSupervisorPin($validated['supervisor_pin'])) {
-            return $this->voidDenied($request, $error);
-        }
 
         if ($payment->status === 'Refunded') {
             return back()->withErrors(['status' => "Payment {$payment->receipt_no} is already refunded."]);
         }
         if ($payment->status !== 'Completed') {
             return back()->withErrors(['status' => 'Only completed payments can be refunded. Complete the payment first.']);
+        }
+
+        if ($denied = $this->requireStepUp($request, StepUp::ACTION_REFUND, [
+            'receipt_no' => $payment->receipt_no,
+            'payment_id' => $payment->id,
+            'amount' => (float) $payment->amount_paid,
+            'reason' => $validated['reason'],
+        ])) {
+            return $denied;
         }
 
         DB::transaction(function () use ($payment) {
@@ -2400,20 +2414,57 @@ public function refundPayment(Request $request, Payment $payment)
         return back()->with('status', "Payment {$payment->receipt_no} refunded.");
     }
 
-    /**
-     * Shared supervisor-PIN check for void/refund flows. Returns an error
-     * message or null when the PIN verifies.
+/**
+     * Step-up gate shared by void, restore and refund.
+     *
+     * This replaced a single shared supervisor PIN: one bcrypt hash in the
+     * settings table that any member of staff who knew it could use, recording
+     * nobody. A financial correction whose audit trail cannot say who authorized
+     * it is not an audit trail, so the secret became the operator's own second
+     * factor and the attribution became real.
+     *
+     * @param  string  $action  one of the StepUp::ACTION_* constants
+     * @param  array<string,mixed>  $context  what is being authorized
      */
-    private function checkSupervisorPin(string $pin): ?string
+    private function requireStepUp(Request $request, string $action, array $context): mixed
     {
-        $pinHash = Setting::where('setting_key', 'void_supervisor_pin_hash')->value('setting_value');
-        if (! $pinHash) {
-            return 'Void workflow is not configured. Ask a System Administrator to set a supervisor PIN in System Settings.';
-        }
-        if (! Hash::check($pin, $pinHash)) {
-            \Illuminate\Support\Facades\Log::warning('Rejected billing void/refund attempt (bad supervisor PIN)', ['user_id' => auth()->id(), 'ip' => request()?->ip()]);
+        $stepUp = new StepUp;
 
-            return 'Invalid supervisor PIN.';
+        if (! $stepUp->canStepUp($request->user())) {
+            return $this->stepUpDenied(
+                $request,
+                'This action requires multi-factor authentication, which is not set up on your account. Enrol in Profile to Security first.'
+            );
+        }
+
+        // A fresh verification from moments ago covers a burst of related work -
+        // clearing a queue of bills - without demanding a code per row. It stays
+        // bound to this account, so a session that changed user does not inherit
+        // the previous user's step-up.
+        if ($stepUp->isFresh($request)) {
+            return null;
+        }
+
+        if (! MfaService::hasEnabledMfa($request->user())) {
+            // No second factor enrolled and the requirement is off, so fall back
+            // to the password: the step-up this application already uses for its
+            // two force-delete actions.
+            $password = (string) $request->input('password', '');
+
+            if ($password === '' || ! Hash::check($password, $request->user()->password)) {
+                return $this->stepUpDenied(
+                    $request,
+                    'Confirm this action with your MFA code or your password.'
+                );
+            }
+
+            $stepUp->markVerified($request, $request->user(), $action, $context, 'password');
+
+            return null;
+        }
+
+        if (! $stepUp->verify($request, (string) $request->input('code', ''), $action, $context)) {
+            return $this->stepUpDenied($request, 'That verification code is not valid.');
         }
 
         return null;
@@ -2422,11 +2473,14 @@ public function refundPayment(Request $request, Payment $payment)
     /**
      * Void an invoice (issue #50 Secure Design).
      *
-     * Requires Full billing access plus the supervisor PIN (bcrypt hash in
-     * the void_supervisor_pin_hash setting, set via System Settings).
-     * Records a Refunded reversal payment and soft-deletes the invoice so
-     * it drops out of ledger sums while history is preserved. Full
-     * before/after diff goes to the audit log.
+     * Requires Full billing access plus step-up authorization: the operator's own
+     * MFA code, or their password when no second factor is enrolled. This used to
+     * be a shared supervisor PIN held in the settings table, which anyone who knew
+     * it could use and which recorded nobody.
+     *
+     * Records a Refunded reversal payment and soft-deletes the invoice so it drops
+     * out of ledger sums while history is preserved. Full before/after diff goes
+     * to the audit log.
      */
     public function voidInvoice(Request $request, Invoice $invoice)
     {
@@ -2436,8 +2490,8 @@ public function refundPayment(Request $request, Payment $payment)
         }
 
         // A draft was never a receivable, so voiding it - which writes a reversal
-        // payment and hides the invoice behind a supervisor authorization -
-        // would be the wrong instrument for discarding an unreviewed bill.
+        // payment and hides the invoice behind a step-up authorization - would be
+        // the wrong instrument for discarding an unreviewed bill.
         if ($invoice->isDraft()) {
             return back()->withErrors([
                 'status' => "Invoice {$invoice->invoice_no} is still a draft, so there is nothing to void. Discard it instead.",
@@ -2445,14 +2499,19 @@ public function refundPayment(Request $request, Payment $payment)
         }
 
         $validated = $request->validate([
-            'supervisor_pin' => ['required', 'string', 'max:72'],
             'reason' => ['required', 'string', 'max:500'],
+            'code' => ['nullable', 'string', 'max:16'],
+            'password' => ['nullable', 'string', 'max:255'],
         ]);
 
-        if ($error = $this->checkSupervisorPin($validated['supervisor_pin'])) {
-            \Illuminate\Support\Facades\Log::warning('Rejected invoice void attempt (bad supervisor PIN)', ['invoice_id' => $invoice->id, 'user_id' => $request->user()->id, 'ip' => $request->ip()]);
-
-            return $this->voidDenied($request, $error);
+        if ($denied = $this->requireStepUp($request, StepUp::ACTION_VOID, [
+            'invoice_no' => $invoice->invoice_no,
+            'invoice_id' => $invoice->id,
+            'total_amount' => (float) $invoice->total_amount,
+            'paid_amount' => (float) $invoice->paid_amount,
+            'reason' => $validated['reason'],
+        ])) {
+            return $denied;
         }
 
         $payment = null;
@@ -2483,7 +2542,15 @@ public function refundPayment(Request $request, Payment $payment)
         return back()->with('status', "Invoice {$invoice->invoice_no} voided. Reversal recorded as {$payment->receipt_no}.");
     }
 
-    private function voidDenied(Request $request, string $message)
+    /**
+ * Pre-condition denial for void/restore, before any step-up is attempted.
+ *
+ * Kept separate from stepUpDenied() because these are state errors - already
+ * voided, not voided - and not failed verifications. Error key stays
+ * `supervisor_pin` for compatibility with the existing callers and tests; the
+ * PIN is gone but the key is what a JS caller is still reading.
+ */
+private function voidDenied(Request $request, string $message)
     {
         if ($request->expectsJson()) {
             return response()->json(['message' => $message, 'errors' => ['supervisor_pin' => [$message]]], 422);
@@ -2522,10 +2589,10 @@ public function refundPayment(Request $request, Payment $payment)
     }
 
     /**
-     * Un-void (restore) a voided invoice. Same step-up as voiding —
-     * supervisor PIN + reason — because it re-admits the invoice into
-     * ledger sums. The original reversal payment is intentionally kept
-     * as immutable financial history (Refunded rows stay out of sums).
+     * Un-void (restore) a voided invoice. Same step-up as voiding, because it
+     * re-admits the invoice into the receivable book. The original reversal
+     * payment is intentionally kept as immutable financial history - Refunded rows
+     * stay out of sums.
      */
     public function restoreInvoice(Request $request, Invoice $invoice)
     {
@@ -2536,14 +2603,18 @@ public function refundPayment(Request $request, Payment $payment)
         }
 
         $validated = $request->validate([
-            'supervisor_pin' => ['required', 'string', 'max:72'],
             'reason' => ['required', 'string', 'max:500'],
+            'code' => ['nullable', 'string', 'max:16'],
+            'password' => ['nullable', 'string', 'max:255'],
         ]);
 
-        if ($error = $this->checkSupervisorPin($validated['supervisor_pin'])) {
-            \Illuminate\Support\Facades\Log::warning('Rejected invoice restore attempt (bad supervisor PIN)', ['invoice_id' => $invoice->id, 'user_id' => $request->user()->id, 'ip' => $request->ip()]);
-
-            return $this->voidDenied($request, $error);
+        if ($denied = $this->requireStepUp($request, StepUp::ACTION_RESTORE, [
+            'invoice_no' => $invoice->invoice_no,
+            'invoice_id' => $invoice->id,
+            'total_amount' => (float) $invoice->total_amount,
+            'reason' => $validated['reason'],
+        ])) {
+            return $denied;
         }
 
         $invoiceNo = $invoice->invoice_no;

@@ -258,13 +258,9 @@ class WorkflowTest extends TestCase
             ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
     }
 
-    public function test_payment_refund_reverses_invoice_with_pin(): void
+    public function test_payment_refund_reverses_invoice_after_step_up(): void
     {
         $officer = $this->makeUser('Billing Officer');
-        \App\Models\Setting::updateOrCreate(
-            ['setting_key' => 'void_supervisor_pin_hash'],
-            ['setting_value' => \Illuminate\Support\Facades\Hash::make('1234'), 'group' => 'security']
-        );
         $patient = $this->makePatient();
         $invoice = \App\Models\Invoice::create([
             'invoice_no' => 'INV-WF-' . uniqid(),
@@ -285,15 +281,43 @@ class WorkflowTest extends TestCase
             'status' => 'Completed',
         ]);
 
-        $this->actingAs($officer)->post(route('billing.payments.refund', $payment), ['supervisor_pin' => '1234'])
+        $this->actingAs($officer)->post(route('billing.payments.refund', $payment), ['password' => 'password', 'reason' => 'Duplicate receipt'])
             ->assertSessionHasNoErrors();
 
         $this->assertSame('Refunded', $payment->refresh()->status);
         $this->assertSame(0.0, (float) $invoice->refresh()->paid_amount);
         $this->assertSame('Unpaid', $invoice->status);
-        // Wrong PIN is rejected.
-        $this->actingAs($officer)->post(route('billing.payments.refund', $payment), ['supervisor_pin' => 'wrong'])
-            ->assertSessionHasErrors();
+        // The payment is now refunded, and the state check runs before any step-up:
+// demanding a code to tell someone their refund already happened would be
+// pointless. Repeat attempts therefore get the state error, not a code prompt.
+        $this->actingAs($officer)->post(route('billing.payments.refund', $payment), [
+            'password' => 'password',
+            'reason' => 'Again',
+        ])->assertSessionHasErrors('status');
+
+        // A refundable payment with a wrong verification is refused outright.
+        $this->flushSession();
+        $second = Payment::create([
+            'receipt_no' => 'RCPT-WF2-' . uniqid(),
+            'invoice_id' => $invoice->id,
+            'patient_id' => $patient->id,
+            'payment_date' => now()->toDateString(),
+            'payment_method' => 'Cash',
+            'amount_paid' => 400,
+            'status' => 'Completed',
+        ]);
+
+        $this->actingAs($officer)->post(route('billing.payments.refund', $second), [
+            'password' => 'nope',
+            'reason' => 'Attempt',
+        ])->assertSessionHasErrors('step_up');
+        $this->assertSame('Completed', $second->refresh()->status, 'No money may move without a verification.');
+
+        // And a reason is mandatory, so a reversal can never be unexplained.
+        $this->actingAs($officer)->post(route('billing.payments.refund', $second), [
+            'password' => 'password',
+        ])->assertSessionHasErrors('reason');
+        $this->assertSame('Completed', $second->refresh()->status);
     }
 
     public function test_clearance_notify_follows_sms_toggle(): void

@@ -836,6 +836,9 @@ class AdminController extends Controller
             'rounding_method' => ['nullable', 'string', 'max:100'],
             'default_payment_terms' => ['nullable', 'string', 'max:100'],
             'late_payment_grace_period' => ['nullable', Rule::in(['0','7','15','30'])],
+            // Step-up authorization window and policy for finalize/void/restore/refund.
+            'billing_stepup_window_minutes' => ['nullable', 'integer', 'min:1', 'max:120'],
+            'insurance_credit_unblocks_discharge' => ['nullable', Rule::in(['0','1'])],
             'claim_number_format' => ['nullable', 'string', 'max:50'],
             'default_insurance_provider' => ['nullable', 'string', 'max:100'],
             'claim_submission_deadline' => ['nullable', Rule::in(['30','60','90'])],
@@ -858,17 +861,14 @@ class AdminController extends Controller
             'favicon' => ['nullable', 'file', 'mimes:ico,png', 'max:1024'],
         ]);
 
-        // Issue #50 Secure Design — supervisor PIN for the invoice void
-        // workflow. Stored ONLY as a bcrypt hash (never plaintext); blank
-        // leaves the existing PIN unchanged. Handled here so the generic
-        // key loop below can never persist the raw PIN.
-        if ($request->filled('void_supervisor_pin')) {
-            $request->validate(['void_supervisor_pin' => ['string', 'min:4', 'max:72']]);
-            Setting::updateOrCreate(
-                ['setting_key' => 'void_supervisor_pin_hash'],
-                ['setting_value' => Hash::make($request->input('void_supervisor_pin')), 'group' => 'security']
-            );
-        }
+        // The shared supervisor PIN that used to sit here is gone. It was one bcrypt
+        // hash in the settings table that every member of staff who knew it could
+        // use, and it recorded nobody - so an invoice void or a refund left no
+        // trace of who authorized it. Void, restore and refund now re-verify the
+        // operator's own second factor instead, which is attributable.
+        //
+        // What replaced it is a policy switch, so it goes through the generic
+        // validated key loop below rather than a bespoke block.
 
         $toggleKeys = [
             'feature_emr', 'feature_billing', 'feature_insurance_claims', 'feature_analytics',
@@ -878,6 +878,12 @@ class AdminController extends Controller
             'email_notifications', 'sms_notifications', 'in_app_notifications', 'daily_digest',
             'notify_security_events', 'notify_readmission_alerts', 'notify_backup_failures', 'notify_low_storage',
             'auto_generate_receipt', 'send_invoice_email',
+            // Step-up policy for finalize / void / restore / refund. Off by
+            // default because mfa_required_* is seeded to '0' for every role,
+            // so `mfa.enrolled` is inert and a fresh Billing Officer has no
+            // second factor; demanding one would lock them out of posting a
+            // bill. On means an unenrolled account cannot step up at all.
+            'billing_stepup_requires_mfa',
             'auto_submit_claims', 'require_document_verification', 'require_claim_doc_verification', 'notify_claim_status',
             'auto_flag_expiring_documents',
             'maintenance_mode',
@@ -899,6 +905,7 @@ class AdminController extends Controller
                 'password_expiration_days', 'password_prevent_reuse', 'audit_log_retention_days',
                 'invoice_prefix', 'receipt_prefix', 'default_tax_rate', 'rounding_method',
                 'default_payment_terms', 'late_payment_grace_period',
+                'billing_stepup_window_minutes', 'insurance_credit_unblocks_discharge',
                 'claim_number_format', 'default_insurance_provider', 'claim_submission_deadline', 'appeal_window',
                 'require_claim_doc_verification',
                 'max_file_size', 'allowed_file_types', 'document_retention_period', 'default_watermark',
@@ -1005,6 +1012,13 @@ class AdminController extends Controller
             'default_tax_rate' => 'billing', 'rounding_method' => 'billing',
             'default_payment_terms' => 'billing', 'late_payment_grace_period' => 'billing',
             'auto_generate_receipt' => 'billing', 'send_invoice_email' => 'billing',
+            'billing_stepup_requires_mfa' => 'billing', 'billing_stepup_window_minutes' => 'billing',
+            // Stale read removed. insurance_credit_unblocks_discharge was read by
+            // PatientBalance and by no UI, validation list or settingGroup() for
+            // months, so the knob deciding whether an unremitted insurer credit
+            // releases a discharge could not be reached from the application at
+            // all. Wired properly this time.
+            'insurance_credit_unblocks_discharge' => 'billing',
             'claim_number_format' => 'insurance', 'default_insurance_provider' => 'insurance',
             'claim_submission_deadline' => 'insurance', 'appeal_window' => 'insurance',
             'auto_submit_claims' => 'insurance', 'require_claim_doc_verification' => 'insurance',

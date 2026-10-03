@@ -1,6 +1,6 @@
-﻿/* ======================================================
-   BILLING & DISCHARGE â€” BILLING
-   (self-contained page stylesheet â€” same structural
+/* ======================================================
+   BILLING & DISCHARGE — BILLING
+   (self-contained page stylesheet — same structural
    pattern as payments.css: every component is namespaced
    with a "bill-" prefix and fully defined here, rather
    than relying on shared dashboard/cards classes)
@@ -530,6 +530,20 @@
     opacity:.75;
 }
 
+/* ---- Step-up verification fields (void / restore / refund) ---- */
+
+.stepup-fields{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    margin-bottom:10px;
+}
+
+.stepup-note{
+    font-size:11px;
+    color:var(--text-light);
+    line-height:1.5;
+}
 .bill-tag{
     display:inline-block;
     padding:4px 12px;

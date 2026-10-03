@@ -39,7 +39,7 @@
 
     <div class="alert alert-info" role="alert" style="margin:0 0 16px;">
         <i class="fa-solid fa-shield-halved"></i>
-        Voided invoices are excluded from ledger sums and listings. Restoring (un-voiding) re-admits the invoice into the ledger and requires the same supervisor PIN and reason as voiding. Financial records are never permanently deleted; the original reversal payment is preserved as history.
+        Voided invoices are excluded from ledger sums and listings. Restoring (un-voiding) re-admits the invoice into the ledger and requires the same step-up verification and reason as voiding. Financial records are never permanently deleted; the original reversal payment is preserved as history.
     </div>
 
     <form method="GET" action="{{ route('billing.archive') }}" class="archive-search">
@@ -81,7 +81,7 @@
                                     <i class="fa-solid fa-rotate-left"></i> Restore
                                 </button>
 
-                                {{-- Step-up: same supervisor PIN + reason as voiding (it changes ledger sums). --}}
+                                {{-- Step-up: same verification as voiding (it changes ledger sums). --}}
                                 <div class="modal fade" id="restoreInvoiceModal-{{ $invoice->id }}" tabindex="-1" aria-hidden="true">
                                     <div class="modal-dialog">
                                         <div class="modal-content">
@@ -98,14 +98,7 @@
                                                         ({{ number_format((float) $invoice->total_amount, 2) }}).
                                                         The original reversal payment is kept as financial history.
                                                     </p>
-                                                    <div class="mb-3">
-                                                        <label class="form-label">Supervisor PIN</label>
-                                                        <input type="password" name="supervisor_pin" class="form-control" autocomplete="off" required minlength="4" maxlength="72">
-                                                    </div>
-                                                    <div class="mb-3">
-                                                        <label class="form-label">Reason (required)</label>
-                                                        <textarea name="reason" class="form-control" rows="3" maxlength="500" required placeholder="Why is this invoice being restored?"></textarea>
-                                                    </div>
+                                                    @include('pages.billing.partials.stepup-fields')
                                                 </div>
                                                 <div class="modal-footer">
                                                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
