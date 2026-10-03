@@ -13,6 +13,7 @@ use App\Models\ServiceCatalog;
 use App\Services\ChargeBuilder;
 use App\Services\ChargeCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 /**
@@ -149,16 +150,71 @@ class ChargeBuilderTest extends TestCase
 
     public function test_an_open_stay_accrues_up_to_today(): void
     {
+        // Frozen clock, and deliberately so.
+        //
+        // "Bills to today" is a claim about elapsed days, and against a live
+        // clock it is only true after 09:00. The fixture admits at three days
+        // ago 09:00, so at 00:06 today that stay has occupied THREE nights, not
+        // four - and this test failed every night between midnight and 9am while
+        // passing all day. A green suite that depends on what time it is is not
+        // a green suite, so the clock is pinned instead.
+        $this->travelTo(Carbon::parse('2026-06-15 14:00:00'));
+
+        try {
+            $this->catalog('ROOM-PEDS', 'Room & Board', ServiceCatalog::CATEGORY_ROOM, 1500.00, 'day', 'Pediatrics');
+
+            $patient = $this->patient();
+            $admission = $this->admission($patient, 'Pediatrics'); // still open
+
+            $set = $this->builder()->build($patient->id, $admission);
+            $room = collect($set->items)->firstWhere('description', 'Room & Board (4 days)');
+
+            $this->assertNotNull($room, 'An open stay bills to today, so the bill grows as the stay does.');
+            $this->assertSame(6000.00, (float) $room['amount'], 'Four occupied nights so far.');
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    /**
+     * The same fixture, asserted at the two hours that used to disagree.
+     *
+     * Without this the regression is invisible: the frozen clock above is a
+     * claim, and this is the proof that a stay spanning midnight is billed for
+     * the nights actually occupied rather than for whatever the hour happened
+     * to be when the assertion ran.
+     */
+    public function test_an_open_stay_across_midnight_bills_the_nights_occupied(): void
+    {
         $this->catalog('ROOM-PEDS', 'Room & Board', ServiceCatalog::CATEGORY_ROOM, 1500.00, 'day', 'Pediatrics');
 
         $patient = $this->patient();
-        $admission = $this->admission($patient, 'Pediatrics'); // still open
+        $admission = Admission::create([
+            'admission_no' => 'ADM-MIDNIGHT-'.uniqid(),
+            'patient_id' => $patient->id,
+            // Three nights back from midnight: unambiguous at any hour.
+            'admission_date' => today()->startOfDay()->subDays(3),
+            'discharge_date' => null,
+            'admission_type' => 'Emergency',
+            'department' => 'Pediatrics',
+        ]);
 
-        $set = $this->builder()->build($patient->id, $admission);
-        $room = collect($set->items)->firstWhere('description', 'Room & Board (4 days)');
+        foreach (['00:06', '08:59', '09:01', '23:59'] as $clock) {
+            $this->travelTo(Carbon::parse(today()->toDateString().' '.$clock));
 
-        $this->assertNotNull($room, 'An open stay bills to today, so the bill grows as the stay does.');
-        $this->assertSame(6000.00, (float) $room['amount'], 'Four occupied nights so far.');
+            $set = $this->builder()->build($patient->id, $admission);
+            $room = collect($set->items)
+                ->first(fn (array $line) => str_starts_with((string) $line['description'], 'Room & Board'));
+
+            $this->assertNotNull($room, "No admission line at {$clock}.");
+            $this->assertSame(
+                4.0,
+                (float) $room['quantity'],
+                "At {$clock} the stay should have occupied four nights, the same as at noon."
+            );
+        }
+
+        $this->travelBack();
     }
 
     public function test_no_admission_means_no_room_or_professional_fee(): void

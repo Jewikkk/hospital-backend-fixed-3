@@ -338,23 +338,56 @@ class DatabaseSeeder extends Seeder
 
         $user = $existing ?? new User(['email' => $email]);
 
+        // The password is applied ONLY when the account is created.
+        //
+        // `php artisan migrate:fresh --seed` is a routine command, and this
+        // account is a real person - their address is also MAIL_USERNAME, so it
+        // is the mailbox the app really sends from, not a demo persona. Rewriting
+        // their password on every seed silently replaced it with the value in
+        // .env and locked them out of their own account: typing the password they
+        // had chosen returned "These credentials do not match our records", and
+        // because MFA had been switched on around the same time it looked like
+        // enabling MFA had broken the login.
+        //
+        // MFA enrolment below is guarded the same way for the same reason, and
+        // always was: a reseed must not destroy either factor. Only profile
+        // fields - name, role, department, verified state - are idempotent.
+        $passwordChanged = false;
+
         $user->forceFill([
             'name' => $name,
             'emp_id' => $empId,
             'department' => $dept,
-            'password' => $password,
             'email_verified_at' => $user->email_verified_at ?? now(),
             'mfa' => 'Enabled',
             'role' => 'System Administrator',
             'status' => 'Active',
             'deleted_at' => null,
-        ])->save();
+        ]);
+
+        if ($existing) {
+            // Said out loud, because "the seeder set my password" is the belief
+            // that makes this so confusing when it silently does not.
+            $this->command?->warn(
+                "Real admin {$email} already exists - its password was left alone. "
+                .'REAL_ADMIN_PASSWORD is only applied when the account is first created; '
+                .'to change it now, use Profile -> Security or an administrator password reset.'
+            );
+        } else {
+            $user->forceFill(['password' => $password]);
+            $passwordChanged = true;
+        }
+
+        $user->save();
 
         // Pre-enrol email-code MFA. Mirrors MfaService::enableEmail() without
         // the audit-log side effects, so a seed does not write "Enabled MFA"
         // activity rows on every run. Recovery codes are hashed, never stored
         // in plaintext; there is no way to recover them, so this account has
         // a working primary method (email OTP) and that is deliberate.
+        //
+        // Guarded, and it has to stay that way: reissuing on a reseed would
+        // silently invalidate the recovery codes the account holder saved.
         if (! $user->two_factor_confirmed_at) {
             $codes = [];
 
@@ -370,6 +403,10 @@ class DatabaseSeeder extends Seeder
                 'two_factor_confirmed_at' => now(),
                 'mfa_method' => 'email',
             ])->save();
+        }
+
+        if ($passwordChanged && $this->command) {
+            $this->command->info("Real admin {$email} created; MFA pre-enrolled for email codes.");
         }
     }
 
