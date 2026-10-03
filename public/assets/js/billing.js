@@ -169,13 +169,34 @@ if (revenueByDeptDonutCtx) {
 
 document.addEventListener("DOMContentLoaded", function () {
 
-    const tableWrap = document.getElementById("invoiceTableWrap");
+    let tableWrap = document.getElementById("invoiceTableWrap");
+    let summaryPanel = document.getElementById("bill-summary-printable");
     const filterForm = document.getElementById("billingFilters");
 
     let searchTimer = null;
     let loadCounter = 0;
+    let currentPage = 1;
+    let selectedInvoiceId = null;
 
-    function loadInvoices(page) {
+    // The server returns the table and the summary panel in one payload, so the
+    // highlighted row, the panel and its Void action always describe the same
+    // invoice. Row click used to toggle a CSS class only, which left the Void
+    // button bound to the first row's invoice while another row looked picked.
+    function applyInvoiceResults(html) {
+        const parsed = new DOMParser().parseFromString(html, "text/html");
+
+        [["invoiceTableWrap", "tableWrap"], ["bill-summary-printable", "summaryPanel"]].forEach(function (pair) {
+            const incoming = parsed.getElementById(pair[0]);
+            const current = pair[0] === "invoiceTableWrap" ? tableWrap : summaryPanel;
+            if (incoming && current && current.parentNode) {
+                current.replaceWith(document.importNode(incoming, true));
+                if (pair[0] === "invoiceTableWrap") tableWrap = document.getElementById("invoiceTableWrap");
+                else summaryPanel = document.getElementById("bill-summary-printable");
+            }
+        });
+    }
+
+    function loadInvoices(page, invoiceId) {
 
         if (!tableWrap || !filterForm) return;
 
@@ -185,11 +206,25 @@ document.addEventListener("DOMContentLoaded", function () {
             if (value === "") params.delete(key);
         }
 
-        if (page && page > 1) {
-            params.set("page", page);
+        // undefined = keep the current page (row click); a number = go there.
+        if (page !== undefined) {
+            currentPage = (page && page > 1) ? page : 1;
+        }
+
+        if (currentPage > 1) {
+            params.set("page", currentPage);
         } else {
             params.delete("page");
         }
+
+        if (invoiceId) {
+            params.set("invoice_id", invoiceId);
+        } else if (page !== undefined) {
+            // A filter or page change drops the selection: the previously
+            // selected invoice may no longer be in the result set.
+            params.delete("invoice_id");
+        }
+        selectedInvoiceId = invoiceId || null;
 
         const url = filterForm.action + (params.toString() ? "?" + params.toString() : "");
         const requestId = ++loadCounter;
@@ -202,7 +237,7 @@ document.addEventListener("DOMContentLoaded", function () {
             .then(function (response) { return response.text(); })
             .then(function (html) {
                 if (requestId !== loadCounter) return;
-                tableWrap.innerHTML = html;
+                applyInvoiceResults(html);
             })
             .catch(function () {})
             .finally(function () {
@@ -255,21 +290,22 @@ document.addEventListener("DOMContentLoaded", function () {
 
     });
 
-    // Invoice row selection (delegated for AJAX-rendered rows)
+// Invoice row selection: re-render the panel from the server so the
+    // details, the Download button and the Void action follow the clicked row.
     document.addEventListener("click", function (e) {
 
-        const row = e.target.closest(".bill-table tbody tr");
+        const row = e.target.closest(".bill-table tbody tr[data-invoice-id]");
 
         if (!row) return;
-        if (e.target.closest("button") || e.target.closest("a") || e.target.closest("input")) return;
+        if (e.target.closest("button, a, form")) return;
 
-        document.querySelectorAll(".bill-table tbody tr").forEach(function (r) {
-            r.classList.remove("selected");
-        });
+        const invoiceId = row.getAttribute("data-invoice-id");
+        if (!invoiceId || invoiceId === selectedInvoiceId) return;
 
-        row.classList.add("selected");
+        loadInvoices(undefined, invoiceId);
 
     });
+
     // ---- Generate Bill modal ---------------------------------------------
     //
     // Filter the admission list by the chosen patient. Picking a patient whose

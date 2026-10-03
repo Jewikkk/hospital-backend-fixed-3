@@ -65,7 +65,7 @@ $payMethodBadge = static fn ($method) => \App\Models\Payment::methodChip($method
         <tbody>
 
             @forelse ($payments as $payment)
-                <tr data-receipt="{{ $payment->receipt_no }}">
+                <tr data-payment-id="{{ $payment->id }}" data-receipt="{{ $payment->receipt_no }}"@if ((int) ($selectedPaymentId ?? 0) === (int) $payment->id) class="selected"@endif>
                     <td><a href="{{ route('billing.receipts.show', $payment) }}" class="pay-receipt-link">{{ $payment->receipt_no }}</a></td>
                     <td>{{ $payInvoiceLabel($payment) }}</td>
                     <td>{{ $payment->patient->full_name }}</td>

@@ -63,7 +63,7 @@ $rcMethodBadge = static fn ($method) => \App\Models\Payment::methodChip($method)
         <tbody>
 
             @forelse ($receipts as $receipt)
-                <tr data-receipt="{{ $receipt->receipt_no }}">
+                <tr data-receipt-id="{{ $receipt->id }}" data-receipt="{{ $receipt->receipt_no }}"@if ((int) ($selectedReceiptId ?? 0) === (int) $receipt->id) class="selected"@endif>
                     <td>
                         <div class="rc-receipt-cell">
                             <span class="rc-receipt-icon"><i class="fa-regular fa-file-lines"></i></span>

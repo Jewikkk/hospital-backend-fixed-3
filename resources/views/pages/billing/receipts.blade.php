@@ -8,14 +8,6 @@
 
 @section('content')
 
-    @php
-        $summaryReceipt = $receipts->first();
-        $methodBadge = static fn ($method) => \App\Models\Payment::methodChip($method);
-        $statusClass = static function ($status) {
-            return collect(explode(' ', $status))->map(fn ($word) => Str::lower($word))->implode('');
-        };
-    @endphp
-
     <div class="rc-header-row no-print">
         <div>
             <div class="rc-title-row">
@@ -218,82 +210,12 @@
             </div>
 
             <div id="receiptsTableWrap">
-                @include('pages.billing.partials.receipt-table')
+                @include('pages.billing.partials.receipt-table', ['selectedReceiptId' => $selectedReceiptId])
             </div>
 
         </div>
 
-        <div class="rc-details-panel printable" id="rc-details-printable">
-
-            <div class="rc-details-header">
-                <h4><i class="fa-regular fa-file-lines"></i> Receipt Details</h4>
-            </div>
-
-            <div class="rc-hospital-block">
-                <div class="rc-hospital-logo">CITY<br>CARE</div>
-                <div>
-                    <p class="rc-hospital-name">CITY CARE HOSPITAL</p>
-                    <p class="rc-hospital-meta">
-                        123 Healthcare Ave., Medical City, PH 1000<br>
-                        Tel. No.: (02) 8123-4567 | TIN: 000-123-456-000
-                    </p>
-                </div>
-            </div>
-
-            <p class="rc-official-title">Official Receipt</p>
-
-            @if ($summaryReceipt)
-                @php
-                    $rcIsReversal = $summaryReceipt->status === 'Refunded';
-                    $rcReversalLabel = $rcIsReversal ? ($summaryReceipt->payment_method === 'Void' ? ' — Void' : ' — Refund') : '';
-                    $rcInvoiceLabel = $summaryReceipt->invoice->invoice_no ?? '-';
-                    if ($summaryReceipt->invoice && $summaryReceipt->invoice->trashed()) {
-                        $rcInvoiceLabel .= ' (Voided)';
-                    }
-                @endphp
-                <div class="rc-detail-section">
-                    <div class="rc-receipt-title-row">
-                        <span class="rc-receipt-no">{{ $summaryReceipt->receipt_no }}</span>
-                        <span class="rc-status-pill {{ $statusClass($summaryReceipt->status) }}">{{ $summaryReceipt->status }}{{ $rcReversalLabel }}</span>
-                    </div>
-                    <div class="rc-detail-row"><span>Date Issued</span><span class="value">{{ $summaryReceipt->payment_date->format('M d, Y h:i A') }}</span></div>
-                    <div class="rc-detail-row"><span>OR Type</span><span class="value">Official Receipt</span></div>
-                </div>
-
-                <div class="rc-detail-section">
-                    <h6>Received From</h6>
-                    <p class="rc-received-from-name">{{ $summaryReceipt->patient->full_name }} ({{ $summaryReceipt->payer }})</p>
-                    <p style="font-size:12px;color:var(--text-secondary);">Patient ID: {{ $summaryReceipt->patient->patient_no ?? '-' }} &nbsp;&nbsp; Admission No.: {{ $summaryReceipt->invoice?->admission?->admission_no ?? '-' }}</p>
-                </div>
-
-                <div class="rc-detail-section">
-                    <h6>Payment Details</h6>
-                    <div class="rc-detail-row"><span>Invoice No.</span><span class="value">{{ $rcInvoiceLabel }}</span></div>
-                    <div class="rc-detail-row"><span>Payment Method</span><span class="value">{{ $summaryReceipt->payment_method }}</span></div>
-                    <div class="rc-detail-row"><span>Payer Type</span><span class="value">{{ $summaryReceipt->payer }}</span></div>
-                </div>
-
-                <div class="rc-detail-section">
-                    <h6>Amount Details</h6>
-                    <div class="rc-detail-row"><span>Amount Paid</span><span class="value green">&#8369;{{ number_format($summaryReceipt->amount_paid, 2) }}</span></div>
-                </div>
-            @else
-                <div class="rc-detail-section">
-                    <h6>Received From</h6>
-                    <p class="rc-received-from-name">No receipt selected</p>
-                </div>
-            @endif
-
-            <div class="rc-details-btn-row">
-                <button class="btn-rc-detail" data-print-target="#rc-details-printable" data-print-title="OFFICIAL RECEIPT"><i class="fa-solid fa-print"></i> Print Receipt</button>
-                @if($summaryReceipt)
-                    <button class="btn-rc-download" data-export-url="{{ route('billing.receipts.export') }}?search={{ $summaryReceipt->receipt_no }}" data-no-global-action><i class="fa-solid fa-download"></i> Download PDF</button>
-                @else
-                    <button class="btn-rc-download" disabled title="No receipt selected"><i class="fa-solid fa-download"></i> Download PDF</button>
-                @endif
-            </div>
-
-        </div>
+        @include('pages.billing.partials.receipt-summary-panel', ['receipt' => $selectedReceipt])
 
     </div>
 

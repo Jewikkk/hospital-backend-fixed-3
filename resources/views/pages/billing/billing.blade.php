@@ -8,10 +8,6 @@
 
 @section('content')
 
-    @php
-        $summaryInvoice = $invoices->first();
-    @endphp
-
     <div class="bill-header-row no-print">
         <div>
             <div class="bill-title-row">
@@ -203,118 +199,12 @@
             </div>
 
             <div id="invoiceTableWrap">
-                @include('pages.billing.partials.invoice-table')
+                @include('pages.billing.partials.invoice-table', ['selectedInvoiceId' => $selectedInvoiceId])
             </div>
 
         </div>
 
-        <div class="bill-summary-panel printable" id="bill-summary-printable">
-
-            <div class="bill-summary-header">
-                <h4><i class="fa-regular fa-file-lines"></i> Invoice Summary</h4>
-            </div>
-
-            @if ($summaryInvoice)
-                <div class="bill-summary-top">
-                    <div>
-                        <p class="bill-fact-label">Invoice No.</p>
-                        <p class="bill-fact-value">{{ $summaryInvoice->invoice_no }}</p>
-                    </div>
-                    <span class="bill-status-pill {{ Str::lower(str_replace(' ', '-', $summaryInvoice->status)) }}">{{ $summaryInvoice->status }}</span>
-                </div>
-
-                <p class="bill-section-label">Patient Information</p>
-
-                <div class="bill-patient-block">
-                    @include('partials.avatar', ['name' => $summaryInvoice->patient->full_name, 'size' => 48])
-                    <div>
-                        <div class="bill-patient-name-row">
-                            {{ $summaryInvoice->patient->full_name }}
-                            <span class="bill-tag blue">{{ $summaryInvoice->patient->gender ?? 'Male' }}</span>
-                        </div>
-                        <p class="bill-patient-info-line">ID: {{ $summaryInvoice->patient->patient_no ?? '-' }} &nbsp;&bull;&nbsp; Age: {{ $summaryInvoice->patient->age ?? '-' }} years</p>
-                        <p class="bill-patient-info-line">Admission: {{ $summaryInvoice->admission->admission_no ?? '-' }}</p>
-                        <p class="bill-patient-info-line">Department: {{ $summaryInvoice->department }}</p>
-                    </div>
-                </div>
-
-                <div class="bill-summary-mini-grid">
-                    <div>
-                        <p class="bill-fact-label">Invoice Date</p>
-                        <p class="bill-fact-value">{{ $summaryInvoice->invoice_date->format('M d, Y h:i A') }}</p>
-                    </div>
-                    <div>
-                        <p class="bill-fact-label">Billing Type</p>
-                        <p class="bill-fact-value">Final Bill</p>
-                    </div>
-                </div>
-
-                <div class="bill-summary-amount-grid">
-                    <div>
-                        <p class="bill-fact-label">Total Amount</p>
-                        <p class="bill-amount-value">&#8369;{{ number_format($summaryInvoice->total_amount, 2) }}</p>
-                    </div>
-                    <div>
-                        <p class="bill-fact-label">Paid Amount</p>
-                        <p class="bill-amount-value">&#8369;{{ number_format($summaryInvoice->paid_amount, 2) }}</p>
-                    </div>
-                    <div>
-                        <p class="bill-fact-label">Balance Amount</p>
-                        <p class="bill-amount-value danger">&#8369;{{ number_format($summaryInvoice->balance, 2) }}</p>
-                    </div>
-                </div>
-            @else
-                <p class="bill-section-label">No invoice selected</p>
-            @endif
-
-            @canEdit('billing')
-                <button class="btn-bill-receive" data-bs-toggle="modal" data-bs-target="#receivePaymentModal">
-                    <i class="fa-regular fa-credit-card"></i>
-                    Receive Payment
-                </button>
-            @endcanEdit
-
-            <div class="bill-summary-btn-row">
-                @if($summaryInvoice)
-                    <button class="btn-bill-outline full-width" data-export-url="{{ route('billing.invoices.export') }}?search={{ $summaryInvoice->invoice_no }}" data-no-global-action>
-                        <i class="fa-solid fa-arrow-down-to-line"></i>
-                        Download Invoice
-                    </button>
-                @else
-                    <button class="btn-bill-outline full-width" disabled title="No invoice selected">
-                        <i class="fa-solid fa-arrow-down-to-line"></i>
-                        Download Invoice
-                    </button>
-                @endif
-                <button class="btn-bill-outline full-width" data-print-target="#bill-summary-printable" data-print-title="BILLING INVOICE SUMMARY">
-                    <i class="fa-solid fa-print"></i>
-                    Print Invoice
-                </button>
-            </div>
-
-            @canEdit('billing')
-                @if($summaryInvoice && !$summaryInvoice->trashed() && $summaryInvoice->status !== 'Paid')
-                    <form action="{{ route('billing.invoices.void', $summaryInvoice) }}" method="POST" class="bill-void-form">
-                        @include('partials.idem-key')
-                        @csrf
-                        @include('pages.billing.partials.stepup-fields', ['stepUpAction' => 'voiding '.$summaryInvoice->invoice_no, 'stepUpId' => 'void'])
-                        <button type="submit" class="btn-bill-outline full-width danger" data-no-global-action onclick="return confirm('Void invoice {{ $summaryInvoice->invoice_no }}? It moves to Billing > Archive and can be restored the same way.');">
-                            <i class="fa-solid fa-ban"></i>
-                            Void Invoice
-                        </button>
-                    </form>
-                @endif
-            @endcanEdit
-
-            <p class="bill-section-label bill-quick-links-label">Quick Links</p>
-
-            <ul class="bill-quick-links">
-                <li><a href="#" id="patient-ledger-link"><i class="fa-solid fa-book"></i> Patient Ledger</a></li>
-                <li><a href="#" id="soa-link"><i class="fa-regular fa-file-lines"></i> Statement of Account</a></li>
-                <li><a href="{{ route('billing.discharge-clearance') }}"><i class="fa-solid fa-right-from-bracket"></i> Discharge Clearance</a></li>
-            </ul>
-
-        </div>
+        @include('pages.billing.partials.invoice-summary-panel', ['invoice' => $selectedInvoice])
 
     </div>
 
@@ -705,16 +595,6 @@
     <script src="{{ asset('assets/js/billing.js') }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            var patientId = @json($summaryInvoice->patient->id ?? null);
-            var ledgerLink = document.getElementById('patient-ledger-link');
-            var soaLink = document.getElementById('soa-link');
-            if (patientId && ledgerLink) {
-                ledgerLink.href = '{{ url("billing/patient-ledger") }}/' + patientId;
-            }
-            if (patientId && soaLink) {
-                soaLink.href = '{{ url("billing/statement-of-account") }}/' + patientId;
-            }
-
             // Invoice line-items: add / remove rows
             var container = document.getElementById('invoiceItemsContainer');
             var addBtn = document.getElementById('addInvoiceItemBtn');

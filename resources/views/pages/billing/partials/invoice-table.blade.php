@@ -43,7 +43,15 @@
                 {{-- A draft is not money, so its total/paid/balance columns would
                      be misleading next to real receivables. Show the amount as
                      "not yet receivable" instead. --}}
-                <tr data-invoice="{{ $invoice->invoice_no }}" @if ($invoice->isDraft()) class="bill-row-draft" @endif>
+                @php
+                    // A row can be both the current selection and a draft, so the
+                    // classes are combined rather than mutually exclusive.
+                    $rowClasses = array_values(array_filter([
+                        (int) ($selectedInvoiceId ?? 0) === (int) $invoice->id ? 'selected' : null,
+                        $invoice->isDraft() ? 'bill-row-draft' : null,
+                    ]));
+                @endphp
+                <tr data-invoice-id="{{ $invoice->id }}" data-invoice="{{ $invoice->invoice_no }}"@if ($rowClasses) class="{{ implode(' ', $rowClasses) }}"@endif>
                     <td><a href="{{ route('billing.invoices.show', $invoice) }}" class="bill-invoice-link">{{ $invoice->invoice_no }}</a></td>
                     <td>{{ $invoice->patient->full_name }}</td>
                     <td>{{ $invoice->admission->admission_no ?? '-' }}</td>

@@ -9,7 +9,6 @@
 @section('content')
 
     @php
-        $summaryPayment = $payments->first();
         $methodBadge = static fn ($method) => \App\Models\Payment::methodChip($method);
         $statusClass = static function ($status) {
             return collect(explode(' ', $status))->map(fn ($word) => Str::lower($word))->implode('');
@@ -212,87 +211,12 @@
             </div>
 
             <div id="paymentsTableWrap">
-                @include('pages.billing.partials.payment-table')
+                @include('pages.billing.partials.payment-table', ['selectedPaymentId' => $selectedPaymentId])
             </div>
 
         </div>
 
-        <div class="pay-details-panel printable" id="pay-details-printable">
-
-            <div class="pay-details-header">
-                <h4>Payment Details</h4>
-            </div>
-
-            @if ($summaryPayment)
-                @php
-                    $sumIsReversal = $summaryPayment->status === 'Refunded';
-                    $sumReversalLabel = $sumIsReversal ? ($summaryPayment->payment_method === 'Void' ? ' — Void' : ' — Refund') : '';
-                    $sumInvoiceLabel = $summaryPayment->invoice->invoice_no ?? '-';
-                    if ($summaryPayment->invoice && $summaryPayment->invoice->trashed()) {
-                        $sumInvoiceLabel .= ' (Voided)';
-                    }
-                @endphp
-                <div class="pay-detail-section">
-                    <div class="pay-receipt-title-row">
-                        <span class="pay-receipt-no">{{ $summaryPayment->receipt_no }}</span>
-                        <span class="pay-status-pill {{ $statusClass($summaryPayment->status) }}">{{ $summaryPayment->status }}{{ $sumReversalLabel }}</span>
-                    </div>
-                    <div class="pay-linked-invoice-row">
-                        <span style="font-size:12px;color:var(--text-secondary);">Linked Invoice: <strong style="color:var(--text-dark);">{{ $sumInvoiceLabel }}</strong></span>
-                        <a href="{{ route('billing.billing') }}">View Invoice</a>
-                    </div>
-                </div>
-
-                <div class="pay-detail-section">
-                    <h6>Patient Information</h6>
-                    <div class="pay-patient-block">
-                        @include('partials.avatar', ['name' => $summaryPayment->patient->full_name, 'size' => 52])
-                        <div>
-                            <div class="pay-patient-name-row">
-                                <h6>{{ $summaryPayment->patient->full_name }}</h6>
-                                <span class="pay-gender-badge">{{ $summaryPayment->patient->gender ?? 'Male' }}</span>
-                            </div>
-                            <p class="pay-patient-meta">
-                                ID: {{ $summaryPayment->patient->patient_no ?? '-' }} &nbsp;&bull;&nbsp; Age: {{ $summaryPayment->patient->age ?? '-' }} years
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="pay-detail-section">
-                    <h6>Payment Information</h6>
-                    <div class="pay-detail-row"><span>Payment Date</span><span class="value">{{ $summaryPayment->payment_date->format('M d, Y') }}</span></div>
-                    <div class="pay-detail-row"><span>Payment Method</span><span class="value"><span class="pay-method-chip {{ $methodBadge($summaryPayment->payment_method)[0] }}"><span class="dot"><i class="fa-solid {{ $methodBadge($summaryPayment->payment_method)[1] }}"></i></span> {{ $summaryPayment->payment_method }}</span></span></div>
-                    <div class="pay-detail-row"><span>Payer Type</span><span class="value">{{ $summaryPayment->payer }}</span></div>
-                    <div class="pay-detail-row"><span>Amount Paid</span><span class="value green">&#8369;{{ number_format($summaryPayment->amount_paid, 2) }}</span></div>
-                </div>
-            @else
-                <div class="pay-detail-section">
-                    <p>No payment selected.</p>
-                </div>
-            @endif
-
-            <div class="pay-details-btn-row">
-                <button class="btn-pay-detail" data-print-target="#pay-details-printable" data-print-title="PAYMENT RECEIPT"><i class="fa-solid fa-print"></i> Print Receipt</button>
-                @if($summaryPayment)
-                    <button class="btn-pay-detail" data-export-url="{{ route('billing.receipts.export') }}?search={{ $summaryPayment->receipt_no }}" data-no-global-action><i class="fa-solid fa-download"></i> Download Receipt</button>
-                @else
-                    <button class="btn-pay-detail" disabled title="No payment selected"><i class="fa-solid fa-download"></i> Download Receipt</button>
-                @endif
-            </div>
-
-            @canEdit('billing')
-                @if($summaryPayment && $summaryPayment->status === 'Completed')
-                    <form action="{{ route('billing.payments.refund', $summaryPayment) }}" method="POST" class="pay-refund-form">
-                        @include('partials.idem-key')
-                        @csrf
-                        @include('pages.billing.partials.stepup-fields', ['stepUpAction' => 'a refund of '.$summaryPayment->receipt_no, 'stepUpId' => 'refund'])
-                        <button type="submit" class="btn-pay-danger" data-no-global-action onclick="return confirm('Refund payment {{ $summaryPayment->receipt_no }}? This backs the amount out of the invoice.');"><i class="fa-solid fa-rotate-left"></i> Refund Payment</button>
-                    </form>
-                @endif
-            @endcanEdit
-
-        </div>
+        @include('pages.billing.partials.payment-summary-panel', ['payment' => $selectedPayment])
 
     </div>
 

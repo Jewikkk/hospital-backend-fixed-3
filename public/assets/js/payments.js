@@ -169,13 +169,34 @@ if (methodDonutCtx) {
 
 document.addEventListener("DOMContentLoaded", function () {
 
-    const tableWrap = document.getElementById("paymentsTableWrap");
+    let tableWrap = document.getElementById("paymentsTableWrap");
+    let detailsPanel = document.getElementById("pay-details-printable");
     const filterForm = document.getElementById("paymentsFilters");
 
     let searchTimer = null;
     let loadCounter = 0;
+    let currentPage = 1;
+    let selectedPaymentId = null;
 
-    function loadPayments(page) {
+    // The server returns the table and the detail panel in one payload, so the
+    // highlighted row, the panel and its Refund action always describe the same
+    // receipt. Row click used to toggle a CSS class only, leaving the Refund
+    // button bound to the first row while another row looked picked.
+    function applyPaymentResults(html) {
+        const parsed = new DOMParser().parseFromString(html, "text/html");
+
+        [["paymentsTableWrap", "tableWrap"], ["pay-details-printable", "detailsPanel"]].forEach(function (pair) {
+            const incoming = parsed.getElementById(pair[0]);
+            const current = pair[0] === "paymentsTableWrap" ? tableWrap : detailsPanel;
+            if (incoming && current && current.parentNode) {
+                current.replaceWith(document.importNode(incoming, true));
+                if (pair[0] === "paymentsTableWrap") tableWrap = document.getElementById("paymentsTableWrap");
+                else detailsPanel = document.getElementById("pay-details-printable");
+            }
+        });
+    }
+
+    function loadPayments(page, paymentId) {
 
         if (!tableWrap || !filterForm) return;
 
@@ -185,11 +206,25 @@ document.addEventListener("DOMContentLoaded", function () {
             if (value === "") params.delete(key);
         }
 
-        if (page && page > 1) {
-            params.set("page", page);
+        // undefined = keep the current page (row click); a number = go there.
+        if (page !== undefined) {
+            currentPage = (page && page > 1) ? page : 1;
+        }
+
+        if (currentPage > 1) {
+            params.set("page", currentPage);
         } else {
             params.delete("page");
         }
+
+        if (paymentId) {
+            params.set("payment_id", paymentId);
+        } else if (page !== undefined) {
+            // A filter or page change drops the selection: the previously
+            // selected receipt may no longer be in the result set.
+            params.delete("payment_id");
+        }
+        selectedPaymentId = paymentId || null;
 
         const url = filterForm.action + (params.toString() ? "?" + params.toString() : "");
         const requestId = ++loadCounter;
@@ -202,7 +237,7 @@ document.addEventListener("DOMContentLoaded", function () {
             .then(function (response) { return response.text(); })
             .then(function (html) {
                 if (requestId !== loadCounter) return;
-                tableWrap.innerHTML = html;
+                applyPaymentResults(html);
             })
             .catch(function () {})
             .finally(function () {
@@ -271,19 +306,19 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    // Transaction row selection (delegated for AJAX-rendered rows)
+    // Transaction row selection: re-render the panel from the server so the
+    // details, the Download button and the Refund action follow the clicked row.
     document.addEventListener("click", function (e) {
 
-        const row = e.target.closest(".pay-table tbody tr");
+        const row = e.target.closest(".pay-table tbody tr[data-payment-id]");
 
         if (!row) return;
-        if (e.target.closest("button") || e.target.closest("a")) return;
+        if (e.target.closest("button, a, form")) return;
 
-        document.querySelectorAll(".pay-table tbody tr").forEach(function (r) {
-            r.classList.remove("selected");
-        });
+        const paymentId = row.getAttribute("data-payment-id");
+        if (!paymentId || paymentId === selectedPaymentId) return;
 
-        row.classList.add("selected");
+        loadPayments(undefined, paymentId);
 
     });
 

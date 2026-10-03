@@ -305,8 +305,23 @@ public function showInvoice(Request $request, Invoice $invoice)
 
         $invoices = $query->orderByDesc('invoice_date')->paginate(10)->withQueryString();
 
+        // The summary panel follows an explicit selection rather than "the
+        // first row". Row clicks send invoice_id so the panel, its Download
+        // button and the Void action always describe the same invoice. A
+        // selection that is no longer in the filtered set resolves to null and
+        // the panel says so, rather than quietly falling back to another
+        // invoice the user never picked.
+        $selectedInvoiceId = $request->input('invoice_id');
+        $selectedInvoice = $selectedInvoiceId
+            ? $invoices->firstWhere('id', (int) $selectedInvoiceId)
+            : $invoices->first();
+
         if ($request->ajax()) {
-            return view('pages.billing.partials.invoice-table', compact('invoices'))->render();
+            return view('pages.billing.partials.invoice-results', [
+                'invoices' => $invoices,
+                'selectedInvoice' => $selectedInvoice,
+                'selectedInvoiceId' => $selectedInvoice?->id,
+            ])->render();
         }
 
         // Real proxy: avg days between an invoice being raised and being
@@ -430,7 +445,9 @@ public function showInvoice(Request $request, Invoice $invoice)
             'billingCharts',
             'patients',
             'admissions',
-            'unpaidInvoices'
+            'unpaidInvoices',
+            'selectedInvoice',
+            'selectedInvoiceId'
         ));
     }
 
@@ -447,8 +464,19 @@ public function showInvoice(Request $request, Invoice $invoice)
 
         $payments = $query->orderByDesc('payment_date')->paginate(10)->withQueryString();
 
+        // Explicit selection, not "the first row": the panel carries a Refund
+        // action, so it must always describe the receipt the user clicked.
+        $selectedPaymentId = $request->input('payment_id');
+        $selectedPayment = $selectedPaymentId
+            ? $payments->firstWhere('id', (int) $selectedPaymentId)
+            : $payments->first();
+
         if ($request->ajax()) {
-            return view('pages.billing.partials.payment-table', compact('payments'))->render();
+            return view('pages.billing.partials.payment-results', [
+                'payments' => $payments,
+                'selectedPayment' => $selectedPayment,
+                'selectedPaymentId' => $selectedPayment?->id,
+            ])->render();
         }
 
         // Real proxy: avg minutes between a payment record being created
@@ -556,7 +584,9 @@ public function showInvoice(Request $request, Invoice $invoice)
             'departments',
             'deltas',
             'patients',
-            'unpaidInvoices'
+            'unpaidInvoices',
+            'selectedPayment',
+            'selectedPaymentId'
         ));
     }
 
@@ -907,8 +937,17 @@ public function showInvoice(Request $request, Invoice $invoice)
 
         $receipts = $query->orderByDesc('payment_date')->paginate(10)->withQueryString();
 
+        $selectedReceiptId = $request->input('receipt_id');
+        $selectedReceipt = $selectedReceiptId
+            ? $receipts->firstWhere('id', (int) $selectedReceiptId)
+            : $receipts->first();
+
         if ($request->ajax()) {
-            return view('pages.billing.partials.receipt-table', compact('receipts'))->render();
+            return view('pages.billing.partials.receipt-results', [
+                'receipts' => $receipts,
+                'selectedReceipt' => $selectedReceipt,
+                'selectedReceiptId' => $selectedReceipt?->id,
+            ])->render();
         }
 
         $stats = [
@@ -992,7 +1031,9 @@ public function showInvoice(Request $request, Invoice $invoice)
             'methods',
             'payers',
             'departments',
-            'deltas'
+            'deltas',
+            'selectedReceipt',
+            'selectedReceiptId'
         ));
     }
 

@@ -171,13 +171,34 @@ if (methodDonutCtx) {
 
 document.addEventListener("DOMContentLoaded", function () {
 
-    const tableWrap = document.getElementById("receiptsTableWrap");
+    let tableWrap = document.getElementById("receiptsTableWrap");
+    let detailsPanel = document.getElementById("rc-details-printable");
     const filterForm = document.getElementById("receiptsFilters");
 
     let searchTimer = null;
     let loadCounter = 0;
+    let currentPage = 1;
+    let selectedReceiptId = null;
 
-    function loadReceipts(page) {
+    // The server returns the table and the receipt panel in one payload, so the
+    // highlighted row and the printed Official Receipt always describe the same
+    // payment. Row click used to toggle a CSS class only, leaving the panel on
+    // the first row's receipt.
+    function applyReceiptResults(html) {
+        const parsed = new DOMParser().parseFromString(html, "text/html");
+
+        [["receiptsTableWrap", "tableWrap"], ["rc-details-printable", "detailsPanel"]].forEach(function (pair) {
+            const incoming = parsed.getElementById(pair[0]);
+            const current = pair[0] === "receiptsTableWrap" ? tableWrap : detailsPanel;
+            if (incoming && current && current.parentNode) {
+                current.replaceWith(document.importNode(incoming, true));
+                if (pair[0] === "receiptsTableWrap") tableWrap = document.getElementById("receiptsTableWrap");
+                else detailsPanel = document.getElementById("rc-details-printable");
+            }
+        });
+    }
+
+    function loadReceipts(page, receiptId) {
 
         if (!tableWrap || !filterForm) return;
 
@@ -187,11 +208,25 @@ document.addEventListener("DOMContentLoaded", function () {
             if (value === "") params.delete(key);
         }
 
-        if (page && page > 1) {
-            params.set("page", page);
+        // undefined = keep the current page (row click); a number = go there.
+        if (page !== undefined) {
+            currentPage = (page && page > 1) ? page : 1;
+        }
+
+        if (currentPage > 1) {
+            params.set("page", currentPage);
         } else {
             params.delete("page");
         }
+
+        if (receiptId) {
+            params.set("receipt_id", receiptId);
+        } else if (page !== undefined) {
+            // A filter or page change drops the selection: the previously
+            // selected receipt may no longer be in the result set.
+            params.delete("receipt_id");
+        }
+        selectedReceiptId = receiptId || null;
 
         const url = filterForm.action + (params.toString() ? "?" + params.toString() : "");
         const requestId = ++loadCounter;
@@ -204,7 +239,7 @@ document.addEventListener("DOMContentLoaded", function () {
             .then(function (response) { return response.text(); })
             .then(function (html) {
                 if (requestId !== loadCounter) return;
-                tableWrap.innerHTML = html;
+                applyReceiptResults(html);
             })
             .catch(function () {})
             .finally(function () {
@@ -273,19 +308,19 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    // Receipt row selection (delegated for AJAX-rendered rows)
+    // Receipt row selection: re-render the panel from the server so the receipt
+    // details and the Download button follow the clicked row.
     document.addEventListener("click", function (e) {
 
-        const row = e.target.closest(".rc-table tbody tr");
+        const row = e.target.closest(".rc-table tbody tr[data-receipt-id]");
 
         if (!row) return;
-        if (e.target.closest("button") || e.target.closest("a")) return;
+        if (e.target.closest("button, a, form")) return;
 
-        document.querySelectorAll(".rc-table tbody tr").forEach(function (r) {
-            r.classList.remove("selected");
-        });
+        const receiptId = row.getAttribute("data-receipt-id");
+        if (!receiptId || receiptId === selectedReceiptId) return;
 
-        row.classList.add("selected");
+        loadReceipts(undefined, receiptId);
 
     });
 
