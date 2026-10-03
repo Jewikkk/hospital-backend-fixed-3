@@ -178,7 +178,6 @@ class PermissionMatrixTest extends TestCase
         $analyst = $this->makeUser('Data Analyst'); // analytics=FULL
 
         $emrHtml = $this->actingAs($officer)->get(route('emr.patient-registry'))->assertOk()->getContent();
-        $this->assertStringNotContainsString('Register New Patient', $emrHtml);
         $this->assertStringNotContainsString('Import Patients', $emrHtml);
         $this->assertStringNotContainsString('emr/patients', $emrHtml);
 
@@ -207,8 +206,11 @@ class PermissionMatrixTest extends TestCase
         $analyst = $this->makeUser('Data Analyst'); // analytics=FULL
         $admin = $this->makeUser('System Administrator'); // admin=FULL
 
+        // Patients arrive by CSV import, so that is the mutating UI a full EMR
+        // role is expected to find here. It used to assert "Register New Patient",
+        // which is gone.
         $this->assertStringContainsString(
-            'Register New Patient',
+            'Import Patients',
             $this->actingAs($physician)->get(route('emr.patient-registry'))->assertOk()->getContent()
         );
         $this->assertStringContainsString(
@@ -236,5 +238,36 @@ class PermissionMatrixTest extends TestCase
             'Add User',
             $this->actingAs($admin)->get(route('admin.users-roles'))->assertOk()->getContent()
         );
+    }
+
+    /**
+     * Patients enter by CSV import only.
+     *
+     * The per-patient "Register New Patient" dialog is gone, so there is no
+     * second way to create a patient by typing one field at a time. The route
+     * is deliberately retained: the seeder and several tests post to it, and it
+     * is where a future registration feed would land. Removing the UI is not the
+     * same as removing the endpoint, and this test says so.
+     *
+     * The interesting half is that this holds for the most privileged role too.
+     * A button that only disappears for read-only users is a permission control;
+     * one that disappears for everyone is a single-entry-point rule, and the two
+     * need separate tests.
+     */
+    public function test_no_role_can_reach_the_manual_patient_registration_dialog(): void
+    {
+        foreach (['System Administrator', 'Physician', 'Nurse', 'Billing Officer', 'Data Analyst'] as $role) {
+            $html = $this->actingAs($this->makeUser($role))
+                ->get(route('emr.patient-registry'))
+                ->assertOk()
+                ->getContent();
+
+            $this->assertStringNotContainsString('addPatientModal', $html, "{$role} can still reach the register dialog.");
+            $this->assertStringNotContainsString('Register New Patient', $html, "{$role} still sees the register button.");
+            $this->assertStringNotContainsString('emr.patients.store', $html, "{$role} still has a form posting to the store route.");
+
+            // The label the sidebar now uses.
+            $this->assertStringContainsString('Patient List', $html, "{$role} does not see the renamed list.");
+        }
     }
 }

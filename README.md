@@ -121,7 +121,7 @@ Cross-team FKs remain local lookups by `patient_no` / `admission_no` while integ
 
 ### ✅ Done (defense-ready, individual system)
 
-- Full CRUD + search/filter/pagination for Patient Registry, Medical History, Lab Requests, Prescriptions, Admissions, Invoices/Payments/Receipts, Discharge Clearances, Claims (pending/approved/rejected + documents), Analytics (executive/patient/financial/operational/readmission + report scheduling), Admin (Users & Roles, Activity Logs, System Settings, Backup/Restore)
+- Full CRUD + search/filter/pagination for Patient List, Medical History, Lab Requests, Prescriptions, Admissions, Invoices/Payments/Receipts, Discharge Clearances, Claims (pending/approved/rejected + documents), Analytics (executive/patient/financial/operational/readmission + report scheduling), Admin (Users & Roles, Activity Logs, System Settings, Backup/Restore)
 - RBAC + `active` + `session.timeout` guards `routes/web.php:19` + `app/Http/Middleware/` + `PasswordPolicy` `app/Services/PasswordPolicy.php`
 - Audit trail `activity_logs` on every mutation (`logPatientActivity` `EmrController.php:165`, `logBillingActivity` `BillingController.php:911`)
 - Financial ledger `patientLedger()` `BillingController.php:21` + `statementOfAccount()` `BillingController.php:76` + `avgCollectionDays` proxy `BillingController.php:212`

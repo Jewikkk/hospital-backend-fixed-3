@@ -1,5 +1,5 @@
 // ==========================================
-// HIMS — Electronic Medical Records / Patient Registry
+// HIMS — Electronic Medical Records / Patient List
 // ==========================================
 
 function buildSparkline(canvasId, data, color) {

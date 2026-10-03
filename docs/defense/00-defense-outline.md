@@ -45,7 +45,7 @@ Render: paste each `.mmd` into Mermaid Live / `npx @mermaid-js/mermaid-cli -i x.
 
 ## 4. Live demo script (7 min)
 
-1. `EMR > Patient Registry` — search, create `P-`, admit `ADM-` (show `nextAdmissionNo` sequence).
+1. `EMR > Patient List` — search, admit `ADM-` (show `nextAdmissionNo` sequence). Patients are created by CSV import; there is no per-patient registration dialog.
 2. `EMR > Medical History / Labs / Rx` — add condition + lab request + prescription.
 3. `Billing > Invoices` — create `INV-` (idempotency), partial pay, receipt `RCPT-`, `Patient Ledger` + `SOA`.
 4. `Billing > Discharge Clearance` — show auto 4-checklist, clear/reopen, finalize, notify.

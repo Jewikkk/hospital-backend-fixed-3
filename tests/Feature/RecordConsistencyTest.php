@@ -16,7 +16,7 @@ use Tests\TestCase;
 /**
  * Cross-page record consistency for the EMR patient-facing pages.
  *
- * Patient Registry, Admission History, Patient Records, Medical History and
+ * Patient List, Admission History, Patient Records, Medical History and
  * Prescriptions all describe the same underlying rows, so a value shown on
  * one page must match the same value everywhere else, and nothing may be
  * presented as recorded data unless it actually came from the database.

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Patient Registry')
+@section('title', 'Patient List')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('assets/css/pages/patient-registry.css') }}">
@@ -27,22 +27,22 @@
 
     <div class="page-header-row">
         <div>
-            <h1 class="page-title">Electronic Medical Records <span class="page-title-sep">/</span> Patient Registry</h1>
+            <h1 class="page-title">Electronic Medical Records <span class="page-title-sep">/</span> Patient List</h1>
             <p class="breadcrumb">
                 <a href="{{ route('dashboard') }}">Dashboard</a>
                 <i class="fa-solid fa-chevron-right breadcrumb-sep"></i>
                 <span>Electronic Medical Records</span>
                 <i class="fa-solid fa-chevron-right breadcrumb-sep"></i>
-                <span class="current">Patient Registry</span>
+                <span class="current">Patient List</span>
             </p>
         </div>
 
         <div class="page-header-actions">
             @canEdit('emr')
-                <button class="btn-primary-pill" data-bs-toggle="modal" data-bs-target="#addPatientModal">
-                    <i class="fa-solid fa-plus"></i>
-                    Register New Patient
-                </button>
+                {{-- Patients enter by CSV import. The per-patient keying dialog was
+                     removed: it is a second source of demographics alongside the
+                     import, and two sources are two records that can disagree.
+                     The store route is retained for the seeder and tests. --}}
                 <button class="btn-outline-pill" data-bs-toggle="modal" data-bs-target="#importPatientsModal">
                     <i class="fa-solid fa-arrow-up-from-bracket"></i>
                     Import Patients
@@ -240,13 +240,6 @@
 
                 <div class="quick-actions-grid quick-actions-grid-4">
 
-                    @canEdit('emr')
-                        <button class="quick-action-btn" data-bs-toggle="modal" data-bs-target="#addPatientModal">
-                            <span class="quick-action-icon green-soft"><i class="fa-solid fa-user-plus"></i></span>
-                            Register New Patient
-                        </button>
-                    @endcanEdit
-
                     <button class="quick-action-btn" data-quick-action="view-records">
                         <span class="quick-action-icon blue-soft"><i class="fa-regular fa-folder-open"></i></span>
                         View Patient Records
@@ -299,42 +292,6 @@
             </div>
         </div>
 
-    </div>
-
-    <!-- Add Patient Modal -->
-    @canEdit('emr')
-        <div class="modal fade" id="addPatientModal" tabindex="-1" aria-hidden="true">
-        {{-- 840px wide, top-anchored. The dialog gets no height of its own: the form
-             is nineteen fields tall and Bootstrap's .modal already scrolls
-             whatever exceeds the viewport, so bounding it here only clipped
-             the fields below the fold. See patient-registry.css. --}}
-        <div class="modal-dialog patient-form-dialog">
-            <div class="modal-content">
-                <form action="{{ route('emr.patients.store') }}" method="POST">
-                    @csrf
-                    <div class="modal-header">
-                        <h5 class="modal-title">Register New Patient</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body">
-                        {{-- Shared with the per-row edit modal. These fields
-                             were duplicated verbatim between the two, so the
-                             demographics could only be added to one of them. --}}
-                        @include('pages.emr.partials.patient-form-fields', ['patient' => null])
-                        <div class="row g-3">
-                            <div class="col-12">
-                                <p style="font-size:12px;color:var(--text-secondary);margin:0;">A unique patient number (P-&hellip;) will be assigned automatically.</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-primary" data-no-global-action>Register Patient</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    @endcanEdit
     </div>
 
     @canEdit('emr')
@@ -485,13 +442,17 @@
     </script>
     @if ($errors->any())
     <script>
-        // If Add/Import/Admit validation failed, the page reloaded with the
-        // modal closed by default — reopen the relevant one so nothing is lost.
+        // If Import/Admit validation failed, the page reloaded with the modal
+        // closed by default — reopen the relevant one so nothing is lost.
+        // Anything else falls through to null: those errors belong to the
+        // per-row Edit dialogs, which are not shared and not reopenable from
+        // here. They used to land on the Add Patient dialog, which no longer
+        // exists and was the wrong dialog regardless.
         document.addEventListener('DOMContentLoaded', function () {
             var modalEl = document.getElementById(
                 @if ($errors->has('patients_csv')) 'importPatientsModal'
                 @elseif ($errors->has('patient_id') || $errors->has('admission_date') || $errors->has('admission_type')) 'admitPatientModal'
-                @else 'addPatientModal'
+                @else null
                 @endif
             );
             if (modalEl && window.bootstrap) {

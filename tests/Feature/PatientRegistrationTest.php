@@ -291,6 +291,16 @@ class PatientRegistrationTest extends TestCase
     {
         $user = $this->makeUser();
 
+        // Needs a patient so the per-row edit dialog — now the only place the
+        // shared field block renders — actually exists on the page.
+        Patient::create([
+            'patient_no' => 'P-BDAY-'.uniqid(),
+            'first_name' => 'Birth',
+            'last_name' => 'Day',
+            'birth_date' => '1990-02-02',
+            'gender' => 'Female',
+        ]);
+
         $html = $this->actingAs($user)->get(route('emr.patient-registry'))->assertOk()->getContent();
 
         // The rule was before:today while the control let the user pick today.
@@ -394,7 +404,7 @@ class PatientRegistrationTest extends TestCase
         $this->assertMatchesRegularExpression('/\.form-section-label[^{]*\{[^}]*margin:/s', $css);
     }
 
-    public function test_both_modals_are_wide_enough_for_the_shared_field_block(): void
+    public function test_the_edit_modal_is_wide_enough_for_the_shared_field_block(): void
     {
         // Needs a patient so the per-row edit modal actually renders.
         Patient::create([
@@ -410,12 +420,13 @@ class PatientRegistrationTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        // Both modals include the same partial, so both must present the same
-        // way — the default width made nineteen fields wrap awkwardly.
+        // The default width made nineteen fields wrap awkwardly. The register
+        // dialog that shared this presentation is gone, so the edit dialog is
+        // now the only user of .patient-form-dialog — one per row.
         $this->assertSame(
-            2,
+            1,
             substr_count($html, 'modal-dialog patient-form-dialog"'),
-            'The register and edit modals must share one presentation.'
+            'The edit dialog must keep the shared wide presentation.'
         );
     }
 

@@ -685,9 +685,7 @@ td.row-actions-cell{
 }
 
 
-/* Register New Patient / Edit Patient dialogs.
-
-   Both include the same shared field block, so they share one presentation.
+/* Edit Patient dialog.
 
    Scrolling is left entirely to Bootstrap's .modal, which already carries
    overflow-y:auto. Two earlier attempts to bound the dialog both failed here:

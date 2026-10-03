@@ -20,7 +20,7 @@
             </p>
         </div>
         <div class="page-header-actions">
-            <a href="{{ route('emr.patient-registry') }}" class="btn-outline-pill"><i class="fa-solid fa-arrow-left"></i> Patient Registry</a>
+            <a href="{{ route('emr.patient-registry') }}" class="btn-outline-pill"><i class="fa-solid fa-arrow-left"></i> Patient List</a>
         </div>
     </div>
 
