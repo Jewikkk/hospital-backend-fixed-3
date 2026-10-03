@@ -1165,7 +1165,10 @@ class EmrController extends Controller
 
         // Latest invoice per admission, so the row and the detail panel can
         // both state the real bill status instead of implying payment.
-        $invoicesByAdmission = Invoice::whereNotNull('admission_id')
+        // withDrafts(): a draft is the newest invoice for its stay most of the
+        // time, and omitting it here would let this panel report the status of
+        // an older, already-superseded invoice while a new bill sat unreviewed.
+        $invoicesByAdmission = Invoice::withDrafts()->whereNotNull('admission_id')
             ->orderByDesc('invoice_date')
             ->orderByDesc('id')
             ->get()
@@ -1184,6 +1187,9 @@ class EmrController extends Controller
             }
 
             return match ($invoice->status) {
+                // A draft must not read as Unpaid in red: nothing is owed yet.
+                // Labelled for what it is - a bill waiting on review.
+                'Draft' => ['label' => 'Draft bill', 'class' => 'pill-grey'],
                 'Paid' => ['label' => 'Paid', 'class' => 'pill-green'],
                 'Partially Paid' => ['label' => 'Partially Paid', 'class' => 'pill-orange'],
                 'Overdue' => ['label' => 'Overdue', 'class' => 'pill-red'],

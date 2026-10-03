@@ -279,4 +279,37 @@ class MfaService
             return null;
         }
     }
+
+    /**
+     * Verify one code against whatever method the user has enrolled.
+     *
+     * Lives here rather than in a controller because three separate places
+     * needed this identical four-branch ladder - the login challenge, the API
+     * token endpoint, and step-up re-authentication for privileged billing
+     * actions - and each carried its own private copy of it.
+     *
+     * Recovery codes are matched first because their shape (XXXX-XXXX-XXXX) is
+     * unambiguous, and consuming one is a single-use write that must not be
+     * reachable down another branch.
+     */
+    public static function verifyChallengeCode(User $user, string $code): bool
+    {
+        $code = trim($code);
+
+        if (preg_match('/^[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/', $code)) {
+            return self::consumeRecoveryCode($user, $code);
+        }
+
+        if (($user->mfa_method ?? self::METHOD_TOTP) === self::METHOD_EMAIL) {
+            return EmailOtpService::verify($user, $code);
+        }
+
+        $secret = self::decryptSecret($user);
+
+        if ($secret === null) {
+            return false;
+        }
+
+        return TotpService::verify($secret, $code);
+    }
 }

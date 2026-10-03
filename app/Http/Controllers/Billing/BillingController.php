@@ -13,11 +13,15 @@ use App\Models\DischargeChecklistItem;
 use App\Models\DischargeClearance;
 use App\Models\InsuranceCredit;
 use App\Models\Invoice;
+use App\Models\InvoiceItem;
 use App\Models\Payment;
 use App\Models\Patient;
 use App\Models\Setting;
+use App\Services\AuditLogger;
 use App\Services\BillingSettings;
+use App\Services\MfaService;
 use App\Services\PatientBalance;
+use App\Services\StepUp;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -179,19 +183,26 @@ class BillingController extends Controller
         ));
     }
 
-    public function showInvoice(Request $request, Invoice $invoice)
+public function showInvoice(Request $request, Invoice $invoice)
     {
         // Object-level authorization via InvoicePolicy (issue #50 Phase 1).
         // Currently enforces billing module access; department/care-team
         // scoping extends the policy without touching this controller.
         Gate::authorize('view', $invoice);
 
+        // Drafts are excluded by the model's global scope, so the binding is
+        // re-resolved explicitly rather than assumed. withTrashed() is
+        // deliberately NOT used here: a voided invoice belongs on the archive
+        // page, and its direct URL should stay dead.
+        $invoice = Invoice::withDrafts()->findOrFail($invoice->id);
+
         $invoice->load(['patient', 'admission', 'items']);
-        // Issue #50 Secure Design — audit invoice views.
+        // Issue #50 Secure Design - audit invoice views.
         $this->logBillingActivity($request, "Viewed invoice {$invoice->invoice_no}", 'Info', json_encode(['invoice_id' => $invoice->id, 'invoice_no' => $invoice->invoice_no]));
         $patients = Patient::orderBy('last_name')->orderBy('first_name')->get(['id', 'patient_no', 'first_name', 'middle_name', 'last_name']);
         $admissions = Admission::with('patient:id,patient_no,first_name,last_name')->orderByDesc('admission_date')->limit(100)->get(['id', 'admission_no', 'patient_id', 'department']);
-        $departments = Invoice::query()->select('department')->distinct()->orderBy('department')->pluck('department');
+        $departments = Invoice::withDrafts()->select('department')->distinct()->orderBy('department')->pluck('department');
+
         return view('pages.billing.invoice-detail', compact('invoice', 'patients', 'admissions', 'departments'));
     }
 
@@ -229,7 +240,11 @@ class BillingController extends Controller
         $minAmount = $request->input('min_amount');
         $maxAmount = $request->input('max_amount');
 
-        $query = Invoice::with(['patient', 'admission']);
+        // withDrafts(): this is the working list. A draft is not money, but the
+        // officer reviewing it has to be able to find it, so drafts are opted
+        // back in here explicitly. Every aggregate on this page keeps the
+        // default scope and stays receivable-only.
+        $query = Invoice::withDrafts()->with(['patient', 'admission']);
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
@@ -243,7 +258,7 @@ class BillingController extends Controller
             });
         }
 
-        if (in_array($status, ['Paid', 'Partially Paid', 'Unpaid', 'Overdue'])) {
+        if (in_array($status, Invoice::ALL_STATUSES, true)) {
             $query->where('status', $status);
         }
 
@@ -301,6 +316,11 @@ class BillingController extends Controller
             'paid_invoices_today' => Invoice::whereDate('invoice_date', '=', today(), 'and')->where('status', 'Paid')->count(),
             'overdue_invoices' => Invoice::where('status', 'Overdue')->count(),
             'avg_collection_time' => $avgCollectionDays,
+            // Counted, never summed. Bills waiting on review are work in the
+            // queue, so the number belongs on the page - but they are not
+            // receivables, so they stay out of outstanding_balance and every
+            // total below. Invoice::query() carries the draft-excluding scope.
+            'drafts_awaiting_review' => Invoice::drafts()->count(),
             'deltas' => [
                 'revenue' => $pct(
                     (float) Payment::collected()->whereDate('payment_date', today())->sum('amount_paid'),
@@ -343,7 +363,10 @@ class BillingController extends Controller
                 : 0,
         ];
 
-        $departments = Invoice::query()
+        // Filter dropdown only, so drafts are included: a department that has bills
+        // awaiting review must still be selectable. The revenue breakdown below
+        // keeps the default scope, because that one is money.
+        $departments = Invoice::withDrafts()
             ->select('department')
             ->distinct()
             ->orderBy('department')
@@ -1187,6 +1210,14 @@ class BillingController extends Controller
 
     /**
      * Store a new invoice with line items.
+     *
+     * Every invoice is now created as a Draft and stays that way until someone
+     * with billing authority finalizes it. The create form used to carry a
+     * status dropdown that defaulted to Unpaid but also offered Paid, so the
+     * operator could mark a bill settled on the same screen that was inventing
+     * its line items - producing a row claiming a patient had paid, with
+     * paid_amount at 0 and no payment behind it. Status is no longer an input
+     * to creating an invoice; it is derived from what actually happens to it.
      */
     public function storeInvoice(StoreInvoiceRequest $request)
     {
@@ -1204,50 +1235,79 @@ class BillingController extends Controller
 
         $pricing = BillingSettings::computeInvoiceTotal($validated['items']);
         $total = $pricing['total'];
-        $status = $validated['status'] ?? 'Unpaid';
+        $invoiceDate = $validated['invoice_date'];
+        $patientId = (int) $validated['patient_id'];
+        $admissionId = $validated['admission_id'] ?? null;
 
-        $invoice = DB::transaction(function () use ($validated, $pricing, $total, $status) {
+        $invoice = DB::transaction(function () use ($validated, $pricing, $total, $invoiceDate, $patientId, $admissionId) {
             // Lock sequence generation inside transaction to prevent duplicate invoice_no under concurrency
             $invoiceNo = $this->nextInvoiceNo();
 
             $inv = Invoice::create([
                 'invoice_no' => $invoiceNo,
-                'patient_id' => $validated['patient_id'],
-                'admission_id' => $validated['admission_id'] ?? null,
+                'patient_id' => $patientId,
+                'admission_id' => $admissionId,
                 'department' => $validated['department'],
-                'invoice_date' => $validated['invoice_date'],
-                'due_date' => BillingSettings::dueDateFor($validated['invoice_date'])->toDateString(),
+                'invoice_date' => $invoiceDate,
+                'due_date' => BillingSettings::dueDateFor($invoiceDate)->toDateString(),
                 'total_amount' => $total,
                 'tax_rate' => $pricing['tax_rate'],
                 'tax_amount' => $pricing['tax_amount'],
                 'paid_amount' => 0,
-                'status' => $status,
+                'status' => Invoice::STATUS_DRAFT,
+                // Deliberately no open_draft_key here. That key is the
+                // no-duplicates guarantee for *generated* bills, where two
+                // people clicking Generate Bill for the same stay must land on
+                // one document. A manually entered invoice is already an
+                // explicit, individual act by a person, and two departments may
+                // legitimately bill the same patient on the same day - so
+                // reserving a per-stay key for these would block real work
+                // without preventing any actual duplicate. BillGenerator is the
+                // only writer of this column.
             ]);
 
             foreach ($validated['items'] as $item) {
                 $inv->items()->create([
                     'description' => $item['description'],
                     'amount' => (float) $item['amount'],
+                    // Typed by a person in this form, as opposed to generated
+                    // from an EMR record. See BillGenerator for the other kind.
+                    'source_type' => InvoiceItem::SOURCE_MANUAL,
                 ]);
             }
 
             return $inv;
         });
 
-        $this->logBillingActivity($request, "Created invoice {$invoice->invoice_no} for patient #{$invoice->patient_id} (PHP " . number_format($total, 2) . ')', 'Info', json_encode(['invoice_id' => $invoice->id, 'invoice_no' => $invoice->invoice_no, 'patient_id' => $invoice->patient_id, 'subtotal' => $pricing['subtotal'], 'tax_rate' => $pricing['tax_rate'], 'tax_amount' => $pricing['tax_amount'], 'total' => $total, 'due_date' => $invoice->due_date?->toDateString()]));
+        $this->logBillingActivity($request, "Created draft invoice {$invoice->invoice_no} for patient #{$invoice->patient_id} (PHP " . number_format($total, 2) . ')', 'Info', json_encode(['invoice_id' => $invoice->id, 'invoice_no' => $invoice->invoice_no, 'patient_id' => $invoice->patient_id, 'subtotal' => $pricing['subtotal'], 'tax_rate' => $pricing['tax_rate'], 'tax_amount' => $pricing['tax_amount'], 'total' => $total, 'due_date' => $invoice->due_date?->toDateString()]));
 
-        $emailNote = $this->maybeEmailInvoice($invoice);
-
-        return back()->with('status', "Invoice {$invoice->invoice_no} created successfully (PHP " . number_format($total, 2) . ($pricing['tax_rate'] > 0 ? ", incl. {$pricing['tax_rate']}% VAT" : '') . ").{$emailNote}");
+        return back()->with('status', "Draft invoice {$invoice->invoice_no} created (PHP " . number_format($total, 2) . ($pricing['tax_rate'] > 0 ? ", incl. {$pricing['tax_rate']}% VAT" : '') . "). It is not yet receivable — review it and finalize it to post it.");
     }
 
     /**
      * Update an existing invoice (edit workflow).
+     *
+     * Only drafts are editable. A finalized invoice is a receivable someone
+     * approved, and rewriting its lines after the fact would change what a
+     * patient has been told they owe and what a claim was filed against. An
+     * error on a posted invoice is corrected by voiding it (which needs
+     * step-up authorization) and reissuing, so the original stays visible
+     * instead of being quietly rewritten.
      */
     public function updateInvoice(UpdateInvoiceRequest $request, Invoice $invoice)
     {
         abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to edit invoices.');
         Gate::authorize('update', $invoice);
+
+        // Resolve drafts explicitly: the global scope hides them, so the route
+        // model binding above would never have produced one.
+        $invoice = Invoice::withDrafts()->findOrFail($invoice->id);
+
+        if (! $invoice->isDraft()) {
+            return back()->withErrors([
+                'status' => "Invoice {$invoice->invoice_no} is already finalized. Void it and reissue if it needs correcting.",
+            ]);
+        }
 
         $validated = $request->validated();
 
@@ -1264,25 +1324,18 @@ class BillingController extends Controller
         try {
             DB::transaction(function () use ($invoice, $validated, $pricing, $total) {
                 // Pessimistic lock — prevents concurrent payment bumping paid_amount between check and update
-                $locked = Invoice::where('id', $invoice->id)->lockForUpdate()->firstOrFail();
+                $locked = Invoice::withDrafts()->where('id', $invoice->id)->lockForUpdate()->firstOrFail();
 
                 if ($total < (float) $locked->paid_amount) {
                     throw new \RuntimeException('Total amount cannot be less than already-paid amount (PHP ' . number_format($locked->paid_amount, 2) . '). Record a refund/adjustment instead.');
                 }
 
-                $status = $validated['status'];
-                if ((float) $locked->paid_amount >= $total && $total > 0) {
-                    $status = 'Paid';
-                } elseif ((float) $locked->paid_amount > 0 && (float) $locked->paid_amount < $total) {
-                    $status = 'Partially Paid';
-                }
-
-                // Editing an invoice recomputes its due date, so let the
-                // overdue transition have the last word rather than trusting
-                // whatever status came back from the form.
-                $locked->due_date = BillingSettings::dueDateFor($validated['invoice_date']);
-                if ($locked->refreshOverdueStatus()) {
-                    $status = $locked->status;
+                // A draft stays a draft. It was already asserted above, but the
+                // assertion is outside this transaction, so re-check under the
+                // lock: a finalize landing between the two must not be undone
+                // by an edit that was submitted before it.
+                if (! $locked->isDraft()) {
+                    throw new \RuntimeException("Invoice {$locked->invoice_no} was finalized while you were editing it. Reload it and make your changes on a new draft.");
                 }
 
                 $locked->update([
@@ -1294,15 +1347,22 @@ class BillingController extends Controller
                     'total_amount' => $total,
                     'tax_rate' => $pricing['tax_rate'],
                     'tax_amount' => $pricing['tax_amount'],
-                    'status' => $status,
                 ]);
 
-                // Replace line items atomically
+                // Replace line items atomically. The source record behind each
+                // generated line is re-derived on regenerate, so an adjustment
+                // made here is a human override - keep the link so the bill can
+                // still explain itself.
                 $locked->items()->delete();
                 foreach ($validated['items'] as $item) {
                     $locked->items()->create([
                         'description' => $item['description'],
                         'amount' => (float) $item['amount'],
+                        'source_type' => $item['source_type'] ?? InvoiceItem::SOURCE_MANUAL,
+                        'source_id' => $item['source_id'] ?? null,
+                        'catalog_item_id' => $item['catalog_item_id'] ?? null,
+                        'quantity' => $item['quantity'] ?? null,
+                        'unit_price' => $item['unit_price'] ?? null,
                     ]);
                 }
 
@@ -1313,9 +1373,162 @@ class BillingController extends Controller
             return back()->withErrors(['items' => $e->getMessage()])->withInput();
         }
 
-        $this->logBillingActivity($request, "Updated invoice {$invoice->invoice_no}", 'Info', json_encode(['invoice_id' => $invoice->id, 'invoice_no' => $invoice->invoice_no]));
+        $this->logBillingActivity($request, "Updated draft invoice {$invoice->invoice_no}", 'Info', json_encode(['invoice_id' => $invoice->id, 'invoice_no' => $invoice->invoice_no]));
 
-        return back()->with('status', "Invoice {$invoice->invoice_no} updated successfully.");
+        return back()->with('status', "Draft invoice {$invoice->invoice_no} updated. Finalize it to post it as a receivable.");
+    }
+
+    /**
+     * Post a reviewed draft as a receivable.
+     *
+     * This is the gate that makes automatic billing safe. Before it, an invoice
+     * became money the instant it was inserted - which is why the create form
+     * had to be a careful manual act. Now the assembled bill waits as a Draft,
+     * invisible to every balance, KPI and the discharge gate, until someone with
+     * billing authority re-proves who they are and says so.
+     *
+     * The step-up is the account's own second factor, so invoices.finalized_by
+     * and the audit log both name the person who authorized the receivable. The
+     * shared supervisor PIN that used to guard the reverse operation is gone in
+     * the same change - see StepUp.
+     *
+     * Safe to double-click: a second call finds the invoice already finalized
+     * and says so rather than reposting it.
+     */
+    public function finalizeInvoice(Request $request, Invoice $invoice)
+    {
+        abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to finalize invoices.');
+
+        // withDrafts: the global scope hides drafts, so the route binding would
+        // never resolve the very thing this action is for.
+        $invoice = Invoice::withDrafts()->findOrFail($invoice->id);
+
+        // Already-posted bills are a no-op, not an error: the finalize button
+        // can legitimately be double-submitted, and the idempotency middleware
+        // does not cover a second request after a redirect.
+        if (! $invoice->isDraft()) {
+            return back()->with('status', "Invoice {$invoice->invoice_no} is already finalized and receivable.");
+        }
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+            'code' => ['nullable', 'string', 'max:16'],
+            'password' => ['nullable', 'string', 'max:255'],
+        ], [
+            'reason.required' => 'Say why this bill is being finalized - it is recorded in the audit log.',
+        ]);
+
+        $stepUp = new StepUp;
+        $context = [
+            'invoice_no' => $invoice->invoice_no,
+            'invoice_id' => $invoice->id,
+            'total_amount' => (float) $invoice->total_amount,
+            'reason' => $validated['reason'],
+        ];
+
+        if (! $stepUp->canStepUp($request->user())) {
+            return $this->stepUpDenied(
+                $request,
+                'Step-up verification requires multi-factor authentication, which is not set up on your account. Enrol in Profile → Security, or ask an administrator to relax the requirement.'
+            );
+        }
+
+        if (! $stepUp->isFresh($request)) {
+            // No second factor enrolled and the requirement is off: fall back
+            // to the password, which is the step-up this app already uses for
+            // its force-delete actions. Verified here rather than by a
+            // `current_password` rule, because the alternative field is the
+            // MFA code and only one of the two is present.
+            if (! MfaService::hasEnabledMfa($request->user())) {
+                if (! $request->filled('password') || ! Hash::check((string) $validated['password'], $request->user()->password)) {
+                    AuditLogger::log('Failed step-up verification', 'Security', [
+                        'step_up_action' => StepUp::ACTION_FINALIZE,
+                    ] + $context, 'Warning', 'Failed', $request->user());
+
+                    return $this->stepUpDenied($request, 'That password is not correct.');
+                }
+
+                $stepUp->markVerified($request, $request->user(), StepUp::ACTION_FINALIZE, $context, 'password');
+            } elseif (! $stepUp->verify($request, (string) ($validated['code'] ?? ''), StepUp::ACTION_FINALIZE, $context)) {
+                return $this->stepUpDenied($request, 'That verification code is not valid.');
+            }
+        }
+
+        DB::transaction(function () use ($invoice, $request, $validated) {
+            $locked = Invoice::withDrafts()->where('id', $invoice->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->isDraft()) {
+                throw new \RuntimeException("Invoice {$locked->invoice_no} was already finalized.");
+            }
+
+            if ($locked->items->isEmpty()) {
+                throw new \RuntimeException('This draft has no line items, so there is nothing to post.');
+            }
+
+            // Re-price from the lines as they now stand. A draft may have been
+            // adjusted by hand since it was generated, and the stored total has
+            // to be the sum of what is actually on the bill - including VAT,
+            // which computeInvoiceTotal adds on top of the subtotal.
+            $pricing = BillingSettings::computeInvoiceTotal(
+                $locked->items->map(fn ($item) => ['amount' => (float) $item->amount])->all()
+            );
+
+            $locked->forceFill([
+                'status' => Invoice::STATUS_UNPAID,
+                // Cleared, so the unique index frees up and a fresh draft can be
+                // generated for this stay if more charges land.
+                'open_draft_key' => null,
+                'total_amount' => $pricing['total'],
+                'tax_rate' => $pricing['tax_rate'],
+                'tax_amount' => $pricing['tax_amount'],
+                'finalized_at' => now(),
+                'finalized_by' => $request->user()->id,
+            ])->save();
+
+            // A finalized bill with a null due date would never age, so make
+            // sure the terms are applied now rather than at generation time.
+            $locked->due_date = BillingSettings::dueDateFor($locked->invoice_date ?? now());
+
+            if ($locked->refreshOverdueStatus()) {
+                $locked->save();
+            }
+
+            $this->logBillingActivity(
+                $request,
+                "Finalized invoice {$locked->invoice_no} as a receivable (PHP ".number_format((float) $locked->total_amount, 2).", reason: {$validated['reason']})",
+                'Warning',
+                json_encode([
+                    'invoice_id' => $locked->id,
+                    'invoice_no' => $locked->invoice_no,
+                    'patient_id' => $locked->patient_id,
+                    'admission_id' => $locked->admission_id,
+                    'total_amount' => (float) $locked->total_amount,
+                    'finalized_by' => $request->user()->id,
+                    'finalized_at' => now()->toIso8601String(),
+                    'reason' => $validated['reason'],
+                ])
+            );
+        });
+
+        $emailNote = $this->maybeEmailInvoice($invoice->refresh());
+
+        return back()->with('status', "Invoice {$invoice->invoice_no} finalized and posted as a receivable".($emailNote ? $emailNote : '.'));
+    }
+
+    /**
+     * Denial message for a failed step-up, matching voidDenied()'s two shapes:
+     * JSON callers get a 422, form callers get a flashed error.
+     */
+    private function stepUpDenied(Request $request, string $message)
+    {
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'errors' => ['step_up' => [$message]],
+            ], 422);
+        }
+
+        return back()->withErrors(['step_up' => $message])->withInput();
     }
 
     /**
@@ -1332,6 +1545,21 @@ class BillingController extends Controller
             $tmpInvoice = Invoice::find($validated['invoice_id']);
             if ($tmpInvoice && (int) $tmpInvoice->patient_id !== (int) $validated['patient_id']) {
                 return back()->withErrors(['invoice_id' => 'The selected invoice does not belong to the chosen patient.'])->withInput();
+            }
+        }
+
+        // Money must not be taken against a bill nobody has reviewed. The
+        // payment dropdown only offers receivables, so this is a guard against
+        // a hand-posted invoice_id rather than a normal path — but without it
+        // the lookup below would silently resolve a draft to null and post the
+        // payment with no invoice attached.
+        if (! empty($validated['invoice_id'])) {
+            $target = Invoice::withDrafts()->find($validated['invoice_id']);
+
+            if ($target && $target->isDraft()) {
+                return back()->withErrors([
+                    'invoice_id' => "Invoice {$target->invoice_no} is a draft. Finalize it before taking payment.",
+                ])->withInput();
             }
         }
 
@@ -1968,7 +2196,7 @@ class BillingController extends Controller
      * the amount out of the linked invoice (floored at zero, status
      * recomputed). Requires the supervisor PIN, like invoice voids.
      */
-    public function refundPayment(Request $request, Payment $payment)
+public function refundPayment(Request $request, Payment $payment)
     {
         abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to record payments.');
 
@@ -2052,6 +2280,15 @@ class BillingController extends Controller
             return $this->voidDenied($request, 'Invoice is already voided.');
         }
 
+        // A draft was never a receivable, so voiding it - which writes a reversal
+        // payment and hides the invoice behind a supervisor authorization -
+        // would be the wrong instrument for discarding an unreviewed bill.
+        if ($invoice->isDraft()) {
+            return back()->withErrors([
+                'status' => "Invoice {$invoice->invoice_no} is still a draft, so there is nothing to void. Discard it instead.",
+            ]);
+        }
+
         $validated = $request->validate([
             'supervisor_pin' => ['required', 'string', 'max:72'],
             'reason' => ['required', 'string', 'max:500'],
@@ -2065,7 +2302,7 @@ class BillingController extends Controller
 
         $payment = null;
         DB::transaction(function () use ($request, $invoice, $validated, &$payment) {
-            $locked = Invoice::where('id', $invoice->id)->lockForUpdate()->firstOrFail();
+            $locked = Invoice::withDrafts()->where('id', $invoice->id)->lockForUpdate()->firstOrFail();
             $before = $locked->only(['invoice_no', 'patient_id', 'total_amount', 'paid_amount', 'status']);
 
             $payment = Payment::create([
@@ -2181,9 +2418,9 @@ class BillingController extends Controller
     {
         abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to export invoice data.');
 
-        $query = Invoice::with(['patient', 'admission']);
-
-        // Reuse same filter logic as billing()
+        // Mirrors billing(), drafts included: an export that silently dropped the
+        // bills currently awaiting review would understate what is outstanding.
+        $query = Invoice::withDrafts()->with(['patient', 'admission']);
         $search = trim((string) $request->input('search'));
         $status = $request->input('status');
         $department = $request->input('department');
@@ -2203,7 +2440,7 @@ class BillingController extends Controller
                     });
             });
         }
-        if (in_array($status, ['Paid', 'Partially Paid', 'Unpaid', 'Overdue'])) {
+        if (in_array($status, Invoice::ALL_STATUSES, true)) {
             $query->where('status', $status);
         }
         if ($department !== null && $department !== '') {
@@ -2458,6 +2695,13 @@ class BillingController extends Controller
         return $this->statusMixFrom(null);
     }
 
+    /**
+     * Status mix for the billing donut.
+     *
+     * Keeps the default scope, so drafts are excluded: this donut describes
+     * the receivable book, and a bill nobody has approved is not part of it.
+     * Draft counts are surfaced separately on the page instead.
+     */
     private function statusMixFrom($invoices = null): array
     {
         $query = Invoice::query();

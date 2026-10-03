@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,6 +14,44 @@ class Invoice extends Model
     // financial history. All Invoice:: queries exclude trashed rows, so
     // voided invoices drop out of ledger sums and listings automatically.
     use SoftDeletes;
+
+    /**
+     * Not yet a receivable. Exists to be reviewed and adjusted by someone with
+     * billing authority before it counts for anything.
+     *
+     * A draft is excluded from every money path by the global scope below, so
+     * it cannot inflate receivables, distort a KPI, or block a discharge.
+     */
+    public const STATUS_DRAFT = 'Draft';
+
+    public const STATUS_UNPAID = 'Unpaid';
+
+    public const STATUS_PARTIAL = 'Partially Paid';
+
+    public const STATUS_PAID = 'Paid';
+
+    public const STATUS_OVERDUE = 'Overdue';
+
+    /**
+     * Statuses that represent a real receivable. The default global scope is
+     * "not a draft", so this list exists for the places that must be explicit
+     * about it rather than for every query.
+     */
+    public const RECEIVABLE_STATUSES = [
+        self::STATUS_UNPAID,
+        self::STATUS_PARTIAL,
+        self::STATUS_PAID,
+        self::STATUS_OVERDUE,
+    ];
+
+    public const ALL_STATUSES = [
+        self::STATUS_DRAFT,
+        self::STATUS_UNPAID,
+        self::STATUS_PARTIAL,
+        self::STATUS_PAID,
+        self::STATUS_OVERDUE,
+    ];
+
     protected $fillable = [
         'invoice_no',
         'patient_id',
@@ -25,6 +64,11 @@ class Invoice extends Model
         'tax_amount',
         'paid_amount',
         'status',
+        'finalized_at',
+        'finalized_by',
+        // Set by the application only. Hidden from serialization below, so it
+        // never reaches an API resource or a stray toJson().
+        'open_draft_key',
     ];
 
     protected $casts = [
@@ -34,7 +78,65 @@ class Invoice extends Model
         'tax_rate' => 'decimal:2',
         'tax_amount' => 'decimal:2',
         'paid_amount' => 'decimal:2',
+        'finalized_at' => 'datetime',
     ];
+
+    /**
+     * A draft is not money.
+     *
+     * Applied as a global scope rather than a status filter at each call site
+     * because `Invoice::sum('total_amount')` appears at fifteen places -
+     * PatientBalance, the billing KPIs, the receivables chart, the dashboard,
+     * the outstanding-invoice notification count. Filtering per call site would
+     * have meant trusting fifteen separate edits to stay in step; a draft would
+     * have leaked into a receivable the first time one was missed. Here the
+     * only way to see a draft is to ask for it.
+     *
+     * Use withDrafts() on the billing list, the invoice detail page and the
+     * draft filter.
+     */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('excludeDrafts', function (Builder $query) {
+            $query->where($query->qualifyColumn('status'), '!=', self::STATUS_DRAFT);
+        });
+    }
+
+    public function scopeWithDrafts(Builder $query): Builder
+    {
+        return $query->withoutGlobalScope('excludeDrafts');
+    }
+
+    public function scopeDrafts(Builder $query): Builder
+    {
+        return $query->withoutGlobalScope('excludeDrafts')
+            ->where('status', self::STATUS_DRAFT);
+    }
+
+    public function isDraft(): bool
+    {
+        return $this->status === self::STATUS_DRAFT;
+    }
+
+    /**
+     * The database-level guarantee that a patient cannot have two open drafts
+     * for the same stay. See migration 2026_10_02_000002.
+     */
+    public static function draftKey(int $patientId, ?int $admissionId, ?string $invoiceDate = null): string
+    {
+        if ($admissionId) {
+            return "p:{$patientId}|a:{$admissionId}";
+        }
+
+        // Outpatient: one draft per patient per day, so a second click on the
+        // same day lands on the same document instead of a second invoice.
+        return "p:{$patientId}|d:".($invoiceDate ?? now()->toDateString());
+    }
+
+    public function finalizedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'finalized_by');
+    }
 
     /**
      * Internal linkage stays out of stray toJson(); API uses InvoiceResource.
@@ -42,6 +144,7 @@ class Invoice extends Model
     protected $hidden = [
         'patient_id',
         'admission_id',
+        'open_draft_key',
     ];
 
     public function getBalanceAttribute(): float
@@ -77,14 +180,15 @@ class Invoice extends Model
      * due date. A grace-period setting and a due date were being computed
      * and then ignored.
      *
-     * Only the Unpaid/Partially Paid/Overdue trio is touched: Paid and
-     * Pending are decided elsewhere and must not be overwritten here.
+     * Only the Unpaid/Partially Paid/Overdue trio is touched. Paid is decided
+     * by payments and Draft by finalization, so neither may be overwritten
+     * here - a draft must not quietly age itself into Overdue.
      *
      * @return bool whether anything changed
      */
     public function refreshOverdueStatus(): bool
     {
-        if (! in_array($this->status, ['Unpaid', 'Partially Paid', 'Overdue'], true)) {
+        if (! in_array($this->status, [self::STATUS_UNPAID, self::STATUS_PARTIAL, self::STATUS_OVERDUE], true)) {
             return false;
         }
 
@@ -92,10 +196,10 @@ class Invoice extends Model
         $partial = (float) $this->paid_amount > 0;
 
         $target = match (true) {
-            $settled => 'Paid',
-            $this->isPastDue() => 'Overdue',
-            $partial => 'Partially Paid',
-            default => 'Unpaid',
+            $settled => self::STATUS_PAID,
+            $this->isPastDue() => self::STATUS_OVERDUE,
+            $partial => self::STATUS_PARTIAL,
+            default => self::STATUS_UNPAID,
         };
 
         if ($target === $this->status) {

@@ -22,12 +22,27 @@
             </p>
         </div>
         <div class="cd-header-actions">
+            @if ($invoice->isDraft())
+                <a href="#" data-bs-toggle="modal" data-bs-target="#finalizeInvoiceModal" class="btn-cdoc-outline" style="background:var(--primary);color:#fff;border-color:var(--primary);"><i class="fa-solid fa-circle-check"></i> Finalize Bill</a>
+            @endif
             @canEdit('billing')
-                <button class="btn-cdoc-outline" data-bs-toggle="modal" data-bs-target="#editInvoiceModal" style="background:var(--primary);color:#fff;border-color:var(--primary);"><i class="fa-solid fa-pen"></i> Edit Invoice</button>
+                @if ($invoice->isDraft())
+                    <button class="btn-cdoc-outline" data-bs-toggle="modal" data-bs-target="#editInvoiceModal" style="background:var(--primary);color:#fff;border-color:var(--primary);"><i class="fa-solid fa-pen"></i> Adjust Lines</button>
+                @endif
             @endcanEdit
             <a href="{{ url()->previous() }}" class="btn-cdoc-outline"><i class="fa-solid fa-arrow-left"></i> Back to List</a>
         </div>
     </div>
+
+    @if ($invoice->isDraft())
+        <div class="alert alert-warning" role="alert" style="margin:12px 0;">
+            <i class="fa-solid fa-file-pen"></i>
+            <strong>This is a draft.</strong> It has not been reviewed or approved, so it is
+            excluded from receivables, from every KPI, and from the patient's balance — and
+            it does not block a discharge. Adjust the lines, then finalize it to post it as a
+            receivable.
+        </div>
+    @endif
 
     @if (session('status'))
         <div class="alert alert-success" role="alert" style="margin:12px 0;">{{ session('status') }}</div>
@@ -122,15 +137,28 @@
             <div class="cd-side-card">
                 <h4>Quick Actions</h4>
                 <a href="{{ route('billing.billing') }}" class="btn-cdoc-outline full-width"><i class="fa-solid fa-arrow-left"></i> Back to Invoices</a>
-                @canEdit('billing')
-                    <button class="btn-cdoc-outline full-width" data-bs-toggle="modal" data-bs-target="#editInvoiceModal" style="margin-top:8px;"><i class="fa-solid fa-pen"></i> Edit Invoice</button>
-                @endcanEdit
+                @if ($invoice->isDraft())
+                    <a href="#" data-bs-toggle="modal" data-bs-target="#finalizeInvoiceModal" class="btn-cdoc-outline full-width" style="margin-top:8px;"><i class="fa-solid fa-circle-check"></i> Finalize Bill</a>
+                    @canEdit('billing')
+                        <button class="btn-cdoc-outline full-width" data-bs-toggle="modal" data-bs-target="#editInvoiceModal" style="margin-top:8px;"><i class="fa-solid fa-pen"></i> Adjust Lines</button>
+                    @endcanEdit
+                @else
+                    {{-- Editing a finalized invoice would change what the patient
+                         was told they owe and what a claim was filed against.
+                         Correct it by voiding (step-up authorized) and reissuing. --}}
+                    <p style="margin:10px 0 0;font-size:12px;color:var(--text-light);line-height:1.5;">
+                        <i class="fa-solid fa-lock"></i>
+                        Finalized {{ $invoice->finalized_at ? \App\Services\LocaleSettings::formatDate($invoice->finalized_at) : '' }}.
+                        Lines are locked; void and reissue to correct this bill.
+                    </p>
+                @endif
             </div>
         </div>
 
     </div>
 
-    @canEdit('billing')
+    @if ($invoice->isDraft())
+    <!-- Adjust Lines Modal. Drafts only - see updateInvoice(). -->
     <!-- Edit Invoice Modal -->
     <div class="modal fade" id="editInvoiceModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg">
@@ -140,7 +168,7 @@
                     @csrf
                     @method('PUT')
                     <div class="modal-header">
-                        <h5 class="modal-title">Edit Invoice {{ $invoice->invoice_no }}</h5>
+                        <h5 class="modal-title">Adjust draft {{ $invoice->invoice_no }}</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
@@ -174,18 +202,21 @@
                                 <label class="form-label">Invoice Date <span class="text-danger">*</span></label>
                                 <input type="date" name="invoice_date" class="form-control" value="{{ old('invoice_date', $invoice->invoice_date->format('Y-m-d')) }}" required>
                             </div>
+                            {{-- No status control: this form only ever adjusts a
+                                 draft, and a draft becomes a receivable when it
+                                 is finalized, not when it is edited. --}}
                             <div class="col-md-3">
-                                <label class="form-label">Status <span class="text-danger">*</span></label>
-                                <select name="status" class="form-select" required>
-                                    @foreach (['Unpaid', 'Partially Paid', 'Paid', 'Overdue'] as $st)
-                                        <option value="{{ $st }}" @selected(old('status', $invoice->status) === $st)>{{ $st }}</option>
-                                    @endforeach
-                                </select>
+                                <label class="form-label">Status</label>
+                                <input type="text" class="form-control" value="Draft" disabled>
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Line Items <span class="text-danger">*</span></label>
                                 <div id="editInvoiceItemsContainer">
-                                    @php $editItems = old('items', $invoice->items->map(fn($i)=>['description'=>$i->description,'amount'=>$i->amount])->toArray()); @endphp
+                                    {{-- Provenance is echoed back on every row so adjusting a generated line
+                                     by hand keeps its link to the EMR record behind it. Without
+                                     this, saving would rewrite every line as "manual" and the bill
+                                     would lose the ability to explain itself. --}}
+                                    @php $editItems = old('items', $invoice->items->map(fn($i)=>['description'=>$i->description,'amount'=>$i->amount,'source_type'=>$i->source_type,'source_id'=>$i->source_id,'catalog_item_id'=>$i->catalog_item_id,'quantity'=>$i->quantity,'unit_price'=>$i->unit_price])->toArray()); @endphp
                                     @foreach ($editItems as $idx => $item)
                                         <div class="row g-2 mb-2 edit-item-row">
                                             <div class="col-7">
@@ -210,13 +241,18 @@
                                                 </select>
                                                 <input type="text" name="items[{{ $idx }}][description]" id="edInvDesc{{ $idx }}" class="form-control mt-2" placeholder="Specify item..." value="{{ $item['description'] ?? '' }}" style="display:none;">
                                             </div>
+                                            <input type="hidden" name="items[{{ $idx }}][source_type]" value="{{ $item['source_type'] ?? 'manual' }}">
+                                            <input type="hidden" name="items[{{ $idx }}][source_id]" value="{{ $item['source_id'] ?? '' }}">
+                                            <input type="hidden" name="items[{{ $idx }}][catalog_item_id]" value="{{ $item['catalog_item_id'] ?? '' }}">
+                                            <input type="hidden" name="items[{{ $idx }}][quantity]" value="{{ $item['quantity'] ?? '' }}">
+                                            <input type="hidden" name="items[{{ $idx }}][unit_price]" value="{{ $item['unit_price'] ?? '' }}">
                                             <div class="col-4"><input type="number" step="0.01" min="0.01" name="items[{{ $idx }}][amount]" class="form-control" value="{{ $item['amount'] ?? '' }}" required></div>
                                             <div class="col-1 d-flex align-items-center"><button type="button" class="btn btn-outline-danger btn-sm remove-edit-item-btn" data-no-global-action><i class="fa-solid fa-xmark"></i></button></div>
                                         </div>
                                     @endforeach
                                 </div>
                                 <button type="button" class="btn btn-sm btn-outline-secondary mt-1" id="addEditInvoiceItemBtn" data-no-global-action><i class="fa-solid fa-plus"></i> Add Item</button>
-                                <p style="font-size:11px;color:var(--text-secondary);margin-top:6px;">Paid amount: ₱{{ number_format($invoice->paid_amount, 2) }} — total cannot be less than this.</p>
+                                <p style="font-size:11px;color:var(--text-secondary);margin-top:6px;">A draft is not receivable until finalized, so there is no paid amount to protect here.</p>
                             </div>
                         </div>
                     </div>
@@ -228,7 +264,92 @@
             </div>
         </div>
     </div>
-    @endcanEdit
+    @endif
+
+@canEdit('billing')
+    @if ($invoice->isDraft())
+        <!-- Finalize Modal. Posts the draft as a receivable. -->
+        @php
+            $stepUpView = app(\App\Services\StepUp::class)->challengeViewData(auth()->user());
+            $codeState = app(\App\Services\StepUp::class)->ensureCodeExists(request(), auth()->user());
+        @endphp
+        <div class="modal fade" id="finalizeInvoiceModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <form action="{{ route('billing.invoices.finalize', $invoice) }}" method="POST">
+                        @csrf
+                        @include('partials.idem-key')
+                        <div class="modal-header">
+                            <h5 class="modal-title">Finalize {{ $invoice->invoice_no }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="alert alert-warning" style="margin-bottom:16px;">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                                This posts the bill as a receivable. It enters the
+                                patient's balance, counts toward receivables and every KPI,
+                                and its lines lock — correcting it afterwards means voiding
+                                and reissuing.
+                            </div>
+
+                            <dl style="display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 18px;font-size:13px;">
+                                <dt style="color:var(--text-light);font-weight:600;">Patient</dt>
+                                <dd style="margin:0;font-weight:600;">{{ $invoice->patient->full_name ?? '-' }}</dd>
+                                <dt style="color:var(--text-light);font-weight:600;">Lines</dt>
+                                <dd style="margin:0;">{{ $invoice->items->count() }}</dd>
+                                <dt style="color:var(--text-light);font-weight:600;">Total</dt>
+                                <dd style="margin:0;font-weight:700;">{{ \App\Services\LocaleSettings::money($invoice->total_amount) }}</dd>
+                            </dl>
+
+                            <div class="mb-3">
+                                <label for="finalizeReason" class="form-label">Reason <span class="text-danger">*</span></label>
+                                <textarea name="reason" id="finalizeReason" rows="2" maxlength="500" required class="form-control"
+                                          placeholder="Reviewed against the EMR and approved for posting"></textarea>
+                                <div class="form-text">Recorded in the audit log against your name.</div>
+                            </div>
+
+                            @if ($stepUpView['usesMfa'])
+                                <div class="mb-3">
+                                    <label for="finalizeCode" class="form-label">
+                                        {{ $stepUpView['method'] === \App\Services\MfaService::METHOD_EMAIL ? 'Verification code' : 'Authenticator code' }}
+                                        <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="text" name="code" id="finalizeCode" maxlength="16" required
+                                           autocomplete="one-time-code" inputmode="numeric" class="form-control"
+                                           placeholder="{{ $stepUpView['method'] === \App\Services\MfaService::METHOD_EMAIL ? 'Code sent to '.$stepUpView['maskedEmail'] : '6-digit code' }}">
+                                    <div class="form-text">
+                                        {{ $codeState['autoSent'] ? 'A code has just been emailed to you.' : 'Or use a recovery code (XXXX-XXXX-XXXX).' }}
+                                    </div>
+                                    @if ($codeState['mailError'])
+                                        <div class="form-text text-danger">{{ $codeState['mailError'] }}</div>
+                                    @endif
+                                </div>
+                            @else
+                                {{-- No enrolled second factor. The password re-entry is the
+                                     fallback this app already uses for its force-delete
+                                     actions, rather than a shared secret. --}}
+                                <div class="mb-3">
+                                    <label for="finalizePassword" class="form-label">Your password <span class="text-danger">*</span></label>
+                                    <input type="password" name="password" id="finalizePassword" required autocomplete="current-password" class="form-control">
+                                    <div class="form-text">
+                                        You have no authenticator enrolled. Enrol in Profile → Security
+                                        to use a code here instead.
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn-outline-pill" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn-primary-pill" data-no-global-action>
+                                <i class="fa-solid fa-circle-check"></i> Finalize and post
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
+@endcanEdit
 
 @endsection
 

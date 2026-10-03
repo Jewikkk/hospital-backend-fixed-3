@@ -11,6 +11,7 @@ use App\Models\Setting;
 use App\Services\BillingSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Tests\Feature\Concerns\FinalizesInvoices;
 use Tests\TestCase;
 
 /**
@@ -19,6 +20,7 @@ use Tests\TestCase;
  */
 class BillingSettingsTest extends TestCase
 {
+    use FinalizesInvoices;
     use RefreshDatabase;
 
     private function makeUser(string $role)
@@ -67,9 +69,10 @@ class BillingSettingsTest extends TestCase
 
         $this->actingAs($officer)->post(route('billing.invoices.store'), $this->invoicePayload($patient))
             ->assertSessionHasNoErrors();
-        $invoice = Invoice::latest('id')->first();
+        $invoice = Invoice::withDrafts()->latest('id')->first();
         $this->assertStringStartsWith('BILL-', $invoice->invoice_no);
 
+        $invoice = $this->finalizeInvoice($invoice, 'Prefix fixture.');
         $this->actingAs($officer)->post(route('billing.payments.store'), [
             'patient_id' => $patient->id,
             'invoice_id' => $invoice->id,
@@ -93,7 +96,7 @@ class BillingSettingsTest extends TestCase
         $this->actingAs($officer)->post(route('billing.invoices.store'), $this->invoicePayload($patient, 1000.00))
             ->assertSessionHasNoErrors();
 
-        $invoice = Invoice::latest('id')->first();
+        $invoice = Invoice::withDrafts()->latest('id')->first();
         $this->assertSame(1120.0, (float) $invoice->total_amount);
         $this->assertSame(12.0, (float) $invoice->tax_rate);
         $this->assertSame(120.0, (float) $invoice->tax_amount);
@@ -110,7 +113,11 @@ class BillingSettingsTest extends TestCase
         $this->set('auto_generate_receipt', '1');
         $this->actingAs($officer)->post(route('billing.invoices.store'), $this->invoicePayload($patient))
             ->assertSessionHasNoErrors();
-        $invoice = Invoice::latest('id')->first();
+        $invoice = $this->finalizeInvoice(
+            Invoice::withDrafts()->latest('id')->first(),
+            'Receipt toggle fixture.'
+        );
+        $this->assertSame(Invoice::STATUS_UNPAID, $invoice->status, 'A payment needs a receivable, not a draft.');
         $this->actingAs($officer)->post(route('billing.payments.store'), [
             'patient_id' => $patient->id,
             'invoice_id' => $invoice->id,
@@ -123,7 +130,10 @@ class BillingSettingsTest extends TestCase
         $this->set('auto_generate_receipt', '0');
         $this->actingAs($officer)->post(route('billing.invoices.store'), $this->invoicePayload($patient))
             ->assertSessionHasNoErrors();
-        $invoice2 = Invoice::latest('id')->first();
+        $invoice2 = $this->finalizeInvoice(
+            Invoice::withDrafts()->latest('id')->first(),
+            'Receipt toggle fixture, second pass.'
+        );
         $this->actingAs($officer)->post(route('billing.payments.store'), [
             'patient_id' => $patient->id,
             'invoice_id' => $invoice2->id,
@@ -132,6 +142,28 @@ class BillingSettingsTest extends TestCase
             'amount_paid' => (float) $invoice2->total_amount,
         ])->assertSessionHasNoErrors();
         $this->assertSame('Pending', Payment::latest('id')->first()->status);
+    }
+
+    public function test_a_draft_cannot_take_payment(): void
+    {
+        // Money must not be accepted against a bill nobody has reviewed.
+        $officer = $this->makeUser('Billing Officer');
+        $patient = $this->makePatient();
+        $this->set('default_tax_rate', '0');
+
+        $this->actingAs($officer)->post(route('billing.invoices.store'), $this->invoicePayload($patient))
+            ->assertSessionHasNoErrors();
+        $draft = Invoice::withDrafts()->latest('id')->first();
+
+        $this->actingAs($officer)->post(route('billing.payments.store'), [
+            'patient_id' => $patient->id,
+            'invoice_id' => $draft->id,
+            'payment_date' => now()->toDateString(),
+            'payment_method' => 'Cash',
+            'amount_paid' => (float) $draft->total_amount,
+        ])->assertSessionHasErrors('invoice_id');
+
+        $this->assertSame(0, Payment::count(), 'No receipt may be issued against a draft.');
     }
 
     public function test_receipts_page_renders_with_linked_admission(): void

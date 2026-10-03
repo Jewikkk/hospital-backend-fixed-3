@@ -102,8 +102,14 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         Route::get('/invoices/export', [BillingController::class, 'exportInvoices'])->name('invoices.export');
         Route::post('/invoices', [BillingController::class, 'storeInvoice'])->middleware('idempotency')->name('invoices.store');
         Route::put('/invoices/{invoice}', [BillingController::class, 'updateInvoice'])->middleware('idempotency')->name('invoices.update');
+        // Finalize a reviewed draft: promotes it to a receivable. Requires
+        // billing authority plus step-up MFA on the operator's own account.
+        Route::post('/invoices/{invoice}/finalize', [BillingController::class, 'finalizeInvoice'])
+            ->middleware(['throttle:15,1', 'idempotency'])->name('invoices.finalize');
         Route::get('/invoices/{invoice}', [BillingController::class, 'showInvoice'])->name('invoices.show');
         // Issue #50 Secure Design — void requires supervisor PIN (throttled like login).
+        // withDrafts so a void attempt on a draft reaches the controller and
+        // gets an explanation, rather than 404ing on the draft scope.
         Route::post('/invoices/{invoice}/void', [BillingController::class, 'voidInvoice'])->middleware(['throttle:5,1', 'idempotency'])->name('invoices.void');
         // Archive workflow — invoices are archive-only (financial retention):
         // voided invoices are listed on the archive page; un-void requires

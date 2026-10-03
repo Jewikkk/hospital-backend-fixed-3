@@ -170,22 +170,86 @@ class BillingTest extends TestCase
         $this->assertSame(600.0, round($collected, 2));
     }
 
-    public function test_update_invoice_rejects_total_below_paid(): void
+    /**
+     * A finalized invoice with money against it can no longer be edited.
+     *
+     * This used to assert a narrower rule — that editing could not drop the
+     * total below what had already been paid. That guard existed to stop an
+     * edit quietly eating a payment, and it is now unreachable: only drafts are
+     * editable, a draft cannot have a payment against it, and a finalized
+     * invoice is refused outright. The stronger property replaced it.
+     */
+    public function test_update_invoice_refuses_a_finalized_invoice_even_when_part_paid(): void
     {
         $officer = $this->makeUser('Billing Officer');
         $patient = $this->makePatient();
         $invoice = $this->makeInvoice($patient, 1000.00, 600.00);
 
+        $this->assertNotSame(\App\Models\Invoice::STATUS_DRAFT, $invoice->status, 'Fixture must be a receivable.');
+
         $response = $this->actingAs($officer)->put(route('billing.invoices.update', $invoice), [
             'patient_id' => $patient->id,
             'department' => 'Internal Medicine',
             'invoice_date' => now()->toDateString(),
-            'status' => 'Partially Paid',
             'items' => [['description' => 'Discounted service', 'amount' => 500.00]],
         ]);
 
-        $response->assertSessionHasErrors('items');
+        $response->assertSessionHasErrors('status');
         $this->assertSame(1000.0, (float) $invoice->refresh()->total_amount);
+        $this->assertSame(600.0, (float) $invoice->refresh()->paid_amount);
+    }
+
+    public function test_a_draft_is_freely_adjustable_because_it_has_no_payments(): void
+    {
+        // The complement of the test above: a draft is freely adjustable, and
+        // the paid guard never fires because a draft's paid_amount is always 0.
+        $officer = $this->makeUser('Billing Officer');
+        $patient = $this->makePatient();
+        \App\Models\Setting::updateOrCreate(
+            ['setting_key' => 'default_tax_rate'],
+            ['setting_value' => '0', 'group' => 'billing']
+        );
+        \App\Services\BillingSettings::flushCache();
+
+        $this->actingAs($officer)->post(route('billing.invoices.store'), [
+            'patient_id' => $patient->id,
+            'department' => 'Internal Medicine',
+            'invoice_date' => now()->toDateString(),
+            'items' => [['description' => 'Room & Board', 'amount' => '1000.00']],
+        ])->assertSessionHasNoErrors();
+
+        $draft = \App\Models\Invoice::withDrafts()->latest('id')->first();
+
+        $this->actingAs($officer)->put(route('billing.invoices.update', $draft->id), [
+            'patient_id' => $patient->id,
+            'department' => 'Internal Medicine',
+            'invoice_date' => now()->toDateString(),
+            'items' => [['description' => 'Room & Board', 'amount' => '300.00']],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(300.0, (float) $draft->refresh()->total_amount);
+    }
+
+    public function test_two_manual_drafts_for_one_patient_on_one_day_are_allowed(): void
+    {
+        // open_draft_key is the no-duplicates guarantee for generated bills.
+        // It must not also serialize manual entry: two departments can
+        // legitimately bill the same patient on the same day, and blocking
+        // that would prevent real work without preventing any real duplicate.
+        $officer = $this->makeUser('Billing Officer');
+        $patient = $this->makePatient();
+
+        foreach (['Internal Medicine', 'Cardiology'] as $department) {
+            $this->actingAs($officer)->post(route('billing.invoices.store'), [
+                'patient_id' => $patient->id,
+                'department' => $department,
+                'invoice_date' => now()->toDateString(),
+                'items' => [['description' => 'Consultation', 'amount' => '800.00']],
+            ])->assertSessionHasNoErrors();
+        }
+
+        $this->assertSame(2, Invoice::drafts()->count());
+        $this->assertSame(0, Invoice::drafts()->whereNotNull('open_draft_key')->count());
     }
 
     public function test_physician_cannot_view_invoice(): void

@@ -212,7 +212,11 @@ class SecureDesignTest extends TestCase
         $this->actingAs($officer)->post(route('billing.invoices.store'), $payload)->assertSessionHasNoErrors();
         $this->actingAs($officer)->post(route('billing.invoices.store'), $payload)->assertSessionHasNoErrors();
 
-        $numbers = Invoice::orderBy('id')->pluck('invoice_no')->all();
+        // withDrafts(): two invoices created back to back are both Drafts, and the
+        // sequence is consumed on insert regardless of status. Reading them
+        // without the opt-in would find nothing and the assertion below would
+        // pass vacuously.
+        $numbers = Invoice::withDrafts()->orderBy('id')->pluck('invoice_no')->all();
         $this->assertCount(2, $numbers);
         $this->assertNotSame($numbers[0], $numbers[1]);
         $this->assertSame(

@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\EmailOtpService;
 use App\Services\MfaService;
-use App\Services\TotpService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -102,7 +101,7 @@ class MfaChallengeController extends Controller
         }
 
         $code = $request->string('code')->toString();
-        $ok = $this->verifyCode($user, $code);
+        $ok = MfaService::verifyChallengeCode($user, $code);
 
         if (! $ok) {
             RateLimiter::hit($throttleKey, 300);
@@ -123,25 +122,6 @@ class MfaChallengeController extends Controller
         ], 'Info', 'Success', $user);
 
         return redirect()->intended(route('dashboard', absolute: false));
-    }
-
-    private function verifyCode(User $user, string $code): bool
-    {
-        // Recovery codes work for every method (XXXX-XXXX-XXXX).
-        if (preg_match('/^[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/', trim($code))) {
-            return MfaService::consumeRecoveryCode($user, $code);
-        }
-
-        if (($user->mfa_method ?? MfaService::METHOD_TOTP) === MfaService::METHOD_EMAIL) {
-            return EmailOtpService::verify($user, $code);
-        }
-
-        $secret = MfaService::decryptSecret($user);
-        if ($secret === null) {
-            return false;
-        }
-
-        return TotpService::verify($secret, $code);
     }
 
     private function pendingUser(Request $request): ?User

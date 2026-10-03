@@ -43,6 +43,18 @@
         </div>
     @endif
 
+    @if (($stats['drafts_awaiting_review'] ?? 0) > 0)
+        <div class="alert alert-warning no-print" role="alert" style="margin:12px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <span>
+                <i class="fa-solid fa-file-pen"></i>
+                <strong>{{ number_format($stats['drafts_awaiting_review']) }} draft {{ \Illuminate\Support\Str::plural('bill', $stats['drafts_awaiting_review']) }} awaiting review.</strong>
+                These are not receivables yet. They are excluded from every total on
+                this page and do not affect a patient's balance until finalized.
+            </span>
+            <a href="{{ route('billing.billing', ['status' => 'Draft']) }}" class="btn-outline-pill">Review drafts</a>
+        </div>
+    @endif
+
     <div class="bill-kpi-strip no-print">
 
         <div class="bill-kpi-card">
@@ -117,8 +129,8 @@
                 <label>Status</label>
                 <select class="bill-select" name="status">
                     <option value="">All Status</option>
-                    @foreach (['Paid', 'Partially Paid', 'Unpaid', 'Overdue'] as $statusOption)
-                        <option value="{{ $statusOption }}" {{ request('status') === $statusOption ? 'selected' : '' }}>{{ $statusOption }}</option>
+@foreach (\App\Models\Invoice::ALL_STATUSES as $statusOption)
+                <option value="{{ $statusOption }}" {{ request('status') === $statusOption ? 'selected' : '' }}>{{ $statusOption }}</option>
                     @endforeach
                 </select>
             </div>
@@ -465,13 +477,16 @@
                                 <label class="form-label">Invoice Date <span class="text-danger">*</span></label>
                                 <input type="date" name="invoice_date" class="form-control" value="{{ old('invoice_date', now()->format('Y-m-d')) }}" required>
                             </div>
+                            {{-- No status field. This form used to offer Paid,
+                                 which let an operator mark a bill settled on the
+                                 same screen that was inventing its line items,
+                                 leaving a row that claimed a patient had paid
+                                 with paid_amount at 0 and no payment behind it.
+                                 New invoices are always Drafts and become
+                                 receivables only when finalized. --}}
                             <div class="col-md-3">
                                 <label class="form-label">Status</label>
-                                <select name="status" class="form-select">
-                                    @foreach (['Unpaid', 'Partially Paid', 'Paid', 'Overdue'] as $st)
-                                        <option value="{{ $st }}" @selected(old('status', 'Unpaid') === $st)>{{ $st }}</option>
-                                    @endforeach
-                                </select>
+                                <input type="text" class="form-control" value="Draft — created as a draft" disabled>
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Line Items <span class="text-danger">*</span></label>

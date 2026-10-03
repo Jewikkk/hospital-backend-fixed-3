@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\EmailOtpService;
 use App\Services\MfaService;
-use App\Services\TotpService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -69,7 +68,7 @@ class TokenController extends Controller
                     'mfa_code' => ['Multi-factor authentication is required for this account.'],
                 ]);
             }
-            if (! self::verifyMfaCode($user, $mfaCode)) {
+            if (! MfaService::verifyChallengeCode($user, $mfaCode)) {
                 RateLimiter::hit($throttleKey);
                 throw ValidationException::withMessages([
                     'mfa_code' => ['The verification code is not valid.'],
@@ -148,18 +147,6 @@ class TokenController extends Controller
         return response()->json(['message' => 'Verification code sent.']);
     }
 
-    private static function verifyMfaCode(User $user, string $code): bool
-    {
-        if (preg_match('/^[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/', trim($code))) {
-            return MfaService::consumeRecoveryCode($user, $code);
-        }
 
-        if (($user->mfa_method ?? MfaService::METHOD_TOTP) === MfaService::METHOD_EMAIL) {
-            return EmailOtpService::verify($user, $code);
-        }
-
-        $secret = MfaService::decryptSecret($user);
-
-        return $secret !== null && TotpService::verify($secret, $code);
-    }
 }
+

@@ -514,9 +514,21 @@
 }
 
 .bill-status-pill.paid{ background:var(--primary-light); color:var(--primary); }
+/* The blade emits Str::lower(str_replace(' ', '-', $status)), which produces
+   "partially-paid". The old `.partial` selector could therefore never match
+   and every Partially Paid pill rendered unstyled. */
+.bill-status-pill.partially-paid,
 .bill-status-pill.partial{ background:var(--warning-bg-soft); color:var(--warning-dark); }
 .bill-status-pill.unpaid{ background:var(--danger-bg); color:var(--danger-red); }
 .bill-status-pill.overdue{ background:var(--danger-bg); color:var(--danger-red); }
+/* A draft is deliberately not a receivable colour: it should not read like one. */
+.bill-status-pill.draft{ background:var(--border-lighter); color:var(--text-secondary); }
+
+/* Draft rows: dimmed so a work-in-progress bill is visually distinct from the
+   receivables around it. */
+.bill-row-draft td{
+    opacity:.75;
+}
 
 .bill-tag{
     display:inline-block;

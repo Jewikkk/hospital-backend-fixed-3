@@ -180,6 +180,52 @@ class BillingSettings
         return static::enabled('send_invoice_email', '1');
     }
 
+    // ---- Step-up authorization ---------------------------------------------
+
+    /**
+     * How long one step-up verification keeps working.
+     *
+     * Short enough that a verification is about the action in front of you,
+     * long enough that finalizing four bills in a row does not demand four
+     * codes. Ten minutes is the billing-officer equivalent of the idle session
+     * timeout being 30.
+     */
+    public static function stepUpWindowMinutes(): int
+    {
+        return max(1, (int) static::get('billing_stepup_window_minutes', '10'));
+    }
+
+    /**
+     * Whether finalizing or voiding demands a second factor.
+     *
+     * Off by default, and the reason is the enrollment gap rather than a
+     * security judgement: `mfa_required_*` is seeded to '0' for every role, so
+     * `mfa.enrolled` middleware is inert and a freshly seeded Billing Officer
+     * has no second factor at all. Requiring one out of the box would lock
+     * them out of the only way to post a bill.
+     *
+     * When on, a user with no enrolled method cannot step up at all and must
+     * enrol first. When off, they fall back to re-entering their password,
+     * which is the step-up this application already uses for its two
+     * force-delete actions.
+     */
+    public static function stepUpRequiresMfa(): bool
+    {
+        return static::enabled('billing_stepup_requires_mfa', '0');
+    }
+
+    /** Max code guesses per user per IP, matching the login challenge. */
+    public static function stepUpMaxAttempts(): int
+    {
+        return 5;
+    }
+
+    /** Seconds a user is locked out after exhausting their guesses. */
+    public static function stepUpDecaySeconds(): int
+    {
+        return 300;
+    }
+
     // ---- Claims -------------------------------------------------------------
 
     public static function defaultInsuranceProvider(): string

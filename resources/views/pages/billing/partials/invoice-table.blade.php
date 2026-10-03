@@ -40,22 +40,33 @@
         <tbody>
 
             @forelse ($invoices as $invoice)
-                <tr data-invoice="{{ $invoice->invoice_no }}">
+                {{-- A draft is not money, so its total/paid/balance columns would
+                     be misleading next to real receivables. Show the amount as
+                     "not yet receivable" instead. --}}
+                <tr data-invoice="{{ $invoice->invoice_no }}" @if ($invoice->isDraft()) class="bill-row-draft" @endif>
                     <td><a href="{{ route('billing.invoices.show', $invoice) }}" class="bill-invoice-link">{{ $invoice->invoice_no }}</a></td>
                     <td>{{ $invoice->patient->full_name }}</td>
                     <td>{{ $invoice->admission->admission_no ?? '-' }}</td>
                     <td>{{ $invoice->department }}</td>
                     <td>{{ $invoice->invoice_date->format('M d, Y') }} <span class="bill-cell-sub">{{ $invoice->invoice_date->format('h:i A') }}</span></td>
-                    <td>&#8369;{{ number_format($invoice->total_amount, 2) }}</td>
-                    <td>&#8369;{{ number_format($invoice->paid_amount, 2) }}</td>
-                    <td>&#8369;{{ number_format($invoice->balance, 2) }}</td>
-                    <td><span class="bill-status-pill {{ Str::lower(str_replace(' ', '-', $invoice->status)) }}">{{ $invoice->status }}</span></td>
+                    @if ($invoice->isDraft())
+                        <td colspan="4"><span class="bill-cell-sub">Not yet receivable &mdash; PHP {{ number_format($invoice->total_amount, 2) }} pending review</span></td>
+                    @else
+                        <td>&#8369;{{ number_format($invoice->total_amount, 2) }}</td>
+                        <td>&#8369;{{ number_format($invoice->paid_amount, 2) }}</td>
+                        <td>&#8369;{{ number_format($invoice->balance, 2) }}</td>
+                        <td><span class="bill-status-pill {{ Str::lower(str_replace(' ', '-', $invoice->status)) }}">{{ $invoice->status }}</span></td>
+                    @endif
                     <td>
                         <div class="bill-row-actions">
                             <a href="{{ route('billing.invoices.show', $invoice) }}" title="View" data-no-global-action><i class="fa-regular fa-eye"></i></a>
-                            @canEdit('billing')
-                                <a href="{{ route('billing.invoices.show', $invoice) }}" title="Edit" data-no-global-action><i class="fa-solid fa-pen"></i></a>
-                            @endcanEdit
+                            @if ($invoice->isDraft())
+                                <a href="{{ route('billing.invoices.show', $invoice) }}" title="Review and finalize" data-no-global-action><i class="fa-solid fa-file-pen"></i></a>
+                            @else
+                                @canEdit('billing')
+                                    <a href="{{ route('billing.invoices.show', $invoice) }}" title="View" data-no-global-action><i class="fa-solid fa-pen"></i></a>
+                                @endcanEdit
+                            @endif
                             <a href="{{ route('billing.invoices.show', $invoice) }}" title="Print from detail" data-no-global-action><i class="fa-solid fa-print"></i></a>
                         </div>
                     </td>

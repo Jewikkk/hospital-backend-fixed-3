@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Request;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
@@ -62,6 +63,35 @@ class AppServiceProvider extends ServiceProvider
         Patient::observe(PatientObserver::class);
         Invoice::observe(InvoiceObserver::class);
         Claim::observe(ClaimObserver::class);
+
+        // Route-model binding for invoices must resolve drafts.
+        //
+        // Invoice carries a global scope that hides Draft rows, because a draft
+        // is not money and must stay out of every balance and KPI. But the
+        // routes that operate on a draft - show, adjust, finalize, void - are
+        // exactly the routes whose implicit binding would 404 before the
+        // controller ever ran. Binding here means one place decides drafts are
+        // resolvable, instead of each controller remembering to re-query.
+        //
+        // This widens nothing that matters: every other status is unaffected by
+        // the scope, and a draft cannot be voided or archived, so no path that
+        // must reject a draft is opened up by making it bindable.
+        Route::bind('invoice', function ($value) {
+            $query = Invoice::withDrafts();
+
+            // Honour the route's own ->withTrashed(). Without this the custom
+            // binder would silently drop soft-deleted support that the archive
+            // and restore routes depend on, because a custom binder replaces
+            // Laravel's rather than wrapping it.
+            if (Route::current()?->allowsTrashedBindings()) {
+                $query->withTrashed();
+            }
+
+            return $query->find($value)
+                ?? throw new \Illuminate\Database\Eloquent\ModelNotFoundException(
+                    'No invoice matches that id. Note that voided invoices live in Billing → Archive.'
+                );
+        });
 
         // @canEdit('billing') ... @endcanEdit — hides create/edit/approve/
         // delete controls for roles with Read-only access to a module,
