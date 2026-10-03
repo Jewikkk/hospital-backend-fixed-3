@@ -183,7 +183,12 @@ class PermissionMatrixTest extends TestCase
         $this->assertStringNotContainsString('emr/patients', $emrHtml);
 
         $billingHtml = $this->actingAs($nurse)->get(route('billing.billing'))->assertOk()->getContent();
-        $this->assertStringNotContainsString('Create Invoice', $billingHtml);
+
+        // Generate Bill is the control that raises a receivable now, so this is
+        // the one a read-only role must not see. "Create Invoice" was removed as a
+        // second, chart-free entry point; asserting on it would pass for everyone
+        // and guard nothing.
+        $this->assertStringNotContainsString('Generate Bill', $billingHtml);
         $this->assertStringNotContainsString('Receive Payment', $billingHtml);
 
         $claimsHtml = $this->actingAs($mro)->get(route('claims.documents'))->assertOk()->getContent();
@@ -207,9 +212,18 @@ class PermissionMatrixTest extends TestCase
             $this->actingAs($physician)->get(route('emr.patient-registry'))->assertOk()->getContent()
         );
         $this->assertStringContainsString(
-            'Create Invoice',
+            'Generate Bill',
             $this->actingAs($officer)->get(route('billing.billing'))->assertOk()->getContent()
         );
+
+        // One way in only. The manual "Create Invoice" modal was removed because a
+        // bill is derived from the patient's chart, and anything that cannot be
+        // derived is a manual line on the draft (Invoice Detail > Adjust Lines).
+        // A second entry point that raises a receivable with no chart basis is the
+        // fabrication the derived workflow exists to prevent.
+        $officerBillingHtml = $this->actingAs($officer)->get(route('billing.billing'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('createInvoiceModal', $officerBillingHtml);
+        $this->assertStringNotContainsString('billing.invoices.store', $officerBillingHtml);
         $this->assertStringContainsString(
             'Upload Document',
             $this->actingAs($claimsOfficer)->get(route('claims.documents'))->assertOk()->getContent()

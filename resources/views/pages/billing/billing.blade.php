@@ -186,13 +186,16 @@
                         Export
                     </button>
                     @canEdit('billing')
-                        <button class="btn-bill-outline" data-bs-toggle="modal" data-bs-target="#generateInvoiceModal" title="Build the bill from the patient's chart instead of typing it">
+                        {{-- One entry point only. A bill is generated from the patient's
+                             chart; anything that cannot be derived from it is added as a
+                             manual line on the draft, from Invoice Detail > Adjust Lines.
+                             The old "Create Invoice" modal was a second way to raise a
+                             receivable with no chart basis and no per-stay duplicate
+                             guard, which is the fabrication the derived workflow exists
+                             to prevent. --}}
+                        <button class="btn-bill-primary" data-bs-toggle="modal" data-bs-target="#generateInvoiceModal" title="Build the bill from the patient's chart">
                             <i class="fa-solid fa-wand-magic-sparkles"></i>
                             Generate Bill
-                        </button>
-                        <button class="btn-bill-primary" data-bs-toggle="modal" data-bs-target="#createInvoiceModal">
-                            <i class="fa-solid fa-plus"></i>
-                            Create Invoice
                         </button>
                     @endcanEdit
                 </div>
@@ -379,120 +382,8 @@
                 </div>
             </div>
         </div>
-
-        <!-- Create Invoice Modal -->
-        <div class="modal fade" id="createInvoiceModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <form action="{{ route('billing.invoices.store') }}" method="POST" id="createInvoiceForm">
-                        @include('partials.idem-key')
-                    @csrf
-                    <div class="modal-header">
-                        <h5 class="modal-title">Create Invoice</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body">
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label">Patient <span class="text-danger">*</span></label>
-                                <select name="patient_id" class="form-select" required>
-                                    <option value="" disabled {{ old('patient_id') ? '' : 'selected' }}>Select patient</option>
-                                    @foreach ($patients as $patientOption)
-                                        <option value="{{ $patientOption->id }}" @selected(old('patient_id') == $patientOption->id)>{{ $patientOption->patient_no }} — {{ $patientOption->first_name }} {{ $patientOption->last_name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">Admission (optional)</label>
-                                <select name="admission_id" class="form-select">
-                                    <option value="">No admission linked</option>
-                                    @foreach ($admissions as $admOption)
-                                        <option value="{{ $admOption->id }}" @selected(old('admission_id') == $admOption->id)>{{ $admOption->admission_no }} — {{ $admOption->patient->patient_no ?? '' }} ({{ $admOption->department }})</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">Department <span class="text-danger">*</span></label>
-                                <select name="department" class="form-select" required>
-                                    <option value="" disabled {{ old('department') ? '' : 'selected' }}>Select department</option>
-                                    @foreach ($departments as $deptOption)
-                                        <option value="{{ $deptOption }}" @selected(old('department') == $deptOption)>{{ $deptOption }}</option>
-                                    @endforeach
-                                    @if (!$departments->contains('Internal Medicine'))
-                                        <option value="Internal Medicine">Internal Medicine</option>
-                                    @endif
-                                    @if (!$departments->contains('Cardiology'))
-                                        <option value="Cardiology">Cardiology</option>
-                                    @endif
-                                    @if (!$departments->contains('Surgery'))
-                                        <option value="Surgery">Surgery</option>
-                                    @endif
-                                    @if (!$departments->contains('Laboratory'))
-                                        <option value="Laboratory">Laboratory</option>
-                                    @endif
-                                </select>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label">Invoice Date <span class="text-danger">*</span></label>
-                                <input type="date" name="invoice_date" class="form-control" value="{{ old('invoice_date', now()->format('Y-m-d')) }}" required>
-                            </div>
-                            {{-- No status field. This form used to offer Paid,
-                                 which let an operator mark a bill settled on the
-                                 same screen that was inventing its line items,
-                                 leaving a row that claimed a patient had paid
-                                 with paid_amount at 0 and no payment behind it.
-                                 New invoices are always Drafts and become
-                                 receivables only when finalized. --}}
-                            <div class="col-md-3">
-                                <label class="form-label">Status</label>
-                                <input type="text" class="form-control" value="Draft — created as a draft" disabled>
-                            </div>
-                            <div class="col-12">
-                                <label class="form-label">Line Items <span class="text-danger">*</span></label>
-                                <div id="invoiceItemsContainer">
-                                    @php $oldItems = old('items', [['description' => '', 'amount' => '']]); @endphp
-                                    @foreach ($oldItems as $idx => $item)
-                                        <div class="row g-2 mb-2 invoice-item-row">
-                                            <div class="col-7">
-                                                <select class="form-select" data-combo-select="invDesc{{ $idx }}" data-required="1" required>
-                                                    <option value="">Select item...</option>
-                                                    <option value="Room & Board">Room &amp; Board</option>
-                                                    <option value="Laboratory Charges">Laboratory Charges</option>
-                                                    <option value="Pharmacy / Medicines">Pharmacy / Medicines</option>
-                                                    <option value="Professional Fee — Doctor">Professional Fee — Doctor</option>
-                                                    <option value="Professional Fee — Surgeon">Professional Fee — Surgeon</option>
-                                                    <option value="Anesthesia Fee">Anesthesia Fee</option>
-                                                    <option value="Operating Room Fee">Operating Room Fee</option>
-                                                    <option value="Emergency Room Fee">Emergency Room Fee</option>
-                                                    <option value="Radiology / Imaging">Radiology / Imaging</option>
-                                                    <option value="Dialysis">Dialysis</option>
-                                                    <option value="Physical Therapy">Physical Therapy</option>
-                                                    <option value="Medical Supplies">Medical Supplies</option>
-                                                    <option value="PhilHealth Deduction">PhilHealth Deduction</option>
-                                                    <option value="Senior Citizen Discount">Senior Citizen Discount</option>
-                                                    <option value="Miscellaneous">Miscellaneous</option>
-                                                    <option value="__other">Other (please specify)</option>
-                                                </select>
-                                                <input type="text" name="items[{{ $idx }}][description]" id="invDesc{{ $idx }}" class="form-control mt-2" placeholder="Specify item..." value="{{ $item['description'] ?? '' }}" style="display:none;">
-                                            </div>
-                                            <div class="col-4"><input type="number" step="0.01" min="0.01" name="items[{{ $idx }}][amount]" class="form-control" placeholder="Amount" value="{{ $item['amount'] ?? '' }}" required></div>
-                                            <div class="col-1 d-flex align-items-center"><button type="button" class="btn btn-outline-danger btn-sm remove-item-btn" title="Remove" data-no-global-action><i class="fa-solid fa-xmark"></i></button></div>
-                                        </div>
-                                    @endforeach
-                                </div>
-                                <button type="button" class="btn btn-sm btn-outline-secondary mt-1" id="addInvoiceItemBtn" data-no-global-action><i class="fa-solid fa-plus"></i> Add Item</button>
-                                <p style="font-size:11px;color:var(--text-secondary);margin-top:6px;">Total amount is auto-computed from line items.</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-primary" data-no-global-action>Create Invoice</button>
-                    </div>
-                </form>
-            </div>
-        </div>
     @endcanEdit
+
     </div>
 
     @canEdit('billing')
@@ -594,45 +485,6 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ asset('assets/js/billing.js') }}"></script>
     <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            // Invoice line-items: add / remove rows
-            var container = document.getElementById('invoiceItemsContainer');
-            var addBtn = document.getElementById('addInvoiceItemBtn');
-            var BILL_ITEMS = ['Room & Board','Laboratory Charges','Pharmacy / Medicines','Professional Fee \u2014 Doctor','Professional Fee \u2014 Surgeon','Anesthesia Fee','Operating Room Fee','Emergency Room Fee','Radiology / Imaging','Dialysis','Physical Therapy','Medical Supplies','PhilHealth Deduction','Senior Citizen Discount','Miscellaneous'];
-            var billSeq = 100;
-            function billDescCombo(uid, idx) {
-                var opts = '<option value="">Select item...</option>' + BILL_ITEMS.map(function (v) {
-                    return '<option value="' + v + '">' + v + '</option>';
-                }).join('') + '<option value="__other">Other (please specify)</option>';
-                return '<select class="form-select" data-combo-select="' + uid + '" data-required="1" required>' + opts + '</select>'
-                    + '<input type="text" name="items[' + idx + '][description]" id="' + uid + '" class="form-control mt-2" placeholder="Specify item..." style="display:none;">';
-            }
-            if (container && addBtn) {
-                addBtn.addEventListener('click', function() {
-                    var idx = container.querySelectorAll('.invoice-item-row').length;
-                    var row = document.createElement('div');
-                    row.className = 'row g-2 mb-2 invoice-item-row';
-                    row.innerHTML = '<div class="col-7">' + billDescCombo('invDescNew' + (billSeq++), idx) + '</div>'
-                        + '<div class="col-4"><input type="number" step="0.01" min="0.01" name="items['+idx+'][amount]" class="form-control" placeholder="Amount" required></div>'
-                        + '<div class="col-1 d-flex align-items-center"><button type="button" class="btn btn-outline-danger btn-sm remove-item-btn" title="Remove" data-no-global-action><i class="fa-solid fa-xmark"></i></button></div>';
-                    container.appendChild(row);
-                });
-                container.addEventListener('click', function(e) {
-                    var btn = e.target.closest('.remove-item-btn');
-                    if (!btn) return;
-                    var rows = container.querySelectorAll('.invoice-item-row');
-                    if (rows.length <= 1) { alert('At least one line item is required.'); return; }
-                    btn.closest('.invoice-item-row').remove();
-                    // reindex names
-                    container.querySelectorAll('.invoice-item-row').forEach(function(r, i) {
-                        r.querySelectorAll('input').forEach(function(inp) {
-                            if (inp.name.includes('[description]')) inp.name = 'items['+i+'][description]';
-                            if (inp.name.includes('[amount]')) inp.name = 'items['+i+'][amount]';
-                        });
-                    });
-                });
-            }
-
             // Payment modal: keep the invoice list to the chosen patient and
             // show the single-invoice picker only when it is being used.
             (function () {
@@ -689,15 +541,13 @@
             var exportBtn = document.querySelector('[data-export-url]');
             // let global handler manage; no extra code needed
 
-            // If validation failed, reopen the relevant modal
-            @if ($errors->any())
-                @if ($errors->has('items') || $errors->has('department') || $errors->has('invoice_date'))
-                    var m = document.getElementById('createInvoiceModal');
-                    if (m && window.bootstrap) new bootstrap.Modal(m).show();
-                @elseif ($errors->has('payment_method') || $errors->has('amount_paid'))
-                    var m2 = document.getElementById('receivePaymentModal');
-                    if (m2 && window.bootstrap) new bootstrap.Modal(m2).show();
-                @endif
+            // If validation failed, reopen the relevant modal.
+            // Only the payment modal is reachable from this page now that invoice
+            // creation goes through the chart-derived draft action, whose errors
+            // surface on the draft itself.
+            @if ($errors->any() && ($errors->has('payment_method') || $errors->has('amount_paid')))
+                var m2 = document.getElementById('receivePaymentModal');
+                if (m2 && window.bootstrap) new bootstrap.Modal(m2).show();
             @endif
         });
     </script>
