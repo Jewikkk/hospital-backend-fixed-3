@@ -38,6 +38,14 @@ use Illuminate\Validation\Rule;
 
 class BillingController extends Controller
 {
+    /**
+     * The two shapes a patient account can be rendered as. See
+     * accountLedger(): same money, two documents.
+     */
+    public const PROFILE_LEDGER = 'ledger';
+
+    public const PROFILE_STATEMENT = 'statement';
+
     public function patientLedger(Request $request, Patient $patient)
     {
         // IDOR defense: verify billing module access.
@@ -60,7 +68,13 @@ class BillingController extends Controller
             abort(403, 'You do not have access to this patient ledger.');
         }
 
-        $ledger = $this->accountLedger($patient, $viewableIds ?: [0], true);
+        $ledger = $this->accountLedger(
+            $patient,
+            $viewableIds ?: [0],
+            self::PROFILE_LEDGER,
+            $this->ledgerWindowStart($request),
+            $this->ledgerWindowEnd($request),
+        );
 
         // Issue #50 Secure Design — audit ledger views (who looked at whose ledger).
         $this->logBillingActivity($request, "Viewed patient ledger for patient #{$patient->id}", 'Info', json_encode(['patient_id' => $patient->id]));
@@ -89,7 +103,7 @@ class BillingController extends Controller
             abort(403, 'You do not have access to this statement of account.');
         }
 
-        $ledger = $this->accountLedger($patient, $viewableIds ?: [0]);
+        $ledger = $this->accountLedger($patient, $viewableIds ?: [0], self::PROFILE_STATEMENT);
 
         // Issue #50 Secure Design — audit statement views.
         $this->logBillingActivity($request, "Viewed statement of account for patient #{$patient->id}", 'Info', json_encode(['patient_id' => $patient->id]));
@@ -98,7 +112,42 @@ class BillingController extends Controller
     }
 
     /**
-     * One transaction list for the patient ledger and the statement of account.
+     * Ledger date-window bounds.
+     *
+     * Invalid or inverted input is dropped rather than clamped, so a mangled
+     * query string shows the full history instead of an empty window that looks
+     * like the patient owes nothing.
+     */
+    private function ledgerWindowStart(Request $request): ?Carbon
+    {
+        $raw = trim((string) $request->input('date_from', ''));
+        if ($raw === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($raw)->startOfDay();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function ledgerWindowEnd(Request $request): ?Carbon
+    {
+        $raw = trim((string) $request->input('date_to', ''));
+        if ($raw === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($raw)->endOfDay();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * The patient's account, shaped for whichever document asked for it.
      *
      * Both pages used to build their own rows from invoices and payments alone,
      * so an insured patient read as though they owed the full invoice: the
@@ -106,16 +155,38 @@ class BillingController extends Controller
      * appeared nowhere on the statement standing next to the discharge screen
      * that had cleared them. Insurance credits are rows here now, and the
      * balance card at the top is PatientBalance's, which is the same number the
-     * discharge gate uses - one definition, three screens.
+     * discharge gate uses - one definition, every screen.
+     *
+     * The two documents then diverge, because they answer different questions:
+     *
+     *   'ledger'    an operational working document. Money grouped by admission,
+     *                so a cashier can see which stay a charge belongs to, with a
+     *                date window that rebases the running balance.
+     *   'statement' a formal document handed to a patient. No running balance,
+     *                no grouping: a dated list of what was billed, an aging
+     *                breakdown of what is still owed and by how long, and terms.
+     *
+     * They used to render identical numbers, which made the second page look
+     * like a duplicate rather than a different document.
      *
      * @param  array<int,int>  $viewableIds
      * @return array<string,mixed>
      */
-    private function accountLedger(Patient $patient, array $viewableIds, bool $withModels = false): array
-    {
-        $invoices = Invoice::whereIn('id', $viewableIds)
+    private function accountLedger(
+        Patient $patient,
+        array $viewableIds,
+        string $profile = self::PROFILE_LEDGER,
+        ?Carbon $dateFrom = null,
+        ?Carbon $dateTo = null
+    ): array {
+        // Kept as models: the statement needs the invoice's own date, total and
+        // paid_amount to age it, not the ledger's running-balance row.
+        $invoiceModels = Invoice::whereIn('id', $viewableIds)
+            ->with('admission:id,admission_no,department,admission_date,discharge_date,status')
             ->orderBy('invoice_date')
-            ->get()
+            ->get();
+
+        $invoices = $invoiceModels
             ->map(fn ($inv) => [
                 'date' => $inv->invoice_date,
                 'type' => 'Invoice',
@@ -124,7 +195,11 @@ class BillingController extends Controller
                 'debit' => (float) $inv->total_amount,
                 'credit' => 0.0,
                 'status' => $inv->status,
-                'model' => $withModels ? $inv : null,
+                // Which stay this charge belongs to, so the ledger can group by
+                // admission and the statement can age it.
+                'admission_id' => $inv->admission_id,
+                'admission_no' => $inv->admission?->admission_no,
+                'admission' => $inv->admission,
             ]);
 
         $payments = Payment::where('patient_id', $patient->id)
@@ -143,13 +218,15 @@ class BillingController extends Controller
                 // visible with their status badge but credit 0.
                 'credit' => $pay->status === Payment::STATUS_COMPLETED ? (float) $pay->amount_paid : 0.0,
                 'status' => $pay->status,
-                'model' => $withModels ? $pay : null,
+                'admission_id' => $pay->invoice?->admission_id,
+                'admission_no' => $pay->invoice?->admission?->admission_no,
+                'admission' => $pay->invoice?->admission,
             ]);
 
         // Insurance: a credit the patient no longer owes. Void credits are
         // excluded because a withdrawn approval stops crediting, exactly as it
         // does in PatientBalance.
-        $credits = InsuranceCredit::with('claim')
+        $credits = InsuranceCredit::with('claim.admission:id,admission_no,department')
             ->where('patient_id', $patient->id)
             ->where('status', '!=', InsuranceCredit::STATUS_VOID)
             ->orderBy('created_at')
@@ -163,22 +240,58 @@ class BillingController extends Controller
                 'debit' => 0.0,
                 'credit' => (float) $credit->amount,
                 'status' => $credit->status,
-                'model' => $withModels ? $credit : null,
+                'admission_id' => $credit->claim?->admission_id,
+                'admission_no' => $credit->claim?->admission?->admission_no,
+                'admission' => $credit->claim?->admission,
             ]);
 
         $transactions = $invoices->concat($payments)->concat($credits)->sortBy('date')->values();
 
-        $runningBalance = 0.0;
-        $transactions = $transactions->map(function ($tx) use (&$runningBalance) {
-            $runningBalance += $tx['debit'] - $tx['credit'];
-            $tx['balance'] = round($runningBalance, 2);
+        // A ledger window is a filter over when money moved, so the running
+        // balance has to start from the balance carried into the window rather
+        // than from zero - otherwise the last row contradicts the balance card.
+        $openingBalance = 0.0;
+        if ($dateFrom) {
+            $openingBalance = round(
+                $transactions
+                    ->filter(fn ($tx) => $tx['date'] && $tx['date']->lt($dateFrom))
+                    ->sum(fn ($tx) => $tx['debit'] - $tx['credit']),
+                2
+            );
+        }
+
+        $windowed = $transactions;
+        if ($dateFrom || $dateTo) {
+            $windowed = $transactions->filter(function ($tx) use ($dateFrom, $dateTo) {
+                $date = $tx['date'];
+
+                return $date
+                    && (! $dateFrom || $date->gte($dateFrom))
+                    && (! $dateTo || $date->lte($dateTo));
+            })->values();
+        }
+
+        $running = $openingBalance;
+        $windowed = $windowed->map(function ($tx) use (&$running) {
+            $running += $tx['debit'] - $tx['credit'];
+            $tx['balance'] = round($running, 2);
+
+            return $tx;
+        });
+
+        // The full history, with a running balance, stays available for the
+        // statement: a formal document shows activity to date, not a window.
+        $fullRunning = 0.0;
+        $transactions = $transactions->map(function ($tx) use (&$fullRunning) {
+            $fullRunning += $tx['debit'] - $tx['credit'];
+            $tx['balance'] = round($fullRunning, 2);
 
             return $tx;
         });
 
         $balance = new PatientBalance;
 
-        return [
+        $shared = [
             'transactions' => $transactions,
             'totalCharges' => $balance->billed($patient->id),
             'totalPayments' => $balance->paid($patient->id),
@@ -198,7 +311,132 @@ class BillingController extends Controller
                     ->sum('amount_paid'),
                 2
             ),
+            'profile' => $profile,
         ];
+
+        return $profile === self::PROFILE_STATEMENT
+            ? $shared + $this->statementProfile($invoiceModels, $patient)
+            : $shared + $this->ledgerProfile($windowed, $transactions, $dateFrom, $dateTo, $openingBalance);
+    }
+
+    /**
+     * Ledger-only additions: the same money grouped by the stay it belongs to,
+     * so a cashier asking "which admission is this charge for?" gets an answer
+     * without leaving the page.
+     *
+     * @return array<string,mixed>
+     */
+    private function ledgerProfile($windowed, $all, ?Carbon $dateFrom, ?Carbon $dateTo, float $openingBalance): array
+    {
+        $stays = $windowed
+            ->groupBy(fn ($tx) => $tx['admission_no'] ?? 'Patient-level')
+            ->map(function ($rows, $key) {
+                $first = $rows->first();
+
+                return [
+                    'label' => $key === 'Patient-level' ? 'Patient-level (not tied to a stay)' : $key,
+                    'unallocated' => $key === 'Patient-level',
+                    'department' => $first['admission']->department ?? null,
+                    'admitted_at' => $first['admission']->admission_date ?? null,
+                    'discharged_at' => $first['admission']->discharge_date ?? null,
+                    'transactions' => $rows->values(),
+                    'charges' => round((float) $rows->sum('debit'), 2),
+                    'credits' => round((float) $rows->sum('credit'), 2),
+                    // Closing position of this stay alone, which is not the same
+                    // as the patient's balance: other stays have their own rows.
+                    'balance' => round((float) $rows->sum(fn ($tx) => $tx['debit'] - $tx['credit']), 2),
+                ];
+            })
+            ->sortByDesc(fn ($stay) => $stay['charges'])
+            ->values();
+
+        return [
+            'windowTransactions' => $windowed,
+            'openingBalance' => $openingBalance,
+            'stays' => $stays,
+            'dateFrom' => $dateFrom,
+            'dateTo' => $dateTo,
+            'windowLabel' => $dateFrom || $dateTo
+                ? trim(($dateFrom ? $dateFrom->format('M d, Y') : 'Start').' to '.($dateTo ? $dateTo->format('M d, Y') : 'Today'))
+                : 'All activity to date',
+            // What the window filtered out, so a narrowed ledger does not look
+            // like a patient who stopped owing money.
+            'windowExcludedCount' => $all->count() - $windowed->count(),
+        ];
+    }
+
+    /**
+     * Statement-only additions: a dated position per invoice plus an aging
+     * breakdown, which is what makes this a document rather than a second ledger.
+     *
+     * @return array<string,mixed>
+     */
+    private function statementProfile($invoices, Patient $patient): array
+    {
+        $today = today();
+
+        $lines = $invoices
+            ->map(function ($inv) use ($today) {
+                $balance = round((float) $inv->total_amount - (float) $inv->paid_amount, 2);
+                $days = $inv->invoice_date
+                    ? (int) $inv->invoice_date->startOfDay()->diffInDays($today->startOfDay(), false)
+                    : 0;
+
+                return [
+                    'invoice_no' => $inv->invoice_no,
+                    'date' => $inv->invoice_date,
+                    'department' => $inv->department,
+                    'status' => $inv->status,
+                    'total' => round((float) $inv->total_amount, 2),
+                    'paid' => round((float) $inv->paid_amount, 2),
+                    'balance' => $balance,
+                    'days_outstanding' => max(0, $days),
+                    // Ageing is driven by the invoice, not by the last payment,
+                    // because that is the date the debt was incurred.
+                    'bucket' => $balance <= 0.0 ? 'settled' : $this->agingBucket($days),
+                ];
+            })
+            ->sortBy('date')
+            ->values();
+
+        $buckets = ['current' => 0.0, 'd1_30' => 0.0, 'd31_60' => 0.0, 'd61_90' => 0.0, 'd90_plus' => 0.0];
+        foreach ($lines as $line) {
+            if ($line['bucket'] !== 'settled') {
+                $buckets[$line['bucket']] += $line['balance'];
+            }
+        }
+        foreach ($buckets as $key => $amount) {
+            $buckets[$key] = round($amount, 2);
+        }
+
+        $aged = round(array_sum($buckets), 2);
+
+        return [
+            'asOf' => $today,
+            'periodLabel' => 'Account activity to date',
+            'statementLines' => $lines,
+            'aging' => $buckets,
+            'agingTotal' => $aged,
+            // The aged column is per invoice; the account balance also nets off
+            // insurance. Where those differ the difference is printed, not left
+            // for the patient to find.
+            'agingUnreconciled' => round(
+                (new PatientBalance)->outstanding($patient->id) - $aged,
+                2
+            ),
+        ];
+    }
+
+    /** Days since the invoice date -> aging bucket key. */
+    private function agingBucket(int $days): string
+    {
+        return match (true) {
+            $days <= 0 => 'current',
+            $days <= 30 => 'd1_30',
+            $days <= 60 => 'd31_60',
+            $days <= 90 => 'd61_90',
+            default => 'd90_plus',
+        };
     }
 
 public function showInvoice(Request $request, Invoice $invoice)
