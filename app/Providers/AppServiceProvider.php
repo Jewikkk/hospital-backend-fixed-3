@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Bootstrap\ProductionPosture;
 use App\Models\Claim;
 use App\Models\Invoice;
 use App\Models\Patient;
@@ -45,16 +46,12 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
-        // Fail fast on insecure prod DB posture (root user). Least-privilege
-        // `hims_app` is documented in .env.example.
-        if (app()->isProduction() && config('database.connections.mysql.username') === 'root') {
-            throw new \RuntimeException('Refusing to boot: production must not use the MySQL root user. Create hims_app per .env.example.');
-        }
-
-        // Fail closed when production is not actually serving secure cookies.
-        if (app()->isProduction() && ! config('session.secure')) {
-            throw new \RuntimeException('Refusing to boot: SESSION_SECURE_COOKIE must be true in production (see docs/deploy/tls.md).');
-        }
+        // Fail fast on insecure prod posture (root DB user, non-secure cookies).
+        // Deliberately skipped while the image is being built — see the class
+        // docblock; an image is compiled before the runtime secrets exist, so
+        // these would fail every build against config defaults rather than
+        // against anything real.
+        (new ProductionPosture())->enforce();
 
         // Catch mass-assignment / N+1 mistakes early in non-prod.
         Model::preventSilentlyDiscardingAttributes(! app()->isProduction());
