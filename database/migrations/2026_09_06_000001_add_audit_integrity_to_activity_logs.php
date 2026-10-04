@@ -42,7 +42,11 @@ return new class extends Migration
         // Hard-block DELETE at the DB layer (ORM layer blocked in the
         // ActivityLog model). Only audit:purge bypasses this by dropping
         // the trigger within its own transaction — see command.
-        if (DB::getDriverName() === 'mysql') {
+        //
+        // 'mariadb' is a distinct driver name, not an alias for 'mysql', so a
+        // strict === 'mysql' test would skip this on MariaDB and leave the
+        // audit trail deletable at the database layer with no error.
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
             DB::unprepared('DROP TRIGGER IF EXISTS `activity_logs_no_delete`');
             DB::unprepared(<<<'SQL'
                 CREATE TRIGGER `activity_logs_no_delete`
@@ -58,7 +62,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (DB::getDriverName() === 'mysql') {
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
             DB::unprepared('DROP TRIGGER IF EXISTS `activity_logs_no_delete`');
         }
         Schema::table('activity_logs', function (Blueprint $table) {

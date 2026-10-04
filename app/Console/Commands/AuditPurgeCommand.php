@@ -69,15 +69,22 @@ class AuditPurgeCommand extends Command
         fclose($handle);
 
         // Bypass the hard-delete block for this command only: drop the
-        // MySQL trigger inside a transaction, delete, recreate.
+        // MySQL/MariaDB trigger inside a transaction, delete, recreate.
+        //
+        // `mariadb` is a separate driver name, not an alias, so a strict
+        // === 'mysql' test silently skips the whole block on MariaDB — the
+        // delete then fails against the still-present trigger, or worse, the
+        // trigger was never created in the first place.
         $driver = DB::getDriverName();
+        $isMysqlFamily = in_array($driver, ['mysql', 'mariadb'], true);
+
         define('AUDIT_PURGE_ALLOW_DELETE', true);
-        DB::transaction(function () use ($cutoff, $driver) {
-            if ($driver === 'mysql') {
+        DB::transaction(function () use ($cutoff, $isMysqlFamily) {
+            if ($isMysqlFamily) {
                 DB::unprepared('DROP TRIGGER IF EXISTS `activity_logs_no_delete`');
             }
             ActivityLog::where('logged_at', '<', $cutoff)->delete();
-            if ($driver === 'mysql') {
+            if ($isMysqlFamily) {
                 DB::unprepared(<<<'SQL'
                     CREATE TRIGGER `activity_logs_no_delete`
                     BEFORE DELETE ON `activity_logs`
