@@ -24,7 +24,8 @@
         // Hospital letterhead config for print — system_logo + full TIN/DOH (used by print.js)
         $printSettings = \Illuminate\Support\Facades\DB::table('settings')->pluck('setting_value', 'setting_key');
         $printLogoPath = $printSettings['system_logo'] ?? null;
-        $printLogoUrl = $printLogoPath ? \Illuminate\Support\Facades\Storage::url($printLogoPath) : asset('assets/img/hims-logo.png');
+        // vasset() with no braces: this is a ternary inside a PHP block.
+        $printLogoUrl = $printLogoPath ? \Illuminate\Support\Facades\Storage::url($printLogoPath) : vasset('assets/img/hims-logo.png');
         // Fallback to ui-avatars if logo file missing — JS will hide on error
         $printConfig = [
             'hospital_name' => $printSettings['hospital_name'] ?? 'CITY CARE HOSPITAL',
@@ -59,15 +60,15 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tom-select@2.6.2/dist/css/tom-select.bootstrap5.min.css">
 
     <!-- Main CSS -->
-    <link rel="stylesheet" href="{{ asset('assets/css/app.css') }}">
-    <link rel="stylesheet" href="{{ asset('assets/css/print.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/app.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/print.css') }}">
 
     @stack('styles')
 
     {{-- Global dropdown unify (native selects + Tom Select theme, centered
         lists). Linked AFTER page styles so the one current style wins over
         every per-page *-select / *-filter variant. --}}
-    <link rel="stylesheet" href="{{ asset('assets/css/components/dropdown-enhance.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/components/dropdown-enhance.css') }}">
 </head>
 
 <body class="{{ $ssBodyClasses }}">
@@ -102,13 +103,13 @@
     @stack('scripts')
 
     <!-- Print helper (scoped preview-card) -->
-    <script src="{{ asset('assets/js/print.js') }}"></script>
+    <script src="{{ vasset('assets/js/print.js') }}"></script>
     <!-- Main JS -->
-    <script src="{{ asset('assets/js/app.js') }}"></script>
+    <script src="{{ vasset('assets/js/app.js') }}"></script>
 
     {{-- Tom Select + progressive enhancement (all single-select dropdowns, searchable, scroll-capped) --}}
     <script src="https://cdn.jsdelivr.net/npm/tom-select@2.6.2/dist/js/tom-select.complete.min.js"></script>
-    <script src="{{ asset('assets/js/dropdown-enhance.js') }}"></script>
+    <script src="{{ vasset('assets/js/dropdown-enhance.js') }}"></script>
 
     {{-- Global "dropdown + Other" combo behavior for modal forms (all modules).
         Pattern: a real <select data-combo-select="inputId"> (with the native

@@ -3,7 +3,7 @@
 @section('title', 'Patient List')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/patient-registry.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/patient-registry.css') }}">
 @endpush
 
 @section('content')
@@ -419,7 +419,7 @@
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>window.prChartData = @json($chartData);</script>
-    <script src="{{ asset('assets/js/patient-registry.js') }}"></script>
+    <script src="{{ vasset('assets/js/patient-registry.js') }}"></script>
     <script>
         // Admit buttons live in the AJAX-reloaded table, so delegate from
         // the document and populate the shared admit modal per row.

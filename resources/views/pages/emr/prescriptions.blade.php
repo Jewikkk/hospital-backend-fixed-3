@@ -3,7 +3,7 @@
 @section('title', 'Prescriptions')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/prescriptions.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/prescriptions.css') }}">
 @endpush
 
 @section('content')
@@ -389,7 +389,7 @@
 @push('scripts')
     <script>window.rxChartData = @json($rxCharts);</script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="{{ asset('assets/js/prescriptions.js') }}"></script>
+    <script src="{{ vasset('assets/js/prescriptions.js') }}"></script>
     <script>
         (function () {
             var idx = 1;

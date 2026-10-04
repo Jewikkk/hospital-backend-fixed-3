@@ -3,7 +3,7 @@
 @section('title', 'Activity Logs')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/activity-logs.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/activity-logs.css') }}">
 @endpush
 
 @section('content')
@@ -332,5 +332,5 @@
         window.alCriticalActivities = @json($criticalActivities ?? []);
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="{{ asset('assets/js/activity-logs.js') }}"></script>
+    <script src="{{ vasset('assets/js/activity-logs.js') }}"></script>
 @endpush

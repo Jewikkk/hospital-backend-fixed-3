@@ -3,7 +3,7 @@
 @section('title', 'Patient Ledger — ' . $patient->full_name)
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/claim-detail.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/claim-detail.css') }}">
     <style>
         .ledger-balance-positive { color: var(--text-success, #16a34a); }
         .ledger-balance-negative { color: var(--text-danger, #dc2626); }

@@ -3,7 +3,7 @@
 @section('title', 'Financial Analytics')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/financial-analytics.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/financial-analytics.css') }}">
 @endpush
 
 @section('content')
@@ -226,5 +226,5 @@
         };
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="{{ asset('assets/js/financial-analytics.js') }}"></script>
+    <script src="{{ vasset('assets/js/financial-analytics.js') }}"></script>
 @endpush

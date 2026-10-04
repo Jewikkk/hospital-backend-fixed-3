@@ -3,7 +3,7 @@
 @section('title', 'Price List')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/service-catalog.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/service-catalog.css') }}">
 @endpush
 
 @php
@@ -287,5 +287,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/service-catalog.js') }}"></script>
+    <script src="{{ vasset('assets/js/service-catalog.js') }}"></script>
 @endpush

@@ -20,8 +20,8 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 
     <!-- CSS -->
-    <link rel="stylesheet" href="{{ asset('assets/css/app.css') }}">
-    <link rel="stylesheet" href="{{ asset('assets/css/auth.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/app.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/auth.css') }}">
 </head>
 
 <body class="auth-body">
@@ -77,7 +77,7 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js"></script>
 
     <!-- Main JS -->
-    <script src="{{ asset('assets/js/app.js') }}"></script>
+    <script src="{{ vasset('assets/js/app.js') }}"></script>
 
 </body>
 

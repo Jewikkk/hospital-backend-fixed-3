@@ -3,7 +3,7 @@
 @section('title', 'Users & Roles')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/users-roles.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/users-roles.css') }}">
 @endpush
 
 @section('content')
@@ -402,7 +402,7 @@
         };
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="{{ asset('assets/js/users-roles.js') }}"></script>
+    <script src="{{ vasset('assets/js/users-roles.js') }}"></script>
     @if ($errors->any())
     <script>
         // If Add/Edit User validation failed, the page reloaded with the

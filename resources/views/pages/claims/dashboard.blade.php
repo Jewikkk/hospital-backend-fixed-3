@@ -3,7 +3,7 @@
 @section('title', 'Claims Dashboard')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/claims-dashboard.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/claims-dashboard.css') }}">
 @endpush
 
 @section('content')
@@ -424,7 +424,7 @@
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>window.claimsChartData = {!! json_encode($chartData) !!};</script>
-    <script src="{{ asset('assets/js/claims-dashboard.js') }}"></script>
+    <script src="{{ vasset('assets/js/claims-dashboard.js') }}"></script>
     @include('pages.claims.partials.reject-claim-modal')
     <script>
         document.querySelectorAll("[data-reject-url]").forEach(function (btn) {

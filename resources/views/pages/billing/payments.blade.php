@@ -3,7 +3,7 @@
 @section('title', 'Payments')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/payments.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/payments.css') }}">
 @endpush
 
 @section('content')
@@ -440,7 +440,7 @@
 @push('scripts')
     <script>window.paymentsChartData = @json(array_merge($paymentsCharts, ['methodDonut' => $methodBreakdown]));</script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="{{ asset('assets/js/payments.js') }}"></script>
+    <script src="{{ vasset('assets/js/payments.js') }}"></script>
     @if ($errors->any())
     <script>
         document.addEventListener('DOMContentLoaded', function () {

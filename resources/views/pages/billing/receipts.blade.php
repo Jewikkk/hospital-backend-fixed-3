@@ -3,7 +3,7 @@
 @section('title', 'Receipts')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/receipts.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/receipts.css') }}">
 @endpush
 
 @section('content')
@@ -349,5 +349,5 @@
 @push('scripts')
     <script>window.receiptsChartData = @json(array_merge($receiptsCharts, ['methodDonut' => $methodBreakdown]));</script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="{{ asset('assets/js/receipts.js') }}"></script>
+    <script src="{{ vasset('assets/js/receipts.js') }}"></script>
 @endpush

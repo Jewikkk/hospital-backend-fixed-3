@@ -3,7 +3,7 @@
 @section('title', 'Claim Documents')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/claim-documents.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/claim-documents.css') }}">
 @endpush
 
 @section('content')
@@ -314,7 +314,7 @@
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>window.claimDocsChartData = {!! json_encode($chartData) !!};</script>
-    <script src="{{ asset('assets/js/claim-documents.js') }}"></script>
+    <script src="{{ vasset('assets/js/claim-documents.js') }}"></script>
     <script>
         document.querySelectorAll('#uploadDocumentModal input[type="file"]').forEach(function(input) {
             input.addEventListener('change', function() {

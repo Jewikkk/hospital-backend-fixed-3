@@ -3,7 +3,7 @@
 @section('title', 'Backup & Restore')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/backup-restore.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/backup-restore.css') }}">
 @endpush
 
 @section('content')
@@ -412,5 +412,5 @@
         };
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="{{ asset('assets/js/backup-restore.js') }}"></script>
+    <script src="{{ vasset('assets/js/backup-restore.js') }}"></script>
 @endpush

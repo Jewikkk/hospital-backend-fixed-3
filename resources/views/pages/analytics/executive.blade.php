@@ -3,7 +3,7 @@
 @section('title', 'Executive Dashboard')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/executive-dashboard.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/executive-dashboard.css') }}">
 @endpush
 
 @section('content')
@@ -473,5 +473,5 @@
         };
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="{{ asset('assets/js/executive-dashboard.js') }}"></script>
+    <script src="{{ vasset('assets/js/executive-dashboard.js') }}"></script>
 @endpush

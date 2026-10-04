@@ -101,6 +101,13 @@ class AppServiceProvider extends ServiceProvider
             return auth()->check() && auth()->user()->canEditModule($module);
         });
 
+        // Static assets are versioned through vasset() - see app/helpers.php. There is
+        // deliberately no Blade directive for it: a directive must be used outside
+        // the echo braces, and every call site is inside them, so the directive
+        // form compiled to a nested echo and broke all 46 views it touched.
+        // (Note for whoever edits this comment: a literal close tag inside a
+        // line comment ends PHP mode. That is not a typo, it happened here.)
+
         // Record every successful login in activity_logs with full details
         Event::listen(Login::class, function (Login $event) {
             try {

@@ -3,7 +3,7 @@
 @section('title', 'Admin Archive')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/archive.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/archive.css') }}">
 @endpush
 
 @section('content')

@@ -3,7 +3,7 @@
 @section('title', 'System Settings')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/system-settings.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/system-settings.css') }}">
 @endpush
 
 @section('content')
@@ -896,5 +896,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/system-settings.js') }}"></script>
+    <script src="{{ vasset('assets/js/system-settings.js') }}"></script>
 @endpush

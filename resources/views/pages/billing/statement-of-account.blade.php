@@ -3,7 +3,7 @@
 @section('title', 'Statement of Account — ' . $patient->full_name)
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/claim-detail.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/claim-detail.css') }}">
     <style>
         .soa-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
         .soa-info-block label { font-size: 12px; color: var(--text-secondary, #6b7280); display: block; margin-bottom: 2px; }

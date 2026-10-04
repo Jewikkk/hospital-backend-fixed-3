@@ -3,7 +3,7 @@
 @section('title', 'Approved Claims')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/approved-claims.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/approved-claims.css') }}">
 @endpush
 
 @section('content')
@@ -356,5 +356,5 @@
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>window.approvedClaimsChartData = {!! json_encode($chartData) !!};</script>
-    <script src="{{ asset('assets/js/approved-claims.js') }}"></script>
+    <script src="{{ vasset('assets/js/approved-claims.js') }}"></script>
 @endpush

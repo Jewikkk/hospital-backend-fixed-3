@@ -3,7 +3,7 @@
 @section('title', 'Admission History')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/admission-history.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/admission-history.css') }}">
 @endpush
 
 @section('content')
@@ -283,5 +283,5 @@
 @push('scripts')
     <script>window.ahData = @json($chartData);</script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="{{ asset('assets/js/admission-history.js') }}"></script>
+    <script src="{{ vasset('assets/js/admission-history.js') }}"></script>
 @endpush

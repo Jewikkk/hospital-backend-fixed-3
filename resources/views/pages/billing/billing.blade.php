@@ -3,7 +3,7 @@
 @section('title', 'Billing')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/billing.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/billing.css') }}">
 @endpush
 
 @section('content')
@@ -483,7 +483,7 @@
 @push('scripts')
     <script>window.billingChartData = @json($billingCharts);</script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="{{ asset('assets/js/billing.js') }}"></script>
+    <script src="{{ vasset('assets/js/billing.js') }}"></script>
     <script>
             // Payment modal: keep the invoice list to the chosen patient and
             // show the single-invoice picker only when it is being used.

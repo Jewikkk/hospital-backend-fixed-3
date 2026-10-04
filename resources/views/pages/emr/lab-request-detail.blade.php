@@ -3,7 +3,7 @@
 @section('title', 'Lab Request ' . $labRequest->request_no)
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/claim-detail.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/claim-detail.css') }}">
 @endpush
 
 @section('content')

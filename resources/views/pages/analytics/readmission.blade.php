@@ -3,7 +3,7 @@
 @section('title', 'Readmission Intelligence')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/readmission-intelligence.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/readmission-intelligence.css') }}">
 @endpush
 
 @section('content')
@@ -396,5 +396,5 @@
         };
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="{{ asset('assets/js/readmission-intelligence.js') }}"></script>
+    <script src="{{ vasset('assets/js/readmission-intelligence.js') }}"></script>
 @endpush

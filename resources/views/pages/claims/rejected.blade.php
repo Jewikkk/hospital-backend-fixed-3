@@ -3,7 +3,7 @@
 @section('title', 'Rejected Claims')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/rejected-claims.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/rejected-claims.css') }}">
 @endpush
 
 @section('content')
@@ -396,7 +396,7 @@
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>window.rejectedClaimsChartData = {!! json_encode($chartData) !!};</script>
-    <script src="{{ asset('assets/js/rejected-claims.js') }}"></script>
+    <script src="{{ vasset('assets/js/rejected-claims.js') }}"></script>
     <script>
         document.querySelectorAll("form[data-confirm]").forEach(function (form) {
             form.addEventListener("submit", function (e) {

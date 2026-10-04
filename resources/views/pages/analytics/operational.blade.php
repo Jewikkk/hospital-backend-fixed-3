@@ -3,7 +3,7 @@
 @section('title', 'Operational Analytics')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/operational-analytics.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/operational-analytics.css') }}">
 @endpush
 
 @section('content')
@@ -350,5 +350,5 @@
         };
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="{{ asset('assets/js/operational-analytics.js') }}"></script>
+    <script src="{{ vasset('assets/js/operational-analytics.js') }}"></script>
 @endpush

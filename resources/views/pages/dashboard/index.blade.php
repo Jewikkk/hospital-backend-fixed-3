@@ -3,7 +3,7 @@
 @section('title', 'Dashboard')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/dashboard.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/dashboard.css') }}">
 @endpush
 
 @section('content')
@@ -557,5 +557,5 @@
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>window.dashboardChartData = {!! json_encode($chartData) !!};</script>
-    <script src="{{ asset('assets/js/dashboard.js') }}"></script>
+    <script src="{{ vasset('assets/js/dashboard.js') }}"></script>
 @endpush

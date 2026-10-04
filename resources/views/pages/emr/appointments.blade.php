@@ -3,7 +3,7 @@
 @section('title', 'Appointments')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/appointments.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/appointments.css') }}">
 @endpush
 
 @section('content')
@@ -230,5 +230,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/appointments.js') }}"></script>
+    <script src="{{ vasset('assets/js/appointments.js') }}"></script>
 @endpush

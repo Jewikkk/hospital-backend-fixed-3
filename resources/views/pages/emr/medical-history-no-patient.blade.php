@@ -3,7 +3,7 @@
 @section('title', 'Medical History')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/medical-records.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/medical-records.css') }}">
 @endpush
 
 @section('content')

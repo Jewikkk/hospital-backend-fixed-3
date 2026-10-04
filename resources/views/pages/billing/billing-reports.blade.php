@@ -3,7 +3,7 @@
 @section('title', 'Billing Reports')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/billing-reports.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/billing-reports.css') }}">
 @endpush
 
 @section('content')
@@ -578,5 +578,5 @@
 @push('scripts')
     <script>window.billingReportsChartData = @json($reportsCharts);</script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="{{ asset('assets/js/billing-reports.js') }}"></script>
+    <script src="{{ vasset('assets/js/billing-reports.js') }}"></script>
 @endpush

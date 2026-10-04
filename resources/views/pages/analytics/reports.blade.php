@@ -3,7 +3,7 @@
 @section('title', 'Reports')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/reports.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/reports.css') }}">
     <style>
         .rp-generating { opacity: 0.6; pointer-events: none; }
            /* A report with no artifact yet: clicking regenerates and downloads it,
@@ -344,5 +344,5 @@
             scheduleBase: '{{ url("analytics/reports/schedule") }}'
         };
     </script>
-    <script src="{{ asset('assets/js/reports.js') }}"></script>
+    <script src="{{ vasset('assets/js/reports.js') }}"></script>
 @endpush

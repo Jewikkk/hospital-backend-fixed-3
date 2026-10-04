@@ -3,7 +3,7 @@
 @section('title', 'Laboratory Results')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/laboratory-results.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/laboratory-results.css') }}">
 @endpush
 
 @section('content')
@@ -354,5 +354,5 @@
 @push('scripts')
     <script>window.labChartData = @json($labCharts);</script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="{{ asset('assets/js/laboratory-results.js') }}"></script>
+    <script src="{{ vasset('assets/js/laboratory-results.js') }}"></script>
 @endpush

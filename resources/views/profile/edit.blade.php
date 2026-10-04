@@ -3,7 +3,7 @@
 @section('title', 'My Account')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/pages/system-settings.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/system-settings.css') }}">
     <style>
         .acct-grid{display:grid;grid-template-columns:260px 1fr;gap:16px;align-items:start;}
         @media(max-width:900px){.acct-grid{grid-template-columns:1fr;}}
