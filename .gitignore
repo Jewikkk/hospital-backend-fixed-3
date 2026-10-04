@@ -26,3 +26,13 @@ yarn-error.log
 
 # Runtime uploads (may contain PHI) must never be committed.
 /storage/app/*
+
+# The SQLite database file must never be committed. It used to be, which meant
+# every deployment shipped a copy inside the image and replaced it, so anything
+# written since the last deploy was silently destroyed. Production reads the
+# managed MySQL/MariaDB, or DATA_DIR when HostForge mounts a volume.
+# Tests use :memory: and never touched this file.
+database/*.sqlite
+database/*.sqlite-journal
+database/*.sqlite-shm
+database/*.sqlite-wal
