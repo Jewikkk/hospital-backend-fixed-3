@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Bootstrap\ProductionPosture;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -23,7 +22,10 @@ use Tests\TestCase;
  */
 class ProductionPostureTest extends TestCase
 {
-    use RefreshDatabase;
+    // No RefreshDatabase: enforce() only reads config. Pointing
+    // database.default at mysql is the point of half these tests, and
+    // RefreshDatabase would then try to open a real MySQL connection that does
+    // not exist on a test machine.
 
     private array $originalArgv;
 
@@ -36,6 +38,7 @@ class ProductionPostureTest extends TestCase
         // The untouched defaults, i.e. exactly what a build with no .env sees.
         $this->app['env'] = 'production';
         config([
+            'database.default' => 'mysql',
             'database.connections.mysql.username' => 'root',
             'session.secure' => false,
         ]);
@@ -105,17 +108,42 @@ class ProductionPostureTest extends TestCase
         $_SERVER['argv'] = ['artisan', 'migrate', '--force'];
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('must not use the MySQL root user');
+        $this->expectExceptionMessage('must not use the database superuser');
 
         (new ProductionPosture())->enforce();
     }
 
+    /**
+     * The guard has to judge the connection the app will actually open.
+     *
+     * Reading a hardcoded `database.connections.mysql.username` was wrong in both
+     * directions: with no .env in the image this app falls back to SQLite, so the
+     * MySQL key described a connection nothing used, and a Postgres deployment
+     * would have been judged by MySQL credentials too.
+     */
+    public function test_it_judges_the_active_connection_not_mysql(): void
+    {
+        config([
+            'database.default' => 'sqlite',
+            'database.connections.mysql.username' => 'root',
+            'database.connections.sqlite.username' => null,
+            'session.secure' => true,
+        ]);
+        $_SERVER['argv'] = ['artisan', 'migrate'];
+
+        // The mysql credentials say root, but nothing is connecting to mysql.
+        (new ProductionPosture())->enforce();
+
+        $this->assertTrue(true);
+    }
+
     public function test_production_on_the_root_user_is_refused(): void
     {
+        config(['database.default' => 'mysql']);
         $_SERVER['argv'] = ['artisan', 'migrate'];
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Refusing to boot: production must not use the MySQL root user');
+        $this->expectExceptionMessage('must not use the database superuser');
 
         (new ProductionPosture())->enforce();
     }

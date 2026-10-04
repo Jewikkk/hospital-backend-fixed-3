@@ -2,6 +2,7 @@
 
 namespace App\Bootstrap;
 
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
@@ -62,9 +63,16 @@ class ProductionPosture
             return;
         }
 
-        if (config('database.connections.mysql.username') === 'root') {
+        // Judge the connection the application will actually open. Reading a
+        // hardcoded `database.connections.mysql` key was wrong twice over: it
+        // said nothing about a deployment running on SQLite (which is what this
+        // app falls back to when no .env is present), and nothing about Postgres.
+        $connection = (string) config('database.default');
+        $username = config("database.connections.{$connection}.username");
+
+        if (is_string($username) && strtolower($username) === 'root') {
             throw new RuntimeException(
-                'Refusing to boot: production must not use the MySQL root user. Create hims_app per .env.example.'
+                'Refusing to boot: production must not use the database superuser. Create a least-privilege account per .env.example.'
             );
         }
 
@@ -72,6 +80,17 @@ class ProductionPosture
             throw new RuntimeException(
                 'Refusing to boot: SESSION_SECURE_COOKIE must be true in production (see docs/deploy/tls.md).'
             );
+        }
+
+        // Not fatal, because refusing here would block a deployment over a
+        // default rather than a fault. But it is the one configuration that
+        // loses data silently: a file-backed SQLite database inside an image
+        // is replaced on every deploy, taking every record with it.
+        if ($connection === 'sqlite') {
+            Log::warning('Production is running on SQLite. If this database file lives in the image rather than on a mounted volume, every deploy destroys the data.', [
+                'connection' => $connection,
+                'database' => config('database.connections.sqlite.database'),
+            ]);
         }
     }
 
