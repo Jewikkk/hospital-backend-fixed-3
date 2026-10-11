@@ -5,9 +5,15 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Claim extends Model
 {
+    // Archive Center: duplicate or administratively-closed claims archive
+    // like every other record type. The global scope drops them from the
+    // dashboard, pending/approved/rejected lists, exports and claimable
+    // amounts automatically; restore brings them back with history intact.
+    use SoftDeletes;
     protected $fillable = [
         'claim_no',
         'patient_id',

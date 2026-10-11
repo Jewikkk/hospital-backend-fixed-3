@@ -144,10 +144,48 @@
                 @if ($claim->documents->count())
                     <a href="{{ route('claims.documents') }}" class="btn-cdoc-outline full-width"><i class="fa-solid fa-file-lines"></i> View Documents</a>
                 @endif
+                @canEdit('claims')
+                    @if (in_array($claim->status, ['Approved', 'Rejected'], true))
+                        <button class="btn-cdoc-outline full-width" data-bs-toggle="modal" data-bs-target="#archiveClaimModal" style="margin-top:8px;"><i class="fa-solid fa-box-archive"></i> Archive Claim</button>
+                    @endif
+                @endcanEdit
             </div>
         </div>
 
     </div>
+
+    @canEdit('claims')
+        @if (in_array($claim->status, ['Approved', 'Rejected'], true))
+            <div class="modal fade" id="archiveClaimModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <form action="{{ route('claims.archive', $claim) }}" method="POST">
+                            @csrf
+                            <div class="modal-header">
+                                <h5 class="modal-title">Archive claim {{ $claim->claim_no }}</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                <p style="font-size:13px;color:var(--text-secondary);">
+                                    Only duplicate or administratively-closed claims archive. Status history,
+                                    documents, and rejection reasons are preserved. Archiving an approved
+                                    claim voids its insurance credits (kept as Void history).
+                                </p>
+                                <div class="mb-3">
+                                    <label class="form-label">Reason <span class="text-danger">*</span></label>
+                                    <textarea name="reason" class="form-control" rows="3" maxlength="500" required placeholder="e.g. Duplicate claim entry"></textarea>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                <button type="submit" class="btn btn-primary" data-no-global-action>Archive claim</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        @endif
+    @endcanEdit
 
     @if ($insuranceCredit && $insuranceCredit->status === \App\Models\InsuranceCredit::STATUS_PENDING && auth()->user()?->canEditModule('billing'))
         <div class="modal fade" id="settleInsuranceModal" tabindex="-1" aria-hidden="true">

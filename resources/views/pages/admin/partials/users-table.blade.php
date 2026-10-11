@@ -48,14 +48,42 @@
                                     <button type="submit" title="{{ $user->status === 'Locked' ? 'Unlock' : 'Lock' }}" data-no-global-action><i class="fa-solid {{ $user->status === 'Locked' ? 'fa-lock-open' : 'fa-lock' }}"></i></button>
                                 </form>
                                 {{-- MFA resets live in System Settings > User & Security > MFA Management; the MFA column here is display-only. --}}
-                                <form action="{{ route('admin.users.archive', $user) }}" method="POST" style="display:inline;" onsubmit="return confirm(@js('Archive '.$user->name.'\'s account? Sessions and API tokens will be revoked. The account can be restored from Admin &gt; Archive.'));">
-                                    @csrf
-                                    <button type="submit" title="Archive" data-no-global-action><i class="fa-solid fa-box-archive"></i></button>
-                                </form>
+                                <button type="button" title="Archive" data-bs-toggle="modal" data-bs-target="#archiveUserModal-{{ $user->id }}" data-no-global-action><i class="fa-solid fa-box-archive"></i></button>
                             </div>
                         @endcanEdit
                     </td>
                 </tr>
+
+                <!-- Archive User Modal: reason required; sessions and tokens revoked. -->
+                @canEdit('admin')
+                    <div class="modal fade" id="archiveUserModal-{{ $user->id }}" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog">
+                            <div class="modal-content">
+                                <form action="{{ route('admin.users.archive', $user) }}" method="POST">
+                                    @csrf
+                                    <div class="modal-header">
+                                        <h5 class="modal-title">Archive {{ $user->name }}'s account</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <p style="font-size:13px;color:var(--text-secondary);">
+                                            Sessions and API tokens will be revoked. The account moves to the
+                                            Archive Center and can be restored (the user must log in again).
+                                        </p>
+                                        <div class="mb-3">
+                                            <label class="form-label">Reason <span class="text-danger">*</span></label>
+                                            <textarea name="reason" class="form-control" rows="3" maxlength="500" required placeholder="Why is this account being archived?"></textarea>
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                        <button type="submit" class="btn btn-primary" data-no-global-action>Archive account</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                @endcanEdit
 
                 <!-- Edit User Modal (one per row, pre-filled) -->
                 @canEdit('admin')

@@ -36,6 +36,13 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
+    // Archive Center — administered under Security & Administration
+    // (sidebar + module gate), even though it reads records from every
+    // module. Each module's own restore route stays the write path, so
+    // eligibility is re-checked and a reason is required per record.
+    Route::get('/archive-center', [\App\Http\Controllers\Archive\ArchiveCenterController::class, 'index'])
+        ->middleware('module:admin')->name('archive.center');
+
     // Live notification bell (polled JSON — same source as server-rendered bell).
     Route::get('/notifications/live', [NotificationController::class, 'live'])->name('notifications.live');
 
@@ -116,6 +123,10 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         Route::post('/invoices/{invoice}/finalize', [BillingController::class, 'finalizeInvoice'])
             ->middleware(['throttle:15,1', 'idempotency'])->name('invoices.finalize');
         Route::get('/invoices/{invoice}', [BillingController::class, 'showInvoice'])->name('invoices.show');
+        // Discard a superseded draft into the archive. Finalized invoices
+        // leave through a controlled void; the stay's sole current draft
+        // can never be discarded (ArchiveEligibility enforces both).
+        Route::post('/invoices/{invoice}/discard', [BillingController::class, 'discardDraft'])->middleware('idempotency')->name('invoices.discard');
         // Running bill slip: read-only per-stay estimate for still-admitted
         // patients. Prices the chart through today; creates nothing.
         Route::get('/running-bill/{admission}/slip', [BillingController::class, 'runningBillSlip'])->name('running-bill.slip');
@@ -178,6 +189,10 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         Route::post('/{claim}/approve', [ClaimsController::class, 'approve'])->name('approve');
         Route::post('/{claim}/reject', [ClaimsController::class, 'reject'])->name('reject');
         Route::post('/{claim}/return', [ClaimsController::class, 'returnForRequirements'])->name('return');
+        // Archive a duplicate or administratively-closed claim. Live claims
+        // are never eligible; archiving an approved claim voids its credits.
+        Route::post('/{claim}/archive', [ClaimsController::class, 'archiveClaim'])->name('archive');
+        Route::post('/archive/{claim}/restore', [ClaimsController::class, 'restoreClaim'])->withTrashed()->name('restore');
         Route::get('/{claim}', [ClaimsController::class, 'show'])->name('show');
     });
 

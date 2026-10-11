@@ -68,10 +68,10 @@
                                 @canEdit('emr')
                                     <li><hr class="dropdown-divider"></li>
                                     <li>
-                                        <form action="{{ route('emr.patients.archive', $patient) }}" method="POST" onsubmit="return confirm(@js('Archive '.($patient->full_name ?? 'this patient').' ('.($patient->patient_no ?? '').')? They will be moved to the archive and can be restored at any time.'));">
-                                            @csrf
-                                            <button type="submit" class="dropdown-item" data-no-global-action><i class="fa-solid fa-box-archive"></i> Archive Patient</button>
-                                        </form>
+                                        <button type="button" class="dropdown-item archive-patient-btn"
+                                                data-archive-url="{{ route('emr.patients.archive', $patient) }}"
+                                                data-patient-name="{{ $patient->full_name }}"
+                                                data-patient-no="{{ $patient->patient_no }}"><i class="fa-solid fa-box-archive"></i> Archive Patient</button>
                                     </li>
                                 @endcanEdit
                             </ul>

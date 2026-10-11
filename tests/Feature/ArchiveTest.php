@@ -60,13 +60,13 @@ class ArchiveTest extends TestCase
         ]);
     }
 
-    private function makeSchedule(): ScheduledReport
+    private function makeSchedule(string $status = 'Paused'): ScheduledReport
     {
         return ScheduledReport::create([
             'report_name' => 'Archive probe schedule',
             'frequency' => 'weekly',
             'next_run' => now()->addWeek()->toDateString(),
-            'status' => 'Active',
+            'status' => $status,
         ]);
     }
 
@@ -85,16 +85,23 @@ class ArchiveTest extends TestCase
         return $id;
     }
 
-    public function test_archive_patient_hides_from_registry_and_shows_on_archive_page(): void
+    public function test_archive_patient_hides_from_registry_and_shows_in_archive_center(): void
     {
         $physician = $this->makeUser('Physician');
+        $admin = $this->makeUser('System Administrator');
         $patient = $this->makePatient();
 
         $this->actingAs($physician)
-            ->post(route('emr.patients.archive', $patient))
+            ->post(route('emr.patients.archive', $patient), ['reason' => 'Duplicate test record'])
             ->assertSessionHasNoErrors();
 
         $this->assertSoftDeleted('patients', ['id' => $patient->id]);
+        $this->assertDatabaseHas('archive_events', [
+            'record_type' => 'patient',
+            'record_id' => $patient->id,
+            'action' => 'archive',
+            'reason' => 'Duplicate test record',
+        ]);
 
         $registry = $this->actingAs($physician)->get(route('emr.patient-registry'))->assertOk();
         $registry->assertSee('No patients found.');
@@ -105,9 +112,28 @@ class ArchiveTest extends TestCase
             'Archived patient must be excluded from the active registry query.'
         );
 
-        $archive = $this->actingAs($physician)->get(route('emr.archive'))->assertOk();
-        $archive->assertSee($patient->patient_no, false);
-        $archive->assertSee(route('emr.patients.restore', $patient), false);
+        // Old per-module archive routes redirect to the Archive Center.
+        $this->actingAs($physician)->get(route('emr.archive'))
+            ->assertRedirect(route('archive.center', ['module' => 'emrs']));
+
+        // The Center itself lives under Security & Administration.
+        $this->actingAs($physician)->get(route('archive.center', ['module' => 'emrs']))->assertForbidden();
+
+        $center = $this->actingAs($admin)->get(route('archive.center', ['module' => 'emrs']))->assertOk();
+        $center->assertSee($patient->patient_no, false);
+        $center->assertSee(route('emr.patients.restore', $patient), false);
+        $center->assertSee('Duplicate test record', false);
+    }
+
+    public function test_archive_patient_requires_reason(): void
+    {
+        $physician = $this->makeUser('Physician');
+        $patient = $this->makePatient();
+
+        $this->actingAs($physician)
+            ->post(route('emr.patients.archive', $patient))
+            ->assertSessionHasErrors('reason');
+        $this->assertNull($patient->fresh()->deleted_at);
     }
 
     public function test_restore_patient_returns_to_registry(): void
@@ -117,7 +143,7 @@ class ArchiveTest extends TestCase
         $patient->delete();
 
         $this->actingAs($physician)
-            ->post(route('emr.patients.restore', $patient))
+            ->post(route('emr.patients.restore', $patient), ['reason' => 'Wrongly archived'])
             ->assertSessionHasNoErrors();
 
         $this->assertNull($patient->fresh()->deleted_at);
@@ -137,17 +163,16 @@ class ArchiveTest extends TestCase
             ->assertStatus(422);
     }
 
-    public function test_read_only_role_sees_archive_page_without_action_buttons(): void
+    public function test_non_admin_roles_cannot_open_archive_center(): void
     {
+        // Archive Center is administered under Security & Administration:
+        // only the System Administrator role holds admin module access.
         $officer = $this->makeUser('Billing Officer'); // emr=READ
         $patient = $this->makePatient();
         $patient->delete();
 
-        $html = $this->actingAs($officer)->get(route('emr.archive'))->assertOk()->getContent();
-
-        $this->assertStringContainsString($patient->patient_no, $html);
-        $this->assertStringContainsString('View only', $html);
-        $this->assertStringNotContainsString('emr/archive/patients', $html);
+        $this->actingAs($officer)->get(route('archive.center', ['module' => 'emrs']))->assertForbidden();
+        $this->actingAs($officer)->get(route('archive.center'))->assertForbidden();
     }
 
     public function test_archived_user_cannot_log_in_and_tokens_sessions_are_revoked(): void
@@ -158,7 +183,7 @@ class ArchiveTest extends TestCase
         $sessionId = $this->insertFakeSession($target->id);
 
         $this->actingAs($admin)
-            ->post(route('admin.users.archive', $target))
+            ->post(route('admin.users.archive', $target), ['reason' => 'Deactivated test account'])
             ->assertSessionHasNoErrors();
 
         $this->assertSoftDeleted('users', ['id' => $target->id]);
@@ -183,8 +208,8 @@ class ArchiveTest extends TestCase
         $target = $this->makeUser('Nurse');
         $email = $target->email;
 
-        $this->actingAs($admin)->post(route('admin.users.archive', $target));
-        $this->actingAs($admin)->post(route('admin.users.restore', $target))->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post(route('admin.users.archive', $target), ['reason' => 'Deactivated test account']);
+        $this->actingAs($admin)->post(route('admin.users.restore', $target), ['reason' => 'Reactivated'])->assertSessionHasNoErrors();
 
         $this->assertNull($target->fresh()->deleted_at);
 
@@ -203,7 +228,7 @@ class ArchiveTest extends TestCase
             ->assertForbidden();
 
         $other = $this->makeUser('Nurse');
-        $this->actingAs($admin)->post(route('admin.users.archive', $other));
+        $this->actingAs($admin)->post(route('admin.users.archive', $other), ['reason' => 'Deactivated test account']);
         $this->assertSoftDeleted('users', ['id' => $other->id]);
 
         // Two active SysAdmins: archiving the peer leaves one — allowed.
@@ -212,7 +237,7 @@ class ArchiveTest extends TestCase
             2,
             User::where('role', 'System Administrator')->count()
         );
-        $this->actingAs($admin)->post(route('admin.users.archive', $peer));
+        $this->actingAs($admin)->post(route('admin.users.archive', $peer), ['reason' => 'Deactivated test account']);
         $this->assertSoftDeleted('users', ['id' => $peer->id]);
         $this->assertSame(
             1,
@@ -321,9 +346,9 @@ class ArchiveTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertSoftDeleted('scheduled_reports', ['id' => $schedule->id]);
 
-        $archivePage = $this->actingAs($analyst)->get(route('analytics.archive'))->assertOk();
+        $archivePage = $this->actingAs($admin)->get(route('archive.center', ['module' => 'hads']))->assertOk();
         $archivePage->assertSee($schedule->report_name, false);
-        $archivePage->assertSee(route('analytics.reports.schedule.restore', $schedule), false);
+        $archivePage->assertSee(route('analytics.reports.schedule.restore', $schedule->id), false);
 
         // Analyst cannot force-delete (SysAdmin only).
         $this->actingAs($analyst)
@@ -344,7 +369,7 @@ class ArchiveTest extends TestCase
 
         // Restore first — non-archived force-delete is 422.
         $this->actingAs($analyst)
-            ->post(route('analytics.reports.schedule.restore', $schedule))
+            ->post(route('analytics.reports.schedule.restore', $schedule), ['reason' => 'Needed again'])
             ->assertSessionHasNoErrors();
         $this->assertNull($schedule->fresh()->deleted_at);
 
@@ -370,9 +395,28 @@ class ArchiveTest extends TestCase
         ]);
     }
 
+    public function test_active_schedule_cannot_archive_until_paused(): void
+    {
+        $analyst = $this->makeUser('Data Analyst');
+        $schedule = $this->makeSchedule('Active');
+
+        $this->actingAs($analyst)
+            ->post(route('analytics.reports.schedule.archive', $schedule))
+            ->assertSessionHasErrors('archive');
+        $this->assertNull($schedule->fresh()->deleted_at);
+
+        // JSON callers get a 422 with the same message.
+        $this->actingAs($analyst)
+            ->postJson(route('analytics.reports.schedule.archive', $schedule))
+            ->assertStatus(422)
+            ->assertJson(['success' => false]);
+        $this->assertNull($schedule->fresh()->deleted_at);
+    }
+
     public function test_invoice_archive_page_and_restore_require_step_up(): void
     {
         $officer = $this->makeUser('Billing Officer');
+        $admin = $this->makeUser('System Administrator');
         $invoice = $this->makeInvoice($this->makePatient());
 
         $this->actingAs($officer)->post(route('billing.invoices.void', $invoice), [
@@ -381,9 +425,10 @@ class ArchiveTest extends TestCase
         ])->assertSessionHasNoErrors();
         $this->assertSoftDeleted('invoices', ['id' => $invoice->id]);
 
-        $archivePage = $this->actingAs($officer)->get(route('billing.archive'))->assertOk();
+        $archivePage = $this->actingAs($admin)->get(route('archive.center', ['module' => 'bdms']))->assertOk();
         $archivePage->assertSee($invoice->invoice_no, false);
         $archivePage->assertSee(route('billing.invoices.restore', $invoice), false);
+        $archivePage->assertSee('Duplicate entry', false);
         $this->assertStringNotContainsString('billing/invoices/'.$invoice->id.'/force-delete', $archivePage->getContent());
 
         // The void above opened a step-up freshness window, which by design covers a
@@ -464,23 +509,12 @@ class ArchiveTest extends TestCase
         );
     }
 
-    public function test_read_only_analytics_role_sees_schedule_archive_without_actions(): void
+    public function test_non_admin_analytics_role_cannot_open_archive_center(): void
     {
         $officer = $this->makeUser('Billing Officer'); // analytics=READ
         $schedule = $this->makeSchedule();
         $schedule->delete();
 
-        $html = $this->actingAs($officer)->get(route('analytics.archive'))->assertOk()->getContent();
-
-        $this->assertStringContainsString($schedule->report_name, $html);
-        $this->assertStringContainsString('View only', $html);
-        $this->assertStringNotContainsString(
-            'archive/reports/schedule/'.$schedule->id,
-            $html
-        );
-        $this->assertStringNotContainsString(
-            'reports/schedule/'.$schedule->id.'/force-delete',
-            $html
-        );
+        $this->actingAs($officer)->get(route('archive.center', ['module' => 'hads']))->assertForbidden();
     }
 }

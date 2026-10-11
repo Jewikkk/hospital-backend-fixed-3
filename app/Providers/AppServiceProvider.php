@@ -73,8 +73,10 @@ class AppServiceProvider extends ServiceProvider
         // resolvable, instead of each controller remembering to re-query.
         //
         // This widens nothing that matters: every other status is unaffected by
-        // the scope, and a draft cannot be voided or archived, so no path that
-        // must reject a draft is opened up by making it bindable.
+        // the scope, and only superseded drafts can be discarded (the stay's
+        // sole current draft and every finalized invoice are rejected by
+        // ArchiveEligibility), so no path that must reject a draft is opened
+        // up by making it bindable.
         Route::bind('invoice', function ($value) {
             $query = Invoice::withDrafts();
 

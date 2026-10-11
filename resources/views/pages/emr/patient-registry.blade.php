@@ -377,6 +377,48 @@
             </div>
         </div>
         </div>
+        <!-- Archive Patient Modal (shared; populated from the row's Archive button).
+             Lives here, not in the AJAX-reloaded table: per-row modal triggers
+             inside the row dropdown never fire reliably, so the button carries
+             data attributes and this single dialog is filled in by script,
+             exactly like the Admit flow above. -->
+        <div class="modal fade" id="archivePatientModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form action="" method="POST" id="archivePatientForm">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">Archive Patient — <span id="archivePatientName"></span></h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p style="font-size:13px;color:var(--text-secondary);">
+                            The record moves to the Archive Center with its clinical history
+                            intact and can be restored. Archiving never settles a balance.
+                            Blocked while the patient has an active admission, an open
+                            clearance, or an outstanding balance.
+                        </p>
+                        <div class="mb-3">
+                            <label class="form-label">Reason <span class="text-danger">*</span></label>
+                            <textarea name="reason" id="archivePatientReason" class="form-control" rows="3" maxlength="500" required placeholder="e.g. Duplicate test record"></textarea>
+                        </div>
+                        @if (in_array(auth()->user()->role, ['System Administrator', 'Hospital Administrator'], true))
+                            <div class="form-check">
+                                <input type="checkbox" name="override" value="1" class="form-check-input" id="archivePatientOverride">
+                                <label class="form-check-label" for="archivePatientOverride" style="font-size:12.5px;">
+                                    Archive as a restricted exception. My reason above is the hospital-policy justification.
+                                </label>
+                            </div>
+                        @endif
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" data-no-global-action>Archive patient</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        </div>
         <!-- Import Patients Modal -->
         <div class="modal fade" id="importPatientsModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
@@ -435,6 +477,30 @@
                 nameEl.textContent = no ? (name + ' (' + no + ')') : name;
             }
             var modalEl = document.getElementById('admitPatientModal');
+            if (modalEl && window.bootstrap) {
+                new bootstrap.Modal(modalEl).show();
+            }
+        });
+
+        // Archive buttons use the same delegated pattern: the row dropdown
+        // cannot reliably trigger a per-row dialog, so one shared modal is
+        // populated here (action URL, patient label, fresh reason field).
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest('.archive-patient-btn');
+            if (!btn) return;
+            var form = document.getElementById('archivePatientForm');
+            var nameEl = document.getElementById('archivePatientName');
+            var reasonEl = document.getElementById('archivePatientReason');
+            var overrideEl = document.getElementById('archivePatientOverride');
+            if (form) form.action = btn.getAttribute('data-archive-url') || '';
+            if (nameEl) {
+                var name = btn.getAttribute('data-patient-name') || '';
+                var no = btn.getAttribute('data-patient-no') || '';
+                nameEl.textContent = no ? (name + ' (' + no + ')') : name;
+            }
+            if (reasonEl) reasonEl.value = '';
+            if (overrideEl) overrideEl.checked = false;
+            var modalEl = document.getElementById('archivePatientModal');
             if (modalEl && window.bootstrap) {
                 new bootstrap.Modal(modalEl).show();
             }

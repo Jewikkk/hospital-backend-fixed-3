@@ -411,6 +411,10 @@ class AdminController extends Controller
             return back()->with('status', "Account for {$user->name} is already archived.");
         }
 
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
         // Last-active-admin guard runs only when archiving an ACTIVE admin
         // (archived rows are already excluded by the SoftDeletes scope).
         if ($user->role === 'System Administrator' && User::where('role', 'System Administrator')->count() <= 1) {
@@ -424,6 +428,16 @@ class AdminController extends Controller
             DB::table('sessions')->where('user_id', $user->id)->delete();
             $user->delete();
         });
+
+        \App\Services\ArchiveEvents::record(
+            $user,
+            'user',
+            'Administration',
+            \App\Models\ArchiveEvent::ACTION_ARCHIVE,
+            $validated['reason'],
+            $request->user(),
+            $user->email
+        );
 
         \App\Services\AuditLogger::log(
             "Archived user account {$name}",
@@ -442,7 +456,21 @@ class AdminController extends Controller
 
         abort_unless($user->trashed(), 422, 'Account is not archived.');
 
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
         $user->restore();
+
+        \App\Services\ArchiveEvents::record(
+            $user,
+            'user',
+            'Administration',
+            \App\Models\ArchiveEvent::ACTION_RESTORE,
+            $validated['reason'],
+            $request->user(),
+            $user->email
+        );
 
         \App\Services\AuditLogger::log(
             "Restored user account {$user->name}",
@@ -486,6 +514,16 @@ class AdminController extends Controller
             $user->forceDelete();
         });
 
+        \App\Services\ArchiveEvents::record(
+            $user,
+            'user',
+            'Administration',
+            \App\Models\ArchiveEvent::ACTION_FORCE_DELETE,
+            $validated['reason'],
+            $request->user(),
+            $user->email
+        );
+
         \App\Services\AuditLogger::log(
             "Permanently deleted user account {$name}",
             'Administration',
@@ -496,24 +534,10 @@ class AdminController extends Controller
         return back()->with('status', "Account for {$name} permanently deleted.");
     }
 
-    /** Archive page — lists soft-deleted (archived) user accounts only. */
-    public function archivedUsers(Request $request): View
+    /** Archive Center owns the listing now; this route stays as a deep link. */
+    public function archivedUsers(Request $request): RedirectResponse
     {
-        $perPage = min((int) $request->input('per_page', 10), 100);
-        $query = User::onlyTrashed();
-
-        if ($request->filled('search')) {
-            $search = $request->input('search');
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('emp_id', 'like', "%{$search}%");
-            });
-        }
-
-        $users = $query->orderByDesc('deleted_at')->paginate($perPage)->withQueryString();
-
-        return view('pages.admin.archive', compact('users'));
+        return redirect()->route('archive.center', ['module' => 'sas', 'search' => $request->input('search')]);
     }
 
     public function activityLogs(Request $request): View

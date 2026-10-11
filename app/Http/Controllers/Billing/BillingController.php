@@ -2806,6 +2806,73 @@ return (new PatientBalance)->outstanding($patientId);
     }
 
     /**
+     * Discard a superseded draft into the archive.
+     *
+     * Only superseded drafts are eligible (stale against the chart, covered
+     * by a finalized bill, or duplicated by another draft for the same
+     * stay) — the stay's sole current draft can never be discarded, and
+     * finalized invoices leave through a controlled void instead. A
+     * mandatory reason is recorded and the draft key is cleared first, so
+     * the unique index frees up and the discarded row can never be
+     * mistaken for the stay's live draft again.
+     */
+    public function discardDraft(Request $request, Invoice $invoice)
+    {
+        abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to discard drafts.');
+
+        $invoice = Invoice::withDrafts()->findOrFail($invoice->id);
+
+        if ($invoice->trashed()) {
+            return back()->with('status', "Draft {$invoice->invoice_no} is already discarded.");
+        }
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        $eligibility = app(\App\Services\ArchiveEligibility::class)->forDraft($invoice);
+
+        if (! $eligibility['eligible']) {
+            return back()->withErrors(['draft' => implode(' ', $eligibility['blocks'])])->withInput();
+        }
+
+        try {
+            DB::transaction(function () use ($request, $invoice, $validated) {
+                $locked = Invoice::withDrafts()->where('id', $invoice->id)->lockForUpdate()->firstOrFail();
+
+                if (! $locked->isDraft()) {
+                    throw new \RuntimeException("Invoice {$locked->invoice_no} is no longer a draft.");
+                }
+
+                $eligibility = app(\App\Services\ArchiveEligibility::class)->forDraft($locked);
+
+                if (! $eligibility['eligible']) {
+                    throw new \RuntimeException(implode(' ', $eligibility['blocks']));
+                }
+
+                $locked->forceFill(['open_draft_key' => null])->save();
+                $locked->delete();
+
+                \App\Services\ArchiveEvents::record(
+                    $locked,
+                    'draft',
+                    'Billing & Discharge',
+                    \App\Models\ArchiveEvent::ACTION_DISCARD,
+                    $validated['reason'],
+                    $request->user(),
+                    $locked->invoice_no
+                );
+            });
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['draft' => $e->getMessage()])->withInput();
+        }
+
+        $this->logBillingActivity($request, "Discarded superseded draft {$invoice->invoice_no}", 'Warning', json_encode(['invoice_id' => $invoice->id, 'invoice_no' => $invoice->invoice_no, 'reason' => $validated['reason']]));
+
+        return back()->with('status', "Draft {$invoice->invoice_no} discarded to the archive.");
+    }
+
+    /**
      * Void an invoice (issue #50 Secure Design).
      *
      * Requires Full billing access plus step-up authorization: the operator's own
@@ -2867,6 +2934,16 @@ return (new PatientBalance)->outstanding($patientId);
 
             $locked->delete();
 
+            \App\Services\ArchiveEvents::record(
+                $locked,
+                'invoice',
+                'Billing & Discharge',
+                \App\Models\ArchiveEvent::ACTION_ARCHIVE,
+                $validated['reason'],
+                $request->user(),
+                $locked->invoice_no
+            );
+
             $this->logBillingActivity($request, "Voided invoice {$locked->invoice_no} (reason: {$validated['reason']})", 'Warning', json_encode([
                 'invoice_id' => $locked->id,
                 'before' => $before,
@@ -2895,32 +2972,13 @@ private function voidDenied(Request $request, string $message)
     }
 
     /**
-     * Archive page — lists voided (soft-deleted) invoices only.
+     * Archive Center owns the listing now; this route stays as a deep link.
      * Invoices are archive-only: no force-delete path exists (financial
      * retention), so the only action here is un-void/restore.
      */
     public function archivedInvoices(Request $request)
     {
-        abort_unless($request->user()->canAccessModule('billing'), 403, 'You do not have access to billing.');
-
-        $search = trim((string) $request->input('search'));
-
-        $query = Invoice::onlyTrashed()->with('patient:id,patient_no,first_name,middle_name,last_name');
-
-        if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('invoice_no', 'like', "%{$search}%")
-                    ->orWhereHas('patient', function ($p) use ($search) {
-                        $p->where('first_name', 'like', "%{$search}%")
-                            ->orWhere('last_name', 'like', "%{$search}%")
-                            ->orWhere('patient_no', 'like', "%{$search}%");
-                    });
-            });
-        }
-
-        $invoices = $query->orderByDesc('deleted_at')->paginate(10)->withQueryString();
-
-        return view('pages.billing.archive', compact('invoices'));
+        return redirect()->route('archive.center', ['module' => 'bdms', 'search' => $request->input('search')]);
     }
 
     /**
@@ -2961,6 +3019,27 @@ private function voidDenied(Request $request, string $message)
             }
 
             $locked->restore();
+
+            // Un-discarding a draft revives its draft key only when the stay
+            // has no live draft holding it; otherwise the restored draft
+            // behaves like a manual draft (regenerable, never colliding).
+            if ($locked->isDraft() && ! $locked->open_draft_key) {
+                $key = Invoice::draftKey((int) $locked->patient_id, $locked->admission_id, $locked->invoice_date?->toDateString());
+                $taken = Invoice::withDrafts()->where('open_draft_key', $key)->exists();
+                if (! $taken) {
+                    $locked->forceFill(['open_draft_key' => $key])->save();
+                }
+            }
+
+            \App\Services\ArchiveEvents::record(
+                $locked,
+                'invoice',
+                'Billing & Discharge',
+                \App\Models\ArchiveEvent::ACTION_RESTORE,
+                $validated['reason'],
+                $request->user(),
+                $locked->invoice_no
+            );
 
             $this->logBillingActivity($request, "Restored invoice {$locked->invoice_no} (reason: {$validated['reason']})", 'Warning', json_encode([
                 'invoice_id' => $locked->id,

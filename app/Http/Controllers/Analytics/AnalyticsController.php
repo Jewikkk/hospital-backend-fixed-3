@@ -1504,13 +1504,45 @@ public function generateReport(GenerateReportRequest $request)
             return redirect()->route('analytics.reports')->with('success', 'Schedule already archived.');
         }
 
+        // Only a paused schedule may archive. Archiving an Active schedule
+        // would silently stop report generation with no trace of who
+        // turned it off.
+        $eligibility = app(\App\Services\ArchiveEligibility::class)->forSchedule($schedule);
+
+        if (! $eligibility['eligible']) {
+            $message = implode(' ', $eligibility['blocks']);
+
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $message], 422);
+            }
+
+            return redirect()->back()->withErrors(['archive' => $message]);
+        }
+
+        // Reason stays optional here: the reports page archives through a
+        // JSON fetch with a confirm dialog, not a form. Restores (which run
+        // from a form in the Archive Center) do require one.
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
         $schedule->delete();
+
+        \App\Services\ArchiveEvents::record(
+            $schedule,
+            'schedule',
+            'Analytics',
+            \App\Models\ArchiveEvent::ACTION_ARCHIVE,
+            $validated['reason'] ?? null,
+            $request->user(),
+            $schedule->report_name
+        );
 
         if ($request->wantsJson()) {
             return response()->json(['success' => true, 'message' => 'Schedule archived.']);
         }
 
-        return redirect()->route('analytics.reports')->with('success', 'Schedule archived. Restore from Analytics &gt; Archive.');
+        return redirect()->route('analytics.reports')->with('success', 'Schedule archived. Restore from Archive Center.');
     }
 
     /** Restore an archived schedule. */
@@ -1520,7 +1552,21 @@ public function generateReport(GenerateReportRequest $request)
 
         abort_unless($schedule->trashed(), 422, 'Schedule is not archived.');
 
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
         $schedule->restore();
+
+        \App\Services\ArchiveEvents::record(
+            $schedule,
+            'schedule',
+            'Analytics',
+            \App\Models\ArchiveEvent::ACTION_RESTORE,
+            $validated['reason'],
+            $request->user(),
+            $schedule->report_name
+        );
 
         if ($request->wantsJson()) {
             return response()->json(['success' => true, 'message' => 'Schedule restored.']);
@@ -1549,6 +1595,16 @@ public function generateReport(GenerateReportRequest $request)
 
         $schedule->forceDelete();
 
+        \App\Services\ArchiveEvents::record(
+            $schedule,
+            'schedule',
+            'Analytics',
+            \App\Models\ArchiveEvent::ACTION_FORCE_DELETE,
+            $validated['reason'],
+            $request->user(),
+            $name
+        );
+
         \App\Services\AuditLogger::log(
             "Permanently deleted scheduled report {$name}",
             'Analytics',
@@ -1563,24 +1619,10 @@ public function generateReport(GenerateReportRequest $request)
         return back()->with('status', "Schedule \"{$name}\" permanently deleted.");
     }
 
-    /** Archive page — lists soft-deleted (archived) schedules only. */
+    /** Archive Center owns the listing now; this route stays as a deep link. */
     public function archivedSchedules(Request $request)
     {
-        $search = trim((string) $request->input('search'));
-
-        $query = ScheduledReport::onlyTrashed();
-
-        if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('report_name', 'like', "%{$search}%")
-                    ->orWhere('frequency', 'like', "%{$search}%")
-                    ->orWhere('status', 'like', "%{$search}%");
-            });
-        }
-
-        $schedules = $query->orderByDesc('deleted_at')->paginate(10)->withQueryString();
-
-        return view('pages.analytics.archive', compact('schedules'));
+        return redirect()->route('archive.center', ['module' => 'hads', 'search' => $request->input('search')]);
     }
 
     public function toggleScheduleStatus(Request $request, ScheduledReport $schedule)

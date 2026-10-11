@@ -573,11 +573,41 @@ class EmrController extends Controller
             return back()->with('status', "Patient {$patient->full_name} is already archived.");
         }
 
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+            'override' => ['nullable', 'boolean'],
+        ]);
+
+        $eligibility = app(\App\Services\ArchiveEligibility::class)->forPatient($patient, $request->user());
+
+        if (! $eligibility['eligible']) {
+            $mayOverride = $eligibility['override_allowed'] && $request->boolean('override');
+
+            if (! $mayOverride) {
+                return back()->withErrors([
+                    'archive' => implode(' ', $eligibility['blocks'])
+                        .($eligibility['override_allowed']
+                            ? ' As a restricted exception, an administrator may still archive this patient by ticking the override confirmation and giving a reason.'
+                            : ' Archiving is blocked for this patient.'),
+                ])->withInput();
+            }
+        }
+
         $name = $patient->full_name;
         $patientNo = $patient->patient_no;
         $patientId = $patient->id;
 
         $patient->delete();
+
+        \App\Services\ArchiveEvents::record(
+            $patient,
+            'patient',
+            'EMR',
+            \App\Models\ArchiveEvent::ACTION_ARCHIVE,
+            $validated['reason'],
+            $request->user(),
+            $patientNo
+        );
 
         $this->logPatientActivity(
             $request,
@@ -586,7 +616,7 @@ class EmrController extends Controller
             json_encode(['patient_id' => $patientId, 'patient_no' => $patientNo, 'name' => $name])
         );
 
-        return back()->with('status', "Patient {$name} archived. Restore from EMR &gt; Archive.");
+        return back()->with('status', "Patient {$name} archived. Restore from Archive Center.");
     }
 
     /** Restore an archived patient back into the registry. */
@@ -596,7 +626,21 @@ class EmrController extends Controller
 
         abort_unless($patient->trashed(), 422, 'Patient is not archived.');
 
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
         $patient->restore();
+
+        \App\Services\ArchiveEvents::record(
+            $patient,
+            'patient',
+            'EMR',
+            \App\Models\ArchiveEvent::ACTION_RESTORE,
+            $validated['reason'],
+            $request->user(),
+            $patient->patient_no
+        );
 
         $this->logPatientActivity(
             $request,
@@ -608,24 +652,10 @@ class EmrController extends Controller
         return back()->with('status', "Patient {$patient->full_name} restored to the registry.");
     }
 
-    /** Archive page — lists soft-deleted (archived) patients only. */
+    /** Archive Center owns the listing now; this route stays as a deep link. */
     public function archivedPatients(Request $request)
     {
-        $search = trim((string) $request->input('search'));
-
-        $query = Patient::onlyTrashed()->withCount('admissions');
-
-        if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('patient_no', 'like', "%{$search}%")
-                    ->orWhere('first_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%");
-            });
-        }
-
-        $patients = $query->orderByDesc('deleted_at')->paginate(10)->withQueryString();
-
-        return view('pages.emr.archive', compact('patients'));
+        return redirect()->route('archive.center', ['module' => 'emrs', 'search' => $request->input('search')]);
     }
 
     /**

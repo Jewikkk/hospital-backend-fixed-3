@@ -1445,6 +1445,99 @@ class ClaimsController extends Controller
     }
 
     /**
+     * Archive a duplicate or administratively-closed claim.
+     *
+     * Live claims (Pending, For Review, Awaiting Requirements, Document
+     * Verification, Pending Authorization) are never eligible. Archiving an
+     * Approved claim voids its insurance credits first, so a shelved claim
+     * cannot keep reducing the patient's balance; the credit rows stay as
+     * Void history. The claim's dedupe key is cleared so a legitimate
+     * re-file is not blocked by the archived row.
+     */
+    public function archiveClaim(Request $request, Claim $claim)
+    {
+        $this->authorizeClaimsEdit();
+
+        if ($claim->trashed()) {
+            return redirect()->back()->with('success', "Claim {$claim->claim_no} is already archived.");
+        }
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        $eligibility = app(\App\Services\ArchiveEligibility::class)->forClaim($claim);
+
+        if (! $eligibility['eligible']) {
+            return redirect()->back()->withErrors(['archive' => implode(' ', $eligibility['blocks'])])->withInput();
+        }
+
+        try {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($request, $claim, $validated) {
+                $locked = Claim::where('id', $claim->id)->lockForUpdate()->firstOrFail();
+
+                $eligibility = app(\App\Services\ArchiveEligibility::class)->forClaim($locked);
+
+                if (! $eligibility['eligible']) {
+                    throw new \RuntimeException(implode(' ', $eligibility['blocks']));
+                }
+
+                $this->voidInsuranceCredits($locked, "Claim {$locked->claim_no} was archived.");
+                $locked->forceFill(['dedupe_key' => null])->save();
+                $locked->delete();
+
+                \App\Services\ArchiveEvents::record(
+                    $locked,
+                    'claim',
+                    'Claims',
+                    \App\Models\ArchiveEvent::ACTION_ARCHIVE,
+                    $validated['reason'],
+                    $request->user(),
+                    $locked->claim_no
+                );
+            });
+        } catch (\RuntimeException $e) {
+            return redirect()->back()->withErrors(['archive' => $e->getMessage()])->withInput();
+        }
+
+        $this->logClaimAction($request, $claim, 'Archived claim');
+
+        return redirect()->route('archive.center', ['module' => 'hics'])->with('status', "Claim {$claim->claim_no} archived. Restore from Archive Center.");
+    }
+
+    /**
+     * Restore an archived claim. The claim returns in its archived status;
+     * credits stay Void (re-approval raises a fresh credit), so restoring
+     * can never silently re-credit a patient.
+     */
+    public function restoreClaim(Request $request, Claim $claim)
+    {
+        $this->authorizeClaimsEdit();
+
+        abort_unless($claim->trashed(), 422, 'Claim is not archived.');
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        $claim->restore();
+
+        \App\Services\ArchiveEvents::record(
+            $claim,
+            'claim',
+            'Claims',
+            \App\Models\ArchiveEvent::ACTION_RESTORE,
+            $validated['reason'],
+            $request->user(),
+            $claim->claim_no
+        );
+
+        $this->logClaimAction($request, $claim, 'Restored claim');
+
+        return redirect()->back()->with('success', "Claim {$claim->claim_no} restored.");
+    }
+
+    /**
      * CSV export of claims (optional ?status= filter). Read access is
      * enough — mirrors the dashboard the user is looking at.
      */

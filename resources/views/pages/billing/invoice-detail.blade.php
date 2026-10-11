@@ -33,6 +33,7 @@
                             <i class="fa-solid fa-rotate"></i> Regenerate
                         </button>
                     </form>
+                    <button class="btn-cdoc-outline" data-bs-toggle="modal" data-bs-target="#discardDraftModal"><i class="fa-solid fa-box-archive"></i> Discard Draft</button>
                 @endcanEdit
             @endif
             @canEdit('billing')
@@ -353,6 +354,42 @@
                             <button type="submit" class="btn-primary-pill" data-no-global-action>
                                 <i class="fa-solid fa-circle-check"></i> Finalize and post
                             </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
+@endcanEdit
+
+@canEdit('billing')
+    @if ($invoice->isDraft())
+        <!-- Discard Draft Modal. Superseded drafts only — the stay's sole
+             current draft is rejected server-side by ArchiveEligibility. -->
+        <div class="modal fade" id="discardDraftModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form action="{{ route('billing.invoices.discard', $invoice) }}" method="POST">
+                        @csrf
+                        @include('partials.idem-key')
+                        <div class="modal-header">
+                            <h5 class="modal-title">Discard draft {{ $invoice->invoice_no }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p style="font-size:13px;color:var(--text-secondary);">
+                                Only superseded drafts can be discarded (stale against the chart,
+                                covered by a finalized bill, or duplicated for the same stay).
+                                The chart is untouched, so the bill can be regenerated.
+                            </p>
+                            <div class="mb-3">
+                                <label class="form-label">Reason <span class="text-danger">*</span></label>
+                                <textarea name="reason" class="form-control" rows="3" maxlength="500" required placeholder="e.g. Superseded draft"></textarea>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary" data-no-global-action>Discard draft</button>
                         </div>
                     </form>
                 </div>
