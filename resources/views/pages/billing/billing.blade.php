@@ -211,6 +211,8 @@
 
     </div>
 
+    @include('pages.billing.partials.running-bill-table', ['runningBills' => $runningBills ?? [], 'runningAsOf' => $runningAsOf ?? now()])
+
     <div class="bill-analytics-row no-print">
 
         <div class="bill-analytics-card">

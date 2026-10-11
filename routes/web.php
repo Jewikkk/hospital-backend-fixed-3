@@ -116,6 +116,9 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         Route::post('/invoices/{invoice}/finalize', [BillingController::class, 'finalizeInvoice'])
             ->middleware(['throttle:15,1', 'idempotency'])->name('invoices.finalize');
         Route::get('/invoices/{invoice}', [BillingController::class, 'showInvoice'])->name('invoices.show');
+        // Running bill slip: read-only per-stay estimate for still-admitted
+        // patients. Prices the chart through today; creates nothing.
+        Route::get('/running-bill/{admission}/slip', [BillingController::class, 'runningBillSlip'])->name('running-bill.slip');
         // Issue #50 Secure Design — void requires supervisor PIN (throttled like login).
         // withDrafts so a void attempt on a draft reaches the controller and
         // gets an explanation, rather than 404ing on the draft scope.

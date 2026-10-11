@@ -13,5 +13,6 @@
     @include('pages.billing.partials.discharge-clearance-panel', [
         'clearance' => $selectedClearance ?? null,
         'balanceSettled' => $balanceSettled,
+        'runningBills' => $runningBills ?? [],
     ])
 </div>

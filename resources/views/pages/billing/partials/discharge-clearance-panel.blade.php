@@ -86,6 +86,43 @@
                 </p>
             @endif
 
+            @php $running = ($clearance->admission_id ?? null) ? (($runningBills ?? [])[(int) $clearance->admission_id] ?? null) : null; @endphp
+            @if ($running)
+                <div class="dc-running-bill" style="margin-top:12px;border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:12px;background:var(--surface,#f8fafc);">
+                    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;">
+                        <strong><i class="fa-solid fa-receipt"></i> Running total — this stay</strong>
+                        <span class="dc-check-status pending" title="Live estimate priced through today. Not a receivable until a draft is finalized.">ESTIMATE · as of {{ $running['as_of']->format('M d, Y g:i A') }}</span>
+                    </div>
+                    <table style="width:100%;margin-top:8px;font-size:13px;border-collapse:collapse;">
+                        <tbody>
+                            <tr><td>Room &amp; Board ({{ $running['billable_days'] }} {{ \Illuminate\Support\Str::plural('day', $running['billable_days']) }})</td><td style="text-align:right;">&#8369;{{ number_format($running['groups']['room']['subtotal'], 2) }}</td></tr>
+                            <tr><td>Professional Fee</td><td style="text-align:right;">&#8369;{{ number_format($running['groups']['professional']['subtotal'], 2) }}</td></tr>
+                            <tr><td>Laboratory ({{ count($running['groups']['lab']['lines']) }})</td><td style="text-align:right;">&#8369;{{ number_format($running['groups']['lab']['subtotal'], 2) }}</td></tr>
+                            <tr><td>Pharmacy ({{ count($running['groups']['pharmacy']['lines']) }})</td><td style="text-align:right;">&#8369;{{ number_format($running['groups']['pharmacy']['subtotal'], 2) }}</td></tr>
+                            @if ($running['manual_total'] > 0)
+                                <tr><td>Manual adjustments (draft only)</td><td style="text-align:right;">&#8369;{{ number_format($running['manual_total'], 2) }}</td></tr>
+                            @endif
+                            <tr><td>Finalized for this stay ({{ $running['finalized_count'] }})</td><td style="text-align:right;">&#8369;{{ number_format($running['finalized_total'], 2) }}</td></tr>
+                            <tr><td>Less: payments applied</td><td style="text-align:right;">— &#8369;{{ number_format($running['payments_applied'], 2) }}</td></tr>
+                            <tr><td>Less: insurance approved</td><td style="text-align:right;">— &#8369;{{ number_format($running['insurance_counting'], 2) }}</td></tr>
+                            <tr style="font-weight:700;border-top:1px solid var(--border,#e5e7eb);"><td>Net due if discharged today</td><td style="text-align:right;">&#8369;{{ number_format($running['net_due'], 2) }}</td></tr>
+                        </tbody>
+                    </table>
+                    @if ($running['draft'] && $running['draft_stale'])
+                        <p class="dc-checklist-detail" style="margin:8px 0 0;">Draft {{ $running['draft']->invoice_no }} is behind the chart — regenerate it before finalizing.</p>
+                    @endif
+                    @if ($running['has_unpriced'])
+                        <p class="dc-checklist-detail" style="margin:8px 0 0;">{{ count($running['unpriced']) }} recorded {{ \Illuminate\Support\Str::plural('charge', count($running['unpriced'])) }} {{ \Illuminate\Support\Str::plural('has', count($running['unpriced'])) }} no price and {{ \Illuminate\Support\Str::plural('is', count($running['unpriced'])) }} excluded from the total above.</p>
+                    @endif
+                    <p class="dc-checklist-detail" style="margin:8px 0 0;">Estimate only — a draft is not receivable until finalized, and room accrues daily while admitted.</p>
+                    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+                        <a href="{{ route('billing.running-bill.slip', $clearance->admission_id) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary" data-no-global-action><i class="fa-solid fa-print"></i> Print running bill</a>
+                    </div>
+                </div>
+            @elseif ($clearance->admission_id)
+                <p class="dc-checklist-detail">No running total available for this stay yet.</p>
+            @endif
+
             @canEdit('billing')
                 @unless ($isFinalized)
                     <div class="dc-bill-actions">

@@ -25,6 +25,7 @@ use App\Services\ChargeSet;
 use App\Services\InvoiceFinalizer;
 use App\Services\MfaService;
 use App\Services\PatientBalance;
+use App\Services\RunningBill;
 use App\Services\StepUp;
 
 use Illuminate\Http\Request;
@@ -684,6 +685,18 @@ public function showInvoice(Request $request, Invoice $invoice)
             ->limit(100)
             ->get(['id', 'invoice_no', 'patient_id', 'total_amount', 'paid_amount', 'status']);
 
+        // Running bills: live per-stay estimates for still-admitted patients.
+        // Capped at the 25 most recent active stays: each preview prices the
+        // chart (labs, prescriptions, room through today), so an uncapped
+        // list would fan out into hundreds of queries on a census page.
+        $activeStays = Admission::with('patient:id,patient_no,first_name,middle_name,last_name')
+            ->where('status', 'Admitted')
+            ->orderByDesc('admission_date')
+            ->limit(25)
+            ->get();
+        $runningBills = app(RunningBill::class)->forAdmissions($activeStays);
+        $runningAsOf = now();
+
         return view('pages.billing.billing', compact(
             'invoices',
             'stats',
@@ -695,7 +708,9 @@ public function showInvoice(Request $request, Invoice $invoice)
             'admissions',
             'unpaidInvoices',
             'selectedInvoice',
-            'selectedInvoiceId'
+            'selectedInvoiceId',
+            'runningBills',
+            'runningAsOf'
         ));
     }
 
@@ -1032,12 +1047,19 @@ public function showInvoice(Request $request, Invoice $invoice)
             ? $clearances->firstWhere('id', (int) $selectedClearanceId)
             : $clearances->first();
 
+        // Running bills for the stays on this page: live per-admission
+        // estimates (finalized + unbilled-through-today - paid - insurance),
+        // so the panel can show the pre-discharge total before anything is
+        // finalized. Reuses the clearance's patient to skip a reload.
+        $runningBills = $this->runningBillsForClearances($clearances);
+
         if ($request->ajax()) {
             return view('pages.billing.partials.discharge-clearance-results', [
                 'clearances' => $clearances,
                 'balanceSettled' => $balanceSettled,
                 'selectedClearance' => $selectedClearance,
                 'selectedClearanceId' => $selectedClearance?->id,
+                'runningBills' => $runningBills,
             ])->render();
         }
 
@@ -1116,6 +1138,7 @@ public function showInvoice(Request $request, Invoice $invoice)
         return view('pages.billing.discharge-clearance', compact(
             'clearances',
             'balanceSettled',
+            'runningBills',
             'selectedClearance',
             'stats',
             'dischargeCharts',
@@ -2478,6 +2501,65 @@ return (new PatientBalance)->outstanding($patientId);
         }
 
         return $state;
+    }
+
+    /**
+     * Live per-stay running bills for the clearances on screen, keyed by
+     * admission id. Read-only previews (RunningBill writes nothing), so the
+     * panel can show the pre-discharge total while the stay is still open.
+     *
+     * @return array<int, array<string,mixed>>
+     */
+    private function runningBillsForClearances($clearances): array
+    {
+        $items = $clearances instanceof \Illuminate\Contracts\Pagination\Paginator
+            ? $clearances->items()
+            : (is_iterable($clearances) ? collect($clearances)->all() : []);
+
+        $admissions = [];
+        foreach ($items as $clearance) {
+            $admission = $clearance->admission ?? null;
+            if (! $admission) {
+                continue;
+            }
+            // The clearance already carries the patient; reuse it so the
+            // preview does not reload the same row per admission.
+            if (! $admission->relationLoaded('patient') && $clearance->relationLoaded('patient') && $clearance->patient) {
+                $admission->setRelation('patient', $clearance->patient);
+            }
+            $admissions[(int) $admission->id] = $admission;
+        }
+
+        if (empty($admissions)) {
+            return [];
+        }
+
+        return app(RunningBill::class)->forAdmissions(array_values($admissions));
+    }
+
+    /**
+     * Printable running-bill slip for one stay. Read-only: pricing the chart
+     * must never create a draft or move a balance.
+     */
+    public function runningBillSlip(Request $request, Admission $admission)
+    {
+        abort_unless($request->user()->canAccessModule('billing'), 403, 'You do not have access to billing.');
+
+        $admission->load(['patient']);
+        $running = app(RunningBill::class)->forAdmission($admission);
+
+        $this->logBillingActivity(
+            $request,
+            "Viewed running bill slip for admission {$admission->admission_no}",
+            'Info',
+            json_encode(['admission_id' => $admission->id, 'patient_id' => $admission->patient_id])
+        );
+
+        return view('pages.billing.running-bill-slip', [
+            'admission' => $admission,
+            'patient' => $admission->patient,
+            'running' => $running,
+        ]);
     }
 
     /**
