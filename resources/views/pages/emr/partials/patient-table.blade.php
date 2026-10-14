@@ -69,6 +69,7 @@
                                     <li><hr class="dropdown-divider"></li>
                                     <li>
                                         <button type="button" class="dropdown-item archive-patient-btn"
+                                                data-no-global-action
                                                 data-archive-url="{{ route('emr.patients.archive', $patient) }}"
                                                 data-patient-name="{{ $patient->full_name }}"
                                                 data-patient-no="{{ $patient->patient_no }}"><i class="fa-solid fa-box-archive"></i> Archive Patient</button>

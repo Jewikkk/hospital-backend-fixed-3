@@ -86,7 +86,7 @@
                 </select>
             </div>
             <div class="rp-field rp-filters-actions">
-                <button class="btn-rp-outline" id="rpClearFilters"><i class="fa-solid fa-xmark"></i> Clear Filters</button>
+                <button class="btn-rp-outline" id="rpClearFilters" data-no-global-action><i class="fa-solid fa-xmark"></i> Clear Filters</button>
             </div>
         </div>
     </div>
@@ -177,7 +177,7 @@
                                          honest about which of the two it is about to do. --}}
                                     <td>
                                         <div class="rp-row-actions">
-                                            <button type="button" data-download-url="{{ route('analytics.reports.download', $report) }}" data-report-name="{{ $report->report_name }}"
+                                            <button type="button" data-download-url="{{ route('analytics.reports.download', $report) }}" data-report-name="{{ $report->report_name }}" data-no-global-action
                                                title="{{ $report->hasArtifact() ? 'Download '.$report->format : 'Generate and download '.$report->format }}"
                                                class="rp-download-btn{{ $report->hasArtifact() ? '' : ' rp-download-pending' }}">
                                                 <i class="fa-solid fa-download"></i>
@@ -252,10 +252,10 @@
                                         <td>
                                             @canEdit('analytics')
                                                 <div class="rp-schedule-actions">
-                                                    <button class="rp-schedule-toggle" data-id="{{ $schedule->id }}" title="{{ $schedule->status === 'Active' ? 'Pause' : 'Resume' }}">
+                                                    <button class="rp-schedule-toggle" data-id="{{ $schedule->id }}" data-no-global-action title="{{ $schedule->status === 'Active' ? 'Pause' : 'Resume' }}">
                                                         <i class="fa-solid {{ $schedule->status === 'Active' ? 'fa-pause' : 'fa-play' }}"></i>
                                                     </button>
-                                                    <button class="rp-schedule-delete danger" data-id="{{ $schedule->id }}" title="Archive">
+                                                    <button class="rp-schedule-delete danger" data-id="{{ $schedule->id }}" data-no-global-action title="Archive">
                                                         <i class="fa-solid fa-box-archive"></i>
                                                     </button>
                                                 </div>
