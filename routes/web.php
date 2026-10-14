@@ -224,6 +224,32 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
 
     // Security & Administration — System/Hospital Administrators only
     Route::prefix('admin')->name('admin.')->middleware('module:admin')->group(function () {
+        // Privacy & Data Protection: notices, consents, data-subject
+        // requests, staff-only incident register, retention rules, and
+        // portal account verification. Nothing here claims legal
+        // compliance; periods and procedures require DPO validation.
+        Route::get('/privacy', [\App\Http\Controllers\Admin\PrivacyController::class, 'index'])->name('privacy.index');
+        Route::get('/privacy/notices', [\App\Http\Controllers\Admin\PrivacyController::class, 'notices'])->name('privacy.notices');
+        Route::post('/privacy/notices', [\App\Http\Controllers\Admin\PrivacyController::class, 'storeNotice'])->middleware('idempotency')->name('privacy.notices.store');
+        Route::post('/privacy/notices/{notice}/toggle', [\App\Http\Controllers\Admin\PrivacyController::class, 'toggleNotice'])->middleware('idempotency')->name('privacy.notices.toggle');
+        Route::get('/privacy/consents', [\App\Http\Controllers\Admin\PrivacyController::class, 'consents'])->name('privacy.consents');
+        Route::post('/privacy/consents', [\App\Http\Controllers\Admin\PrivacyController::class, 'storeConsent'])->middleware('idempotency')->name('privacy.consents.store');
+        Route::get('/privacy/requests', [\App\Http\Controllers\Admin\PrivacyController::class, 'dsr'])->name('privacy.requests');
+        Route::get('/privacy/requests/{dsr}', [\App\Http\Controllers\Admin\PrivacyController::class, 'showDsr'])->name('privacy.requests.show');
+        Route::post('/privacy/requests/{dsr}', [\App\Http\Controllers\Admin\PrivacyController::class, 'updateDsr'])->middleware('idempotency')->name('privacy.requests.update');
+        Route::get('/privacy/incidents', [\App\Http\Controllers\Admin\PrivacyController::class, 'incidents'])->name('privacy.incidents');
+        Route::post('/privacy/incidents', [\App\Http\Controllers\Admin\PrivacyController::class, 'storeIncident'])->middleware('idempotency')->name('privacy.incidents.store');
+        Route::get('/privacy/incidents/{incident}', [\App\Http\Controllers\Admin\PrivacyController::class, 'showIncident'])->name('privacy.incidents.show');
+        Route::post('/privacy/incidents/{incident}', [\App\Http\Controllers\Admin\PrivacyController::class, 'updateIncident'])->middleware('idempotency')->name('privacy.incidents.update');
+        Route::post('/privacy/incidents/{incident}/notify', [\App\Http\Controllers\Admin\PrivacyController::class, 'approveNotification'])->middleware('idempotency')->name('privacy.incidents.notify');
+        Route::post('/privacy/notifications/{notification}/withdraw', [\App\Http\Controllers\Admin\PrivacyController::class, 'withdrawNotification'])->middleware('idempotency')->name('privacy.notifications.withdraw');
+        Route::get('/privacy/retention', [\App\Http\Controllers\Admin\PrivacyController::class, 'retention'])->name('privacy.retention');
+        Route::post('/privacy/retention', [\App\Http\Controllers\Admin\PrivacyController::class, 'storeRetention'])->middleware('idempotency')->name('privacy.retention.store');
+        Route::post('/privacy/retention/{policy}/sign', [\App\Http\Controllers\Admin\PrivacyController::class, 'signRetention'])->middleware('idempotency')->name('privacy.retention.sign');
+        Route::get('/privacy/accounts', [\App\Http\Controllers\Admin\PrivacyController::class, 'accounts'])->name('privacy.accounts');
+        Route::post('/privacy/accounts/{account}/link', [\App\Http\Controllers\Admin\PrivacyController::class, 'linkAccount'])->middleware('idempotency')->name('privacy.accounts.link');
+        Route::post('/privacy/accounts/{account}/lock', [\App\Http\Controllers\Admin\PrivacyController::class, 'lockAccount'])->middleware('idempotency')->name('privacy.accounts.lock');
+        Route::post('/privacy/accounts/{account}/unlock', [\App\Http\Controllers\Admin\PrivacyController::class, 'unlockAccount'])->middleware('idempotency')->name('privacy.accounts.unlock');
         Route::get('/users-roles', [AdminController::class, 'usersRoles'])->name('users-roles');
         Route::get('/users-roles/data', [AdminController::class, 'usersRolesData'])->name('users-roles.data');
         Route::get('/users/check-availability', [AdminController::class, 'checkAvailability'])->name('users.check-availability');
@@ -256,3 +282,4 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
 });
 
 require __DIR__.'/auth.php';
+require __DIR__.'/portal.php';

@@ -1844,6 +1844,7 @@ class DatabaseSeeder extends Seeder
             ['password_expiration_days', '90', 'security'],
             ['password_prevent_reuse', '5', 'security'],
             ['audit_log_retention_days', '365', 'security'],
+            ['dsr_target_days', '15', 'security'],
             // Notifications
             ['email_notifications', '1', 'notifications'],
             ['sms_notifications', '1', 'notifications'],

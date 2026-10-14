@@ -557,6 +557,14 @@
                                 <option value="365" {{ old('audit_log_retention_days', $settings['audit_log_retention_days'] ?? '365') == '365' ? 'selected' : '' }}>365 days</option>
                             </select>
                         </div>
+                        <div class="ss-form-field">
+                            <label>Data Subject Request target <span title="Internal working target for resolving access/correction/copy requests. Distinct from any statutory deadline; pending DPO approval.">(internal target)</span></label>
+                            <select class="ss-input" name="dsr_target_days">
+                                <option value="7" {{ old('dsr_target_days', $settings['dsr_target_days'] ?? '15') == '7' ? 'selected' : '' }}>7 days</option>
+                                <option value="15" {{ old('dsr_target_days', $settings['dsr_target_days'] ?? '15') == '15' ? 'selected' : '' }}>15 days (proposed default)</option>
+                                <option value="30" {{ old('dsr_target_days', $settings['dsr_target_days'] ?? '15') == '30' ? 'selected' : '' }}>30 days</option>
+                            </select>
+                        </div>
                     </div>
                     <ul class="ss-feature-list" style="margin-top:16px;">
                         <li><div><strong>Require uppercase letters</strong><span>At least one A-Z</span></div><label class="ss-switch"><input type="checkbox" name="password_require_uppercase" value="1" {{ old('password_require_uppercase', $settings['password_require_uppercase'] ?? '1') == '1' ? 'checked' : '' }}><span class="ss-slider"></span></label></li>

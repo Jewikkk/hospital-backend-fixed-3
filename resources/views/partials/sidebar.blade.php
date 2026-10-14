@@ -125,6 +125,7 @@
         </button>
         <ul class="submenu" data-accordion-panel>
             <li><a class="submenu-item {{ $route === 'admin.users-roles' ? 'active' : '' }}" href="{{ route('admin.users-roles') }}">Users &amp; Roles</a></li>
+            <li><a class="submenu-item {{ str_starts_with($route, 'admin.privacy.') ? 'active' : '' }}" href="{{ route('admin.privacy.index') }}">Privacy &amp; Data Protection</a></li>
             {{-- Archive Center lives in Security & Administration: it is the
                  restricted, audited backstop for every module's archived
                  records. Each module's own restore route stays the write

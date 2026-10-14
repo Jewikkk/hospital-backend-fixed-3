@@ -854,6 +854,10 @@ class AdminController extends Controller
             'password_expiration_days' => ['nullable', Rule::in(['0','30','60','90','180'])],
             'password_prevent_reuse' => ['nullable', Rule::in(['0','1','2','3','4','5','6','7','8','9','10'])],
             'audit_log_retention_days' => ['nullable', Rule::in(['30','90','180','365'])],
+            // Internal DSR working target (days). Proposed default 15, pending
+            // DPO approval. Distinct from any statutory deadline and never
+            // presented as one.
+            'dsr_target_days' => ['nullable', Rule::in(['7','15','30'])],
             'hospital_name' => ['required', 'string', 'max:255'],
             'hospital_type' => ['nullable', 'string', 'max:100'],
             'hospital_bed_capacity' => ['nullable', 'integer', 'min:1', 'max:10000'],
@@ -938,6 +942,7 @@ class AdminController extends Controller
                 'ip_restriction', 'ip_whitelist', 'password_min_length', 'password_require_uppercase',
                 'password_require_lowercase', 'password_require_numbers', 'password_require_special',
                 'password_expiration_days', 'password_prevent_reuse', 'audit_log_retention_days',
+                'dsr_target_days',
                 'invoice_prefix', 'receipt_prefix', 'default_tax_rate', 'rounding_method',
                 'default_payment_terms', 'late_payment_grace_period',
                 'billing_stepup_window_minutes', 'insurance_credit_unblocks_discharge',

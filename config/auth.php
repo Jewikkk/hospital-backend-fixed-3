@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\PatientAccount;
 use App\Models\User;
 
 return [
@@ -42,6 +43,14 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // Patient Portal: separate table, provider and session from staff.
+        // A patient session authenticates PatientAccount rows only, so it
+        // can never satisfy a staff `auth`/`module:*` gate and vice versa.
+        'patient' => [
+            'driver' => 'session',
+            'provider' => 'patient_accounts',
+        ],
     ],
 
     /*
@@ -65,6 +74,11 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
+        ],
+
+        'patient_accounts' => [
+            'driver' => 'eloquent',
+            'model' => PatientAccount::class,
         ],
 
         // 'users' => [
@@ -95,6 +109,15 @@ return [
     'passwords' => [
         'users' => [
             'provider' => 'users',
+            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+            'expire' => 60,
+            'throttle' => 60,
+        ],
+
+        // Portal recovery uses verified-email reset links only, against the
+        // patient broker so staff tokens are never valid here and vice versa.
+        'patient_accounts' => [
+            'provider' => 'patient_accounts',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
             'expire' => 60,
             'throttle' => 60,

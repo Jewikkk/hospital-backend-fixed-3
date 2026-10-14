@@ -1,0 +1,92 @@
+/* MyHealth Patient Portal — standalone patient-facing theme.
+   Deliberately separate from the staff app stylesheet: portal pages must
+   never inherit staff navigation, controls, or affordances. Tables follow
+   the system list standard (10 rows per page, "Showing X to Y of Z",
+   square numbered controls). */
+.portal-body{
+    margin:0;
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:#f1f5f4;
+    color:#1f2937;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+}
+.portal-header{
+    background:#0b3d2e;
+    color:#fff;
+    padding:14px 24px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:12px;
+}
+.portal-brand{display:flex;align-items:center;gap:12px;}
+.portal-brand strong{font-size:18px;display:block;}
+.portal-brand small{opacity:.8;font-size:12px;}
+.portal-logo{
+    width:42px;height:42px;border-radius:12px;
+    background:#0aa66a;color:#fff;
+    display:inline-flex;align-items:center;justify-content:center;font-size:20px;
+}
+.portal-nav{display:flex;align-items:center;gap:4px;flex-wrap:wrap;}
+.portal-nav a,.portal-link-btn{
+    color:#d7e8e0;text-decoration:none;font-size:13.5px;font-weight:600;
+    padding:8px 12px;border-radius:8px;background:none;border:none;cursor:pointer;
+}
+.portal-nav a:hover,.portal-link-btn:hover{background:rgba(255,255,255,.12);color:#fff;}
+.portal-nav a.active{background:#0aa66a;color:#fff;}
+.portal-main{flex:1;padding:24px;max-width:1080px;width:100%;margin:0 auto;box-sizing:border-box;}
+.portal-footer{padding:16px 24px;text-align:center;font-size:12px;color:#6b7280;}
+.portal-alert{border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:13.5px;}
+.portal-alert.success{background:#e2f4ed;color:#088153;border:1px solid #9fdbc2;}
+.portal-alert.danger{background:#fdecec;color:#b91c1c;border:1px solid #f5c2c2;}
+.portal-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:22px;margin-bottom:16px;}
+.portal-card h2{margin:0 0 4px;font-size:20px;}
+.portal-card h4{margin:0 0 12px;font-size:15px;}
+.portal-muted{color:#6b7280;font-size:13px;}
+.portal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;}
+.portal-tile{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:18px;text-decoration:none;color:inherit;display:block;}
+.portal-tile:hover{border-color:#0aa66a;}
+.portal-tile i{font-size:22px;color:#0aa66a;}
+.portal-tile h5{margin:10px 0 4px;font-size:15px;}
+.portal-tile p{margin:0;font-size:12.5px;color:#6b7280;}
+.portal-tile .count{font-size:22px;font-weight:700;color:#0b3d2e;}
+.portal-form label{display:block;font-size:12px;font-weight:700;color:#4b5563;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.04em;}
+.portal-form input,.portal-form select,.portal-form textarea{
+    width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #d1d5db;border-radius:10px;font-size:14px;
+}
+.portal-btn{
+    display:inline-block;background:#0aa66a;color:#fff;border:none;border-radius:10px;
+    padding:11px 18px;font-weight:700;font-size:14px;cursor:pointer;margin-top:14px;text-decoration:none;
+}
+.portal-btn:hover{background:#09925d;}
+.portal-btn.secondary{background:#fff;color:#0b3d2e;border:1px solid #d1d5db;}
+.portal-table{width:100%;border-collapse:collapse;font-size:13.5px;}
+.portal-table th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;padding:0 10px 10px;border-bottom:1px solid #e5e7eb;white-space:nowrap;}
+.portal-table td{padding:12px 10px;border-bottom:1px solid #f1f5f9;vertical-align:top;}
+.portal-table tr:last-child td{border-bottom:none;}
+.portal-pill{display:inline-block;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700;background:#e2f4ed;color:#088153;}
+.portal-pill.warn{background:#fef3c7;color:#92400e;}
+.portal-pill.bad{background:#fdecec;color:#b91c1c;}
+.portal-pill.neutral{background:#eef2f7;color:#475569;}
+.portal-pagination{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid #eef2f7;font-size:13px;color:#6b7280;}
+.portal-pages{display:flex;gap:6px;align-items:center;}
+.portal-pages a,.portal-pages span{
+    display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;
+    border-radius:8px;border:1px solid #d1d5db;background:#fff;color:#4b5563;
+    font-size:13px;font-weight:600;text-decoration:none;padding:0 8px;
+}
+.portal-pages a:hover{border-color:#0aa66a;color:#0aa66a;}
+.portal-pages span.current{background:#0aa66a;border-color:#0aa66a;color:#fff;}
+.portal-pages span.disabled{opacity:.45;}
+.portal-kv{display:grid;grid-template-columns:160px 1fr;gap:6px 12px;font-size:13.5px;}
+.portal-kv dt{color:#6b7280;font-weight:600;}
+.portal-kv dd{margin:0;}
+.portal-auth-wrap{max-width:440px;margin:48px auto;}
+.portal-auth-wrap .portal-card{padding:28px;}
+@media (max-width:640px){
+    .portal-main{padding:16px;}
+    .portal-kv{grid-template-columns:1fr;}
+}

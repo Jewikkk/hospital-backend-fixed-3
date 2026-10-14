@@ -41,6 +41,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'module' => EnsureUserCanAccessModule::class,
             'session.timeout' => \App\Http\Middleware\EnsureSessionTimeout::class,
             'mfa.enrolled' => \App\Http\Middleware\EnsureMfaEnrolled::class,
+            // Patient Portal gates (separate guard + session from staff).
+            'portal.auth' => \App\Http\Middleware\PortalAuthenticate::class,
+            'portal.guest' => \App\Http\Middleware\RedirectIfPortalAuthenticated::class,
+            'portal.active' => \App\Http\Middleware\EnsurePatientIsActive::class,
+            'portal.linked' => \App\Http\Middleware\EnsurePatientLinked::class,
+            'portal.timeout' => \App\Http\Middleware\EnsurePatientSessionTimeout::class,
+            'portal.verified' => \App\Http\Middleware\EnsurePatientVerified::class,
             // Issue #50 Secure Design.
             'idempotency' => EnsureIdempotency::class,
         ]);
