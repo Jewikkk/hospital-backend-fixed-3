@@ -44,7 +44,7 @@ class ServiceCatalogController extends Controller
             ->orderByDesc('active')
             ->orderByDesc('sort')
             ->orderBy('name')
-            ->paginate(25)
+            ->paginate(10)
             ->withQueryString();
 
         // Which categories have nothing priced at all. A gap here is why a

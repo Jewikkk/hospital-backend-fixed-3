@@ -524,6 +524,41 @@
     color:var(--primary);
 }
 
+/* Standard list footer uses anchors so the search term and the other
+   table's page survive the jump (withQueryString). Same squares. */
+.rp-pagination a.page-btn,
+.rp-pagination span.page-btn{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-width:32px;
+    height:32px;
+    border-radius:8px;
+    border:1px solid var(--border-input);
+    background:var(--white);
+    color:var(--text-secondary);
+    font-size:13px;
+    font-weight:600;
+    text-decoration:none;
+}
+
+.rp-pagination a.page-btn:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+    text-decoration:none;
+}
+
+.rp-pagination span.page-btn.active{
+    background:var(--primary);
+    border-color:var(--primary);
+    color:var(--on-primary);
+}
+
+.rp-pagination span.page-btn.disabled{
+    opacity:.45;
+    cursor:not-allowed;
+}
+
 .rp-pagination .ellipsis{
     color:var(--text-light);
     padding:0 4px;

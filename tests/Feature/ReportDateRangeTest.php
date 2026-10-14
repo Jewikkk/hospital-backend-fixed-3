@@ -62,9 +62,17 @@ class ReportDateRangeTest extends TestCase
             'report_name' => 'Dated Financial',
             'category' => 'Financial',
             'format' => 'CSV',
+            'password' => 'password',
         ], $overrides))->assertRedirect(route('analytics.reports'));
 
         return Report::orderByDesc('id')->firstOrFail();
+    }
+
+    private function download(User $user, Report $report)
+    {
+        return $this->actingAs($user)->post(route('analytics.reports.download', $report), [
+            'password' => 'password',
+        ]);
     }
 
     // ---- The window actually filters ---------------------------------------
@@ -87,8 +95,7 @@ class ReportDateRangeTest extends TestCase
 
         $this->assertSame(1, $report->row_count, 'Only the invoice inside the window may be listed.');
 
-        $body = $this->actingAs($user)
-            ->get(route('analytics.reports.download', $report))
+        $body = $this->download($user, $report)
             ->streamedContent();
 
         $this->assertStringContainsString('INV-IN-WINDOW', $body);
@@ -109,8 +116,7 @@ class ReportDateRangeTest extends TestCase
             'date_to' => now()->toDateString(),
         ]);
 
-        $body = $this->actingAs($user)
-            ->get(route('analytics.reports.download', $report))
+        $body = $this->download($user, $report)
             ->streamedContent();
 
         // The footer total must be 1,000.00, not 71,000.00: a total that
@@ -158,6 +164,7 @@ class ReportDateRangeTest extends TestCase
                 'report_name' => 'Bad Range',
                 'category' => 'Financial',
                 'format' => 'PDF',
+                'password' => 'password',
                 'date_from' => 'not-a-date',
             ])
             ->assertSessionHasErrors('date_from');
@@ -172,6 +179,7 @@ class ReportDateRangeTest extends TestCase
                 'report_name' => 'Backwards Range',
                 'category' => 'Financial',
                 'format' => 'PDF',
+                'password' => 'password',
                 'date_from' => '2026-01-31',
                 'date_to' => '2026-01-01',
             ])
@@ -196,7 +204,7 @@ class ReportDateRangeTest extends TestCase
         $this->assertSame(0, $report->row_count);
 
         // The PDF still renders rather than erroring on an empty dataset.
-        $download = $this->actingAs($user)->get(route('analytics.reports.download', $report));
+        $download = $this->download($user, $report);
         $this->assertStringStartsWith('%PDF-', $download->streamedContent() ?: '');
 
         // The empty state is asserted on the template rather than the PDF bytes:

@@ -161,12 +161,15 @@ class AnalyticsLiveTest extends TestCase
             'report_name' => 'Probe Report',
             'category' => 'Patient',
             'format' => 'CSV',
+            'password' => 'password',
         ]);
         $create->assertOk();
         $reportId = $create->json('report.id');
         $this->assertNotNull($reportId);
 
-        $download = $this->actingAs($analyst)->get(route('analytics.reports.download', $reportId));
+        $download = $this->actingAs($analyst)->post(route('analytics.reports.download', $reportId), [
+            'password' => 'password',
+        ]);
         $download->assertOk();
 
         $report = \App\Models\Report::find($reportId);

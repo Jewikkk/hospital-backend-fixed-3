@@ -136,13 +136,13 @@
             <div class="rp-side-card">
                 <h4>Report Categories</h4>
                 <ul class="rp-category-list">
-                    <li class="active" data-filter=""><span><i class="fa-regular fa-folder-open"></i> All Reports</span><strong>{{ $reports->count() }}</strong></li>
-                    <li data-filter="Patient"><span><i class="fa-solid fa-user-group"></i> Patient Reports</span><strong>{{ $reports->where('category', 'Patient')->count() }}</strong></li>
-                    <li data-filter="Clinical"><span><i class="fa-solid fa-notes-medical"></i> Clinical Reports</span><strong>{{ $reports->where('category', 'Clinical')->count() }}</strong></li>
-                    <li data-filter="Financial"><span><i class="fa-solid fa-sack-dollar"></i> Financial Reports</span><strong>{{ $reports->where('category', 'Financial')->count() }}</strong></li>
-                    <li data-filter="Operational"><span><i class="fa-solid fa-gears"></i> Operational Reports</span><strong>{{ $reports->where('category', 'Operational')->count() }}</strong></li>
-                    <li data-filter="Insurance"><span><i class="fa-solid fa-shield-halved"></i> Insurance Reports</span><strong>{{ $reports->where('category', 'Insurance')->count() }}</strong></li>
-                    <li data-filter="Analytics"><span><i class="fa-solid fa-chart-line"></i> Analytics Reports</span><strong>{{ $reports->where('category', 'Analytics')->count() }}</strong></li>
+                    <li class="active" data-filter=""><span><i class="fa-regular fa-folder-open"></i> All Reports</span><strong>{{ number_format($reportsTotal) }}</strong></li>
+                    <li data-filter="Patient"><span><i class="fa-solid fa-user-group"></i> Patient Reports</span><strong>{{ number_format($categoryCounts['Patient'] ?? 0) }}</strong></li>
+                    <li data-filter="Clinical"><span><i class="fa-solid fa-notes-medical"></i> Clinical Reports</span><strong>{{ number_format($categoryCounts['Clinical'] ?? 0) }}</strong></li>
+                    <li data-filter="Financial"><span><i class="fa-solid fa-sack-dollar"></i> Financial Reports</span><strong>{{ number_format($categoryCounts['Financial'] ?? 0) }}</strong></li>
+                    <li data-filter="Operational"><span><i class="fa-solid fa-gears"></i> Operational Reports</span><strong>{{ number_format($categoryCounts['Operational'] ?? 0) }}</strong></li>
+                    <li data-filter="Insurance"><span><i class="fa-solid fa-shield-halved"></i> Insurance Reports</span><strong>{{ number_format($categoryCounts['Insurance'] ?? 0) }}</strong></li>
+                    <li data-filter="Analytics"><span><i class="fa-solid fa-chart-line"></i> Analytics Reports</span><strong>{{ number_format($categoryCounts['Analytics'] ?? 0) }}</strong></li>
                 </ul>
             </div>
         </div>
@@ -152,7 +152,7 @@
                 <div class="rp-table-header">
                     <h4>Generated Reports</h4>
                     <div class="rp-table-header-actions">
-                        <div class="rp-search-box"><i class="fa-solid fa-magnifying-glass"></i><input type="text" placeholder="Search reports..." id="rpSearchBox"></div>
+                        <div class="rp-search-box"><i class="fa-solid fa-magnifying-glass"></i><input type="text" placeholder="Search reports..." id="rpSearchBox" value="{{ $search }}" autocomplete="off"></div>
                     </div>
                 </div>
                 <div class="table-responsive">
@@ -177,11 +177,11 @@
                                          honest about which of the two it is about to do. --}}
                                     <td>
                                         <div class="rp-row-actions">
-                                            <a href="{{ route('analytics.reports.download', $report) }}"
+                                            <button type="button" data-download-url="{{ route('analytics.reports.download', $report) }}" data-report-name="{{ $report->report_name }}"
                                                title="{{ $report->hasArtifact() ? 'Download '.$report->format : 'Generate and download '.$report->format }}"
                                                class="rp-download-btn{{ $report->hasArtifact() ? '' : ' rp-download-pending' }}">
                                                 <i class="fa-solid fa-download"></i>
-                                            </a>
+                                            </button>
                                         </div>
                                     </td>
                                 </tr>
@@ -199,6 +199,7 @@
                         </tbody>
                     </table>
                 </div>
+                @include('pages.analytics.partials.pagination-footer', ['paginator' => $reports])
             </div>
 
             <div class="rp-bottom-row">
@@ -267,12 +268,13 @@
                             </tbody>
                         </table>
                     </div>
+                    @include('pages.analytics.partials.pagination-footer', ['paginator' => $scheduledReports])
                 </div>
 
                 <div class="rp-side-card" style="flex:1;">
                     <h4>Recent Report Activity</h4>
                     <ul class="rp-activity-list" id="rpActivityList">
-                        @forelse ($reports->take(5) as $report)
+                        @forelse ($recentReports as $report)
                             <li>
                                 <span class="dot"></span>
                                 <div>
@@ -329,6 +331,45 @@
             </form>
         </div>
     @endcanEdit
+    </div>
+
+    <!-- Generate Report password gate: producing a report extracts hospital
+         data into a portable file, so the operator re-enters their own login
+         password (never a shared secret). Filled and submitted by reports.js. -->
+    @canEdit('analytics')
+        <div class="modal-overlay" id="rpGeneratePasswordModal">
+        <div class="modal-box">
+            <h3>Generate Report</h3>
+            <p id="rpGeneratePasswordText" style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;"></p>
+            <form id="rpGeneratePasswordForm">
+                <label>Your password <span class="text-danger">*</span></label>
+                <input type="password" name="password" id="rpGeneratePasswordInput" autocomplete="current-password" required placeholder="Enter your login password">
+                <p id="rpGeneratePasswordError" style="display:none;font-size:12.5px;color:#b91c1c;margin-bottom:12px;"></p>
+                <div class="modal-actions">
+                    <button type="button" class="btn-modal" id="rpGeneratePasswordCancel">Cancel</button>
+                    <button type="submit" class="btn-modal primary">Generate report</button>
+                </div>
+            </form>
+        </div>
+        </div>
+    @endcanEdit
+
+    <!-- Download password gate: taking a report file out needs the same
+         re-authentication. Open to every analytics role that may download. -->
+    <div class="modal-overlay" id="rpDownloadPasswordModal">
+    <div class="modal-box">
+        <h3>Download Report</h3>
+        <p id="rpDownloadPasswordText" style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;"></p>
+        <form id="rpDownloadPasswordForm">
+            <label>Your password <span class="text-danger">*</span></label>
+            <input type="password" name="password" id="rpDownloadPasswordInput" autocomplete="current-password" required placeholder="Enter your login password">
+            <p id="rpDownloadPasswordError" style="display:none;font-size:12.5px;color:#b91c1c;margin-bottom:12px;"></p>
+            <div class="modal-actions">
+                <button type="button" class="btn-modal" id="rpDownloadPasswordCancel">Cancel</button>
+                <button type="submit" class="btn-modal primary">Download</button>
+            </div>
+        </form>
+    </div>
     </div>
 
 @endsection

@@ -242,7 +242,7 @@ public function test_the_footer_and_pagination_match_the_module_and_keep_the_fil
             ->assertOk()
             ->getContent();
 
-        $this->assertStringContainsString('Showing 1 to 25 of 30 results', $html);
+        $this->assertStringContainsString('Showing 1 to 10 of 30 results', $html);
         $this->assertStringContainsString('sc-table-footer', $html);
         $this->assertStringContainsString('sc-pagination', $html);
 

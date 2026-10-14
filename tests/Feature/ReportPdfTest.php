@@ -63,11 +63,20 @@ class ReportPdfTest extends TestCase
             'report_name' => 'Financial Overview',
             'category' => 'Financial',
             'format' => 'PDF',
+            'password' => 'password',
         ], $overrides));
 
         $response->assertRedirect(route('analytics.reports'));
 
         return Report::orderByDesc('id')->firstOrFail();
+    }
+
+    /** Download through the password-gated POST endpoint. */
+    private function download(User $user, Report $report)
+    {
+        return $this->actingAs($user)->post(route('analytics.reports.download', $report), [
+            'password' => 'password',
+        ]);
     }
 
     // ---- The payload is genuinely a PDF ------------------------------------
@@ -80,7 +89,7 @@ class ReportPdfTest extends TestCase
 
         $report = $this->generate($user, ['category' => 'Financial']);
 
-        $download = $this->actingAs($user)->get(route('analytics.reports.download', $report));
+        $download = $this->download($user, $report);
 
         $download->assertOk();
 
@@ -98,7 +107,7 @@ class ReportPdfTest extends TestCase
         $user = $this->makeUser();
         $report = $this->generate($user, ['format' => 'PDF']);
 
-        $download = $this->actingAs($user)->get(route('analytics.reports.download', $report));
+        $download = $this->download($user, $report);
 
         $this->assertSame('application/pdf', $download->headers->get('content-type'));
         $this->assertStringContainsString('.pdf', (string) $download->headers->get('content-disposition'));
@@ -132,8 +141,7 @@ class ReportPdfTest extends TestCase
                 'category' => $category,
             ]);
 
-            $body = $this->actingAs($user)
-                ->get(route('analytics.reports.download', $report))
+            $body = $this->download($user, $report)
                 ->streamedContent();
 
             $this->assertStringStartsWith('%PDF-', $body, "Category '{$category}' did not produce a PDF.");
@@ -203,7 +211,7 @@ class ReportPdfTest extends TestCase
         $user = $this->makeUser();
         $report = $this->generate($user, ['format' => 'CSV']);
 
-        $download = $this->actingAs($user)->get(route('analytics.reports.download', $report));
+        $download = $this->download($user, $report);
 
         $this->assertStringStartsWith('text/csv', (string) $download->headers->get('content-type'));
         $this->assertStringContainsString('.csv', (string) $download->headers->get('content-disposition'));
@@ -220,7 +228,7 @@ class ReportPdfTest extends TestCase
         // said Excel and the file was application/pdf.
         $this->assertSame('CSV', $report->fresh()->format);
 
-        $download = $this->actingAs($user)->get(route('analytics.reports.download', $report));
+        $download = $this->download($user, $report);
 
         $this->assertStringStartsWith('text/csv', (string) $download->headers->get('content-type'));
         $this->assertNotSame('application/vnd.ms-excel', $download->headers->get('content-type'));
@@ -238,8 +246,7 @@ class ReportPdfTest extends TestCase
         Storage::disk('local')->delete($report->file_path);
         $this->assertFalse($report->fresh()->hasArtifact());
 
-        $body = $this->actingAs($user)
-            ->get(route('analytics.reports.download', $report))
+        $body = $this->download($user, $report)
             ->streamedContent();
 
         $this->assertStringStartsWith('%PDF-', $body);
@@ -261,7 +268,7 @@ class ReportPdfTest extends TestCase
         ]);
 
         $this->actingAs($nurse)
-            ->get(route('analytics.reports.download', $report))
+            ->post(route('analytics.reports.download', $report))
             ->assertForbidden();
     }
 

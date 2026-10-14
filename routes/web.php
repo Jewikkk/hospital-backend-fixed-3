@@ -204,8 +204,13 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         Route::get('/operational', [AnalyticsController::class, 'operational'])->name('operational');
         Route::get('/readmission', [AnalyticsController::class, 'readmission'])->name('readmission');
         Route::get('/reports', [AnalyticsController::class, 'reports'])->name('reports');
-        Route::post('/reports/generate', [AnalyticsController::class, 'generateReport'])->name('reports.generate');
-        Route::get('/reports/{report}/download', [AnalyticsController::class, 'downloadReport'])->name('reports.download');
+        // Both actions carry the operator's own login password: generating
+        // extracts hospital data into a portable file and downloading takes
+        // it out, so each needs re-authentication. Guessing is blunted by a
+        // failure-counted lockout in the controller (correct passwords never
+        // lock anyone out); the route throttle below is only a flood backstop.
+        Route::post('/reports/generate', [AnalyticsController::class, 'generateReport'])->middleware('throttle:30,1')->name('reports.generate');
+        Route::post('/reports/{report}/download', [AnalyticsController::class, 'downloadReport'])->middleware('throttle:30,1')->name('reports.download');
         Route::post('/reports/schedule', [AnalyticsController::class, 'storeSchedule'])->name('reports.schedule.store');
         Route::put('/reports/schedule/{schedule}', [AnalyticsController::class, 'updateSchedule'])->name('reports.schedule.update');
         // Archive workflow — soft delete + restore; force-delete is

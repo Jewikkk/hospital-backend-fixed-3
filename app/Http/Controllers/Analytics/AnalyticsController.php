@@ -16,6 +16,7 @@ use App\Models\Payment;
 use App\Models\Report;
 use App\Models\ScheduledReport;
 use App\Models\Setting;
+use App\Services\AuditLogger;
 use App\Services\ReadmissionRiskService;
 use App\Services\ReportDateWindow;
 use App\Services\ReportRenderer;
@@ -23,8 +24,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class AnalyticsController extends Controller
 {
@@ -1287,17 +1290,85 @@ class AnalyticsController extends Controller
         ));
     }
 
-    public function reports()
+    public function reports(Request $request)
     {
-        $reports = Report::orderByDesc('generated_at')->get();
-        $scheduledReports = ScheduledReport::orderByDesc('next_run')->get();
+        // Standard list behavior: 10 rows per page with a "Showing X to Y of
+        // Z" footer, like every other module list. The two tables paginate
+        // independently (reports_page / schedules_page) so turning one page
+        // never resets the other.
+        $search = trim((string) $request->input('search', ''));
 
-        return view('pages.analytics.reports', compact('reports', 'scheduledReports'));
+        $reports = Report::when($search !== '', fn ($q) => $q->where(function ($w) use ($search) {
+            $w->where('report_name', 'like', "%{$search}%")
+                ->orWhere('category', 'like', "%{$search}%");
+        }))
+            ->orderByDesc('generated_at')
+            ->paginate(10, ['*'], 'reports_page')
+            ->withQueryString();
+        $scheduledReports = ScheduledReport::orderByDesc('next_run')
+            ->paginate(10, ['*'], 'schedules_page')
+            ->withQueryString();
+
+        // Sidebar counts and recent activity describe the whole ledger, not
+        // the current page: a paginator only holds its own 10 rows.
+        $categoryCounts = Report::selectRaw('category, COUNT(*) as total')
+            ->groupBy('category')
+            ->pluck('total', 'category');
+        $reportsTotal = Report::count();
+        $recentReports = Report::orderByDesc('generated_at')->take(5)->get();
+
+        return view('pages.analytics.reports', compact(
+            'reports', 'scheduledReports', 'categoryCounts', 'reportsTotal', 'recentReports', 'search'
+        ));
     }
 
 public function generateReport(GenerateReportRequest $request)
     {
         abort_unless(auth()->user()->canEditModule('analytics'), 403, 'You do not have permission to manage reports.');
+
+        // Own-password step-up: generating a report extracts hospital data
+        // into a portable file, so the operator re-proves who they are with
+        // their own login password (never a shared secret). Failures are
+        // audited as Security warnings.
+        //
+        // Only *failed* passwords count toward lockout: a correct password
+        // always works no matter how many reports were just produced, while
+        // guessing is blunted at 5 failures per 5 minutes per account. The
+        // route throttle stays as a flood backstop on top.
+        //
+        // JSON callers get an explicit 422 here rather than the framework's
+        // redirect: bootstrap/app.php limits JSON exception rendering to
+        // api/*, so a rethrown ValidationException on this web route would
+        // 302 to "/" and the modal could never show why. This mirrors
+        // BillingController::stepUpDenied().
+        $lockout = $this->reportPasswordLockout($request);
+
+        if ($lockout) {
+            return $lockout;
+        }
+
+        try {
+            $request->validate(['password' => ['required', 'current_password']]);
+        } catch (ValidationException $e) {
+            $this->hitReportPasswordLockout($request);
+            AuditLogger::log(
+                'Failed report generation password verification',
+                'Analytics',
+                ['report_name' => $request->input('report_name'), 'category' => $request->input('category')],
+                'Warning', 'Failed', $request->user()
+            );
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'That password is not correct.',
+                    'errors' => $e->errors(),
+                ], 422);
+            }
+
+            throw $e;
+        }
+
+        RateLimiter::clear($this->reportPasswordKey($request));
 
         $validated = $request->validated();
 
@@ -1354,6 +1425,19 @@ public function generateReport(GenerateReportRequest $request)
             'status' => Report::STATUS_GENERATED,
         ]);
 
+        AuditLogger::log(
+            "Generated report {$report->report_name} ({$report->category}, {$artifact['row_count']} records)",
+            'Analytics',
+            [
+                'report_id' => $report->id,
+                'report_name' => $report->report_name,
+                'category' => $report->category,
+                'format' => $report->format,
+                'row_count' => $artifact['row_count'],
+            ],
+            'Info', 'Success', $request->user()
+        );
+
         $message = sprintf(
             'Report generated: %s (%s, %d record%s).',
             $artifact['file_name'],
@@ -1380,10 +1464,48 @@ public function generateReport(GenerateReportRequest $request)
      * request. If the file has gone missing the report is regenerated, because
      * the alternative is handing back something that does not match what the row
      * describes.
+     *
+     * Downloading is a POST carrying the operator's own login password: a
+     * report file is portable hospital data, so taking it out requires the
+     * same re-authentication as producing it. Read-only analytics roles may
+     * download (they cannot generate), but nobody downloads without proving
+     * who they are.
      */
-    public function downloadReport(Report $report)
+    public function downloadReport(Request $request, Report $report)
     {
         abort_unless(auth()->user()->canAccessModule('analytics'), 403, 'You do not have access to analytics reports.');
+
+        // Same failure-counted lockout as generation (see generateReport).
+        $lockout = $this->reportPasswordLockout($request);
+
+        if ($lockout) {
+            return $lockout;
+        }
+
+        try {
+            $request->validate(['password' => ['required', 'current_password']]);
+        } catch (ValidationException $e) {
+            $this->hitReportPasswordLockout($request);
+            AuditLogger::log(
+                "Failed report download password verification for {$report->report_name}",
+                'Analytics',
+                ['report_id' => $report->id, 'report_name' => $report->report_name],
+                'Warning', 'Failed', $request->user()
+            );
+
+            // Explicit JSON like generateReport(): the framework would 302
+            // this web-route failure to "/" (see bootstrap/app.php).
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'That password is not correct.',
+                    'errors' => $e->errors(),
+                ], 422);
+            }
+
+            throw $e;
+        }
+
+        RateLimiter::clear($this->reportPasswordKey($request));
 
         $format = $this->reportRenderer->normaliseFormat($report->format);
 
@@ -1423,6 +1545,49 @@ public function generateReport(GenerateReportRequest $request)
         return $bytes >= 1048576
             ? round($bytes / 1048576, 1).' MB'
             : round(max(1, $bytes) / 1024, 1).' KB';
+    }
+
+    /**
+     * Failure-counted lockout for the report password gate.
+     *
+     * Guessing is blunted at 5 failures per 5 minutes per account+IP; a
+     * correct password always clears the counter, so legitimate bursts of
+     * report work can never lock anyone out. Mirrors the StepUp
+     * max-attempts/decay shape used for billing authorizations.
+     */
+    private function reportPasswordKey(Request $request): string
+    {
+        return 'report-password:'.$request->user()->getAuthIdentifier().'|'.$request->ip();
+    }
+
+    private function hitReportPasswordLockout(Request $request): void
+    {
+        RateLimiter::hit($this->reportPasswordKey($request), 300);
+    }
+
+    /**
+     * @return \Illuminate\Http\JsonResponse|\Symfony\Component\HttpFoundation\Response|null
+     */
+    private function reportPasswordLockout(Request $request)
+    {
+        if (! RateLimiter::tooManyAttempts($this->reportPasswordKey($request), 5)) {
+            return null;
+        }
+
+        AuditLogger::log(
+            'Report password lockout after repeated failures',
+            'Analytics',
+            ['ip' => $request->ip()],
+            'Warning', 'Failed', $request->user()
+        );
+
+        $message = 'Too many incorrect password attempts. Wait 5 minutes and try again.';
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message], 429);
+        }
+
+        abort(429, $message);
     }
 
     private function logAnalyticsActivity(Report $report, string $action): void
