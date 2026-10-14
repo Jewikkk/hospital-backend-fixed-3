@@ -177,7 +177,10 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     document.querySelectorAll("[data-download-url]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
+        btn.addEventListener("click", function (e) {
+            // Same protection as the schedule opener above: this click is
+            // fully handled here and must not reach document-level fallbacks.
+            if (e.stopPropagation) e.stopPropagation();
             var url = btn.getAttribute("data-download-url");
             var name = btn.getAttribute("data-report-name") || "report";
             if (!url || !dlModal) return;
@@ -366,7 +369,12 @@ document.addEventListener("DOMContentLoaded", function () {
     var scheduleForm = document.getElementById("rpScheduleForm");
 
     if (addScheduleBtn && scheduleModal) {
-        addScheduleBtn.addEventListener("click", function () {
+        addScheduleBtn.addEventListener("click", function (e) {
+            // Stop here: document-level delegated handlers (the global
+            // click safety-net in app.js, print helpers) must not see this
+            // click at all, or a label-based fallback can navigate away and
+            // destroy the dialog that was just opened.
+            if (e.stopPropagation) e.stopPropagation();
             scheduleModal.classList.add("active");
         });
     }
