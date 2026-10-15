@@ -416,6 +416,57 @@ class PrivacyController extends Controller
     }
 
     /**
+     * Patient picker for the link dialog: search by patient number or name.
+     * Returns display fields for identity confirmation (never contact
+     * details or clinical content); linking itself stays on linkAccount.
+     */
+    public function searchPatients(Request $request)
+    {
+        $this->authorize();
+
+        // Explicit JSON failure like the analytics report gate: this app
+        // limits framework JSON exception rendering to api/*, so a bare
+        // validation failure here would 302 back and the fetch caller could
+        // never tell "too short" from "no matches".
+        try {
+            $validated = $request->validate([
+                'q' => ['required', 'string', 'min:2', 'max:100'],
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Type at least 2 characters to search.',
+                    'errors' => $e->errors(),
+                ], 422);
+            }
+
+            throw $e;
+        }
+
+        $needle = trim($validated['q']);
+
+        $patients = Patient::where(function ($q) use ($needle) {
+            $q->where('patient_no', 'like', "%{$needle}%")
+                ->orWhere('first_name', 'like', "%{$needle}%")
+                ->orWhere('last_name', 'like', "%{$needle}%");
+        })
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->limit(10)
+            ->get(['id', 'patient_no', 'first_name', 'middle_name', 'last_name', 'birth_date', 'gender']);
+
+        return response()->json([
+            'patients' => $patients->map(fn ($p) => [
+                'id' => $p->id,
+                'patient_no' => $p->patient_no,
+                'full_name' => $p->full_name,
+                'birth_date' => $p->birth_date?->format('M d, Y'),
+                'gender' => $p->gender,
+            ])->all(),
+        ]);
+    }
+
+    /**
      * Link a verified portal account to exactly one patient record and
      * activate it. Identity verification itself happens out-of-band per
      * hospital procedure; this records the link, never the proof.

@@ -126,6 +126,17 @@
         <ul class="submenu" data-accordion-panel>
             <li><a class="submenu-item {{ $route === 'admin.users-roles' ? 'active' : '' }}" href="{{ route('admin.users-roles') }}">Users &amp; Roles</a></li>
             <li><a class="submenu-item {{ str_starts_with($route, 'admin.privacy.') ? 'active' : '' }}" href="{{ route('admin.privacy.index') }}">Privacy &amp; Data Protection</a></li>
+            @php
+                // Pending portal verifications, so staff see the queue without
+                // opening the page. Counted here (not shared globally) because
+                // only admins render this menu.
+                try {
+                    $portalPendingCount = \App\Models\PatientAccount::where('status', \App\Models\PatientAccount::STATUS_PENDING)->count();
+                } catch (\Throwable $e) {
+                    $portalPendingCount = 0;
+                }
+            @endphp
+            <li><a class="submenu-item {{ $route === 'admin.privacy.accounts' ? 'active' : '' }}" href="{{ route('admin.privacy.accounts') }}">Portal Accounts @if ($portalPendingCount > 0)<span class="submenu-badge">{{ $portalPendingCount }}</span>@endif</a></li>
             {{-- Archive Center lives in Security & Administration: it is the
                  restricted, audited backstop for every module's archived
                  records. Each module's own restore route stays the write

@@ -230,4 +230,86 @@ class PrivacyGovernanceTest extends TestCase
             'action' => "Linked portal account {$account->email} to {$patient->patient_no} and activated it",
         ]);
     }
+
+    public function test_patient_search_supports_linking_and_hides_archived(): void
+    {
+        $admin = $this->makeAdmin();
+        $visible = $this->makePatient();
+        $archived = $this->makePatient();
+        $archived->delete();
+
+        $response = $this->actingAs($admin)
+            ->getJson(route('admin.privacy.patients.search', ['q' => substr($visible->patient_no, 0, 8)]))
+            ->assertOk();
+
+        $ids = collect($response->json('patients'))->pluck('id')->all();
+        $this->assertContains($visible->id, $ids);
+        $this->assertNotContains($archived->id, $ids);
+
+        $first = collect($response->json('patients'))->firstWhere('id', $visible->id);
+        $this->assertSame($visible->patient_no, $first['patient_no']);
+        $this->assertArrayHasKey('birth_date', $first);
+        // Identity confirmation only: no contact details or clinical content.
+        $this->assertArrayNotHasKey('contact_number', $first);
+        $this->assertArrayNotHasKey('email', $first);
+
+        // Too short is refused; non-admins are blocked entirely.
+        $this->actingAs($admin)->getJson(route('admin.privacy.patients.search', ['q' => 'x']))->assertStatus(422);
+
+        $officer = User::factory()->create();
+        $officer->forceFill(['role' => 'Billing Officer', 'status' => 'Active'])->save();
+        $this->actingAs($officer)->getJson(route('admin.privacy.patients.search', ['q' => 'test']))->assertForbidden();
+    }
+
+    public function test_sidebar_links_portal_accounts_with_pending_badge(): void
+    {
+        $admin = $this->makeAdmin();
+        PatientAccount::create([
+            'name' => 'Waiting Room',
+            'email' => 'waiting-'.uniqid().'@example.com',
+            'password' => 'Password1!',
+        ]);
+
+        $html = $this->actingAs($admin)->get(route('admin.users-roles'))->assertOk()->getContent();
+
+        $this->assertStringContainsString(route('admin.privacy.accounts'), $html);
+        $this->assertStringContainsString('Portal Accounts', $html);
+        $this->assertStringContainsString('submenu-badge', $html);
+    }
+
+    public function test_accounts_table_shows_verification_progress(): void
+    {
+        $admin = $this->makeAdmin();
+        $patient = $this->makePatient();
+
+        $unverified = PatientAccount::create([
+            'name' => 'No Mail',
+            'email' => 'nomail-'.uniqid().'@example.com',
+            'password' => 'Password1!',
+        ]);
+        $verified = PatientAccount::create([
+            'name' => 'Has Mail',
+            'email' => 'hasmail-'.uniqid().'@example.com',
+            'password' => 'Password1!',
+        ]);
+        $verified->forceFill(['email_verified_at' => now()])->save();
+        $linked = PatientAccount::create([
+            'name' => 'Linked Person',
+            'email' => 'linked-'.uniqid().'@example.com',
+            'password' => 'Password1!',
+        ]);
+        $linked->forceFill([
+            'patient_id' => $patient->id,
+            'status' => PatientAccount::STATUS_ACTIVE,
+            'email_verified_at' => now(),
+        ])->save();
+
+        $html = $this->actingAs($admin)->get(route('admin.privacy.accounts'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('Email unverified · unlinked', $html);
+        $this->assertStringContainsString('Email verified · awaiting link', $html);
+        $this->assertStringContainsString('Linked · '.$patient->patient_no, $html);
+
+        unset($unverified, $verified, $linked);
+    }
 }

@@ -247,6 +247,7 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         Route::post('/privacy/retention', [\App\Http\Controllers\Admin\PrivacyController::class, 'storeRetention'])->middleware('idempotency')->name('privacy.retention.store');
         Route::post('/privacy/retention/{policy}/sign', [\App\Http\Controllers\Admin\PrivacyController::class, 'signRetention'])->middleware('idempotency')->name('privacy.retention.sign');
         Route::get('/privacy/accounts', [\App\Http\Controllers\Admin\PrivacyController::class, 'accounts'])->name('privacy.accounts');
+        Route::get('/privacy/patients/search', [\App\Http\Controllers\Admin\PrivacyController::class, 'searchPatients'])->name('privacy.patients.search');
         Route::post('/privacy/accounts/{account}/link', [\App\Http\Controllers\Admin\PrivacyController::class, 'linkAccount'])->middleware('idempotency')->name('privacy.accounts.link');
         Route::post('/privacy/accounts/{account}/lock', [\App\Http\Controllers\Admin\PrivacyController::class, 'lockAccount'])->middleware('idempotency')->name('privacy.accounts.lock');
         Route::post('/privacy/accounts/{account}/unlock', [\App\Http\Controllers\Admin\PrivacyController::class, 'unlockAccount'])->middleware('idempotency')->name('privacy.accounts.unlock');

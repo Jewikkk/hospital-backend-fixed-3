@@ -122,6 +122,31 @@ transition:max-height .28s ease;
 
 }
 
+/* Pending-verification count on the Portal Accounts entry. */
+.submenu-item .submenu-badge{
+
+    display:inline-block;
+
+    min-width:22px;
+
+    padding:1px 6px;
+
+    margin-left:6px;
+
+    border-radius:999px;
+
+    background:var(--warning, #f59e0b);
+
+    color:#fff;
+
+    font-size:11px;
+
+    font-weight:700;
+
+    text-align:center;
+
+}
+
 .menu-item.active .menu-accordion-chevron,
 .sidebar-accordion[data-accordion-state="open"] .menu-accordion-chevron{
 
