@@ -4,8 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>MyHealth Portal | @yield('title', 'Patient Portal')</title>
+    <title>Patients Portal | @yield('title', 'Patient Portal')</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+    <link rel="stylesheet" href="{{ vasset('assets/css/variables.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/typography.css') }}">
     <link rel="stylesheet" href="{{ vasset('assets/css/pages/portal.css') }}">
     @stack('styles')
 </head>
@@ -14,7 +20,7 @@
         <div class="portal-brand">
             <span class="portal-logo"><i class="fa-solid fa-heart-pulse"></i></span>
             <div>
-                <strong>MyHealth Portal</strong>
+                <strong>Patients Portal</strong>
                 <small>Your health information, in one secure place.</small>
             </div>
         </div>
@@ -55,6 +61,7 @@
 
     <footer class="portal-footer">
         <p>Your records are protected under the Data Privacy Act of 2012 (RA 10173). Ask the hospital Data Protection Officer about your rights.</p>
+        <p>Hospital staff? <a href="{{ route('login') }}">Sign in to the Staff Portal</a>.</p>
     </footer>
 </body>
 </html>

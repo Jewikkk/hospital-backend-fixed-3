@@ -1,10 +1,10 @@
 @extends('layouts.portal')
 
-@section('title', 'MyHealth Portal')
+@section('title', 'Patients Portal')
 
 @section('content')
     <div class="portal-card">
-        <h2>MyHealth Portal</h2>
+        <h2>Patients Portal</h2>
         <p class="portal-muted">Your health information, in one secure place.</p>
         <p><strong>{{ $patient->full_name }}</strong> · {{ $patient->patient_no }} &nbsp;<span class="portal-pill">Verified</span></p>
     </div>

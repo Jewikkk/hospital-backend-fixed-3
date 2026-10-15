@@ -232,5 +232,40 @@ class PortalAuthTest extends TestCase
         $this->assertStringContainsString(route('portal.login'), $loginHtml);
         $this->assertStringContainsString(route('portal.register'), $loginHtml);
         $this->assertStringContainsString(route('portal.password.request'), $loginHtml);
+        $this->assertStringContainsString('Patients Portal', $loginHtml);
+        $this->assertStringContainsString('Staff Portal', $loginHtml);
+    }
+
+    public function test_staff_login_names_the_staff_portal_and_links_patients(): void
+    {
+        $html = $this->get(route('login'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('Staff Portal', $html);
+        $this->assertStringContainsString(route('portal.login'), $html);
+        $this->assertStringContainsString('Patients Portal', $html);
+    }
+
+    public function test_signed_in_portal_uses_the_hims_theme_tokens(): void
+    {
+        $patient = Patient::create([
+            'patient_no' => 'P-PT-'.uniqid(),
+            'first_name' => 'Theme',
+            'last_name' => 'Probe',
+            'birth_date' => '1990-01-01',
+            'gender' => 'Female',
+        ]);
+        $account = $this->makeAccount([
+            'patient_id' => $patient->id,
+            'status' => PatientAccount::STATUS_ACTIVE,
+            'email_verified_at' => now(),
+        ]);
+
+        // Shared design tokens, Poppins type and the standard list/pill
+        // components — the same visual language as staff pages.
+        $html = $this->actingAs($account, 'patient')->get(route('portal.dashboard'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('variables.css', $html);
+        $this->assertStringContainsString('Poppins', $html);
+        $this->assertStringContainsString('portal-table', $this->actingAs($account, 'patient')->get(route('portal.billing'))->assertOk()->getContent());
     }
 }

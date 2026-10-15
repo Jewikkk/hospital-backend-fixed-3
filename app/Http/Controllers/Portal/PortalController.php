@@ -105,7 +105,15 @@ class PortalController extends Controller
     {
         abort_if((int) $admission->patient_id !== $this->patientId(), 404);
         $this->authorizeOwnership($admission);
-        $admission->loadMissing('patient:id,patient_no,first_name,last_name');
+        // Everything the detail page reads, eager-loaded: lazy loading is
+        // an exception outside production.
+        $admission->loadMissing([
+            'patient:id,patient_no,first_name,middle_name,last_name,birth_date,gender,blood_type,height_cm,weight_kg',
+            'patient.conditions:id,patient_id,condition,diagnosis_date,status,severity',
+            'patient.allergies:id,patient_id,allergen,reaction,severity,date_identified',
+            'patient.surgeries:id,patient_id,procedure,surgery_date,surgeon,facility',
+            'patient.immunizations:id,patient_id,vaccine,date_administered,next_due,status',
+        ]);
 
         return view('portal.admission', ['admission' => $admission]);
     }

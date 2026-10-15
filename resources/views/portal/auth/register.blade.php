@@ -8,7 +8,7 @@
     <x-auth-session-status class="auth-error-box" :status="session('status')" />
 
     <div style="text-align:center;margin-bottom:18px;">
-        <span style="display:inline-block;padding:6px 14px;border-radius:30px;font-size:12.5px;font-weight:600;background:#e2f4ed;color:#088153;">MyHealth Patient Portal</span>
+        <span style="display:inline-block;padding:6px 14px;border-radius:30px;font-size:12.5px;font-weight:600;background:#e2f4ed;color:#088153;">Patients Portal</span>
     </div>
 
     <p class="auth-footnote" style="margin-bottom:16px;">

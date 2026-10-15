@@ -7,6 +7,10 @@
 
     <x-auth-session-status class="auth-error-box" :status="session('status')" />
 
+    <div style="text-align:center;margin-bottom:18px;">
+        <span style="display:inline-block;padding:6px 14px;border-radius:30px;font-size:12.5px;font-weight:600;background:#e2f4ed;color:#088153;">Staff Portal</span>
+    </div>
+
     <form method="POST" action="{{ route('login') }}" novalidate>
         @csrf
 
@@ -42,5 +46,8 @@
 
     <p class="auth-footnote">
         Need an account? <a href="mailto:admin@hospital.com">Contact your administrator</a>
+    </p>
+    <p class="auth-footnote">
+        A patient? <a href="{{ route('portal.login') }}">Sign in to the Patients Portal</a>
     </p>
 </x-guest-layout>

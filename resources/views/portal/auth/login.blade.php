@@ -8,7 +8,7 @@
     <x-auth-session-status class="auth-error-box" :status="session('status')" />
 
     <div style="text-align:center;margin-bottom:18px;">
-        <span style="display:inline-block;padding:6px 14px;border-radius:30px;font-size:12.5px;font-weight:600;background:#e2f4ed;color:#088153;">MyHealth Patient Portal</span>
+        <span style="display:inline-block;padding:6px 14px;border-radius:30px;font-size:12.5px;font-weight:600;background:#e2f4ed;color:#088153;">Patients Portal</span>
     </div>
 
     <form method="POST" action="{{ route('portal.login') }}" novalidate>
@@ -46,6 +46,6 @@
         No portal account? <a href="{{ route('portal.register') }}">Request access</a>
     </p>
     <p class="auth-footnote">
-        Hospital staff sign in on the <a href="{{ route('login') }}">staff sign-in page</a> instead.
+        Hospital staff? <a href="{{ route('login') }}">Sign in to the Staff Portal</a> instead.
     </p>
 </x-guest-layout>

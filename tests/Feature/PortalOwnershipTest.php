@@ -183,6 +183,55 @@ class PortalOwnershipTest extends TestCase
         $this->asOwner($me)->get(route('portal.prescriptions.show', $rx))->assertOk()->assertSee('Amoxicillin', false);
     }
 
+    public function test_visit_detail_shows_the_full_patient_picture(): void
+    {
+        $patient = $this->makePatient('Full');
+        $patient->forceFill([
+            'blood_type' => 'O+',
+            'height_cm' => 170,
+            'weight_kg' => 65,
+        ])->save();
+        $me = $this->makeAccount($patient);
+
+        $admission = Admission::create([
+            'admission_no' => 'ADM-PO-'.uniqid(),
+            'patient_id' => $patient->id,
+            'admission_date' => now()->subDays(2),
+            'admission_type' => 'Emergency',
+            'department' => 'Cardiology',
+            'diagnosis' => 'Acute Bronchitis',
+            'attending_physician' => 'Dr. Reyes',
+            'status' => 'Discharged',
+        ]);
+        \App\Models\PatientCondition::create([
+            'patient_id' => $patient->id, 'condition' => 'Hypertension',
+            'diagnosis_date' => now()->subYear()->toDateString(),
+            'status' => 'Ongoing', 'severity' => 'Moderate',
+        ]);
+        \App\Models\PatientAllergy::create([
+            'patient_id' => $patient->id, 'allergen' => 'Penicillin',
+            'reaction' => 'Rash', 'severity' => 'Severe',
+        ]);
+        \App\Models\PatientSurgery::create([
+            'patient_id' => $patient->id, 'procedure' => 'Appendectomy',
+            'surgery_date' => now()->subYears(2)->toDateString(),
+            'surgeon' => 'Dr. Cruz', 'facility' => 'Main OR',
+        ]);
+        \App\Models\PatientImmunization::create([
+            'patient_id' => $patient->id, 'vaccine' => 'Flu 2026',
+            'date_administered' => now()->subMonths(6)->toDateString(),
+            'status' => 'Completed',
+        ]);
+
+        $html = $this->asOwner($me)->get(route('portal.records.show', $admission))->assertOk()->getContent();
+
+        foreach (['Acute Bronchitis', 'Dr. Reyes', 'O+', 'Hypertension', 'Penicillin', 'Appendectomy', 'Dr. Cruz', 'Flu 2026'] as $needle) {
+            $this->assertStringContainsString($needle, $html);
+        }
+        // Derived vitals render from the recorded measurements.
+        $this->assertStringContainsString('22.5', $html);
+    }
+
     public function test_notifications_only_approved_and_only_mine(): void
     {
         $mine = $this->makePatient('MineN');
