@@ -15,7 +15,7 @@ Full schema: `docs/erd/hospital-erd.mmd` + `database/migrations/*.php`.
 | `discharge_checklist_items` | `clearance_id FK`, `type Billing/Insurance/Pharmacy/Lab`, `status` | Clearance lines |
 | `claims` | `claim_no UQ (CLM-)`, `patient/admission_id`, `insurance_provider`, `amount_claimed/approved`, `status` | Claims lifecycle |
 | `claim_documents` | `claim_id FK`, `document_name/type`, `status`, `file_path` | Attachments |
-| `users` | `emp_id`, `department`, `role (11)`, `status Active/Pending/Locked` | RBAC |
+| `users` | `emp_id`, `department`, `role (11)`, `user_type (5: super_admin/admin/staff/doctor/patient)`, `status Active/Pending/Locked` | RBAC + panel-facing user types |
 | `activity_logs` | `user/action/module/details/ip/severity`, `hash_chain`, `request_id` | Append-only audit |
 | `reports/scheduled_reports` | `report_name/category/format/size/status`, `frequency/next_run` | HADS outputs |
 | `billing_sequences` | `name (prefix)`, `last_number` | Atomic `ADM-/INV-/RCPT-/CLM-` |

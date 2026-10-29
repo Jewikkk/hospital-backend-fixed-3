@@ -176,6 +176,13 @@
                         <option value="60-plus" {{ request('age') === '60-plus' ? 'selected' : '' }}>60+</option>
                     </select>
 
+                    <select class="analytics-filter" name="department">
+                        <option value="">All Departments</option>
+                        @foreach ($departments ?? [] as $dept)
+                            <option value="{{ $dept }}" @selected(request('department') === $dept)>{{ $dept }}</option>
+                        @endforeach
+                    </select>
+
                     <button class="btn-icon-square" type="submit" title="Apply filters" data-no-global-action>
                         <i class="fa-solid fa-sliders"></i>
                     </button>

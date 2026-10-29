@@ -9,6 +9,7 @@ use App\Http\Requests\Emr\StorePatientRequest;
 use App\Models\ActivityLog;
 use App\Models\Admission;
 use App\Models\Appointment;
+use App\Models\Department;
 use App\Models\Invoice;
 use App\Models\LaboratoryRequest;
 use App\Models\LaboratoryResult;
@@ -143,6 +144,7 @@ class EmrController extends Controller
         $status = request('status');
         $gender = request('gender');
         $ageGroup = request('age');
+        $department = trim((string) request('department'));
 
         $query = Patient::query();
 
@@ -163,6 +165,14 @@ class EmrController extends Controller
 
         if (in_array($gender, ['Male', 'Female', 'Other'])) {
             $query->where('gender', $gender);
+        }
+
+        // Panel correction: department-based filtering. A patient belongs to
+        // the departments they have actually been admitted to; filtering by
+        // one shows the patients whose medical history is relevant to that
+        // department rather than exposing the whole hospital list.
+        if ($department !== '') {
+            $query->whereHas('admissions', fn ($q) => $q->where('department', $department));
         }
 
         if (in_array($ageGroup, ['0-17', '18-40', '41-60', '60-plus'])) {
@@ -250,8 +260,15 @@ class EmrController extends Controller
 
         $chartData = $this->patientRegistrySeries();
 
+        $departments = collect(Department::orderBy('name')->pluck('name'))
+            ->merge(Admission::whereNotNull('department')->distinct()->pluck('department'))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
+
         return view('pages.emr.patient-registry', compact(
-            'patients', 'stats', 'summaryPatient', 'recentPatients', 'chartData'
+            'patients', 'stats', 'summaryPatient', 'recentPatients', 'chartData', 'departments'
         ));
     }
 
@@ -307,16 +324,32 @@ class EmrController extends Controller
      * so an edit is reflected in the panel without a full page reload.
      * PII masking mirrors the blade (@canEdit('emr')).
      */
-    public function patientSummary(Patient $patient)
+    public function patientSummary(Request $request, Patient $patient)
     {
-        abort_unless(auth()->user()->canAccessModule('emr'), 403, 'You do not have access to patient records.');
+        abort_unless($request->user()->canAccessModule('emr'), 403, 'You do not have access to patient records.');
 
-        $canEdit = auth()->user()->canEditModule('emr');
+        $canEdit = $request->user()->canEditModule('emr');
         $maskPhone = fn ($v) => $v ? \App\Services\PiiMasker::maskPhone($v) : '-';
         $maskEmail = fn ($v) => $v ? \App\Services\PiiMasker::maskEmail($v) : '-';
 
         $initials = collect(explode(' ', $patient->full_name))->take(2)
             ->map(fn ($w) => strtoupper(mb_substr($w, 0, 1)))->implode('') ?: '--';
+
+        $summary = (new \App\Services\PatientSummaryService)->build($patient, $request->user());
+
+        // The same route serves the AJAX panel (JSON) and the centralized
+        // patient summary page (HTML). The JSON keeps its original flat keys
+        // so existing registry code and tests do not break.
+        if (! $request->expectsJson()) {
+            $this->logPatientActivity(
+                $request,
+                "Viewed centralized patient summary for {$patient->full_name} ({$patient->patient_no})",
+                'Info',
+                json_encode(['patient_id' => $patient->id, 'patient_no' => $patient->patient_no])
+            );
+
+            return view('pages.emr.patient-summary', $summary);
+        }
 
         return response()->json([
             'id' => $patient->id,
@@ -333,6 +366,21 @@ class EmrController extends Controller
             'address' => $canEdit ? ($patient->full_address ?: '-') : '—',
             'emergency_contact' => $canEdit ? ($patient->emergency_contact ?? '-') : ($patient->emergency_contact ? $maskPhone($patient->emergency_contact) : '-'),
             'last_visit' => $patient->last_visit_at ? $patient->last_visit_at->format('M d, Y') : '-',
+
+            // Centralized summary across modules (panel correction).
+            'latest_admission' => $summary['latest_admission'],
+            'admissions' => $summary['admissions'],
+            'latest_vitals' => $summary['latest_vitals'],
+            'conditions' => $summary['conditions'],
+            'allergies' => $summary['allergies'],
+            'medications' => $summary['medications'],
+            'lab_requests' => $summary['lab_requests'],
+            'prescriptions' => $summary['prescriptions'],
+            'notes' => $summary['notes'],
+            'invoices' => $summary['invoices'],
+            'claims' => $summary['claims'],
+            'balance' => $summary['balance'],
+            'modules' => $summary['modules'],
         ]);
     }
 
@@ -1214,6 +1262,7 @@ class EmrController extends Controller
         $search = trim((string) request('search'));
         $status = request('status');
         $type = request('admission_type');
+        $department = trim((string) request('department'));
         $card = request('card');
 
         $now = now();
@@ -1242,6 +1291,10 @@ class EmrController extends Controller
 
         if (in_array($type, ['Emergency', 'Elective', 'Observation', 'Transfer'])) {
             $query->where('admission_type', $type);
+        }
+
+        if ($department !== '') {
+            $query->where('department', $department);
         }
 
         // Stat cards act as quick filters for the table.
@@ -1385,9 +1438,16 @@ class EmrController extends Controller
 
         $chartData = $this->admissionChartData();
 
+        $departments = collect(Department::orderBy('name')->pluck('name'))
+            ->merge(Admission::whereNotNull('department')->distinct()->pluck('department'))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
+
         return view('pages.emr.admission-history', compact(
             'admissions', 'stats', 'detailsAdmission', 'admissionTypes',
-            'topDiagnoses', 'diagnosisTotal', 'billStatusFor', 'chartData'
+            'topDiagnoses', 'diagnosisTotal', 'billStatusFor', 'chartData', 'departments'
         ));
     }
 

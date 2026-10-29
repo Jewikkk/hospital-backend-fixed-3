@@ -80,6 +80,9 @@ class AdminController extends Controller
         if ($request->filled('role')) {
             $query->where('role', $request->input('role'));
         }
+        if ($request->filled('user_type') && array_key_exists($request->input('user_type'), User::USER_TYPES)) {
+            $query->where('user_type', $request->input('user_type'));
+        }
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
         }
@@ -205,6 +208,9 @@ class AdminController extends Controller
         }
         if ($request->filled('role')) {
             $query->where('role', $request->input('role'));
+        }
+        if ($request->filled('user_type') && array_key_exists($request->input('user_type'), User::USER_TYPES)) {
+            $query->where('user_type', $request->input('user_type'));
         }
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));

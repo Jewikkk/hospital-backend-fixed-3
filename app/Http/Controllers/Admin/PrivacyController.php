@@ -196,7 +196,7 @@ class PrivacyController extends Controller
         $this->authorize();
 
         $validated = $request->validate([
-            'status' => ['required', 'in:Submitted,In Review,Resolved,Rejected'],
+            'status' => ['required', 'in:Submitted,In Review,Resolved,Rejected,Withdrawn'],
             'assigned_officer_name' => ['nullable', 'string', 'max:255'],
             'resolution' => ['nullable', 'string', 'max:2000'],
         ]);

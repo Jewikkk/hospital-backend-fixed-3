@@ -56,6 +56,8 @@ Route::middleware(['portal.auth:patient', 'portal.active', 'portal.timeout'])->g
         Route::get('/portal/notifications', [PortalController::class, 'notifications'])->name('portal.notifications');
         Route::get('/portal/requests', [PortalController::class, 'requests'])->name('portal.requests');
         Route::post('/portal/requests', [PortalController::class, 'storeRequest'])->middleware('idempotency')->name('portal.requests.store');
+        Route::get('/portal/requests/{dsr}', [PortalController::class, 'showRequest'])->name('portal.requests.show');
+        Route::post('/portal/requests/{dsr}/withdraw', [PortalController::class, 'withdrawRequest'])->middleware('idempotency')->name('portal.requests.withdraw');
         Route::get('/portal/security', [PortalController::class, 'security'])->name('portal.security');
         Route::post('/portal/security/password', [PortalController::class, 'updatePassword'])->name('portal.security.password');
         Route::get('/portal/access-history', [PortalController::class, 'accessHistory'])->name('portal.access-history');

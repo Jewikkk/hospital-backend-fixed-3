@@ -62,6 +62,10 @@
                 <i class="fa-solid fa-arrow-left"></i>
                 Back to Patient List
             </button>
+            <button class="btn-outline-pill" data-no-global-action onclick="window.location.href='{{ route('emr.patients.summary', ['patient' => $patient->id]) }}'">
+                <i class="fa-solid fa-layer-group"></i>
+                Patient Summary
+            </button>
             <button class="btn-outline-pill" data-print-target="#pr-printable" data-print-title="PATIENT MEDICAL RECORD">
                 <i class="fa-solid fa-print"></i>
                 Print Record

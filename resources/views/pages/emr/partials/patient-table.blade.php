@@ -60,6 +60,7 @@
                             <button type="button" class="row-more-btn" data-bs-toggle="dropdown" aria-expanded="false" title="More actions"><i class="fa-solid fa-ellipsis"></i></button>
                             <ul class="dropdown-menu dropdown-menu-end">
                                 <li><button type="button" class="dropdown-item" onclick="try{localStorage.setItem('emr_last_patient_id','{{ $patient->id }}');sessionStorage.setItem('emr_last_patient_id','{{ $patient->id }}');}catch(e){} window.location.href='{{ route('emr.patient-records', ['patient' => $patient->id]) }}'"><i class="fa-regular fa-eye"></i> View Patient Records</button></li>
+                                <li><a class="dropdown-item" href="{{ route('emr.patients.summary', ['patient' => $patient->id]) }}"><i class="fa-solid fa-layer-group"></i> Centralized Patient Summary</a></li>
                                 @canEdit('emr')
                                     <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#editPatientModal-{{ $patient->id }}"><i class="fa-regular fa-pen-to-square"></i> Edit Patient</button></li>
                                     <li><button type="button" class="dropdown-item admit-patient-btn" data-patient-id="{{ $patient->id }}" data-patient-name="{{ $patient->full_name }}" data-patient-no="{{ $patient->patient_no }}"><i class="fa-solid fa-bed-pulse"></i> Admit Patient</button></li>

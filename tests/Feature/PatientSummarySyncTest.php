@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Admission;
 use App\Models\Patient;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -95,5 +96,68 @@ class PatientSummarySyncTest extends TestCase
             ->assertJsonPath('patient_no', $patient->patient_no)
             ->assertJsonPath('blood_type', 'AB-')
             ->assertJsonPath('address', '123 Real St');
+    }
+
+    public function test_centralized_summary_page_aggregates_cross_module_data(): void
+    {
+        $physician = $this->makeUser('Physician');
+        $patient = $this->makePatient(['first_name' => 'SummaryProbe']);
+
+        Admission::create([
+            'admission_no' => 'ADM-SUM-' . uniqid(),
+            'patient_id' => $patient->id,
+            'admission_date' => now()->toDateString(),
+            'department' => 'Cardiology',
+            'diagnosis' => 'Hypertension',
+            'attending_physician' => 'Dr. Heart',
+            'status' => 'Admitted',
+        ]);
+
+        $this->actingAs($physician)
+            ->get(route('emr.patients.summary', ['patient' => $patient->id]))
+            ->assertOk()
+            ->assertSee('Patient Summary')
+            ->assertSee('Cardiology')
+            ->assertSee('Hypertension')
+            ->assertSee('Dr. Heart');
+    }
+
+    public function test_patient_registry_filters_by_department(): void
+    {
+        $physician = $this->makeUser('Physician');
+        $cardiology = $this->makePatient(['first_name' => 'CardioOnly']);
+        $neurology = $this->makePatient(['first_name' => 'NeuroOnly']);
+
+        Admission::create([
+            'admission_no' => 'ADM-DEP-' . uniqid(),
+            'patient_id' => $cardiology->id,
+            'admission_date' => now()->toDateString(),
+            'department' => 'Cardiology',
+            'status' => 'Admitted',
+        ]);
+        Admission::create([
+            'admission_no' => 'ADM-DEP-' . uniqid(),
+            'patient_id' => $neurology->id,
+            'admission_date' => now()->toDateString(),
+            'department' => 'Neurology',
+            'status' => 'Admitted',
+        ]);
+
+        $this->actingAs($physician)
+            ->get(route('emr.patient-registry', ['department' => 'Cardiology', 'summary' => $cardiology->id]))
+            ->assertOk()
+            ->assertSee('CardioOnly')
+            ->assertViewHas('patients', function ($patients) {
+                return $patients->total() === 1
+                    && $patients->first()->first_name === 'CardioOnly';
+            });
+
+        $this->actingAs($physician)
+            ->get(route('emr.admission-history', ['department' => 'Cardiology']))
+            ->assertOk()
+            ->assertViewHas('admissions', function ($admissions) {
+                return $admissions->total() === 1
+                    && $admissions->first()->department === 'Cardiology';
+            });
     }
 }

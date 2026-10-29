@@ -95,6 +95,12 @@
 .portal-kv{display:grid;grid-template-columns:160px 1fr;gap:6px 12px;font-size:13.5px;}
 .portal-kv dt{color:var(--text-secondary);font-weight:600;}
 .portal-kv dd{margin:0;color:var(--text-primary);}
+.portal-steps{list-style:none;margin:16px 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.portal-steps li{background:var(--bg-soft, #f8fafc);border:1px solid var(--border-card, var(--border-color));border-radius:12px;padding:12px 14px;font-size:13px;color:var(--text-light);}
+.portal-steps li strong{color:var(--text-secondary);}
+.portal-steps li.done{border-color:var(--primary);background:var(--primary-light);}
+.portal-steps li.done strong{color:var(--primary-dark, var(--primary));}
+.portal-steps small{font-size:12px;}
 .portal-auth-wrap{max-width:440px;margin:48px auto;}
 .portal-auth-wrap .portal-card{padding:28px;}
 @media (max-width:640px){

@@ -24,7 +24,7 @@
 <div class="table-responsive">
     <table class="ur-table">
         <thead>
-            <tr><th>Employee ID</th><th>Full Name</th><th>Role</th><th>Department</th><th>Email</th><th>Last Login</th><th>MFA</th><th>Status</th><th>Actions</th></tr>
+            <tr><th>Employee ID</th><th>Full Name</th><th>User Type</th><th>Role</th><th>Department</th><th>Email</th><th>Last Login</th><th>MFA</th><th>Status</th><th>Actions</th></tr>
         </thead>
         <tbody>
 
@@ -32,6 +32,7 @@
                 <tr>
                     <td>{{ $user->emp_id }}</td>
                     <td><div class="ur-user-cell">@include('partials.avatar', ['name' => $user->name, 'size' => 32])<span>{{ $user->name }}</span></div></td>
+                    <td><span class="ur-role-tag {{ $roleClasses[$user->role] ?? 'physician' }}">{{ $user->userTypeLabel() }}</span></td>
                     <td><span class="ur-role-tag {{ $roleClasses[$user->role] ?? 'physician' }}">{{ $user->role }}</span></td>
                     <td>{{ $user->department }}</td>
                     <td>{{ $user->email }}</td>
@@ -138,7 +139,7 @@
                 </div>
             @empty
                 <tr>
-                    <td colspan="10" class="text-center">No users found.</td>
+                    <td colspan="11" class="text-center">No users found.</td>
                 </tr>
             @endforelse
 

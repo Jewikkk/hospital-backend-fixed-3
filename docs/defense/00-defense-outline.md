@@ -55,6 +55,9 @@ Render: paste each `.mmd` into Mermaid Live / `npx @mermaid-js/mermaid-cli -i x.
 
 ## 5. Likely panel Q&A (one-liners)
 
+> Post-defense correction traceability (user types, department filtering,
+> centralized patient summary): `09-panel-corrections.md`.
+
 - “ML ba yan?” → No — transparent weighted score, auditable; ML is future work once enough labeled 30-day outcomes exist.
 - “Bakit hindi 88% accuracy?” → Old UI had placeholder numbers; now all metrics recompute live from the DB (show `evaluate()`).
 - “Paano predicted date?” → last discharge + patient avg gap (fallback cohort avg, clamped 7–90d).

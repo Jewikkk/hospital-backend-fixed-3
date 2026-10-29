@@ -40,6 +40,7 @@
                 <tr><th>Patient</th><td>{{ $dsr->patient->full_name ?? '' }} ({{ $dsr->patient->patient_no ?? '' }})</td></tr>
                 <tr><th>Filed by</th><td>{{ $dsr->filed_by_name ?? '—' }}</td></tr>
                 <tr><th>Details</th><td style="white-space:normal;">{{ $dsr->details }}</td></tr>
+                <tr><th>About</th><td>{{ $dsr->related_label ?? 'General' }}</td></tr>
                 <tr><th>Received</th><td>{{ $dsr->received_on?->format('M d, Y') ?? '—' }}</td></tr>
                 <tr><th>Internal target</th><td>{{ $dsr->target_on?->format('M d, Y') ?? '—' }}</td></tr>
             </tbody>
@@ -56,7 +57,7 @@
                         <th>Status</th>
                         <td>
                             <select name="status" class="form-control" style="max-width:240px;" required>
-                                @foreach (['Submitted', 'In Review', 'Resolved', 'Rejected'] as $status)
+                                @foreach (['Submitted', 'In Review', 'Resolved', 'Rejected', 'Withdrawn'] as $status)
                                     <option value="{{ $status }}" @selected($dsr->status === $status)>{{ $status }}</option>
                                 @endforeach
                             </select>

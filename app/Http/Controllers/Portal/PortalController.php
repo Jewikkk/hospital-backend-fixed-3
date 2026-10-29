@@ -226,12 +226,42 @@ class PortalController extends Controller
 
     public function requests(): View
     {
-        $requests = DataSubjectRequest::where('patient_id', $this->patientId())
+        $patientId = $this->patientId();
+
+        $requests = DataSubjectRequest::where('patient_id', $patientId)
             ->orderByDesc('received_on')
             ->paginate(10)
             ->withQueryString();
 
-        return view('portal.requests', ['requests' => $requests]);
+        // The patient picks which of their own records a correction (or
+        // access/copy) concerns — or "general". Options are capped; the
+        // reference is re-validated for ownership on submit regardless.
+        $relatedOptions = [
+            'visits' => Admission::where('patient_id', $patientId)
+                ->orderByDesc('admission_date')->take(100)
+                ->get(['id', 'admission_no', 'admission_date']),
+            'labs' => LaboratoryRequest::where('patient_id', $patientId)
+                ->where('status', 'Released')
+                ->orderByDesc('date_requested')->take(100)
+                ->get(['id', 'test_type', 'date_requested']),
+            'prescriptions' => Prescription::where('patient_id', $patientId)
+                ->where('status', 'Dispensed')
+                ->orderByDesc('date_prescribed')->take(100)
+                ->get(['id', 'date_prescribed']),
+            'invoices' => Invoice::where('patient_id', $patientId)
+                ->orderByDesc('invoice_date')->take(100)
+                ->get(['id', 'invoice_no', 'invoice_date']),
+        ];
+
+        return view('portal.requests', ['requests' => $requests, 'relatedOptions' => $relatedOptions]);
+    }
+
+    public function showRequest(DataSubjectRequest $dsr): View
+    {
+        abort_if((int) $dsr->patient_id !== $this->patientId(), 404);
+        $this->authorizeOwnership($dsr);
+
+        return view('portal.request', ['dsr' => $dsr]);
     }
 
     public function storeRequest(Request $request): RedirectResponse
@@ -239,10 +269,16 @@ class PortalController extends Controller
         $validated = $request->validate([
             'type' => ['required', 'in:Access,Correction,Copy'],
             'details' => ['required', 'string', 'max:2000'],
+            'related' => ['nullable', 'string', 'max:64', 'regex:/^(general|(admission|lab|prescription|invoice):\d+)$/'],
         ]);
 
         $account = $this->account();
         $targetDays = (int) (\App\Models\Setting::where('setting_key', 'dsr_target_days')->value('setting_value') ?? 15);
+
+        // The reference is only a pointer the reviewer reads — but it must
+        // still be theirs, or one patient could file requests annotated
+        // with another patient's record numbers.
+        $related = $this->resolveRelatedReference($validated['related'] ?? null);
 
         $dsr = DataSubjectRequest::create([
             'patient_id' => $account->patient_id,
@@ -250,6 +286,9 @@ class PortalController extends Controller
             'filed_by_name' => $account->name,
             'type' => $validated['type'],
             'details' => $validated['details'],
+            'related_type' => $related['type'],
+            'related_id' => $related['id'],
+            'related_label' => $related['label'],
             'status' => DataSubjectRequest::STATUS_SUBMITTED,
             'received_on' => now()->toDateString(),
             'target_on' => now()->addDays(max(1, $targetDays))->toDateString(),
@@ -262,7 +301,74 @@ class PortalController extends Controller
             'Info', 'Success', $account
         );
 
-        return back()->with('status', 'Request received. The hospital will review it and respond.');
+        return redirect()->route('portal.requests.show', $dsr)
+            ->with('status', "Request #{$dsr->id} received. The hospital will review it and respond here.");
+    }
+
+    /**
+     * Resolve a "type:id" reference into a labeled pointer, or nulls for
+     * general requests. Ownership is re-checked: the row must be the
+     * filer's and, for labs/prescriptions/invoices, in a patient-visible
+     * state — mirroring the section rules, so a request cannot smuggle in
+     * a reference to a hidden row.
+     *
+     * @return array{type: string|null, id: int|null, label: string|null}
+     */
+    private function resolveRelatedReference(?string $raw): array
+    {
+        $none = ['type' => null, 'id' => null, 'label' => null];
+
+        if ($raw === null || $raw === '' || $raw === 'general') {
+            return $none;
+        }
+
+        [$kind, $id] = explode(':', $raw, 2) + [null, null];
+        $id = (int) $id;
+        $patientId = $this->patientId();
+
+        if ($id <= 0) {
+            return $none;
+        }
+
+        return match ($kind) {
+            'admission' => ($row = Admission::where('id', $id)->where('patient_id', $patientId)->first())
+                ? ['type' => 'admission', 'id' => $row->id, 'label' => 'Visit '.$row->admission_no]
+                : $none,
+            'lab' => ($row = LaboratoryRequest::where('id', $id)->where('patient_id', $patientId)->where('status', 'Released')->first())
+                ? ['type' => 'lab', 'id' => $row->id, 'label' => 'Lab '.$row->test_type]
+                : $none,
+            'prescription' => ($row = Prescription::where('id', $id)->where('patient_id', $patientId)->where('status', 'Dispensed')->first())
+                ? ['type' => 'prescription', 'id' => $row->id, 'label' => 'Prescription of '.$row->date_prescribed?->format('M d, Y')]
+                : $none,
+            'invoice' => ($row = Invoice::where('id', $id)->where('patient_id', $patientId)->first())
+                ? ($row->isDraft()
+                    ? $none
+                    : ['type' => 'invoice', 'id' => $row->id, 'label' => 'Invoice '.$row->invoice_no])
+                : $none,
+            default => $none,
+        };
+    }
+
+    /**
+     * Withdraw an open request. Own rows in an open state only; resolved,
+     * rejected and already-withdrawn rows are history and stay put.
+     */
+    public function withdrawRequest(Request $request, DataSubjectRequest $dsr): RedirectResponse
+    {
+        abort_if((int) $dsr->patient_id !== $this->patientId(), 404);
+        $this->authorizeOwnership($dsr);
+        abort_unless($dsr->isOpen(), 422, 'Only open requests can be withdrawn.');
+
+        $dsr->forceFill(['status' => DataSubjectRequest::STATUS_WITHDRAWN])->save();
+
+        AuditLogger::log(
+            "Portal data-subject request #{$dsr->id} withdrawn",
+            'Patient Portal',
+            ['request_id' => $dsr->id, 'patient_id' => $this->patientId()],
+            'Info', 'Success', $this->account()
+        );
+
+        return redirect()->route('portal.requests')->with('status', "Request #{$dsr->id} withdrawn.");
     }
 
     // ---- Security (own password change) ----------

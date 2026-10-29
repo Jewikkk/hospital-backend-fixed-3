@@ -155,6 +155,13 @@
                         <option value="Observation" @selected(request('admission_type') === 'Observation')>Observation</option>
                         <option value="Transfer" @selected(request('admission_type') === 'Transfer')>Transfer</option>
                     </select>
+
+                    <select class="analytics-filter" name="department">
+                        <option value="">All Departments</option>
+                        @foreach ($departments ?? [] as $dept)
+                            <option value="{{ $dept }}" @selected(request('department') === $dept)>{{ $dept }}</option>
+                        @endforeach
+                    </select>
                 </form>
 
                 <div id="admissionTableWrap">

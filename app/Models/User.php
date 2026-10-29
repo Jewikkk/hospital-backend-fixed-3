@@ -95,12 +95,79 @@ class User extends Authenticatable implements MustVerifyEmail
     ];
 
     /**
+     * Panel correction: the five user types the hospital defines, kept as a
+     * grouping layer over the ten fine-grained permission roles above.
+     *
+     * Super Admin  System Administrator (full platform + security)
+     * Admin        Hospital Administrator (operations, no security console)
+     * Staff        clinical/finance/records/analytics roles
+     * Doctor       Physician
+     * Patient      patient portal account (PatientAccount, not a staff User)
+     *
+     * @var array<string,string>
+     */
+    public const USER_TYPE_SUPER_ADMIN = 'super_admin';
+
+    public const USER_TYPE_ADMIN = 'admin';
+
+    public const USER_TYPE_STAFF = 'staff';
+
+    public const USER_TYPE_DOCTOR = 'doctor';
+
+    public const USER_TYPE_PATIENT = 'patient';
+
+    public const USER_TYPES = [
+        self::USER_TYPE_SUPER_ADMIN => 'Super Admin',
+        self::USER_TYPE_ADMIN => 'Admin',
+        self::USER_TYPE_STAFF => 'Staff',
+        self::USER_TYPE_DOCTOR => 'Doctor',
+        self::USER_TYPE_PATIENT => 'Patient',
+    ];
+
+    /** Which user type each fine-grained role belongs to. */
+    public const ROLE_USER_TYPES = [
+        'System Administrator' => self::USER_TYPE_SUPER_ADMIN,
+        'Hospital Administrator' => self::USER_TYPE_ADMIN,
+        'Physician' => self::USER_TYPE_DOCTOR,
+        'Patient' => self::USER_TYPE_PATIENT,
+    ];
+
+    /**
      * Account statuses allowed to authenticate into protected modules.
      * 'Pending' (post self-registration) and 'Locked' are held out by
      * EnsureUserIsActive middleware even though login itself still
      * succeeds, so an admin can review the account first.
      */
     public const ACTIVE_STATUSES = ['Active'];
+
+    /**
+     * Keep user_type in step with role without a second form field to
+     * maintain. An explicitly supplied user_type wins (useful for imports or
+     * corrections), otherwise the role decides.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (User $user): void {
+            if (blank($user->user_type) || ($user->isDirty('role') && ! $user->isDirty('user_type'))) {
+                $user->user_type = self::userTypeForRole($user->role);
+            }
+        });
+    }
+
+    public static function userTypeForRole(?string $role): string
+    {
+        return self::ROLE_USER_TYPES[$role] ?? self::USER_TYPE_STAFF;
+    }
+
+    public function userTypeLabel(): string
+    {
+        // Fall back to the role mapping for legacy rows (or a deploy where the
+        // user_type migration has not run yet) so the admin table never shows
+        // every account as Staff.
+        $type = $this->user_type ?: self::userTypeForRole($this->role);
+
+        return self::USER_TYPES[$type] ?? self::USER_TYPES[self::USER_TYPE_STAFF];
+    }
 
     /**
      * Get the attributes that should be cast.

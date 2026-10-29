@@ -44,7 +44,7 @@
         <input type="text" name="search" value="{{ request('search') }}" class="form-control" placeholder="Search by patient…">
         <select name="status" class="form-control" style="max-width:200px;">
             <option value="">All statuses</option>
-            @foreach (['Submitted', 'In Review', 'Resolved', 'Rejected'] as $status)
+            @foreach (['Submitted', 'In Review', 'Resolved', 'Rejected', 'Withdrawn'] as $status)
                 <option value="{{ $status }}" @selected(request('status') === $status)>{{ $status }}</option>
             @endforeach
         </select>

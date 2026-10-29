@@ -29,11 +29,14 @@ class DataSubjectRequest extends Model
 
     public const STATUS_REJECTED = 'Rejected';
 
+    public const STATUS_WITHDRAWN = 'Withdrawn';
+
     public const STATUSES = [
         self::STATUS_SUBMITTED,
         self::STATUS_IN_REVIEW,
         self::STATUS_RESOLVED,
         self::STATUS_REJECTED,
+        self::STATUS_WITHDRAWN,
     ];
 
     protected $fillable = [
@@ -42,6 +45,9 @@ class DataSubjectRequest extends Model
         'filed_by_name',
         'type',
         'details',
+        'related_type',
+        'related_id',
+        'related_label',
         'status',
         'assigned_officer_id',
         'assigned_officer_name',

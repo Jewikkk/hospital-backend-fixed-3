@@ -57,6 +57,8 @@ Detailed controller map: `app/Http/Controllers/EMR/EmrController.php:30` · `Bil
 | Auth | **Laravel Sanctum 4** `HasApiTokens` + Breeze 2.4 (session + token) | `composer.json:11` `laravel/sanctum`, `app/Models/User.php:26` |
 | DB (dev) | **SQLite** `database/database.sqlite` · (prod: MySQL) | `composer.json:64`, `config/database.php` |
 | Frontend | **Blade + Tailwind CSS + Vite** | `package.json`, `tailwind.config.js`, `vite.config.js` |
+| Platform | **Web-based** responsive application (desktop, tablet, kiosk); no native mobile app | Blade layout + CSS |
+| Deployment | Dev: local SQLite; production: MySQL/MariaDB + PHP 8.3+ + Nginx/Apache over HTTPS | `docs/deploy/` |
 | Tooling | Pint, Pail, PaO, PHPUnit 12, Faker, Mockery | `composer.json:14` |
 
 ## 5. Architecture
@@ -94,14 +96,26 @@ Peer domain (Post-Defense):
 
 Checked via `User::moduleAccess()` `app/Models/User.php:122` → `canAccessModule()` `User.php:131` → `middleware('module:...')`.
 
-## 6. Database — 16 Migrations
+**Panel-requested user types** — the ten permission roles above roll up into five hospital-facing user types (`users.user_type`):
+
+| User type | Maps from | Purpose |
+|---|---|---|
+| **Super Admin** | System Administrator | Full platform, security console, backup/restore |
+| **Admin** | Hospital Administrator | Hospital operations and finance, no security console |
+| **Staff** | Medical Records, Billing, Cashier, Claims, Department Head, Nurse, Data Analyst | Departmental operational access |
+| **Doctor** | Physician | Clinical records, orders, read-only finance/claims |
+| **Patient** | Patient portal account (`patient_accounts`) | Own records only, isolated portal guard |
+
+`user_type` is a grouping layer, not a replacement for the detailed RBAC matrix; `User::userTypeForRole()` keeps it in step with `role` on every save.
+
+## 6. Database — 16+ Migrations
 
 | Migration | Tables |
 |---|---|
 | `0001_01_01_000000_create_users_table.php` | `users`, `sessions` |
 | `0001_01_01_000001_create_cache_table.php` | `cache` |
 | `0001_01_01_000002_create_jobs_table.php` | `jobs` |
-| `2026_08_09_000001_add_profile_fields_to_users_table.php` | `users.emp_id`, `department`, `role`, `status`, `mfa`, `last_login_at` |
+| `2026_08_09_000001_add_profile_fields_to_users_table.php` | `users.emp_id`, `department`, `role`, `status`, `mfa`, `last_login_at` |\n| `2026_10_29_000001_add_user_type_to_users_table.php` | `users.user_type` (Super Admin / Admin / Staff / Doctor / Patient) |
 | `2026_08_09_000002_create_patients_tables.php:11` | `patients`, `patients_conditions`, `patients_allergies`, `patients_surgeries`, `patients_family_history`, `patients_immunizations`, `patients_medications`, `vital_signs` |
 | `2026_08_09_000003_create_admissions_billing_tables.php:11` | `admissions`, `financials`, `invoices`, `invoice_items`, `payments`, `discharge_clearances` |
 | `2026_08_09_000004_create_claims_tables.php:11` | `claims`, `claim_documents` |
@@ -122,6 +136,8 @@ Cross-team FKs remain local lookups by `patient_no` / `admission_no` while integ
 ### ✅ Done (defense-ready, individual system)
 
 - Full CRUD + search/filter/pagination for Patient List, Medical History, Lab Requests, Prescriptions, Admissions, Invoices/Payments/Receipts, Discharge Clearances, Claims (pending/approved/rejected + documents), Analytics (executive/patient/financial/operational/readmission + report scheduling), Admin (Users & Roles, Activity Logs, System Settings, Backup/Restore)
+- **Department-based filtering** on Patient List and Admission History (patients are matched through their actual admissions, so the filter reflects clinical history rather than a guessed home department)
+- **Centralized Patient Summary** (`GET /emr/patients/{patient}/summary`) aggregating demographics, admissions, vitals, conditions, allergies, medications, labs (including requesting physician), prescriptions, notes, invoices/balance and claims; module-sensitive so billing/claims data only appears for users with those permissions
 - RBAC + `active` + `session.timeout` guards `routes/web.php:19` + `app/Http/Middleware/` + `PasswordPolicy` `app/Services/PasswordPolicy.php`
 - Audit trail `activity_logs` on every mutation (`logPatientActivity` `EmrController.php:165`, `logBillingActivity` `BillingController.php:911`)
 - Financial ledger `patientLedger()` `BillingController.php:21` + `statementOfAccount()` `BillingController.php:76` + `avgCollectionDays` proxy `BillingController.php:212`
