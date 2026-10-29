@@ -85,11 +85,28 @@ features:
 - Laboratory release/archiving and requesting-physician display are covered by
   the existing lab workflow and the summary page above.
 
-## 6. Remaining follow-ups
+## 6. Security time limits (Done — Phase 3)
 
-- Reconcile the session-timeout default (currently 2 minutes) with the panel's
-  3-minute preference in System Settings.
-- Confirm the OTP TTL (5 minutes) and email-verification window (2 minutes) in
-  settings documentation.
+- Idle session timeout now defaults to **3 minutes** for staff and the patient
+  portal. Two minutes remains available as a stricter option.
+- The General-tab "Session Timeout" and Security-tab "Idle Session Timeout"
+  values are mirrored, so the number on screen is the number the middleware
+  enforces.
+- Email OTP expiry now defaults to **5 minutes**
+  (`mfa_email_code_ttl`).
+- Email-verification links now default to **2 minutes**
+  (`email_verification_expire`) and are built with the current System Settings
+  value at notification time.
+- Defaults are centralized in `app/Services/SecuritySettings.php` so a fresh
+  database, a pre-migration deploy, or an unreadable setting still fails closed
+  to the short window.
+- Data migration:
+  `2026_10_29_000002_align_security_timeouts_with_panel.php` updates only the
+  old defaults (2→3, 30→3, 10→5) and leaves custom values untouched.
+
+## 7. Remaining follow-ups
+
 - Keep the readmission model rule-based and auditable; document that ML is
   future work once enough labeled 30-day outcomes exist.
+- Continue mapping any further panel corrections into this file as they are
+  implemented.

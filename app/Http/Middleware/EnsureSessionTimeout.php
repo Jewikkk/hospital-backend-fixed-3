@@ -76,11 +76,11 @@ class EnsureSessionTimeout
             // a tab is told why they are back at the login screen - instead of
             // the session quietly dying under a background fetch they never saw.
             if (! $request->routeIs('notifications.live')) {
-                // Default 2 minutes when the setting row is missing. Clinical systems
+                // Default 3 minutes when the setting row is missing. Clinical systems
                 // are shared workstations: an unlocked session left behind at a
                 // nurses' station is a patient-privacy exposure, so the safe answer
                 // to "no configuration" is the short one, not a forgiving default.
-                $timeoutMinutes = (int)(Setting::where('setting_key', 'idle_session_timeout')->value('setting_value') ?? 2);
+                $timeoutMinutes = \App\Services\SecuritySettings::idleSessionTimeoutMinutes();
                 $lastActivity = $request->session()->get('last_activity');
                 $now = time();
                 if ($lastActivity && ($now - $lastActivity) > $timeoutMinutes * 60) {

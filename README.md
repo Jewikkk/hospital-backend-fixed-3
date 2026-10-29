@@ -116,6 +116,7 @@ Checked via `User::moduleAccess()` `app/Models/User.php:122` → `canAccessModul
 | `0001_01_01_000001_create_cache_table.php` | `cache` |
 | `0001_01_01_000002_create_jobs_table.php` | `jobs` |
 | `2026_08_09_000001_add_profile_fields_to_users_table.php` | `users.emp_id`, `department`, `role`, `status`, `mfa`, `last_login_at` |\n| `2026_10_29_000001_add_user_type_to_users_table.php` | `users.user_type` (Super Admin / Admin / Staff / Doctor / Patient) |
+| `2026_10_29_000002_align_security_timeouts_with_panel.php` | settings defaults: 3-minute idle session, 5-minute OTP, 2-minute verification link |
 | `2026_08_09_000002_create_patients_tables.php:11` | `patients`, `patients_conditions`, `patients_allergies`, `patients_surgeries`, `patients_family_history`, `patients_immunizations`, `patients_medications`, `vital_signs` |
 | `2026_08_09_000003_create_admissions_billing_tables.php:11` | `admissions`, `financials`, `invoices`, `invoice_items`, `payments`, `discharge_clearances` |
 | `2026_08_09_000004_create_claims_tables.php:11` | `claims`, `claim_documents` |
@@ -139,6 +140,7 @@ Cross-team FKs remain local lookups by `patient_no` / `admission_no` while integ
 - **Department-based filtering** on Patient List and Admission History (patients are matched through their actual admissions, so the filter reflects clinical history rather than a guessed home department)
 - **Centralized Patient Summary** (`GET /emr/patients/{patient}/summary`) aggregating demographics, admissions, vitals, conditions, allergies, medications, labs (including requesting physician), prescriptions, notes, invoices/balance and claims; module-sensitive so billing/claims data only appears for users with those permissions
 - RBAC + `active` + `session.timeout` guards `routes/web.php:19` + `app/Http/Middleware/` + `PasswordPolicy` `app/Services/PasswordPolicy.php`
+- Panel security windows: 3-minute idle session default (2-minute strict option), 5-minute email OTP default, 2-minute email-verification links; all configurable in Admin > System Settings and centralized in `app/Services/SecuritySettings.php`
 - Audit trail `activity_logs` on every mutation (`logPatientActivity` `EmrController.php:165`, `logBillingActivity` `BillingController.php:911`)
 - Financial ledger `patientLedger()` `BillingController.php:21` + `statementOfAccount()` `BillingController.php:76` + `avgCollectionDays` proxy `BillingController.php:212`
 - Chart data wired to real aggregates (not hardcoded) — `AnalyticsController.php:89,180,238,320,389` + `BillingController.php:233,248` etc.

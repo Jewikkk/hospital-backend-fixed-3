@@ -191,10 +191,13 @@
                             <div class="ss-form-field">
                                 <label>Session Timeout</label>
                                 <select class="ss-input" name="session_timeout">
-                                    <option value="15" {{ old('session_timeout', $settings['session_timeout'] ?? '30') === '15' ? 'selected' : '' }}>15 Minutes</option>
-                                    <option value="30" {{ old('session_timeout', $settings['session_timeout'] ?? '30') === '30' ? 'selected' : '' }}>30 Minutes</option>
-                                    <option value="60" {{ old('session_timeout', $settings['session_timeout'] ?? '30') === '60' ? 'selected' : '' }}>60 Minutes</option>
-                                    <option value="120" {{ old('session_timeout', $settings['session_timeout'] ?? '30') === '120' ? 'selected' : '' }}>120 Minutes</option>
+                                    <option value="2" {{ old('session_timeout', $settings['session_timeout'] ?? '3') === '2' ? 'selected' : '' }}>2 Minutes (strict)</option>
+                                    <option value="3" {{ old('session_timeout', $settings['session_timeout'] ?? '3') === '3' ? 'selected' : '' }}>3 Minutes (default)</option>
+                                    <option value="5" {{ old('session_timeout', $settings['session_timeout'] ?? '3') === '5' ? 'selected' : '' }}>5 Minutes</option>
+                                    <option value="15" {{ old('session_timeout', $settings['session_timeout'] ?? '3') === '15' ? 'selected' : '' }}>15 Minutes</option>
+                                    <option value="30" {{ old('session_timeout', $settings['session_timeout'] ?? '3') === '30' ? 'selected' : '' }}>30 Minutes</option>
+                                    <option value="60" {{ old('session_timeout', $settings['session_timeout'] ?? '3') === '60' ? 'selected' : '' }}>60 Minutes</option>
+                                    <option value="120" {{ old('session_timeout', $settings['session_timeout'] ?? '3') === '120' ? 'selected' : '' }}>120 Minutes</option>
                                 </select>
                             </div>
                             <div class="ss-form-field">
@@ -290,7 +293,7 @@
                         <ul class="ss-kv-list">
                             <li><i class="fa-solid fa-fingerprint"></i><span>Two-Factor Authentication (MFA)</span><strong>{{ ($settings['mfa_required_all'] ?? '1') == '1' ? 'Required for all users' : ((($settings['mfa_required_admins'] ?? '1') == '1') ? 'Required for Admins' : 'Optional') }}</strong></li>
                             <li><i class="fa-solid fa-lock"></i><span>Account Lockout Duration</span><strong>{{ $settings['account_lockout_duration'] ?? '30' }} minutes</strong></li>
-                            <li><i class="fa-regular fa-clock"></i><span>Idle Session Timeout</span><strong>{{ $settings['idle_session_timeout'] ?? '2' }} minutes</strong></li>
+                            <li><i class="fa-regular fa-clock"></i><span>Idle Session Timeout</span><strong>{{ $settings['idle_session_timeout'] ?? '3' }} minutes</strong></li>
                             <li><i class="fa-solid fa-network-wired"></i><span>IP Restriction</span><strong>{{ $settings['ip_restriction'] ?? 'Disabled' }}</strong></li>
                             <li><i class="fa-solid fa-user-group"></i><span>Allow concurrent sessions</span><strong>{{ $settings['max_concurrent_sessions'] ?? '3' }} sessions</strong></li>
                             <li><i class="fa-regular fa-file-lines"></i><span>Audit Log Retention</span><strong>{{ $settings['audit_log_retention_days'] ?? '365' }} days</strong></li>
@@ -372,10 +375,23 @@
                             <div class="ss-form-field">
                                 <label>Email code expiry</label>
                                 <select class="ss-input" name="mfa_email_code_ttl">
-                                    @foreach(['5' => '5 minutes','10' => '10 minutes','15' => '15 minutes','30' => '30 minutes'] as $mins => $label)
-                                        <option value="{{ $mins }}" {{ old('mfa_email_code_ttl', $settings['mfa_email_code_ttl'] ?? '10') == $mins ? 'selected' : '' }}>{{ $label }}</option>
+                                    @foreach(['5' => '5 minutes (default)','10' => '10 minutes','15' => '15 minutes','30' => '30 minutes'] as $mins => $label)
+                                        <option value="{{ $mins }}" {{ old('mfa_email_code_ttl', $settings['mfa_email_code_ttl'] ?? '5') == $mins ? 'selected' : '' }}>{{ $label }}</option>
                                     @endforeach
                                 </select>
+                            </div>
+                            <div class="ss-form-field">
+                                <label>Email verification link expiry</label>
+                                <select class="ss-input" name="email_verification_expire">
+                                    @foreach(['2' => '2 minutes (default)','5' => '5 minutes','10' => '10 minutes','15' => '15 minutes','30' => '30 minutes'] as $mins => $label)
+                                        <option value="{{ $mins }}" {{ old('email_verification_expire', $settings['email_verification_expire'] ?? '2') == $mins ? 'selected' : '' }}>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                                <span class="ss-hint">
+                                    How long the link in the account-verification email stays
+                                    valid. Two minutes is the panel-approved default; request a
+                                    new link from the verification screen if it expires.
+                                </span>
                             </div>
                         </div>
                     </div>
@@ -473,16 +489,19 @@
                             <div class="ss-form-field">
                                 <label>Idle Session Timeout</label>
                                 <select class="ss-input" name="idle_session_timeout">
-                                    <option value="2" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '2') === '2' ? 'selected' : '' }}>2 Minutes (default)</option>
-                                    <option value="15" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '2') === '15' ? 'selected' : '' }}>15 Minutes</option>
-                                    <option value="30" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '2') === '30' ? 'selected' : '' }}>30 Minutes</option>
-                                    <option value="60" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '2') === '60' ? 'selected' : '' }}>60 Minutes</option>
-                                    <option value="120" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '2') === '120' ? 'selected' : '' }}>120 Minutes</option>
+                                    <option value="2" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '3') === '2' ? 'selected' : '' }}>2 Minutes (strict)</option>
+                                    <option value="3" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '3') === '3' ? 'selected' : '' }}>3 Minutes (default)</option>
+                                    <option value="5" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '3') === '5' ? 'selected' : '' }}>5 Minutes</option>
+                                    <option value="15" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '3') === '15' ? 'selected' : '' }}>15 Minutes</option>
+                                    <option value="30" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '3') === '30' ? 'selected' : '' }}>30 Minutes</option>
+                                    <option value="60" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '3') === '60' ? 'selected' : '' }}>60 Minutes</option>
+                                    <option value="120" {{ old('idle_session_timeout', $settings['idle_session_timeout'] ?? '3') === '120' ? 'selected' : '' }}>120 Minutes</option>
                                 </select>
                                 <span class="ss-hint">
-                                    How long a session survives without activity. Two minutes is
-                                    deliberate: this runs on shared ward workstations, so an
-                                    unattended session is a patient-privacy exposure. Raise it if
+                                    How long a session survives without activity. Three minutes is
+                                    the panel-approved default: this runs on shared ward
+                                    workstations, so an unattended session is a patient-privacy
+                                    exposure. Use 2 minutes for stricter sites, or raise it if
                                     staff are interrupted mid-task.
                                 </span>
                             </div>

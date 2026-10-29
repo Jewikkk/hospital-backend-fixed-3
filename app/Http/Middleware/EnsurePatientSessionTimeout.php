@@ -21,7 +21,7 @@ class EnsurePatientSessionTimeout
     public function handle(Request $request, Closure $next): Response
     {
         if (Auth::guard('patient')->check()) {
-            $timeoutMinutes = (int) (\App\Models\Setting::where('setting_key', 'idle_session_timeout')->value('setting_value') ?? 2);
+            $timeoutMinutes = \App\Services\SecuritySettings::idleSessionTimeoutMinutes();
             $lastActivity = $request->session()->get('portal_last_activity');
             $now = time();
 

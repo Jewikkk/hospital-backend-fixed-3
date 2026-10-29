@@ -1782,7 +1782,7 @@ class DatabaseSeeder extends Seeder
             ['time_format', '12 Hour', 'general'],
             ['timezone', 'Asia/Manila', 'general'],
             ['currency', 'PHP (₱)', 'general'],
-            ['session_timeout', '30', 'general'],
+            ['session_timeout', '3', 'general'],
             ['max_login_attempts', '5', 'general'],
             // Hospital
             ['hospital_name', 'City Care General Hospital', 'hospital'],
@@ -1823,15 +1823,19 @@ class DatabaseSeeder extends Seeder
             ['mfa_required_admins', '0', 'security'],
             ['mfa_required_clinical', '0', 'security'],
             ['mfa_allowed_methods', 'totp,email', 'security'],
-            ['mfa_email_code_ttl', '10', 'security'],
+            ['mfa_email_code_ttl', '5', 'security'],
             ['sso_enabled', '0', 'security'],
             // Privacy: no 30-day MFA/device bypass on shared workstations.
             ['remember_device', '0', 'security'],
-            // Two minutes, not thirty. This runs on shared ward workstations:
+            // Three minutes, not thirty. This runs on shared ward workstations:
             // an unlocked session left behind is a patient-privacy exposure, and
             // 30 minutes is long enough for someone to walk away from a keyboard
-            // and come back to a stranger's chart.
-            ['idle_session_timeout', '2', 'security'],
+            // and come back to a stranger's chart. Two minutes remains available
+            // as a stricter option.
+            ['idle_session_timeout', '3', 'security'],
+            // Panel-approved short verification window. The notification URL
+            // reads this at send time; see SecuritySettings.
+            ['email_verification_expire', '2', 'security'],
             ['max_concurrent_sessions', '3', 'security'],
             ['account_lockout_duration', '30', 'security'],
             ['ip_restriction', 'Disabled', 'security'],

@@ -12,9 +12,11 @@ use App\Observers\InvoiceObserver;
 use App\Observers\PatientObserver;
 use App\Observers\UserObserver;
 use App\Services\AuditLogger;
+use App\Services\SecuritySettings;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Blade;
@@ -45,6 +47,21 @@ class AppServiceProvider extends ServiceProvider
         if (app()->isProduction()) {
             URL::forceScheme('https');
         }
+
+        // Panel correction: verification links expire in a short, configurable
+        // window (2 minutes by default). The callback is resolved when the
+        // notification is built, so it sees the current System Settings value
+        // without forcing a DB read during application boot.
+        VerifyEmail::createUrlUsing(function ($notifiable) {
+            return URL::temporarySignedRoute(
+                'verification.verify',
+                now()->addMinutes(SecuritySettings::emailVerificationExpiryMinutes()),
+                [
+                    'id' => $notifiable->getKey(),
+                    'hash' => sha1($notifiable->getEmailForVerification()),
+                ]
+            );
+        });
 
         // Fail fast on insecure prod posture (root DB user, non-secure cookies).
         // Deliberately skipped while the image is being built — see the class

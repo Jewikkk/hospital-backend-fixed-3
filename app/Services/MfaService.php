@@ -112,7 +112,7 @@ class MfaService
 
     public static function emailCodeTtlMinutes(): int
     {
-        return max(5, (int) (self::setting('mfa_email_code_ttl', '10') ?? '10'));
+        return SecuritySettings::emailCodeTtlMinutes();
     }
 
     /**

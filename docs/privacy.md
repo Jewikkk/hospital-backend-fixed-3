@@ -39,6 +39,20 @@ invalid`, e.g. medical history 500s). Never rotate bare. Procedure:
    Phase 2 (if needed): HMAC blind-index column for exact lookup, keep
    LIKE only on `patient_no`/name.
 
+## Short-lived authentication windows
+
+- **Idle staff/patient sessions:** 3 minutes by default, enforced by
+  `EnsureSessionTimeout` / `EnsurePatientSessionTimeout`. Two minutes remains
+  selectable for stricter sites. The General-tab and Security-tab session
+  fields are kept mirrored so the displayed value is the enforced value.
+- **Email OTP:** 5 minutes by default (`mfa_email_code_ttl`); codes are
+  single-use, bcrypt-hashed, and capped at five attempts.
+- **Email verification links:** 2 minutes by default
+  (`email_verification_expire`); the signed URL is built at notification time
+  so the current System Settings value applies without a config cache rebuild.
+- Defaults live in `app/Services/SecuritySettings.php`, so a missing setting
+  or a pre-migration deploy still fails closed to the short window.
+
 ## Retention
 - `activity_logs`: 90d hot + JSON archive 1yr (`audit:purge` daily 02:00).
 - Backups: `retention_days` from `BackupSchedule` (default 30d,

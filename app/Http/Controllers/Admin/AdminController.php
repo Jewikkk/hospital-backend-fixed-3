@@ -844,18 +844,19 @@ class AdminController extends Controller
             'first_day_of_week' => ['nullable', Rule::in(['Sunday','Monday'])],
             'number_format' => ['nullable', Rule::in(['1,234.56','1.234,56'])],
             'measurement_units' => ['nullable', Rule::in(['Metric (kg, cm)','Imperial (lb, in)'])],
-            'session_timeout' => ['nullable', Rule::in(['2','15','30','60','120'])],
+            'session_timeout' => ['nullable', Rule::in(['2','3','5','15','30','60','120'])],
             'max_login_attempts' => ['nullable', Rule::in(['3','5','10'])],
-            // 2 minutes is the default: shared ward workstations make an
+            // 3 minutes is the default: shared ward workstations make an
             // unattended session a patient-privacy exposure, so the short option
             // has to be selectable or the default cannot be kept.
-            'idle_session_timeout' => ['nullable', Rule::in(['2','15','30','60','120'])],
+            'idle_session_timeout' => ['nullable', Rule::in(['2','3','5','15','30','60','120'])],
             'max_concurrent_sessions' => ['nullable', Rule::in(['1','3','5','10'])],
             'account_lockout_duration' => ['nullable', Rule::in(['15','30','60'])],
             'ip_restriction' => ['nullable', Rule::in(['Disabled','Enabled'])],
             'ip_whitelist' => ['nullable', 'string', 'max:1000', 'regex:/^[0-9a-zA-Z\.\,\s\/:]+$/'],
             'password_min_length' => ['nullable', Rule::in(['6','7','8','9','10','11','12','13','14'])],
             'mfa_email_code_ttl' => ['nullable', Rule::in(['5','10','15','30'])],
+            'email_verification_expire' => ['nullable', Rule::in(['2','5','10','15','30'])],
             'mfa_allowed_methods' => ['nullable', Rule::in(['totp,email', 'totp', 'email'])],
             'password_expiration_days' => ['nullable', Rule::in(['0','30','60','90','180'])],
             'password_prevent_reuse' => ['nullable', Rule::in(['0','1','2','3','4','5','6','7','8','9','10'])],
@@ -941,7 +942,7 @@ class AdminController extends Controller
             [
                 'default_dashboard', 'items_per_page',
                 'session_timeout', 'max_login_attempts',
-                'mfa_allowed_methods', 'mfa_email_code_ttl',
+                'mfa_allowed_methods', 'mfa_email_code_ttl', 'email_verification_expire',
                 'hospital_type', 'hospital_bed_capacity', 'hospital_tin',
                 'hospital_philhealth_no', 'hospital_doh_license_no', 'hospital_license_expiry',
                 'idle_session_timeout', 'max_concurrent_sessions', 'account_lockout_duration',
@@ -988,6 +989,19 @@ class AdminController extends Controller
                 Setting::updateOrCreate(
                     ['setting_key' => $key],
                     ['setting_value' => $value, 'group' => $this->settingGroup($key)]
+                );
+            }
+        }
+
+        // "Session Timeout" on the General tab and "Idle Session Timeout" on
+        // the Security tab are the same policy. Keep them mirrored instead of
+        // letting an administrator see one number and enforce another.
+        $sessionTimeout = $request->input('idle_session_timeout') ?? $request->input('session_timeout');
+        if ($sessionTimeout !== null && in_array((string) $sessionTimeout, ['2','3','5','15','30','60','120'], true)) {
+            foreach (['idle_session_timeout' => 'security', 'session_timeout' => 'general'] as $key => $group) {
+                Setting::updateOrCreate(
+                    ['setting_key' => $key],
+                    ['setting_value' => (string) $sessionTimeout, 'group' => $group]
                 );
             }
         }
@@ -1043,6 +1057,7 @@ class AdminController extends Controller
             'mfa_required_admins' => 'security', 'mfa_required_clinical' => 'security',
             'mfa_required_all' => 'security',
             'mfa_allowed_methods' => 'security', 'mfa_email_code_ttl' => 'security',
+            'email_verification_expire' => 'security',
             'sso_enabled' => 'security', 'remember_device' => 'security',
             'idle_session_timeout' => 'security', 'max_concurrent_sessions' => 'security',
             'account_lockout_duration' => 'security', 'ip_restriction' => 'security', 'ip_whitelist' => 'security',
