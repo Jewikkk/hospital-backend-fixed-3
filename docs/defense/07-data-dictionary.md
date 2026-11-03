@@ -20,6 +20,10 @@ Full schema: `docs/erd/hospital-erd.mmd` + `database/migrations/*.php`.
 | `reports/scheduled_reports` | `report_name/category/format/size/status`, `frequency/next_run` | HADS outputs |
 | `billing_sequences` | `name (prefix)`, `last_number` | Atomic `ADM-/INV-/RCPT-/CLM-` |
 | `settings` | `setting_key/value/group` | Capacity, notifications, features |
+| `laboratory_requests` | `request_no UQ`, `patient_id FK`, `test_type`, `department`, `requested_by`, `priority`, `status Pending/Processing/Released/Cancelled`, `date_requested` | Lab order; `Released` and `Cancelled` are terminal |
+| `laboratory_results` | `request_id FK`, `parameter`, `result`, `reference_range`, `interpretation` | Per-parameter lab result |
+| `archive_events` | `record_type`, `record_id`, `record_ref`, `module`, `action`, `reason`, `actor_id`, `actor_name` | Append-only archive/restore history |
+| patients/invoices/claims/scheduled_reports/users | `archived_by`, `archive_reason`, `restored_at`, `restored_by`, `restore_reason` | Display fields for latest archive cycle; full history is in `archive_events` |
 
 Numbers are atomic via `billing_sequences` + row lock (`Admission::nextAdmissionNo`, `Claim::nextClaimNo`).
 Cross-team keys are `patient_no` / `admission_no` lookups (no cross-DB FK — integration is post-defense).

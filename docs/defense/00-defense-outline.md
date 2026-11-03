@@ -59,6 +59,8 @@ Render: paste each `.mmd` into Mermaid Live / `npx @mermaid-js/mermaid-cli -i x.
 > centralized patient summary): `09-panel-corrections.md`.
 
 - “ML ba yan?” → No — transparent weighted score, auditable; ML is future work once enough labeled 30-day outcomes exist.
+- “Platform / database / hosting?” → Web-based responsive app; SQLite in dev, MySQL/MariaDB in production; PHP 8.3+ behind Nginx/Apache over HTTPS (`docs/deploy/tls.md`).
+- “Lab release / archiving?” → Lab requests move `Pending → Processing → Released/Cancelled`, with `Released` and `Cancelled` terminal; archiving is soft-delete plus an append-only `archive_events` trail, with eligibility checks and mandatory reasons.
 - “Bakit hindi 88% accuracy?” → Old UI had placeholder numbers; now all metrics recompute live from the DB (show `evaluate()`).
 - “Paano predicted date?” → last discharge + patient avg gap (fallback cohort avg, clamped 7–90d).
 - “Integration sa ibang teams?” → Deferred per prof; contracts spec’d in #45/#46/#47, `patient_no`/`admission_no` lookup keys (no cross-DB FK).

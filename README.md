@@ -145,6 +145,14 @@ Cross-team FKs remain local lookups by `patient_no` / `admission_no` while integ
 - Financial ledger `patientLedger()` `BillingController.php:21` + `statementOfAccount()` `BillingController.php:76` + `avgCollectionDays` proxy `BillingController.php:212`
 - Chart data wired to real aggregates (not hardcoded) — `AnalyticsController.php:89,180,238,320,389` + `BillingController.php:233,248` etc.
 - ~71 routes, 16 tables, 30+ Blade pages (`resources/views/pages/`)
+- **Panel clarifications documented:** platform is a web-based responsive
+  application with no native mobile app; development uses SQLite and
+  production uses MySQL/MariaDB; hosting is PHP 8.3+ behind Nginx/Apache over
+  HTTPS (`docs/deploy/tls.md`); laboratory requests move through
+  `Pending -> Processing -> Released/Cancelled`, with `Released` and
+  `Cancelled` terminal; archiving is soft-delete plus an append-only audit
+  trail, not data destruction; the readmission model is rule-based and
+  auditable, with ML explicitly deferred
 
 ### ⏳ Deferred to Post-Defense (domain-API integration, tracked)
 
