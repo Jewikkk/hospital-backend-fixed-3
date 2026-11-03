@@ -46,7 +46,7 @@ class RunningBillTest extends TestCase
         return Admission::create([
             'admission_no' => 'ADM-RB-'.uniqid(),
             'patient_id' => $patient->id,
-            'admission_date' => now()->subDays(2)->setTime(9, 0),
+            'admission_date' => now()->subDays(2)->startOfDay(),
             'discharge_date' => null,
             'admission_type' => 'Emergency',
             'department' => 'Surgery',

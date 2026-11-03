@@ -42,6 +42,23 @@ Patient, 72 y/o, 3 admissions/12mo, max LOS 6d, 1 emergency, 2 chronic, 1 gap 18
 
 Panel can verify each number in `patients`, `admissions`, `patients_conditions`, `patients_medications`.
 
+## 4a. Training / recomputation step
+
+The model is rule-based, so "training" is a deterministic recomputation rather
+than weight fitting:
+
+1. `ReadmissionRiskService::trainingSnapshot()` scores every patient with the
+   current clinical weights and thresholds.
+2. It recomputes cohort counts, high/medium/low bands, and honest
+   precision/recall/F1/accuracy/specificity against 30-day-gap ground truth.
+3. It records the current `HIGH_THRESHOLD` (70) and `MEDIUM_THRESHOLD` (30)
+   plus the weight budget for review.
+4. Any threshold change must be a reviewed release; the weights are clinical
+   heuristics and are not overwritten by data.
+
+This keeps the model auditable while still giving a documented data-driven
+review step before a future ML model.
+
 ## 5. Limitations (say these first — panels trust honesty)
 
 - Rule-based, not learned; weights are clinical-heuristic, not fitted.

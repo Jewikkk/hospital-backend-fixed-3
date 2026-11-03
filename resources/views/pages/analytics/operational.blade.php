@@ -325,6 +325,42 @@
 
     </div>
 
+    <div class="oa-bottom-row">
+
+        <div class="oa-bottom-card">
+            <div class="oa-bottom-card-header"><h4>Patients Per Doctor</h4></div>
+            <div class="table-responsive">
+                <table class="oa-mini-table">
+                    <thead><tr><th>Attending Physician</th><th>Patients</th><th>Admissions</th></tr></thead>
+                    <tbody>
+                        @forelse ($doctorWorkload ?? [] as $row)
+                            <tr><td>{{ $row['doctor'] }}</td><td>{{ number_format($row['patients']) }}</td><td>{{ number_format($row['admissions']) }}</td></tr>
+                        @empty
+                            <tr><td colspan="3" class="text-center">No attending physicians recorded.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="oa-bottom-card">
+            <div class="oa-bottom-card-header"><h4>Common Diagnoses</h4></div>
+            <div class="table-responsive">
+                <table class="oa-mini-table">
+                    <thead><tr><th>Diagnosis</th><th>Count</th><th>%</th></tr></thead>
+                    <tbody>
+                        @forelse ($commonDiagnoses ?? [] as $row)
+                            <tr><td>{{ $row['name'] }}</td><td>{{ number_format($row['count']) }}</td><td>{{ $row['pct'] }}%</td></tr>
+                        @empty
+                            <tr><td colspan="3" class="text-center">No diagnoses recorded.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
     <div class="oa-footer-bar">
         <span><i class="fa-solid fa-clock"></i> Data Last Updated: {{ now()->format('M j, Y h:i A') }} <i class="fa-solid fa-rotate"></i></span>
         <span><span class="oa-live-dot"></span> Auto-refresh is on</span>

@@ -17,6 +17,7 @@ use App\Models\Report;
 use App\Models\ScheduledReport;
 use App\Models\Setting;
 use App\Services\AuditLogger;
+use App\Services\DataQualityService;
 use App\Services\ReadmissionRiskService;
 use App\Services\ReportDateWindow;
 use App\Services\ReportRenderer;
@@ -1046,7 +1047,38 @@ class AnalyticsController extends Controller
             }),
         ];
 
-        $rangeLabel = $start && $end ? $start->format('M d, Y') . ' – ' . $end->format('M d, Y') : 'All Time';
+        $rangeLabel = $start && $end ? $start->format('M d, Y') . ' — ' . $end->format('M d, Y') : 'All Time';
+
+        // Patients handled by each doctor (attending physician), period-scoped.
+        $doctorWorkload = (clone $admissionsQuery)
+            ->select('attending_physician', DB::raw('COUNT(DISTINCT patient_id) as patients'), DB::raw('COUNT(*) as admissions'))
+            ->whereNotNull('attending_physician')
+            ->where('attending_physician', '!=', '')
+            ->groupBy('attending_physician')
+            ->orderByDesc('patients')
+            ->take(8)
+            ->get()
+            ->map(fn ($row) => [
+                'doctor' => $row->attending_physician,
+                'patients' => (int) $row->patients,
+                'admissions' => (int) $row->admissions,
+            ])->values();
+
+        // Most common diagnoses in the selected period.
+        $diagnosisTotal = max(1, (clone $admissionsQuery)->whereNotNull('diagnosis')->where('diagnosis', '!=', '')->count());
+        $commonDiagnoses = (clone $admissionsQuery)
+            ->whereNotNull('diagnosis')
+            ->where('diagnosis', '!=', '')
+            ->select('diagnosis', DB::raw('COUNT(*) as total'))
+            ->groupBy('diagnosis')
+            ->orderByDesc('total')
+            ->take(8)
+            ->get()
+            ->map(fn ($row) => [
+                'name' => $row->diagnosis,
+                'count' => (int) $row->total,
+                'pct' => round(($row->total / $diagnosisTotal) * 100, 1),
+            ])->values();
 
         // Admissions by type (period-scoped) for the type breakdown card.
         $typeBreakdown = (clone $admissionsQuery)->select('admission_type', DB::raw('COUNT(*) as total'))
@@ -1074,7 +1106,7 @@ class AnalyticsController extends Controller
             'stats', 'period', 'chartLabels', 'chartAdmissions', 'chartDischarges', 'deltas',
             'deptStats', 'deptAlosMax', 'turnoverStats', 'scoreStats', 'dischargeProcess',
             'flowEmergency', 'flowElective', 'flowInHouse', 'opAlerts', 'sparks', 'rangeLabel',
-            'typeBreakdown'
+            'typeBreakdown', 'doctorWorkload', 'commonDiagnoses'
         ));
     }
 
@@ -1288,6 +1320,13 @@ class AnalyticsController extends Controller
             'avgInterval', 'medianInterval', 'heatmap', 'cohortAges', 'cohortGender', 'cohortTotal', 'rangeLabel',
             'featureImportance', 'modelMetrics', 'modelVersion', 'topHighRiskDiagnoses', 'topDeptRates'
         ));
+    }
+
+    public function dataQuality(Request $request, DataQualityService $dataQuality)
+    {
+        $report = $dataQuality->audit();
+
+        return view('pages.analytics.data-quality', compact('report'));
     }
 
     public function reports(Request $request)

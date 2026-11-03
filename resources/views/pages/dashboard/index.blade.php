@@ -333,6 +333,43 @@
         </div>
     </div>
 
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="dash-analytics-card h-100">
+                <div class="dash-analytics-header"><h4>Patients Per Doctor</h4></div>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead><tr><th>Attending Physician</th><th>Patients</th><th>Admissions</th></tr></thead>
+                        <tbody>
+                            @forelse ($doctorWorkload ?? [] as $row)
+                                <tr><td>{{ $row['doctor'] }}</td><td>{{ number_format($row['patients']) }}</td><td>{{ number_format($row['admissions']) }}</td></tr>
+                            @empty
+                                <tr><td colspan="3" class="text-center">No attending physicians recorded.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="dash-analytics-card h-100">
+                <div class="dash-analytics-header"><h4>Common Diagnoses</h4></div>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead><tr><th>Diagnosis</th><th>Count</th><th>%</th></tr></thead>
+                        <tbody>
+                            @forelse ($commonDiagnoses ?? [] as $row)
+                                <tr><td>{{ $row['name'] }}</td><td>{{ number_format($row['count']) }}</td><td>{{ $row['pct'] }}%</td></tr>
+                            @empty
+                                <tr><td colspan="3" class="text-center">No diagnoses recorded.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
     {{-- Action Center: what needs attention today (top 5 each) --}}
     <div class="dash-analytics-card dash-action-card">
         <div class="dash-analytics-header">

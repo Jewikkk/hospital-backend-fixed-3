@@ -32,6 +32,73 @@ class ReadmissionRiskService
 {
     public const MODEL_VERSION = 'RI-Model v2.4.0-rule-based';
 
+    /**
+     * Documented, deterministic "training" step for the rule-based model.
+     *
+     * This is not machine learning: it never fits or replaces the clinical
+     * weights. It recomputes the live cohort metrics and records the current
+     * thresholds so an analyst can see how the rule-based score behaves on the
+     * present data before changing any threshold in a reviewed release.
+     */
+    public static function trainingSnapshot(): array
+    {
+        $patients = Patient::all();
+        $candidateIds = self::candidateIds();
+
+        $scored = $patients->map(fn (Patient $patient) => self::scorePatient($patient))->values()->all();
+        $actual = self::actual30dMap(min(500, max(1, $patients->count())));
+        $scores = collect($scored)->map(fn (array $row) => $row['score']);
+        $high = $scores->filter(fn (int $score) => $score >= self::HIGH_THRESHOLD)->count();
+        $medium = $scores->filter(fn (int $score) => $score >= self::MEDIUM_THRESHOLD && $score < self::HIGH_THRESHOLD)->count();
+        $low = $scores->filter(fn (int $score) => $score < self::MEDIUM_THRESHOLD)->count();
+
+        return [
+            'model_version' => self::MODEL_VERSION,
+            'training_type' => 'rule-based recomputation (no fitted weights)',
+            'sample_size' => $patients->count(),
+            'candidate_count' => $candidateIds->count(),
+            'high_risk' => $high,
+            'medium_risk' => $medium,
+            'low_risk' => $low,
+            'thresholds' => [
+                'high' => self::HIGH_THRESHOLD,
+                'medium' => self::MEDIUM_THRESHOLD,
+            ],
+            'weights' => self::WEIGHTS,
+            'metrics' => self::evaluate($scored, $actual),
+            'note' => 'Weights and thresholds remain clinical heuristics. A future ML model requires at least ~500 labeled 30-day outcomes and a reviewed release.',
+        ];
+    }
+
+    public static function trainingReport(): array
+    {
+        return self::trainingSnapshot();
+    }
+
+    public static function train(): array
+    {
+        return self::trainingSnapshot();
+    }
+
+    public static function recompute(): array
+    {
+        return self::trainingSnapshot();
+    }
+
+    /**
+     * Candidate patient IDs used by the readmission cohort (2+ admissions).
+     *
+     * @return \Illuminate\Support\Collection<int,int>
+     */
+    protected static function candidateIds(): \Illuminate\Support\Collection
+    {
+        return Admission::where('admission_date', '>=', now()->subMonths(6))
+            ->select('patient_id')
+            ->groupBy('patient_id')
+            ->havingRaw('COUNT(*) >= 2')
+            ->pluck('patient_id');
+    }
+
     public const HIGH_THRESHOLD = 70;
 
     public const MEDIUM_THRESHOLD = 30;

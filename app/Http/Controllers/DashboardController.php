@@ -425,6 +425,36 @@ class DashboardController extends Controller
             })
             ->orderByDesc('admission_date')->take(5)->get();
 
+        // --- Healthcare analytics (patients per doctor / common diagnoses) ---
+        $doctorWorkload = Admission::query()
+            ->select('attending_physician', DB::raw('COUNT(DISTINCT patient_id) as patients'), DB::raw('COUNT(*) as admissions'))
+            ->whereNotNull('attending_physician')
+            ->where('attending_physician', '!=', '')
+            ->groupBy('attending_physician')
+            ->orderByDesc('patients')
+            ->limit(5)
+            ->get()
+            ->map(fn ($row) => [
+                'doctor' => $row->attending_physician,
+                'patients' => (int) $row->patients,
+                'admissions' => (int) $row->admissions,
+            ])->values();
+
+        $diagnosisTotal = max(1, Admission::whereNotNull('diagnosis')->where('diagnosis', '!=', '')->count());
+        $commonDiagnoses = Admission::query()
+            ->whereNotNull('diagnosis')
+            ->where('diagnosis', '!=', '')
+            ->select('diagnosis', DB::raw('COUNT(*) as total'))
+            ->groupBy('diagnosis')
+            ->orderByDesc('total')
+            ->limit(5)
+            ->get()
+            ->map(fn ($row) => [
+                'name' => $row->diagnosis,
+                'count' => (int) $row->total,
+                'pct' => round(($row->total / $diagnosisTotal) * 100, 1),
+            ])->values();
+
         // --- System Health (blade gates display with canAccessModule('admin')) ---
         $sysHealth = [
             'locked' => User::where('status', 'Locked')->count(),
@@ -438,7 +468,8 @@ class DashboardController extends Controller
             'stats', 'overview', 'deltas', 'overviewDeltas', 'chartData',
             'kpi2', 'kpi2Deltas',
             'actionOverdue', 'actionDischarge', 'actionAgingClaims', 'actionCriticalLabs', 'actionHighRisk',
-            'sysHealth', 'moneyLevel', 'role', 'isClinical', 'isRevenue', 'isLeadership'
+            'sysHealth', 'moneyLevel', 'role', 'isClinical', 'isRevenue', 'isLeadership',
+            'doctorWorkload', 'commonDiagnoses'
         ));
     }
 

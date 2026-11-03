@@ -202,6 +202,7 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         Route::get('/patient', [AnalyticsController::class, 'patient'])->name('patient');
         Route::get('/financial', [AnalyticsController::class, 'financial'])->name('financial');
         Route::get('/operational', [AnalyticsController::class, 'operational'])->name('operational');
+        Route::get('/data-quality', [AnalyticsController::class, 'dataQuality'])->name('data-quality');
         Route::get('/readmission', [AnalyticsController::class, 'readmission'])->name('readmission');
         Route::get('/reports', [AnalyticsController::class, 'reports'])->name('reports');
         // Both actions carry the operator's own login password: generating
@@ -251,6 +252,7 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         Route::post('/privacy/accounts/{account}/link', [\App\Http\Controllers\Admin\PrivacyController::class, 'linkAccount'])->middleware('idempotency')->name('privacy.accounts.link');
         Route::post('/privacy/accounts/{account}/lock', [\App\Http\Controllers\Admin\PrivacyController::class, 'lockAccount'])->middleware('idempotency')->name('privacy.accounts.lock');
         Route::post('/privacy/accounts/{account}/unlock', [\App\Http\Controllers\Admin\PrivacyController::class, 'unlockAccount'])->middleware('idempotency')->name('privacy.accounts.unlock');
+        Route::get('/data-quality', [\App\Http\Controllers\Analytics\AnalyticsController::class, 'dataQuality'])->name('data-quality');
         Route::get('/users-roles', [AdminController::class, 'usersRoles'])->name('users-roles');
         Route::get('/users-roles/data', [AdminController::class, 'usersRolesData'])->name('users-roles.data');
         Route::get('/users/check-availability', [AdminController::class, 'checkAvailability'])->name('users.check-availability');
