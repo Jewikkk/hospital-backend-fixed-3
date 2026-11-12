@@ -95,6 +95,31 @@
     color:var(--primary);
 }
 
+/* Small themed outline button for card headers (Measure in the Patient
+   Summary panel). Replaces Bootstrap's btn-outline-secondary, which keeps
+   its own gray palette and ignores the theme tokens. */
+
+.btn-outline-small{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    background:var(--bg-soft);
+    color:var(--text-secondary);
+    border:1px solid var(--border-input);
+    border-radius:10px;
+    padding:6px 12px;
+    font-size:12.5px;
+    font-weight:600;
+    line-height:1.4;
+    white-space:nowrap;
+    transition:.25s;
+}
+
+.btn-outline-small:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
 .btn-icon-plain{
     border:none;
     background:transparent;
@@ -346,6 +371,25 @@
     padding:22px;
 }
 
+/* Card header — same pattern as patient-registry.css and the other
+   EMR page stylesheets, so the Patient Summary / Recent Visits /
+   Vital Signs headers render as themed card titles instead of raw
+   Bootstrap h4 elements. */
+
+.analytics-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.analytics-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
 /* ---- Clean table (reuses card look, no bootstrap borders) ---- */
 
 .table-clean{
@@ -584,6 +628,21 @@
     font-weight:600;
     text-align:right;
     line-height:1.4;
+}
+
+/* Inline action inside a key/value row ("Not measured — record now").
+   Styled as a themed link instead of the browser's default blue anchor. */
+
+.kv-list li a{
+    color:var(--primary);
+    font-weight:600;
+    text-decoration:none;
+    font-size:12px;
+}
+
+.kv-list li a:hover{
+    color:var(--primary-hover-alt);
+    text-decoration:none;
 }
 
 /* ---- Recent visits ---- */
@@ -856,7 +915,9 @@
 }
 /* ---- BMI badge ----------------------------------------------------------
    The number itself is plain text so it is not carried by colour alone; the
-   band beside it is what the colour refers to. */
+   band beside it is what the colour refers to. Colours come from the shared
+   status tokens (same families as the .pill-* badges) so the badge matches
+   the theme in both light and dark mode. */
 
 .bmi-flag{
     display:inline-block;
@@ -868,14 +929,14 @@
     letter-spacing:.01em;
 }
 .bmi-flag.bmi-normal{
-    background:#d1fae5;
-    color:#065f46;
+    background:var(--success-bg);
+    color:var(--success);
 }
 .bmi-flag.bmi-low{
-    background:#dbeafe;
-    color:#1e40af;
+    background:var(--info-bg);
+    color:var(--info);
 }
 .bmi-flag.bmi-high{
-    background:#fef3c7;
-    color:#92400e;
+    background:var(--warning-bg-soft);
+    color:var(--warning-dark);
 }

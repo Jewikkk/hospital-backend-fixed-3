@@ -294,7 +294,7 @@
                             <div class="analytics-header">
                                 <h4>Patient Summary</h4>
                                 @canEdit('emr')
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#anthropometricsModal"
+                                    <button type="button" class="btn-outline-small" data-bs-toggle="modal" data-bs-target="#anthropometricsModal"
                                             title="Record height and weight, from which BMI is calculated">
                                         <i class="fa-solid fa-ruler-combined"></i> Measure
                                     </button>
@@ -317,7 +317,7 @@
                                         @else
                                             {{-- The path to recording a measurement belongs on the value itself,
                                                  not only on a button in the card header. --}}
-                                            <a href="#" data-bs-toggle="modal" data-bs-target="#anthropometricsModal" style="font-size:12px">Not measured &mdash; record now</a>
+                                            <a href="#" data-bs-toggle="modal" data-bs-target="#anthropometricsModal">Not measured &mdash; record now</a>
                                         @endif
                                     </strong>
                                 </li>
@@ -703,7 +703,7 @@
                         </div>
                     </div>
                     <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn-outline-small" data-bs-dismiss="modal">Cancel</button>
                         <button type="submit" class="btn btn-primary">Save Note</button>
                     </div>
                 </form>
@@ -760,7 +760,7 @@
                         </p>
                     </div>
                     <div class="modal-footer" style="border-top:1px solid var(--border-lighter);">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn-outline-small" data-bs-dismiss="modal">Cancel</button>
                         <button type="submit" class="btn btn-primary">Save Measurements</button>
                     </div>
                 </form>
