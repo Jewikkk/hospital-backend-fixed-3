@@ -134,6 +134,11 @@ check.
   `2026_10_29_000002_align_security_timeouts_with_panel.php` updates only the
   old defaults (2→3, 30→3, 10→5) and leaves custom values untouched.
 
+- These windows, together with the encryption/audit/minimization controls, are
+  now mapped to the **DPA (RA 10173) and HIPAA** frameworks in
+  `docs/privacy.md` ("Compliance mapping" section) for the panel's
+  benchmark question.
+
 ## 7. AI / readmission model clarification (Done - Phase 4)
 
 - **No machine learning is used in the current system.** The readmission

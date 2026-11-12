@@ -62,3 +62,30 @@ invalid`, e.g. medical history 500s). Never rotate bare. Procedure:
 - Backups: `retention_days` from `BackupSchedule` (default 30d,
   `backup:prune` daily 03:00).
 - Failed logins stay in the same audit retention (no separate store).
+
+## Compliance mapping: DPA (RA 10173) and HIPAA
+
+The hospital operates under the **Philippine Data Privacy Act of 2012
+(RA 10173)**; the HIPAA Security/Privacy Rules are mapped as the
+international benchmark the panel asked for. This table is documentation
+only - the system is not "certified" against either framework, but every
+control below is implemented and testable in this codebase.
+
+| Implemented control (evidence) | DPA 10173 principle / NPC measure | HIPAA reference |
+|---|---|---|
+| Named staff accounts, 10 granular RBAC roles + 5 user types, `module:` middleware per route (`EnsureUserCanAccessModule`) | Security measures: access control, least privilege (NPC Circ. 16-01, IRR Sec. 20) | Security Rule **§164.312(a)(1)** access control + **§164.502(b)** minimum necessary |
+| PHI columns encrypted with AES-256-CBC (`patients.address/emergency_contact`, `policy_no` on patients and claims) | Technical security measure for sensitive personal information | **§164.312(a)(2)(iv)** encryption/decryption (addressable) |
+| Patient portal isolates the `patient_accounts` guard; a patient only reaches their own record | Data-subject right of access (Sec. 18) limited to own data | Privacy Rule **§164.524** individual right of access |
+| Registry edits show full PII only to `canEditModule('emr')`; read-only EMR roles get `PiiMasker::maskPhone/maskEmail` and no `data-address` | Proportionality + transparency | **§164.514(d)** minimum-necessary standard |
+| `activity_logs` audit trail with masked details, 90d hot + 1yr archive, `audit:purge` | Accountability, record of processing | **§164.312(b)** audit controls; **§164.316(b)** 6-year documentation retention (archive) |
+| Backups: AES-256 ZIP + SHA-256 checksum, `backup:prune` retention | Security + integrity of stored copies | **§164.312(c)(1)** integrity; **§164.308(a)(7)** contingency plan |
+| 3-minute idle session (`EnsureSessionTimeout`/`EnsurePatientSessionTimeout`), 5-minute single-use OTP, 2-minute verification links | Session security for shared workstations | **§164.312(a)(2)(iii)** automatic logoff (addressable) |
+| Soft-delete archiving; patients/claims are never hard-deleted (medical retention) | Retention limits + accuracy of the record | **§164.526** amendment; records retained per hospital policy |
+| `$hidden` on models + dedicated API resources only (`Patient/Invoice/ClaimResource`); policy number never exposed over the generic API | Transparency about disclosed fields | **§164.514(b)** limited data set discipline |
+| HMO/insurer exchange of adjudication data via structured claims (provider/package/policy snapshot) | Legitimate purpose + consent basis for claims processing; sharing recorded per claim | **§164.504(e)** business associate terms with payer |
+| Breach response: audit trail to investigate, backup integrity, documented re-encrypt/rotation procedure | Mandatory breach notification to NPC within 72h when sensitive PII is involved | **§164.404** notification to individuals (60 days); **§164.408** to HHS |
+
+Two honest gaps are tracked, not hidden: (1) contact numbers/emails are
+plaintext because registry `LIKE` search exists - the HMAC blind-index
+replacement is future work; (2) the breach-notification steps above are a
+manual runbook (the system provides evidence, not automatic NPC filing).
