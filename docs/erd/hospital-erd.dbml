@@ -54,6 +54,10 @@ Table patients {
   blood_type varchar
   emergency_contact varchar
   status varchar [not null, default: 'Outpatient', note: 'enum: Inpatient | Outpatient | Discharged']
+  insurance_provider_id bigint [note: 'nullable; nullOnDelete']
+  insurance_package_id bigint [note: 'nullable; nullOnDelete']
+  policy_no text [note: 'encrypted at rest']
+  primary_care_program varchar [note: 'nullable; cohort tag']
   last_visit_at timestamp
   created_at timestamp
   updated_at timestamp
@@ -272,11 +276,48 @@ Table financials {
   updated_at timestamp
 }
 
+Table insurance_providers {
+  id bigint [pk, increment]
+  code varchar [unique, not null]
+  name varchar [unique, not null]
+  type varchar [not null, default: 'HMO', note: 'enum: HMO | PhilHealth | Private | Government | Corporate']
+  contact_person varchar
+  contact_number varchar
+  email varchar
+  address varchar
+  active boolean [not null, default: true]
+  notes text
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table insurance_packages {
+  id bigint [pk, increment]
+  insurance_provider_id bigint [not null]
+  code varchar [unique, not null]
+  name varchar [not null]
+  coverage_type varchar [not null, default: 'Both', note: 'enum: Inpatient | Outpatient | Both']
+  coverage_percentage decimal(5,2) [not null, default: 100]
+  annual_limit decimal(15,2)
+  room_limit decimal(15,2)
+  deductible decimal(15,2) [not null, default: 0]
+  copay_percentage decimal(5,2) [not null, default: 0]
+  primary_care_required boolean [not null, default: false]
+  active boolean [not null, default: true]
+  notes text
+  created_at timestamp
+  updated_at timestamp
+}
+
 Table claims {
   id bigint [pk, increment]
   claim_no varchar [unique, not null]
   patient_id bigint [not null]
-  insurance_provider varchar [not null, default: 'PhilHealth']
+  insurance_provider varchar [not null, default: 'PhilHealth', note: 'historical free text']
+  insurance_provider_id bigint [note: 'nullable; nullOnDelete']
+  insurance_package_id bigint [note: 'nullable; nullOnDelete']
+  policy_no text [note: 'encrypted at rest']
+  primary_care_program varchar [note: 'nullable; snapshot at filing']
   admission_id bigint [note: 'nullable; nullOnDelete']
   date_filed date [not null]
   claim_type varchar [not null, default: 'Inpatient']
@@ -387,6 +428,8 @@ TableGroup billing_claims {
   invoice_items
   payments
   financials
+  insurance_providers
+  insurance_packages
   claims
   claim_documents
 }
@@ -421,6 +464,13 @@ Ref: invoices.patient_id > patients.id [delete: cascade]
 Ref: payments.patient_id > patients.id [delete: cascade]
 Ref: discharge_clearances.patient_id > patients.id [delete: cascade]
 Ref: claims.patient_id > patients.id [delete: cascade]
+
+// structured payer linkage: nullable so self-pay patients and historical
+// claims remain valid.
+Ref: insurance_providers.id < patients.insurance_provider_id [delete: set null]
+Ref: insurance_packages.id < patients.insurance_package_id [delete: set null]
+Ref: insurance_providers.id < claims.insurance_provider_id [delete: set null]
+Ref: insurance_packages.id < claims.insurance_package_id [delete: set null]
 Ref: laboratory_requests.patient_id > patients.id [delete: cascade]
 Ref: prescriptions.patient_id > patients.id [delete: cascade]
 

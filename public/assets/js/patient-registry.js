@@ -162,6 +162,8 @@ document.addEventListener("DOMContentLoaded", function () {
         var blood = row.dataset.bloodType || row.dataset.bloodtype || "";
         var emergency = row.dataset.emergency || "";
         var lastVisit = row.dataset.lastVisit || "";
+        var primaryCare = row.dataset.primaryCare || "";
+        var insurance = row.dataset.insurance || "";
         var initials = row.dataset.initials || initialsFromName(fullName);
         var patientId = row.dataset.patientId || "";
 
@@ -175,6 +177,8 @@ document.addEventListener("DOMContentLoaded", function () {
         var addressEl = document.getElementById("pr-summary-address");
         var bloodEl = document.getElementById("pr-summary-blood");
         var emergencyEl = document.getElementById("pr-summary-emergency");
+        var programEl = document.getElementById("pr-summary-program");
+        var insuranceEl = document.getElementById("pr-summary-insurance");
         var lastVisitEl = document.getElementById("pr-summary-lastvisit");
         var viewBtn = document.getElementById("pr-view-full-btn");
 
@@ -197,6 +201,8 @@ document.addEventListener("DOMContentLoaded", function () {
         if (addressEl) addressEl.textContent = address || '-';
         if (bloodEl) bloodEl.textContent = blood || '-';
         if (emergencyEl) emergencyEl.textContent = emergency || '-';
+        if (programEl) programEl.textContent = primaryCare || '-';
+        if (insuranceEl) insuranceEl.textContent = insurance || 'Self-pay';
         if (lastVisitEl) lastVisitEl.textContent = lastVisit || '-';
         if (viewBtn) {
             if (patientId) {

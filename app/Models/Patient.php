@@ -3,12 +3,33 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Patient extends Model
 {
+    /**
+     * Primary-care programme tags.
+     *
+     * A short, curated list rather than a lookup table: the tag is a reportable
+     * cohort label, and the form still accepts an "Other" value so a programme
+     * added between releases is not blocked.
+     */
+    public const PRIMARY_CARE_PROGRAMS = [
+        'Hypertension',
+        'Diabetes',
+        'Maternal Care',
+        'Tuberculosis (DOTS)',
+        'Pediatric Care',
+        'Elderly Care',
+        'Mental Health',
+        'Cancer Care',
+        'Dialysis',
+        'None',
+    ];
+
     // Archive workflow — patients are NEVER hard-deleted (medical
     // retention). Soft-delete hides them from every default query;
     // restore brings them back with full history intact.
@@ -37,6 +58,10 @@ class Patient extends Model
         'emergency_contact_relationship',
         'philhealth_no',
         'philsys_no',
+        'insurance_provider_id',
+        'insurance_package_id',
+        'policy_no',
+        'primary_care_program',
         'status',
         'last_visit_at',
     ];
@@ -67,6 +92,9 @@ class Patient extends Model
         'emergency_contact_relationship' => 'encrypted',
         'philhealth_no' => 'encrypted',
         'philsys_no' => 'encrypted',
+        // Insurance policy numbers identify a person's coverage and are
+        // encrypted like the national health IDs beside them.
+        'policy_no' => 'encrypted',
     ];
 
     /**
@@ -84,6 +112,7 @@ class Patient extends Model
         'emergency_contact_relationship',
         'philhealth_no',
         'philsys_no',
+        'policy_no',
         'email',
         'blood_type',
     ];
@@ -223,6 +252,16 @@ class Patient extends Model
     public function claims(): HasMany
     {
         return $this->hasMany(Claim::class);
+    }
+
+    public function insuranceProvider(): BelongsTo
+    {
+        return $this->belongsTo(InsuranceProvider::class);
+    }
+
+    public function insurancePackage(): BelongsTo
+    {
+        return $this->belongsTo(InsurancePackage::class);
     }
 
     public function conditions(): HasMany

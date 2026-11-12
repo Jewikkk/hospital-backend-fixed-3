@@ -53,6 +53,10 @@ erDiagram
         string blood_type "nullable"
         string emergency_contact "nullable"
         string status "default Outpatient"
+        bigint insurance_provider_id FK "nullable, set null"
+        bigint insurance_package_id FK "nullable, set null"
+        text policy_no "encrypted at rest"
+        string primary_care_program "nullable, cohort tag"
         timestamp last_visit_at "nullable"
         timestamp created_at "nullable"
         timestamp updated_at "nullable"
@@ -252,11 +256,46 @@ erDiagram
         timestamp created_at "nullable"
         timestamp updated_at "nullable"
     }
+    insurance_providers {
+        bigint id PK
+        string code UK
+        string name UK
+        string type "HMO|PhilHealth|Private|Government|Corporate"
+        string contact_person "nullable"
+        string contact_number "nullable"
+        string email "nullable"
+        string address "nullable"
+        boolean active "default true"
+        text notes "nullable"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
+    insurance_packages {
+        bigint id PK
+        bigint insurance_provider_id FK "cascade"
+        string code UK
+        string name
+        string coverage_type "Inpatient|Outpatient|Both"
+        decimal coverage_percentage "5-2, default 100"
+        decimal annual_limit "nullable"
+        decimal room_limit "nullable"
+        decimal deductible "default 0"
+        decimal copay_percentage "default 0"
+        boolean primary_care_required "default false"
+        boolean active "default true"
+        text notes "nullable"
+        timestamp created_at "nullable"
+        timestamp updated_at "nullable"
+    }
     claims {
         bigint id PK
         string claim_no UK
         bigint patient_id FK "cascade"
         string insurance_provider "default PhilHealth"
+        bigint insurance_provider_id FK "nullable, set null"
+        bigint insurance_package_id FK "nullable, set null"
+        text policy_no "encrypted at rest"
+        string primary_care_program "nullable, snapshot at filing"
         bigint admission_id FK "nullable, set null"
         date date_filed
         string claim_type "default Inpatient"
@@ -355,6 +394,11 @@ erDiagram
     patients ||--o{ payments : patient_id
     patients ||--o{ discharge_clearances : patient_id
     patients ||--o{ claims : patient_id
+    insurance_providers ||--o{ insurance_packages : provider_id
+    insurance_providers ||--o{ patients : insurance_provider_id
+    insurance_packages ||--o{ patients : insurance_package_id
+    insurance_providers ||--o{ claims : insurance_provider_id
+    insurance_packages ||--o{ claims : insurance_package_id
     patients ||--o{ laboratory_requests : patient_id
     patients ||--o{ prescriptions : patient_id
 

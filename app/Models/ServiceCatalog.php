@@ -37,17 +37,42 @@ class ServiceCatalog extends Model
 
     public const CATEGORY_SUPPLIES = 'Supplies';
 
+    // Expanded categories requested by the panel. They are deliberately
+    // separate from Professional Fee: a consultant's clinic visit, an imaging
+    // study and an operating-room charge are reported separately even though
+    // all three can be billed on the same encounter.
+    public const CATEGORY_CONSULTATION = 'Consultation';
+
+    public const CATEGORY_IMAGING = 'Imaging';
+
+    public const CATEGORY_PROCEDURE = 'Procedure';
+
+    public const CATEGORY_OPERATING_ROOM = 'Operating Room';
+
+    public const CATEGORY_ANESTHESIA = 'Anesthesia';
+
+    public const CATEGORY_DIALYSIS = 'Dialysis';
+
+    public const CATEGORY_OTHERS = 'Others';
+
     /** Department values that mean "applies to every department". */
     public const GENERIC_DEPARTMENT = '';
 
-    public const UNITS = ['day', 'test', 'item', 'procedure'];
+    public const UNITS = ['day', 'test', 'item', 'procedure', 'visit', 'session', 'study'];
 
     public const CATEGORIES = [
         self::CATEGORY_ROOM,
         self::CATEGORY_PROFESSIONAL,
+        self::CATEGORY_CONSULTATION,
         self::CATEGORY_LABORATORY,
+        self::CATEGORY_IMAGING,
+        self::CATEGORY_PROCEDURE,
+        self::CATEGORY_OPERATING_ROOM,
+        self::CATEGORY_ANESTHESIA,
         self::CATEGORY_PHARMACY,
         self::CATEGORY_SUPPLIES,
+        self::CATEGORY_DIALYSIS,
+        self::CATEGORY_OTHERS,
     ];
 
     protected $fillable = [

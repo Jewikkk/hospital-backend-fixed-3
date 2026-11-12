@@ -183,6 +183,13 @@
                         @endforeach
                     </select>
 
+                    <select class="analytics-filter" name="primary_care_program">
+                        <option value="">All Primary Care Programs</option>
+                        @foreach (($primaryCarePrograms ?? []) as $program)
+                            <option value="{{ $program }}" @selected(request('primary_care_program') === $program)>{{ $program }}</option>
+                        @endforeach
+                    </select>
+
                     <button class="btn-icon-square" type="submit" title="Apply filters" data-no-global-action>
                         <i class="fa-solid fa-sliders"></i>
                     </button>
@@ -224,6 +231,8 @@
                     <li><div class="ps-label">Address</div><div class="ps-value" id="pr-summary-address">@canEdit('emr'){{ $summaryPatient->full_address ?? '-' }}@else — @endcanEdit</div></li>
                     <li><div class="ps-label">Blood Type</div><div class="ps-value" id="pr-summary-blood">{{ $summaryPatient->blood_type ?? '-' }}</div></li>
                     <li><div class="ps-label">Emergency Contact</div><div class="ps-value" id="pr-summary-emergency">@canEdit('emr'){{ $summaryPatient->emergency_contact ?? '-' }}@else{{ $summaryPatient && $summaryPatient->emergency_contact ? \App\Services\PiiMasker::maskPhone($summaryPatient->emergency_contact) : '-' }}@endcanEdit</div></li>
+                    <li><div class="ps-label">Primary Care Program</div><div class="ps-value" id="pr-summary-program">{{ $summaryPatient->primary_care_program ?? '-' }}</div></li>
+                    <li><div class="ps-label">Insurance</div><div class="ps-value" id="pr-summary-insurance">{{ $summaryPatient?->insuranceProvider?->name ?? 'Self-pay' }}</div></li>
                     <li><div class="ps-label">Last Visit</div><div class="ps-value" id="pr-summary-lastvisit">{{ $summaryPatient && $summaryPatient->last_visit_at ? $summaryPatient->last_visit_at->format('M d, Y') : '-' }}</div></li>
                 </ul>
 

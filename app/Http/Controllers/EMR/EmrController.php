@@ -145,8 +145,12 @@ class EmrController extends Controller
         $gender = request('gender');
         $ageGroup = request('age');
         $department = trim((string) request('department'));
+        $primaryCareProgram = trim((string) request('primary_care_program'));
 
-        $query = Patient::query();
+        // Lazy loading is disabled app-wide, and the registry table +
+        // summary panel read the patient's insurer, so load both links up
+        // front (cheap two extra queries per page).
+        $query = Patient::with(['insuranceProvider', 'insurancePackage']);
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
@@ -173,6 +177,10 @@ class EmrController extends Controller
         // department rather than exposing the whole hospital list.
         if ($department !== '') {
             $query->whereHas('admissions', fn ($q) => $q->where('department', $department));
+        }
+
+        if ($primaryCareProgram !== '') {
+            $query->where('primary_care_program', $primaryCareProgram);
         }
 
         if (in_array($ageGroup, ['0-17', '18-40', '41-60', '60-plus'])) {
@@ -246,7 +254,8 @@ class EmrController extends Controller
                 ? round((($discharged - $dischargedLastMonth) / $dischargedLastMonth) * 100, 1) : 0,
         ];
 
-        $summaryPatient = Patient::orderByDesc('created_at')->first();
+        $summaryPatient = Patient::with(['insuranceProvider', 'insurancePackage'])
+            ->orderByDesc('created_at')->first();
         $recentPatients = Patient::orderByDesc('created_at')->limit(3)->get();
 
         // Keep the display panel on the patient the user actually touched:
@@ -254,7 +263,7 @@ class EmrController extends Controller
         // newest registration. Without this, editing an older row would snap
         // the panel back to the newest patient after the reload.
         $summaryId = request('summary') ?? session('last_patient_id') ?? session('emr_last_patient_id');
-        if ($summaryId && ($explicit = Patient::find($summaryId))) {
+        if ($summaryId && ($explicit = Patient::with(['insuranceProvider', 'insurancePackage'])->find($summaryId))) {
             $summaryPatient = $explicit;
         }
 
@@ -267,8 +276,19 @@ class EmrController extends Controller
             ->sort()
             ->values();
 
+        $primaryCarePrograms = Patient::query()
+            ->whereNotNull('primary_care_program')
+            ->where('primary_care_program', '!=', '')
+            ->distinct()
+            ->orderBy('primary_care_program')
+            ->pluck('primary_care_program')
+            ->merge(Patient::PRIMARY_CARE_PROGRAMS)
+            ->unique()
+            ->sort()
+            ->values();
+
         return view('pages.emr.patient-registry', compact(
-            'patients', 'stats', 'summaryPatient', 'recentPatients', 'chartData', 'departments'
+            'patients', 'stats', 'summaryPatient', 'recentPatients', 'chartData', 'departments', 'primaryCarePrograms'
         ));
     }
 
@@ -328,6 +348,10 @@ class EmrController extends Controller
     {
         abort_unless($request->user()->canAccessModule('emr'), 403, 'You do not have access to patient records.');
 
+        // The centralized summary page renders the patient's insurer and
+        // package; lazy loading is disabled app-wide, so load them explicitly.
+        $patient->loadMissing(['insuranceProvider', 'insurancePackage']);
+
         $canEdit = $request->user()->canEditModule('emr');
         $maskPhone = fn ($v) => $v ? \App\Services\PiiMasker::maskPhone($v) : '-';
         $maskEmail = fn ($v) => $v ? \App\Services\PiiMasker::maskEmail($v) : '-';
@@ -366,6 +390,12 @@ class EmrController extends Controller
             'address' => $canEdit ? ($patient->full_address ?: '-') : '—',
             'emergency_contact' => $canEdit ? ($patient->emergency_contact ?? '-') : ($patient->emergency_contact ? $maskPhone($patient->emergency_contact) : '-'),
             'last_visit' => $patient->last_visit_at ? $patient->last_visit_at->format('M d, Y') : '-',
+            // Programme and payer tags are not PII on their own; the policy
+            // number stays out of this panel and is shown only on the billing /
+            // claims screens that need it.
+            'primary_care_program' => $patient->primary_care_program ?: null,
+            'insurance_provider' => $patient->insuranceProvider?->name,
+            'insurance_package' => $patient->insurancePackage?->name,
 
             // Centralized summary across modules (panel correction).
             'latest_admission' => $summary['latest_admission'],
@@ -712,7 +742,7 @@ class EmrController extends Controller
     private const IMPORT_COLUMNS = [
         'first_name', 'middle_name', 'last_name', 'birth_date', 'gender',
         'contact_number', 'email', 'address', 'blood_type',
-        'emergency_contact', 'status',
+        'emergency_contact', 'status', 'primary_care_program',
     ];
 
     /**
@@ -736,6 +766,7 @@ class EmrController extends Controller
         'blood_type' => ['bloodtype', 'bloodgroup'],
         'emergency_contact' => ['emergencycontact', 'emergencycontactnumber', 'emergencyphone', 'emergency'],
         'status' => ['patientstatus', 'status'],
+        'primary_care_program' => ['primarycareprogram', 'primarycare', 'program', 'programme'],
     ];
 
     /** Columns without which a row cannot become a patient. */
@@ -841,6 +872,7 @@ class EmrController extends Controller
                     'blood_type' => $data['blood_type'] ?: null,
                     'emergency_contact' => $data['emergency_contact'] ?: null,
                     'status' => $this->importStatus($data['status']),
+                    'primary_care_program' => $data['primary_care_program'] ?: null,
                 ]);
             } catch (\Throwable $e) {
                 $skipped[] = $lineNumber;

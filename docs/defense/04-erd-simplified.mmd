@@ -5,6 +5,9 @@ erDiagram
     PATIENTS ||--o{ PATIENT_MEDICATIONS : takes
     PATIENTS ||--o{ INVOICES : billed
     PATIENTS ||--o{ CLAIMS : files
+    INSURANCE_PROVIDERS ||--o{ INSURANCE_PACKAGES : offers
+    INSURANCE_PROVIDERS ||--o{ CLAIMS : adjudicates
+    INSURANCE_PACKAGES ||--o{ CLAIMS : covers
     PATIENTS ||--o{ VITAL_SIGNS : records
     PATIENTS ||--o{ LABORATORY_REQUESTS : orders
     PATIENTS ||--o{ PRESCRIPTIONS : prescribed
@@ -41,6 +44,24 @@ erDiagram
     CLAIMS {
         string claim_no
         string insurance_provider
+        bigint insurance_provider_id "nullable, structured payer"
+        bigint insurance_package_id "nullable, structured coverage"
         decimal amount_claimed
         string status
+    }
+    INSURANCE_PROVIDERS {
+        string code
+        string name
+        string type "HMO|PhilHealth|Private|Government|Corporate"
+        boolean active
+    }
+    INSURANCE_PACKAGES {
+        string code
+        string name
+        string coverage_type "Inpatient|Outpatient|Both"
+        decimal coverage_percentage
+        decimal annual_limit "nullable"
+        decimal deductible
+        decimal copay_percentage
+        boolean primary_care_required
     }

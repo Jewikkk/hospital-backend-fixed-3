@@ -155,7 +155,84 @@ check.
 - **Panel answer:** "ML ba yan?" -> No. The score is rule-based and fully
   auditable; ML is future work once enough labeled outcomes exist.
 
-## 8. Remaining follow-ups
+## 8. Billing / HMO / insurance expansion (Done)
+
+The billing panel questions were: which insurer is paying, under which plan,
+what does the plan cover, which primary-care programme is the patient in, and
+why are some charges forced into the wrong category. The implementation keeps
+every historical column intact and adds structured payer master data beside it.
+
+**Data model**
+
+- `database/migrations/2026_11_11_000001_create_insurance_providers_and_packages.php`
+  creates `insurance_providers` (code, name, type `HMO` / `PhilHealth` /
+  `Private` / `Government` / `Corporate`, contact details, active flag) and
+  `insurance_packages` (provider, code, coverage type `Inpatient` /
+  `Outpatient` / `Both`, coverage percentage, annual limit, room & board limit,
+  deductible, copay percentage, primary-care gate). The same migration adds
+  `patients.insurance_provider_id`, `patients.insurance_package_id`,
+  `patients.policy_no` (encrypted at rest) and `patients.primary_care_program`.
+- `database/migrations/2026_11_11_000002_link_claims_to_insurance_coverage.php`
+  adds `claims.insurance_provider_id`, `claims.insurance_package_id`,
+  `claims.policy_no` (encrypted) and a `claims.primary_care_program` snapshot.
+  The snapshot is deliberate: moving a patient to a new programme next year
+  must not rewrite what a claim said when it was adjudicated.
+
+**Models and coverage rules**
+
+- `app/Models/InsuranceProvider.php` and `app/Models/InsurancePackage.php`
+  define the master data, scopes and relationships. The package quote is
+  deterministic and explainable: deductible first, then the insurer's
+  percentage, then the copay share, then the remaining annual limit. Every
+  intermediate figure is returned, so a claims officer can show why a peso was
+  or was not covered.
+- `app/Services/InsuranceCoverageService.php` answers annual-limit usage from
+  `amount_approved` on approved claims for the current calendar year and can
+  quote a package for a patient, a claim or an outstanding bill.
+
+**Admin UI**
+
+- `Admin > Insurance & HMO` (`app/Http/Controllers/Admin/InsuranceController.php`,
+  `resources/views/pages/admin/insurance.blade.php`) is the controlled write
+  path for providers and packages, with create/edit/toggle and audit logging.
+
+**Patient and claim linkage**
+
+- The patient form tags primary-care programme (suggested list in
+  `Patient::PRIMARY_CARE_PROGRAMS`, free text allowed for "Other") and links
+  provider/package/policy. The registry can filter by programme and the
+  patient summary shows provider/programme.
+- The claim form (`resources/views/pages/claims/pending.blade.php`) selects a
+  provider and package, pre-fills from the patient's current coverage, and the
+  claimable endpoint returns a coverage suggestion capped by the outstanding
+  bill. Claim detail shows provider/package/policy/programme and a coverage
+  quote. The historical `claims.insurance_provider` string is still written so
+  old rows, reports and API consumers do not break.
+- `app/Http/Resources/ClaimResource.php` exposes structured provider/package
+  and programme fields (the policy number is deliberately not exposed to the
+  generic API).
+
+**Expanded service categories**
+
+- `ServiceCatalog::CATEGORIES` now includes `Consultation`, `Imaging`,
+  `Procedure`, `Operating Room`, `Anesthesia`, `Dialysis` and `Others` alongside
+  room & board, professional fee, laboratory, pharmacy and supplies. New units
+  are `visit`, `session` and `study`. The seeder prices demo items in each
+  expanded category.
+
+**Tests and seed data**
+
+- `tests/Feature/InsuranceCoverageTest.php`: admin CRUD/permissions, patient
+  tagging and encrypted policy, programme filter, quote arithmetic, annual-limit
+  usage, structured claim filing, provider/package mismatch refusal, patient
+  coverage fallback and the claim-form coverage suggestion.
+- `tests/Feature/ServiceCatalogTest.php` adds a priceable imaging row and
+  asserts the expanded categories.
+- `DatabaseSeeder::seedInsurance()` seeds PhilHealth and three HMOs with demo
+  packages; seeded patients are tagged (every fifth patient stays self-pay) and
+  seeded claims link to the structured rows.
+
+## 9. Remaining follow-ups
 
 - No open items remain from this correction round. Post-defense domain-API
   integration (issues #44-#49) is tracked separately and is not required for

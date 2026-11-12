@@ -5,6 +5,8 @@
 | Column | Storage | Why |
 |---|---|---|
 | `patients.address`, `patients.emergency_contact` | `encrypted` cast (AES-256-CBC via `APP_KEY`) | Free-text PII, never searched |
+| `patients.policy_no`, `claims.policy_no` | `encrypted` cast (AES-256-CBC via `APP_KEY`) | Insurance/HMO membership identifiers; structured package/provider links are not PII and are used for reporting |
+| `patients.primary_care_program` | Plaintext | Cohort tag for programme reporting; it does not replace the clinical diagnosis and is omitted from generic API payloads |
 | `patients.contact_number`, `patients.email`, names, `birth_date`, `gender` | Plaintext | `LIKE`-searched by EMR registry; blind index is future work |
 | `claims.rejection_reason`, `reviewer` | Plaintext, `$hidden` from JSON | Needed for workflow display |
 | Passwords / PINs | `bcrypt(12)` (`hashed` cast / `Hash::make`) | Never reversible |
@@ -26,7 +28,9 @@ invalid`, e.g. medical history 500s). Never rotate bare. Procedure:
 ## Minimization rules
 1. **API:** only `Patient/Invoice/ClaimResource` shapes leave the server
    (8 fields for patients; `rejection_reason`/FKs omitted). Never return
-   models directly from `Api/*` controllers.
+   models directly from `Api/*` controllers. `ClaimResource` exposes the
+   structured insurer/package and programme tag, but not the encrypted policy
+   number.
 2. **Models:** `$hidden` on `Patient, Claim, Invoice, Payment,
    ClaimDocument, Prescription` + `User` — stray `toJson()` stays safe.
 3. **Views:** full PII renders only for `canEditModule('emr')`; read-only

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\Admin\InsuranceController;
 use App\Http\Controllers\Analytics\AnalyticsController;
 use App\Http\Controllers\Auth\MfaSetupController;
 use App\Http\Controllers\Billing\BillingController;
@@ -253,6 +254,14 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         Route::post('/privacy/accounts/{account}/lock', [\App\Http\Controllers\Admin\PrivacyController::class, 'lockAccount'])->middleware('idempotency')->name('privacy.accounts.lock');
         Route::post('/privacy/accounts/{account}/unlock', [\App\Http\Controllers\Admin\PrivacyController::class, 'unlockAccount'])->middleware('idempotency')->name('privacy.accounts.unlock');
         Route::get('/data-quality', [\App\Http\Controllers\Analytics\AnalyticsController::class, 'dataQuality'])->name('data-quality');
+        // HMO / insurer and coverage-package master data.
+        Route::get('/insurance', [InsuranceController::class, 'index'])->name('insurance.index');
+        Route::post('/insurance/providers', [InsuranceController::class, 'storeProvider'])->middleware('idempotency')->name('insurance.providers.store');
+        Route::put('/insurance/providers/{provider}', [InsuranceController::class, 'updateProvider'])->middleware('idempotency')->name('insurance.providers.update');
+        Route::post('/insurance/providers/{provider}/toggle', [InsuranceController::class, 'toggleProvider'])->middleware('idempotency')->name('insurance.providers.toggle');
+        Route::post('/insurance/packages', [InsuranceController::class, 'storePackage'])->middleware('idempotency')->name('insurance.packages.store');
+        Route::put('/insurance/packages/{package}', [InsuranceController::class, 'updatePackage'])->middleware('idempotency')->name('insurance.packages.update');
+        Route::post('/insurance/packages/{package}/toggle', [InsuranceController::class, 'togglePackage'])->middleware('idempotency')->name('insurance.packages.toggle');
         Route::get('/users-roles', [AdminController::class, 'usersRoles'])->name('users-roles');
         Route::get('/users-roles/data', [AdminController::class, 'usersRolesData'])->name('users-roles.data');
         Route::get('/users/check-availability', [AdminController::class, 'checkAvailability'])->name('users.check-availability');

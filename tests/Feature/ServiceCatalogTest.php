@@ -362,4 +362,35 @@ public function test_the_footer_and_pagination_match_the_module_and_keep_the_fil
 
         $this->assertSame(395.00, $this->catalog()->priceFor(ServiceCatalog::CATEGORY_LABORATORY));
     }
+
+    public function test_expanded_categories_are_priceable(): void
+    {
+        // Panel correction: consultation, imaging, procedures, OR, anesthesia
+        // and dialysis were being forced into "Professional Fee" or "Supplies".
+        $this->actingAs($this->billingUser())
+            ->post(route('billing.service-catalog.store'), [
+                'code' => 'IMG-CHEST-XRAY',
+                'name' => 'Chest X-Ray (PA)',
+                'category' => ServiceCatalog::CATEGORY_IMAGING,
+                'unit' => 'study',
+                'price' => '550.00',
+                'department' => '',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('service_catalog', [
+            'code' => 'IMG-CHEST-XRAY',
+            'category' => ServiceCatalog::CATEGORY_IMAGING,
+            'unit' => 'study',
+            'price' => 550.00,
+        ]);
+        $this->assertSame(550.00, $this->catalog()->priceFor(ServiceCatalog::CATEGORY_IMAGING));
+
+        $this->assertContains(ServiceCatalog::CATEGORY_CONSULTATION, ServiceCatalog::CATEGORIES);
+        $this->assertContains(ServiceCatalog::CATEGORY_PROCEDURE, ServiceCatalog::CATEGORIES);
+        $this->assertContains(ServiceCatalog::CATEGORY_OPERATING_ROOM, ServiceCatalog::CATEGORIES);
+        $this->assertContains(ServiceCatalog::CATEGORY_ANESTHESIA, ServiceCatalog::CATEGORIES);
+        $this->assertContains(ServiceCatalog::CATEGORY_DIALYSIS, ServiceCatalog::CATEGORIES);
+        $this->assertContains(ServiceCatalog::CATEGORY_OTHERS, ServiceCatalog::CATEGORIES);
+    }
 }

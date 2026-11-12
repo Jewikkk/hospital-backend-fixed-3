@@ -11,6 +11,8 @@ use App\Models\ClaimDocument;
 use App\Models\Department;
 use App\Models\DischargeClearance;
 use App\Models\InsuranceCredit;
+use App\Models\InsurancePackage;
+use App\Models\InsuranceProvider;
 use App\Models\Invoice;
 use App\Models\LaboratoryRequest;
 use App\Models\LaboratoryResult;
@@ -49,6 +51,8 @@ class DatabaseSeeder extends Seeder
         $this->seedUsers();
         $this->seedDepartments();
         $this->seedServiceCatalog();
+        // Payer master data must exist before patients are tagged with a plan.
+        $this->seedInsurance();
         $this->seedPatients();
         $this->seedAdmissions();
 
@@ -64,6 +68,112 @@ class DatabaseSeeder extends Seeder
         $this->seedClaims();
         $this->seedClaimDocuments();
         $this->seedAdministration();
+    }
+
+    /**
+     * Demo HMO / insurer master data and coverage packages.
+     *
+     * Before this the demo only knew provider names as strings on claims, so the
+     * admin page and the structured claim form had nothing to select. The four
+     * names match the claims seed on purpose, which lets those claims link to a
+     * real provider/package rather than starting unlinked.
+     */
+    private function seedInsurance(): void
+    {
+        $providers = [
+            [
+                'code' => 'PHILHEALTH',
+                'name' => 'PhilHealth',
+                'type' => InsuranceProvider::TYPE_PHILHEALTH,
+                'notes' => 'National health insurance. Case-rate coverage; the package below is a demo configuration and is not a statement of current PhilHealth benefit rules.',
+                'package' => [
+                    'code' => 'PHILHEALTH-CASE-RATE',
+                    'name' => 'PhilHealth Case Rate (demo)',
+                    'coverage_type' => InsurancePackage::COVERAGE_BOTH,
+                    'coverage_percentage' => 100,
+                    'annual_limit' => null,
+                    'room_limit' => null,
+                    'deductible' => 0,
+                    'copay_percentage' => 0,
+                    'primary_care_required' => false,
+                ],
+            ],
+            [
+                'code' => 'MAXICARE',
+                'name' => 'Maxicare',
+                'type' => InsuranceProvider::TYPE_HMO,
+                'notes' => 'Demo HMO configuration for panel walkthroughs.',
+                'package' => [
+                    'code' => 'MAXICARE-BASIC',
+                    'name' => 'Maxicare Basic Inpatient',
+                    'coverage_type' => InsurancePackage::COVERAGE_INPATIENT,
+                    'coverage_percentage' => 80,
+                    'annual_limit' => 200000,
+                    'room_limit' => 3500,
+                    'deductible' => 5000,
+                    'copay_percentage' => 10,
+                    'primary_care_required' => true,
+                ],
+            ],
+            [
+                'code' => 'INTELLICARE',
+                'name' => 'Intellicare',
+                'type' => InsuranceProvider::TYPE_HMO,
+                'notes' => 'Demo HMO configuration for panel walkthroughs.',
+                'package' => [
+                    'code' => 'INTELLICARE-STANDARD',
+                    'name' => 'Intellicare Standard',
+                    'coverage_type' => InsurancePackage::COVERAGE_BOTH,
+                    'coverage_percentage' => 75,
+                    'annual_limit' => 150000,
+                    'room_limit' => 3000,
+                    'deductible' => 3000,
+                    'copay_percentage' => 10,
+                    'primary_care_required' => true,
+                ],
+            ],
+            [
+                'code' => 'MEDICARD',
+                'name' => 'MediCard',
+                'type' => InsuranceProvider::TYPE_HMO,
+                'notes' => 'Demo HMO configuration for panel walkthroughs.',
+                'package' => [
+                    'code' => 'MEDICARD-ESSENTIAL',
+                    'name' => 'MediCard Essential',
+                    'coverage_type' => InsurancePackage::COVERAGE_OUTPATIENT,
+                    'coverage_percentage' => 70,
+                    'annual_limit' => 100000,
+                    'room_limit' => null,
+                    'deductible' => 0,
+                    'copay_percentage' => 15,
+                    'primary_care_required' => false,
+                ],
+            ],
+        ];
+
+        foreach ($providers as $row) {
+            $provider = InsuranceProvider::firstOrCreate(
+                ['code' => $row['code']],
+                [
+                    'name' => $row['name'],
+                    'type' => $row['type'],
+                    'contact_person' => 'Provider Relations',
+                    'contact_number' => '(+63 2) 8888-' . str_pad((string) (1000 + crc32($row['code']) % 9000), 4, '0', STR_PAD_LEFT),
+                    'email' => strtolower($row['code']) . '@example-hospital.test',
+                    'address' => 'Metro Manila, Philippines',
+                    'active' => true,
+                    'notes' => $row['notes'],
+                ]
+            );
+
+            InsurancePackage::firstOrCreate(
+                ['code' => $row['package']['code']],
+                array_merge($row['package'], [
+                    'insurance_provider_id' => $provider->id,
+                    'active' => true,
+                ])
+            );
+        }
     }
 
     /**
@@ -199,6 +309,36 @@ class DatabaseSeeder extends Seeder
             'department' => ServiceCatalog::GENERIC_DEPARTMENT,
             'sort' => 10,
         ];
+
+        // Expanded categories. These are demonstration rates only; the point is
+        // that consultation, imaging, procedures, OR, anesthesia and dialysis
+        // now have a place in the catalog instead of being forced into
+        // "Professional Fee" or "Supplies".
+        $expanded = [
+            ['CONSULT-GENERAL', 'Consultation (General Practice)', ServiceCatalog::CATEGORY_CONSULTATION, 'visit', 500.00],
+            ['CONSULT-SPECIALIST', 'Specialist Consultation', ServiceCatalog::CATEGORY_CONSULTATION, 'visit', 1000.00],
+            ['IMG-CHEST-XRAY', 'Chest X-Ray (PA)', ServiceCatalog::CATEGORY_IMAGING, 'study', 550.00],
+            ['IMG-ABDOMINAL-US', 'Abdominal Ultrasound', ServiceCatalog::CATEGORY_IMAGING, 'study', 1200.00],
+            ['PROC-ECG', '12-Lead ECG', ServiceCatalog::CATEGORY_PROCEDURE, 'procedure', 600.00],
+            ['PROC-WOUND-DRESSING', 'Wound Dressing', ServiceCatalog::CATEGORY_PROCEDURE, 'procedure', 350.00],
+            ['OR-MINOR', 'Operating Room (Minor)', ServiceCatalog::CATEGORY_OPERATING_ROOM, 'procedure', 8000.00],
+            ['OR-MAJOR', 'Operating Room (Major)', ServiceCatalog::CATEGORY_OPERATING_ROOM, 'procedure', 25000.00],
+            ['ANES-GENERAL', 'Anesthesia (General)', ServiceCatalog::CATEGORY_ANESTHESIA, 'procedure', 7500.00],
+            ['ANES-LOCAL', 'Anesthesia (Local)', ServiceCatalog::CATEGORY_ANESTHESIA, 'procedure', 2500.00],
+            ['DIALYSIS-HD', 'Hemodialysis Session', ServiceCatalog::CATEGORY_DIALYSIS, 'session', 3500.00],
+            ['OTHER-MED-CERT', 'Medical Certificate', ServiceCatalog::CATEGORY_OTHERS, 'item', 150.00],
+        ];
+        foreach ($expanded as [$itemCode, $itemName, $category, $unit, $price]) {
+            $rows[] = [
+                'code' => $itemCode,
+                'name' => $itemName,
+                'category' => $category,
+                'unit' => $unit,
+                'price' => $price,
+                'department' => ServiceCatalog::GENERIC_DEPARTMENT,
+                'sort' => 20,
+            ];
+        }
 
         foreach ($rows as $row) {
             ServiceCatalog::updateOrCreate(['code' => $row['code']], $row + ['active' => true]);
@@ -438,7 +578,19 @@ class DatabaseSeeder extends Seeder
             ['P-0001231', 'Mateo', 'Cruz', '2013-01-30', 'Male', '0926-444-5454', 'Outpatient', '2026-06-25', 'B+'],
         ];
 
+        $payerProviders = InsuranceProvider::query()->orderBy('id')->get();
+        $payerPackages = InsurancePackage::query()->orderBy('id')->get();
+        $primaryCarePrograms = ['Hypertension', 'Diabetes', 'Maternal Care', 'Tuberculosis (DOTS)', 'Pediatric Care', 'Elderly Care', 'Dialysis'];
+
         foreach ($patients as $i => $p) {
+            // Every fifth patient is self-pay, so the demo exercises both the
+            // covered and uncovered claim paths instead of pretending everyone
+            // has an HMO.
+            $payerProvider = $i % 5 === 0 ? null : $payerProviders[$i % max(1, $payerProviders->count())];
+            $payerPackage = $payerProvider
+                ? $payerPackages->firstWhere('insurance_provider_id', $payerProvider->id)
+                : null;
+
             Patient::create([
                 'patient_no' => $p[0],
                 'first_name' => $p[1],
@@ -462,6 +614,10 @@ class DatabaseSeeder extends Seeder
                 'emergency_contact_relationship' => ['Spouse', 'Parent', 'Sibling', 'Friend', 'Guardian'][$i % 5],
                 'philhealth_no' => '12-34567890' . str_pad((string) (10 + $i), 2, '0', STR_PAD_LEFT) . '-5678-9012-3456',
                 'philsys_no' => '0000000000000000' . str_pad((string) $i, 3, '0', STR_PAD_LEFT),
+                'insurance_provider_id' => $payerProvider?->id,
+                'insurance_package_id' => $payerPackage?->id,
+                'policy_no' => $payerProvider ? 'POL-' . str_pad((string) (100000 + $i), 6, '0', STR_PAD_LEFT) : null,
+                'primary_care_program' => $i % 4 === 0 ? null : $primaryCarePrograms[$i % count($primaryCarePrograms)],
                 // Registered before anything is recorded against them. This was
                 // now()->subDays(30 - $i), which put 42 of the seeded admissions
                 // — up to 180 days back — before the patient record existed.
@@ -1043,6 +1199,15 @@ class DatabaseSeeder extends Seeder
         $providers = ['PhilHealth', 'Maxicare', 'Intellicare', 'MediCard'];
         $reviewers = ['Dr. Allen Reyes', 'Jane Smith'];
 
+        // Link seeded claims to the structured payer rows created by
+        // seedInsurance(). The free-text provider stays on the claim so the
+        // historical/report columns remain populated.
+        $providerModels = InsuranceProvider::query()->whereIn('name', $providers)->get()->keyBy('name');
+        $packageModels = InsurancePackage::query()
+            ->whereIn('insurance_provider_id', $providerModels->pluck('id'))
+            ->get()
+            ->groupBy('insurance_provider_id');
+
         // status, provider, share of the invoice claimed, settlement progress.
         // $next_action values are only the ones ClaimsController writes:
         // 'For Review' on filing, 'Record Insurance Payment' on approval and
@@ -1065,8 +1230,10 @@ class DatabaseSeeder extends Seeder
             ['Approved', 'Record Insurance Payment'],
         ];
 
-        // Claim against real, billed admissions.
-        $invoices = Invoice::with('admission')->orderBy('id')->get();
+        // Claim against real, billed admissions. `patient` is eager loaded
+        // because the app disables lazy loading, and the structured payer
+        // snapshot below needs the patient's package/programme.
+        $invoices = Invoice::with('admission', 'patient')->orderBy('id')->get();
 
         if ($invoices->isEmpty()) {
             return;
@@ -1147,10 +1314,20 @@ class DatabaseSeeder extends Seeder
 
             $filed = $invoice->invoice_date->copy()->subDays(1);
 
+            $providerModel = $providerModels->get($provider);
+            $packageModel = $providerModel
+                ? $packageModels->get($providerModel->id)?->first()
+                : null;
+            $patient = $invoice->patient;
+
             $claim = Claim::create([
                 'claim_no' => $this->seedClaimNo($filed, ++$sequence),
                 'patient_id' => $invoice->patient_id,
                 'insurance_provider' => $provider,
+                'insurance_provider_id' => $providerModel?->id,
+                'insurance_package_id' => $packageModel?->id,
+                'policy_no' => $patient?->policy_no,
+                'primary_care_program' => $patient?->primary_care_program,
                 'admission_id' => $invoice->admission_id,
                 'date_filed' => $filed->toDateString(),
                 'claim_type' => $admission && $admission->department === 'Surgery' ? 'Surgery' : 'Inpatient',

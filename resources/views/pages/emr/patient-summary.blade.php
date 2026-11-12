@@ -60,6 +60,16 @@
                         {{ $patient->patient_no }} &bull; {{ $patient->age }} yrs &bull; {{ $patient->gender }}
                         &bull; Blood type {{ $patient->blood_type ?: '-' }}
                     </p>
+                    <p class="mb-0 text-muted small">
+                        Insurance:
+                        <strong>{{ $patient->insuranceProvider?->name ?? 'Self-pay / no provider' }}</strong>
+                        @if ($patient->insurancePackage)
+                            &bull; {{ $patient->insurancePackage->name }}
+                        @endif
+                        @if ($patient->primary_care_program)
+                            &bull; Primary care: {{ $patient->primary_care_program }}
+                        @endif
+                    </p>
                 </div>
                 <div class="text-end">
                     <small class="text-muted d-block">Latest department</small>

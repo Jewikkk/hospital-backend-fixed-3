@@ -182,6 +182,54 @@
     </div>
 </div>
 
+<p class="form-section-label">Insurance &amp; Primary Care</p>
+@php
+    // Read through the models rather than adding a second view-data contract to
+    // every screen that includes this shared partial (registry + edit modal).
+    $insuranceProviderOptions = \App\Models\InsuranceProvider::query()->active()->orderBy('name')->get();
+    $insurancePackageOptions = \App\Models\InsurancePackage::query()->active()->with('provider')->orderBy('name')->get();
+@endphp
+<div class="row g-3">
+    <div class="col-md-6">
+        <label class="form-label">Primary Care Program</label>
+        <input type="text" name="primary_care_program" class="form-control" list="primaryCarePrograms"
+               value="{{ $value('primary_care_program') }}" placeholder="e.g. Hypertension">
+        <datalist id="primaryCarePrograms">
+            @foreach (\App\Models\Patient::PRIMARY_CARE_PROGRAMS as $program)
+                <option value="{{ $program }}"></option>
+            @endforeach
+        </datalist>
+        <small class="text-muted">Cohort tag for primary-care reporting. Leave blank for none.</small>
+    </div>
+    <div class="col-md-6">
+        <label class="form-label">Insurance / HMO Provider</label>
+        <select name="insurance_provider_id" class="form-select">
+            <option value="">Self-pay / no provider</option>
+            @foreach ($insuranceProviderOptions as $providerOption)
+                <option value="{{ $providerOption->id }}" @selected((string) old('insurance_provider_id', $isEdit ? $patient->insurance_provider_id : '') === (string) $providerOption->id)>
+                    {{ $providerOption->name }} ({{ $providerOption->type }})
+                </option>
+            @endforeach
+        </select>
+    </div>
+    <div class="col-md-6">
+        <label class="form-label">Coverage Package</label>
+        <select name="insurance_package_id" class="form-select">
+            <option value="">No package linked</option>
+            @foreach ($insurancePackageOptions as $packageOption)
+                <option value="{{ $packageOption->id }}" @selected((string) old('insurance_package_id', $isEdit ? $patient->insurance_package_id : '') === (string) $packageOption->id)>
+                    {{ $packageOption->provider?->name ?? 'Provider' }} — {{ $packageOption->name }}
+                </option>
+            @endforeach
+        </select>
+    </div>
+    <div class="col-md-6">
+        <label class="form-label">Policy / Member Number</label>
+        <input type="text" name="policy_no" class="form-control" value="{{ $value('policy_no') }}"
+               placeholder="Policy or HMO member number">
+    </div>
+</div>
+
 <p class="form-section-label">Administrative</p>
 <div class="row g-3">
     <div class="col-md-6">

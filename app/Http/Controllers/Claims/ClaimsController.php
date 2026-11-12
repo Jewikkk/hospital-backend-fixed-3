@@ -11,9 +11,12 @@ use App\Models\Claim;
 use App\Models\ClaimDocument;
 use App\Models\Admission;
 use App\Models\InsuranceCredit;
+use App\Models\InsurancePackage;
+use App\Models\InsuranceProvider;
 use App\Models\Invoice;
 use App\Services\BillingSettings;
 use App\Services\ClaimInsights;
+use App\Services\InsuranceCoverageService;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -31,7 +34,7 @@ class ClaimsController extends Controller
             'You do not have access to this claim.'
         );
 
-        $claim->load(['patient', 'admission', 'documents']);
+        $claim->load(['patient', 'admission', 'documents', 'insuranceProvider', 'insurancePackage']);
         // The credit is the financial consequence of approving this claim.
         $insuranceCredit = InsuranceCredit::where('claim_id', $claim->id)
             ->where('status', '!=', InsuranceCredit::STATUS_VOID)
@@ -39,7 +42,11 @@ class ClaimsController extends Controller
             ->latest('id')
             ->first();
 
-        return view('pages.claims.claim-detail', compact('claim', 'insuranceCredit'));
+        // Explain what the patient's package would cover on this claim. This is
+        // a quote, not an approval: the reviewer still decides the amount.
+        $coverage = app(InsuranceCoverageService::class)->quoteForClaim($claim, (float) $claim->amount_claimed);
+
+        return view('pages.claims.claim-detail', compact('claim', 'insuranceCredit', 'coverage'));
     }
 
     public function dashboard()
@@ -285,7 +292,9 @@ class ClaimsController extends Controller
             'claims' => $claims,
             'stats' => $stats,
             'providers' => $this->distinctClaimValues('insurance_provider'),
-            'claimTypes' => $this->distinctClaimValues('insurance_provider'),
+            'claimTypes' => $this->distinctClaimValues('claim_type'),
+            'insuranceProviders' => InsuranceProvider::query()->active()->orderBy('name')->get(),
+            'insurancePackages' => InsurancePackage::query()->active()->with('provider')->orderBy('name')->get(),
             'departments' => Admission::query()->select('department')->distinct()->orderBy('department')->pluck('department'),
             'chartData' => $this->pendingChartData(),
             'agingBuckets' => ClaimInsights::agingBuckets(),
@@ -1001,6 +1010,7 @@ class ClaimsController extends Controller
         $validated = $request->validate([
             'patient_id' => ['required', 'integer', 'exists:patients,id'],
             'admission_id' => ['nullable', 'integer', 'exists:admissions,id'],
+            'claim_type' => ['nullable', 'string', 'max:100'],
         ]);
 
         $patientId = (int) $validated['patient_id'];
@@ -1019,12 +1029,23 @@ class ClaimsController extends Controller
         // The suggestion is what is still OWED, not what was billed. Filing for
         // money the patient has already paid hands the insurer a claim against a
         // settled bill.
+        $patient = \App\Models\Patient::find($patientId);
+        $coverage = $patient
+            ? app(InsuranceCoverageService::class)->suggestedClaim($patient, (float) $scope['outstanding'], $validated['claim_type'] ?? null)
+            : null;
+
+        $suggested = $coverage && $coverage['package_id']
+            ? min((float) $scope['outstanding'], (float) $coverage['covered'])
+            : max(0.0, round($scope['outstanding'], 2));
+
         return response()->json([
             'admission_scoped' => $admissionId !== null,
             'billed' => $scope['billed'],
             'outstanding' => $scope['outstanding'],
-            'suggested' => max(0.0, round($scope['outstanding'], 2)),
+            'suggested' => round($suggested, 2),
             'has_bill' => $scope['billed'] > 0,
+            // The form can show the package explanation before filing.
+            'coverage' => $coverage,
         ]);
     }
 
@@ -1036,6 +1057,10 @@ class ClaimsController extends Controller
             'patient_id' => ['required', 'exists:patients,id'],
             'admission_id' => ['nullable', 'exists:admissions,id'],
             'insurance_provider' => ['nullable', 'string', 'max:100'],
+            'insurance_provider_id' => ['nullable', 'integer', 'exists:insurance_providers,id'],
+            'insurance_package_id' => ['nullable', 'integer', 'exists:insurance_packages,id'],
+            'policy_no' => ['nullable', 'string', 'max:100'],
+            'primary_care_program' => ['nullable', 'string', 'max:100'],
             'claim_type' => ['required', 'string', 'max:100'],
             'date_filed' => ['required', 'date', 'before_or_equal:today'],
             'amount_claimed' => ['required', 'numeric', 'min:0.01', 'max:999999999'],
@@ -1047,6 +1072,51 @@ class ClaimsController extends Controller
                 return back()->withErrors(['admission_id' => 'The selected admission does not belong to the chosen patient.'])->withInput();
             }
         }
+
+        $patient = \App\Models\Patient::find($validated['patient_id']);
+        $package = ! empty($validated['insurance_package_id'])
+            ? InsurancePackage::with('provider')->find($validated['insurance_package_id'])
+            : null;
+        $provider = ! empty($validated['insurance_provider_id'])
+            ? InsuranceProvider::find($validated['insurance_provider_id'])
+            : null;
+
+        // A package belongs to exactly one provider. Selecting Maxicare's plan
+        // while naming Intellicare would create a claim no report can reconcile.
+        if ($package && $provider && (int) $package->insurance_provider_id !== (int) $provider->id) {
+            return back()->withErrors([
+                'insurance_package_id' => 'The selected package belongs to a different insurance provider.',
+            ])->withInput();
+        }
+
+        // Fall back to the patient's current coverage when the officer did not
+        // re-select it on the claim form. If the officer explicitly chose a
+        // different provider, do not silently pair it with the patient's old
+        // package from another insurer.
+        if (! $package && $provider && $patient?->insurancePackage) {
+            if ((int) $patient->insurancePackage->insurance_provider_id === (int) $provider->id) {
+                $package = $patient->insurancePackage;
+            }
+        }
+
+        if (! $package && ! $provider) {
+            $package = $patient?->insurancePackage;
+        }
+
+        $provider ??= $package?->provider ?? $patient?->insuranceProvider;
+
+        if ($package && $provider && (int) $package->insurance_provider_id !== (int) $provider->id) {
+            $package = null;
+        }
+
+        $providerName = $provider?->name
+            ?: ($validated['insurance_provider'] ?? null)
+            ?: BillingSettings::defaultInsuranceProvider();
+
+        $policyNo = $validated['policy_no'] ?? $patient?->policy_no;
+        $primaryCareProgram = $validated['primary_care_program'] ?? $patient?->primary_care_program;
+        $policyNo = is_string($policyNo) && trim($policyNo) === '' ? null : $policyNo;
+        $primaryCareProgram = is_string($primaryCareProgram) && trim($primaryCareProgram) === '' ? null : $primaryCareProgram;
 
         // Refuse a claim for more than is outstanding, here at filing, with a
         // message naming the real figures - rather than accepting it and letting
@@ -1079,7 +1149,11 @@ class ClaimsController extends Controller
             'claim_no' => Claim::nextClaimNo(),
             'patient_id' => $validated['patient_id'],
             'admission_id' => $validated['admission_id'] ?? null,
-            'insurance_provider' => $validated['insurance_provider'] ?: BillingSettings::defaultInsuranceProvider(),
+            'insurance_provider' => $providerName,
+            'insurance_provider_id' => $provider?->id,
+            'insurance_package_id' => $package?->id,
+            'policy_no' => $policyNo,
+            'primary_care_program' => $primaryCareProgram,
             'claim_type' => $validated['claim_type'],
             'date_filed' => $validated['date_filed'],
             'amount_claimed' => (float) $validated['amount_claimed'],

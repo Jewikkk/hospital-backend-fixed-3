@@ -40,6 +40,10 @@ class StorePatientRequest extends FormRequest
             'emergency_contact_relationship' => ['nullable', 'string', 'max:100'],
             'philhealth_no' => ['nullable', 'string', 'max:50'],
             'philsys_no' => ['nullable', 'string', 'max:50'],
+            'insurance_provider_id' => ['nullable', 'integer', 'exists:insurance_providers,id'],
+            'insurance_package_id' => ['nullable', 'integer', 'exists:insurance_packages,id'],
+            'policy_no' => ['nullable', 'string', 'max:100'],
+            'primary_care_program' => ['nullable', 'string', 'max:100'],
             // Reused rather than duplicated: patient_social_histories already
             // holds these and Patient Records already surfaces them.
             'occupation' => ['nullable', 'string', 'max:255'],
@@ -77,6 +81,23 @@ class StorePatientRequest extends FormRequest
             }
 
             $merge[$field] = $typed;
+        }
+
+        // Empty select values arrive as '', which is not a valid integer FK.
+        // Normalise before validation so "no provider" stores NULL.
+        foreach (['insurance_provider_id', 'insurance_package_id'] as $field) {
+            if ($this->input($field) === '') {
+                $merge[$field] = null;
+            }
+        }
+
+        // Blank optional text is stored as NULL, not an empty string, so the
+        // analytics programme filter does not get a phantom "tagged" cohort.
+        foreach (['policy_no', 'primary_care_program'] as $field) {
+            $value = $this->input($field);
+            if (is_string($value) && trim($value) === '') {
+                $merge[$field] = null;
+            }
         }
 
         if ($merge !== []) {

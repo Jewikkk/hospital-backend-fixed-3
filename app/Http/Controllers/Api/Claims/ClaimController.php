@@ -11,7 +11,7 @@ class ClaimController extends Controller
 {
     public function index(Request $request)
     {
-        $claims = Claim::with('patient')
+        $claims = Claim::with('patient', 'insuranceProvider', 'insurancePackage')
             ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
             ->when($request->query('patient_id'), fn ($q, $id) => $q->where('patient_id', $id))
             ->orderByDesc('date_filed')
@@ -30,6 +30,6 @@ class ClaimController extends Controller
             'You do not have access to this claim.'
         );
 
-        return new ClaimResource($claim->load('patient', 'documents'));
+        return new ClaimResource($claim->load('patient', 'documents', 'insuranceProvider', 'insurancePackage'));
     }
 }

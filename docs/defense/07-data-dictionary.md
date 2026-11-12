@@ -4,7 +4,7 @@ Full schema: `docs/erd/hospital-erd.mmd` + `database/migrations/*.php`.
 
 | Table | Key fields | Meaning |
 |---|---|---|
-| `patients` | `patient_no UQ`, names, `birth_date`, `gender`, `status`, `address/ emergency_contact [encrypted]` | Master record; hub of ERD |
+| `patients` | `patient_no UQ`, names, `birth_date`, `gender`, `status`, `address/ emergency_contact [encrypted]`, `insurance_provider_id FK`, `insurance_package_id FK`, `policy_no [encrypted]`, `primary_care_program` | Master record; hub of ERD |
 | `patients_conditions` | `patient_id FK`, `condition`, `status`, `severity` | Chronic list → risk factor |
 | `patients_medications` | `patient_id FK`, `medication`, `status` | Polypharmacy signal |
 | `admissions` | `admission_no UQ (ADM-YYYY-####)`, `patient_id FK`, `admission/discharge_date`, `admission_type`, `department`, `diagnosis`, `status` | Stays; LOS + 30-day gaps → risk |
@@ -13,7 +13,10 @@ Full schema: `docs/erd/hospital-erd.mmd` + `database/migrations/*.php`.
 | `payments` | `receipt_no UQ (RCPT-)`, `invoice/patient_id`, `payment_method`, `amount_paid`, `status` | Collections + receipts |
 | `discharge_clearances` | `patient/admission_id`, `progress`, `status` | 4-way clearance header |
 | `discharge_checklist_items` | `clearance_id FK`, `type Billing/Insurance/Pharmacy/Lab`, `status` | Clearance lines |
-| `claims` | `claim_no UQ (CLM-)`, `patient/admission_id`, `insurance_provider`, `amount_claimed/approved`, `status` | Claims lifecycle |
+| `claims` | `claim_no UQ (CLM-)`, `patient/admission_id`, `insurance_provider` (historical free text), `insurance_provider_id FK`, `insurance_package_id FK`, `policy_no [encrypted]`, `primary_care_program` snapshot, `amount_claimed/approved`, `status` | Claims lifecycle; structured coverage plus historical string |
+| `insurance_providers` | `code UQ`, `name UQ`, `type (HMO/PhilHealth/Private/Government/Corporate)`, contact, `active` | Controlled insurer list for claims/reports |
+| `insurance_packages` | `insurance_provider_id FK`, `code UQ`, `name`, `coverage_type (Inpatient/Outpatient/Both)`, `coverage_percentage`, `annual_limit`, `room_limit`, `deductible`, `copay_percentage`, `primary_care_required`, `active` | Coverage terms used by the explainable claim quote |
+| `service_catalog` | `code UQ`, `name`, `category (12)`, `unit`, `price`, `department` | Price list; expanded categories and versioned by deactivation |
 | `claim_documents` | `claim_id FK`, `document_name/type`, `status`, `file_path` | Attachments |
 | `users` | `emp_id`, `department`, `role (11)`, `user_type (5: super_admin/admin/staff/doctor/patient)`, `status Active/Pending/Locked` | RBAC + panel-facing user types |
 | `activity_logs` | `user/action/module/details/ip/severity`, `hash_chain`, `request_id` | Append-only audit |

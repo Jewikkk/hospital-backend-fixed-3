@@ -401,11 +401,39 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Insurance Provider</label>
-                                <select name="insurance_provider" class="form-select">
-                                    @foreach (['PhilHealth', 'HMO - Maxicare', 'HMO - Medicard', 'HMO - Intellicare', 'Private / Self-pay'] as $providerOption)
-                                        <option value="{{ $providerOption }}" @selected(old('insurance_provider', $defaultProvider ?? 'PhilHealth') === $providerOption)>{{ $providerOption }}</option>
+                                <select name="insurance_provider_id" class="form-select" data-claim-provider>
+                                    <option value="">Use patient's coverage / system default</option>
+                                    @foreach (($insuranceProviders ?? []) as $providerOption)
+                                        <option value="{{ $providerOption->id }}" @selected((string) old('insurance_provider_id') === (string) $providerOption->id)>
+                                            {{ $providerOption->name }} ({{ $providerOption->type }})
+                                        </option>
                                     @endforeach
                                 </select>
+                                {{-- Backwards-compatible free-text value for API/integration callers. --}}
+                                <input type="hidden" name="insurance_provider" value="{{ old('insurance_provider') }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Coverage Package</label>
+                                <select name="insurance_package_id" class="form-select" data-claim-package>
+                                    <option value="">No package / patient's current package</option>
+                                    @foreach (($insurancePackages ?? []) as $packageOption)
+                                        <option value="{{ $packageOption->id }}"
+                                                data-provider="{{ $packageOption->insurance_provider_id }}"
+                                                @selected((string) old('insurance_package_id') === (string) $packageOption->id)>
+                                            {{ $packageOption->provider?->name ?? 'Provider' }} — {{ $packageOption->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Policy / Member Number</label>
+                                <input type="text" name="policy_no" class="form-control" maxlength="100"
+                                       value="{{ old('policy_no') }}" placeholder="Uses the patient's policy when blank">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Primary Care Program</label>
+                                <input type="text" name="primary_care_program" class="form-control" maxlength="100"
+                                       value="{{ old('primary_care_program') }}" placeholder="Uses the patient's programme when blank">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Claim Type <span class="text-danger">*</span></label>
@@ -479,6 +507,7 @@
             var hint = document.getElementById("claimAmountHint");
             var patient = document.getElementById("fileClaimModal").querySelector("[name='patient_id']");
             var admission = document.getElementById("fileClaimModal").querySelector("[name='admission_id']");
+            var claimType = document.getElementById("fileClaimModal").querySelector("[name='claim_type']");
             var money = function (n) { return "PHP " + Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
             var touched = false;
 
@@ -495,6 +524,7 @@
                 var url = new URL("{{ route('claims.claimable') }}", window.location.origin);
                 url.searchParams.set("patient_id", patient.value);
                 if (admission.value) url.searchParams.set("admission_id", admission.value);
+                if (claimType && claimType.value) url.searchParams.set("claim_type", claimType.value);
 
                 hint.textContent = "Checking the bill…";
 
@@ -522,7 +552,10 @@
                         hint.textContent = "Outstanding on this stay: " + money(data.outstanding)
                             + (data.outstanding < data.billed
                                 ? " of " + money(data.billed) + " billed."
-                                : " billed.");
+                                : " billed.")
+                            + (data.coverage && data.coverage.package_id
+                                ? " Package covers " + money(data.coverage.covered) + " (" + data.coverage.reason + ")."
+                                : "");
                     })
                     .catch(function () {
                         hint.textContent = "Could not read the billed amount. Enter it from the invoice.";
@@ -531,6 +564,37 @@
 
             patient.addEventListener("change", function () { touched = false; refresh(); });
             admission.addEventListener("change", refresh);
+            if (claimType) claimType.addEventListener("change", refresh);
+        })();
+
+        // Filter the package list to the chosen provider. The server checks the
+        // pair again; this only stops the officer choosing an impossible pair by
+        // accident.
+        (function () {
+            var modal = document.getElementById("fileClaimModal");
+            if (!modal) return;
+            var provider = modal.querySelector("[data-claim-provider]");
+            var packageSelect = modal.querySelector("[data-claim-package]");
+            if (!provider || !packageSelect) return;
+            var all = Array.prototype.slice.call(packageSelect.options);
+
+            function sync() {
+                var chosen = provider.value;
+                all.forEach(function (option) {
+                    if (!option.value) return;
+                    var owner = option.getAttribute("data-provider");
+                    var allowed = !chosen || owner === chosen;
+                    option.hidden = !allowed;
+                    option.disabled = !allowed;
+                });
+                if (packageSelect.value) {
+                    var selected = packageSelect.options[packageSelect.selectedIndex];
+                    if (selected && selected.disabled) packageSelect.value = "";
+                }
+            }
+
+            provider.addEventListener("change", sync);
+            sync();
         })();
     </script>
 @endpush

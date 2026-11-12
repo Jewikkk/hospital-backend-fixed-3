@@ -40,7 +40,10 @@
                         <div><label>Claim Number</label><strong>{{ $claim->claim_no }}</strong></div>
                         <div><label>Claim Type</label><strong>{{ $claim->claim_type }}</strong></div>
                         <div><label>Date Filed</label><strong>{{ \App\Services\LocaleSettings::formatDate($claim->date_filed) }}</strong></div>
-                        <div><label>Insurance Provider</label><strong>{{ $claim->insurance_provider }}</strong></div>
+                        <div><label>Insurance Provider</label><strong>{{ $claim->insurance_label }}</strong></div>
+                        <div><label>Coverage Package</label><strong>{{ $claim->insurancePackage?->name ?? '-' }}</strong></div>
+                        <div><label>Policy / Member No.</label><strong>{{ $claim->policy_no ?? $claim->patient?->policy_no ?? '-' }}</strong></div>
+                        <div><label>Primary Care Program</label><strong>{{ $claim->primary_care_program ?? $claim->patient?->primary_care_program ?? '-' }}</strong></div>
                         <div><label>Reviewer</label><strong>{{ $claim->reviewer ?? '-' }}</strong></div>
                         <div><label>Days Pending</label><strong>{{ $claim->days_pending ?? '-' }}</strong></div>
                         <div><label>Next Action</label><strong>{{ $claim->next_action ?? '-' }}</strong></div>
@@ -76,6 +79,22 @@
                         <div><label>Date Approved</label><strong>{{ \App\Services\LocaleSettings::formatDate($claim->date_approved) }}</strong></div>
                         <div><label>Date Paid</label><strong>{{ \App\Services\LocaleSettings::formatDate($claim->date_paid) }}</strong></div>
                     </div>
+
+                    @if (($coverage['package_id'] ?? null))
+                        <div class="cd-rejection-reason">
+                            <label>Package Coverage Quote</label>
+                            <p>
+                                {{ \App\Services\LocaleSettings::money($coverage['covered']) }} covered by
+                                <strong>{{ $coverage['package'] }}</strong>;
+                                patient share {{ \App\Services\LocaleSettings::money($coverage['patient_share']) }}.
+                                {{ $coverage['reason'] }}
+                                @if ($coverage['annual_limit'] !== null)
+                                    Annual used {{ \App\Services\LocaleSettings::money($coverage['annual_used']) }}
+                                    of {{ \App\Services\LocaleSettings::money($coverage['annual_limit']) }}.
+                                @endif
+                            </p>
+                        </div>
+                    @endif
 
                     @if ($insuranceCredit)
                         <div class="cd-rejection-reason">

@@ -18,6 +18,10 @@ class Claim extends Model
         'claim_no',
         'patient_id',
         'insurance_provider',
+        'insurance_provider_id',
+        'insurance_package_id',
+        'policy_no',
+        'primary_care_program',
         'admission_id',
         'date_filed',
         'claim_type',
@@ -45,6 +49,8 @@ class Claim extends Model
         'amount_claimed' => 'decimal:2',
         'amount_approved' => 'decimal:2',
         'amount_rejected' => 'decimal:2',
+        // Policy numbers are encrypted at rest, matching the patient record.
+        'policy_no' => 'encrypted',
     ];
 
     /**
@@ -64,6 +70,26 @@ class Claim extends Model
     public function admission(): BelongsTo
     {
         return $this->belongsTo(Admission::class);
+    }
+
+    public function insuranceProvider(): BelongsTo
+    {
+        return $this->belongsTo(InsuranceProvider::class);
+    }
+
+    public function insurancePackage(): BelongsTo
+    {
+        return $this->belongsTo(InsurancePackage::class);
+    }
+
+    /**
+     * The structured provider name when one was selected, otherwise the
+     * historical free-text value. Reports and old claims keep working while new
+     * claims show the canonical name.
+     */
+    public function getInsuranceLabelAttribute(): string
+    {
+        return (string) ($this->insuranceProvider?->name ?: $this->insurance_provider ?: '-');
     }
 
     /**
