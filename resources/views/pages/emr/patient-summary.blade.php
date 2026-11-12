@@ -3,7 +3,7 @@
 @section('title', 'Patient Summary')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ vasset('assets/css/pages/medical-records.css') }}">
+    <link rel="stylesheet" href="{{ vasset('assets/css/pages/patient-summary.css') }}">
 @endpush
 
 @section('content')
@@ -53,14 +53,14 @@
                 <div class="patient-avatar">{{ $initials }}</div>
                 <div class="flex-grow-1">
                     <div class="d-flex flex-wrap align-items-center gap-2">
-                        <h3 class="mb-0">{{ $patient->full_name }}</h3>
+                        <h3 class="mb-0 patient-name">{{ $patient->full_name }}</h3>
                         <span class="pill {{ $pill($patient->status) }}">{{ $patient->status }}</span>
                     </div>
-                    <p class="mb-0 text-muted">
+                    <p class="mb-0 patient-banner-meta">
                         {{ $patient->patient_no }} &bull; {{ $patient->age }} yrs &bull; {{ $patient->gender }}
                         &bull; Blood type {{ $patient->blood_type ?: '-' }}
                     </p>
-                    <p class="mb-0 text-muted small">
+                    <p class="mb-0 patient-banner-meta small">
                         Insurance:
                         <strong>{{ $patient->insuranceProvider?->name ?? 'Self-pay / no provider' }}</strong>
                         @if ($patient->insurancePackage)
@@ -72,8 +72,8 @@
                     </p>
                 </div>
                 <div class="text-end">
-                    <small class="text-muted d-block">Latest department</small>
-                    <strong>{{ $latest_admission->department ?? '-' }}</strong>
+                    <small class="latest-department-label">Latest department</small>
+                    <strong class="latest-department-value">{{ $latest_admission->department ?? '-' }}</strong>
                 </div>
             </div>
         </div>
@@ -81,26 +81,26 @@
         <div class="row g-3 mb-4">
             <div class="col-md-3">
                 <div class="analytics-card h-100">
-                    <small class="text-muted">Admissions</small>
-                    <h4 class="mb-0">{{ $admissions->count() }}</h4>
+                    <p class="summary-stat-label">Admissions</p>
+                    <p class="summary-stat-value">{{ $admissions->count() }}</p>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="analytics-card h-100">
-                    <small class="text-muted">Active conditions</small>
-                    <h4 class="mb-0">{{ $conditions->where('status', '!=', 'Resolved')->count() }}</h4>
+                    <p class="summary-stat-label">Active conditions</p>
+                    <p class="summary-stat-value">{{ $conditions->where('status', '!=', 'Resolved')->count() }}</p>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="analytics-card h-100">
-                    <small class="text-muted">Allergies</small>
-                    <h4 class="mb-0">{{ $allergies->count() }}</h4>
+                    <p class="summary-stat-label">Allergies</p>
+                    <p class="summary-stat-value">{{ $allergies->count() }}</p>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="analytics-card h-100">
-                    <small class="text-muted">Outstanding balance</small>
-                    <h4 class="mb-0">{{ $balance ? $money($balance['outstanding']) : 'Restricted' }}</h4>
+                    <p class="summary-stat-label">Outstanding balance</p>
+                    <p class="summary-stat-value">{{ $balance ? $money($balance['outstanding']) : 'Restricted' }}</p>
                 </div>
             </div>
         </div>
@@ -135,13 +135,13 @@
                 <div class="analytics-card h-100">
                     <div class="analytics-header"><h4>Latest Vital Signs</h4></div>
                     @if ($latest_vitals)
-                        <div class="row g-2">
-                            <div class="col-6"><small class="text-muted d-block">Blood pressure</small><strong>{{ $latest_vitals->blood_pressure ?: '-' }}</strong></div>
-                            <div class="col-6"><small class="text-muted d-block">Heart rate</small><strong>{{ $latest_vitals->heart_rate ?: '-' }}</strong></div>
-                            <div class="col-6"><small class="text-muted d-block">Temperature</small><strong>{{ $latest_vitals->temperature ?: '-' }}</strong></div>
-                            <div class="col-6"><small class="text-muted d-block">Respiratory rate</small><strong>{{ $latest_vitals->respiratory_rate ?: '-' }}</strong></div>
-                            <div class="col-6"><small class="text-muted d-block">O2 saturation</small><strong>{{ $latest_vitals->o2_sat ?: '-' }}</strong></div>
-                            <div class="col-6"><small class="text-muted d-block">Recorded</small><strong>{{ $date($latest_vitals->recorded_at) }}</strong></div>
+                        <div class="fact-grid">
+                            <div><p class="fact-label">Blood pressure</p><p class="fact-value">{{ $latest_vitals->blood_pressure ?: '-' }} mmHg</p></div>
+                            <div><p class="fact-label">Heart rate</p><p class="fact-value">{{ $latest_vitals->heart_rate ?: '-' }} bpm</p></div>
+                            <div><p class="fact-label">Temperature</p><p class="fact-value">{{ $latest_vitals->temperature ?: '-' }} &deg;C</p></div>
+                            <div><p class="fact-label">Respiratory rate</p><p class="fact-value">{{ $latest_vitals->respiratory_rate ?: '-' }} breaths/min</p></div>
+                            <div><p class="fact-label">O2 saturation</p><p class="fact-value">{{ $latest_vitals->o2_sat ?: '-' }}%</p></div>
+                            <div><p class="fact-label">Recorded</p><p class="fact-value">{{ $date($latest_vitals->recorded_at) }}</p></div>
                         </div>
                     @else
                         <p class="text-muted mb-0">No vital signs recorded.</p>
@@ -303,7 +303,7 @@
                 <div class="analytics-card">
                     <div class="analytics-header"><h4>Clinical Notes</h4></div>
                     @forelse ($notes as $note)
-                        <div class="border-bottom py-2">
+                        <div class="note-row">
                             <div class="d-flex justify-content-between">
                                 <strong>{{ $note->authored_by ?: 'Care team' }}</strong>
                                 <small class="text-muted">{{ $date($note->created_at) }}</small>

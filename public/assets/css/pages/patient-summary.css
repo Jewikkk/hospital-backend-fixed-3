@@ -1,0 +1,299 @@
+/* ======================================================
+   PATIENT SUMMARY PAGE (centralized EMR summary)
+   Same shared patterns as patient-records.css and
+   patient-registry.css so the page matches the system
+   theme in both light and dark mode.
+====================================================== */
+
+/* Defensive resets — keeps this page consistent even if it's
+   loaded before/without the shared dashboard.css & cards.css */
+
+.page-content *{
+    box-sizing:border-box;
+}
+
+.page-content p,
+.page-content ul,
+.page-content li{
+    margin:0;
+    padding:0;
+}
+
+/* ---- Page header (shared pattern with patient-registry.css) ---- */
+
+.page-header-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    flex-wrap:wrap;
+    gap:16px;
+    margin-bottom:32px;
+}
+
+.page-title{
+    font-size:22px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin-bottom:10px;
+    line-height:1.3;
+}
+
+/* Rhythm (gap + top margin) comes from the shared
+   components/breadcrumb.css. Keep per-item margins at zero. */
+
+.breadcrumb a,
+.breadcrumb span,
+.breadcrumb i{
+    margin-right:0;
+}
+
+.page-header-actions{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+.btn-outline-pill{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--white);
+    color:var(--text-dark);
+    border:1px solid var(--border-card);
+    border-radius:12px;
+    padding:13px 20px;
+    font-weight:600;
+    font-size:14px;
+    white-space:nowrap;
+    transition:.25s;
+}
+
+.btn-outline-pill:hover{
+    border-color:var(--primary);
+    color:var(--primary);
+}
+
+/* ---- Analytics card + header (shared card pattern) ---- */
+
+.analytics-card{
+    background:var(--white);
+    border:1px solid var(--border-card);
+    border-radius:16px;
+    padding:22px;
+}
+
+.analytics-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.analytics-header h4{
+    font-size:16px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0;
+}
+
+/* ---- Patient banner ---- */
+
+.patient-avatar{
+    width:72px;
+    height:72px;
+    border-radius:50%;
+    background:var(--success-bg);
+    color:var(--primary);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-size:24px;
+    font-weight:700;
+    flex-shrink:0;
+}
+
+.patient-name{
+    font-size:19px;
+    font-weight:700;
+    color:var(--text-dark);
+}
+
+.patient-banner-meta{
+    font-size:13px;
+    color:var(--text-secondary);
+}
+
+.latest-department-label{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    font-weight:600;
+    color:var(--text-light);
+    display:block;
+    margin-bottom:2px;
+}
+
+.latest-department-value{
+    font-size:14px;
+    font-weight:600;
+    color:var(--text-dark);
+}
+
+/* ---- Stat tiles (Admissions / Conditions / Allergies / Balance) ---- */
+
+.summary-stat-label{
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    font-weight:600;
+    color:var(--text-light);
+    margin-bottom:6px;
+}
+
+.summary-stat-value{
+    font-size:22px;
+    font-weight:700;
+    color:var(--text-dark);
+    line-height:1.25;
+}
+
+/* ---- Key/value facts (Latest Vital Signs) ---- */
+
+.fact-grid{
+    display:grid;
+    grid-template-columns:repeat(2, 1fr);
+    gap:14px 24px;
+}
+
+.fact-label{
+    font-size:12px;
+    color:var(--text-light);
+    margin-bottom:4px;
+}
+
+.fact-value{
+    font-size:14px;
+    font-weight:600;
+    color:var(--text-dark);
+    line-height:1.4;
+}
+
+/* ---- Status pills (same token families as patient-records.css) ---- */
+
+.pill{
+    display:inline-block;
+    padding:4px 12px;
+    border-radius:30px;
+    font-size:12px;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.pill-green{ background:var(--primary-light); color:var(--primary); }
+.pill-blue{ background:var(--info-bg); color:var(--info); }
+.pill-orange{ background:var(--warning-bg-soft); color:var(--warning-dark); }
+.pill-red{ background:var(--danger-bg); color:var(--danger-red); }
+
+/* ---- Tables inside cards (table-clean look, no Bootstrap borders) ---- */
+
+.analytics-card .table{
+    margin:0;
+}
+
+.analytics-card .table thead th{
+    text-align:left;
+    color:var(--text-light);
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    font-weight:600;
+    padding:0 10px 12px 10px;
+    border-bottom:1px solid var(--border-lighter);
+    background:transparent;
+}
+
+.analytics-card .table tbody td{
+    padding:14px 10px;
+    font-size:13.5px;
+    color:var(--text-primary);
+    border-bottom:1px solid var(--border-subtle);
+    vertical-align:middle;
+    background:transparent;
+}
+
+.analytics-card .table tbody tr:last-child td{
+    border-bottom:none;
+}
+
+.analytics-card .table tbody small{
+    color:var(--text-light);
+    font-size:11.5px;
+}
+
+/* ---- Lists inside cards (conditions / allergies / medications) ---- */
+
+.analytics-card h6{
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    font-weight:600;
+    color:var(--text-secondary);
+    margin:0 0 8px;
+}
+
+.analytics-card .list-unstyled li{
+    border-bottom:1px solid var(--border-subtle) !important;
+    font-size:13.5px;
+    color:var(--text-primary);
+}
+
+.analytics-card .list-unstyled li:last-child{
+    border-bottom:none !important;
+}
+
+/* ---- Clinical notes ---- */
+
+.note-row{
+    border-bottom:1px solid var(--border-subtle);
+    padding:12px 0;
+    font-size:13.5px;
+    color:var(--text-primary);
+}
+
+.note-row:last-child{
+    border-bottom:none;
+}
+
+.note-row p{
+    margin-top:4px;
+    line-height:1.5;
+}
+
+/* ---- Responsive ---- */
+
+@media (max-width:767px){
+    .page-header-row{
+        margin-bottom:24px;
+    }
+
+    .page-header-actions .btn-outline-pill{
+        padding:10px 16px;
+        font-size:13px;
+    }
+
+    .patient-avatar{
+        width:60px;
+        height:60px;
+        font-size:20px;
+    }
+
+    .summary-stat-value{
+        font-size:19px;
+    }
+
+    .fact-grid{
+        grid-template-columns:repeat(2, 1fr);
+        gap:12px 16px;
+    }
+}
