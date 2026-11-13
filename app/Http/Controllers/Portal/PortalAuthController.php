@@ -88,7 +88,10 @@ class PortalAuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('portal.login');
+        // Same back-button defense as the staff logout: ask the browser
+        // to drop everything it cached for this origin (Chrome/Edge/
+        // Firefox; Safari is covered by no-store + session-guard.js).
+        return redirect()->route('portal.login')->header('Clear-Site-Data', '"cache"');
     }
 
     // ---- Email verification ------------------------------------------------

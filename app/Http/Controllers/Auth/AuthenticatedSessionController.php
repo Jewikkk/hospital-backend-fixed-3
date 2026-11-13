@@ -99,6 +99,10 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerateToken();
 
-        return redirect('/');
+        // Belt-and-braces for the back-button privacy gap: Chrome, Edge
+        // and Firefox wipe the origin's cached content as this response
+        // lands. Safari ignores the header and is covered by the no-store
+        // response policy plus the session-guard bfcache reload script.
+        return redirect('/')->header('Clear-Site-Data', '"cache"');
     }
 }

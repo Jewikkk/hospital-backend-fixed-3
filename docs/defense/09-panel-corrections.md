@@ -244,3 +244,38 @@ every historical column intact and adds structured payer master data beside it.
   defense.
 - Any further panel correction should be appended to this file with its phase,
   implementation and evidence.
+
+## 10. Back-button session privacy after logout (Done - post-defense fix)
+
+- **Finding:** after logging out, pressing the browser Back button could still
+  re-render the last viewed panel from the browser's disk cache /
+  back-forward cache (bfcache) - the browser serves the stored page without
+  any request reaching the server, so the server-side login redirect never
+  fires. Server-side logout (session invalidate + token regeneration) was
+  already correct; the gap was purely in browser-side caching.
+- **Fix, three independent layers:**
+  1. `SecurityHeaders` middleware now marks **every web and API response**
+     `Cache-Control: no-store, no-cache, must-revalidate, max-age=0, private`
+     (plus `Pragma: no-cache`) unless the endpoint set its own no-store
+     policy (streaming downloads keep theirs). No authenticated page is
+     stored by the browser anymore, so Back/Forward triggers a real request
+     that the auth middleware can gate.
+  2. Both logouts (staff `AuthenticatedSessionController::destroy` and
+     portal `PortalAuthController::logout`) send
+     `Clear-Site-Data: "cache"`, which wipes the origin's cached content in
+     Chrome/Edge/Firefox the moment the logout response lands.
+  3. New `public/assets/js/session-guard.js`, loaded by both the staff
+     (`layouts/app.blade.php`) and patient-portal (`layouts/portal.blade.php`)
+     layouts, reloads any page the back/forward cache restores
+     (`pageshow` + `event.persisted` / `back_forward` navigation type).
+     Chrome 117+ may still bfcache even `no-store` pages within a session,
+     and Safari ignores `Clear-Site-Data` - the reload forces a real request,
+     and a logged-out session lands on the login page.
+- **Trade-off:** authenticated HTML/JSON is no longer cached by the browser
+  (one extra request on Back/Forward). Static CSS/JS/images are served
+  directly by Nginx with `vasset()` cache-busters and are unaffected.
+- **Evidence:** `tests/Feature/CachePolicyTest.php` (6 tests) - no-store on
+  the login page, an authenticated staff page and an authenticated API
+  response; `Clear-Site-Data: "cache"` on both logouts; session-guard script
+  present in both layouts. `BackupDownloadTest` confirms streaming downloads
+  keep their own policy.

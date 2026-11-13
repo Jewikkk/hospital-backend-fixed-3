@@ -106,6 +106,9 @@
     <script src="{{ vasset('assets/js/print.js') }}"></script>
     <!-- Main JS -->
     <script src="{{ vasset('assets/js/app.js') }}"></script>
+    <!-- Back/forward-cache guard: restored pages reload, so logged-out
+         Back navigation re-requests instead of re-rendering cached PHI -->
+    <script src="{{ vasset('assets/js/session-guard.js') }}"></script>
 
     {{-- Tom Select + progressive enhancement (all single-select dropdowns, searchable, scroll-capped) --}}
     <script src="https://cdn.jsdelivr.net/npm/tom-select@2.6.2/dist/js/tom-select.complete.min.js"></script>

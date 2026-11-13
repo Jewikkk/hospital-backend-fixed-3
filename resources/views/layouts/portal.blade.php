@@ -63,5 +63,9 @@
         <p>Your records are protected under the Data Privacy Act of 2012 (RA 10173). Ask the hospital Data Protection Officer about your rights.</p>
         <p>Hospital staff? <a href="{{ route('login') }}">Sign in to the Staff Portal</a>.</p>
     </footer>
+
+    <!-- Back/forward-cache guard: restored pages reload, so logged-out
+         Back navigation re-requests instead of re-rendering cached PHI -->
+    <script src="{{ vasset('assets/js/session-guard.js') }}"></script>
 </body>
 </html>
