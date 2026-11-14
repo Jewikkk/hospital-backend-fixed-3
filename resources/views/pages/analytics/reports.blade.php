@@ -326,7 +326,7 @@
                 </select>
                 <div class="modal-actions">
                     <button type="button" class="btn-modal" id="rpScheduleCancel">Cancel</button>
-                    <button type="submit" class="btn-modal primary">Schedule</button>
+                    <button type="submit" class="btn-modal primary" data-no-global-action>Schedule</button>
                 </div>
             </form>
         </div>
@@ -347,7 +347,7 @@
                 <p id="rpGeneratePasswordError" style="display:none;font-size:12.5px;color:#b91c1c;margin-bottom:12px;"></p>
                 <div class="modal-actions">
                     <button type="button" class="btn-modal" id="rpGeneratePasswordCancel">Cancel</button>
-                    <button type="submit" class="btn-modal primary">Generate report</button>
+                    <button type="submit" class="btn-modal primary" data-no-global-action>Generate report</button>
                 </div>
             </form>
         </div>
@@ -366,7 +366,10 @@
             <p id="rpDownloadPasswordError" style="display:none;font-size:12.5px;color:#b91c1c;margin-bottom:12px;"></p>
             <div class="modal-actions">
                 <button type="button" class="btn-modal" id="rpDownloadPasswordCancel">Cancel</button>
-                <button type="submit" class="btn-modal primary">Download</button>
+                {{-- data-no-global-action: the global click fallback in app.js used
+                     to see the label "Download", find no data-export-url, and open
+                     the browser print dialog on top of the real fetch download. --}}
+                <button type="submit" class="btn-modal primary" data-no-global-action>Download</button>
             </div>
         </form>
     </div>

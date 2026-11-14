@@ -408,6 +408,16 @@
         function has(text) { return label.indexOf(text) !== -1; }
         function hasIcon(text) { return iconClass.indexOf(text) !== -1; }
 
+        // A submit button inside a form is owned by that form: the form's
+        // own handler (or its native submission) is the whole action. This
+        // guard must run FIRST - the Reports download modal's "Download"
+        // button used to fall through to the Export/Download fallback below
+        // and opened the browser print dialog on top of the real download
+        // (and a search form's "Apply" submit could double-submit here).
+        if (btn.type === "submit" && btn.closest("form")) {
+            return;
+        }
+
         // --- Print — scoped preview-card if data-print-target exists, else fallback plain
         if (hasIcon("fa-print") || has("print")) {
             var pt = btn.getAttribute("data-print-target");
@@ -480,10 +490,8 @@
             return;
         }
 
-        // Submit buttons inside forms — let the form's own handler run, don't fallback to "not yet implemented"
-        if (btn.type === "submit" && btn.closest("form")) {
-            return;
-        }
+        // Submit buttons inside forms are handled at the top of this
+        // function — the form owns them; never reach the fallbacks below.
 
         // --- Finalize discharge ---
         if (has("finalize")) {
