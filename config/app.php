@@ -56,6 +56,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Build Identifier
+    |--------------------------------------------------------------------------
+    |
+    | The git commit that is deployed (e.g. HostForge's SOURCE_COMMIT or set
+    | manually at release time). Rendered as an HTML comment in the main
+    | layout so you can verify at a glance which build the domain serves:
+    | view source and search for "build:" — compare against `git rev-parse HEAD`.
+    |
+    */
+
+    'build' => env('APP_BUILD_SHA'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

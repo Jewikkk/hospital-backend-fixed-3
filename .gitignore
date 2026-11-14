@@ -1,5 +1,6 @@
 /.phpunit.cache
 /node_modules
+/bootstrap/cache/*.php
 /public/build
 /public/hot
 /storage/application/.gitignore
