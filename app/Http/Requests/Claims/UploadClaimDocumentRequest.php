@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Claims;
 
+use App\Services\MaintenanceSettings;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UploadClaimDocumentRequest extends FormRequest
@@ -17,11 +18,11 @@ class UploadClaimDocumentRequest extends FormRequest
         // Size + types come from System Settings > Documents (types are
         // intersected with a safe whitelist so junk config can't open up
         // executable uploads).
-        $mimes = \App\Services\MaintenanceSettings::allowedExtensions();
+        $mimes = MaintenanceSettings::allowedExtensions();
 
         return [
             'claim_id' => ['required', 'exists:claims,id'],
-            'document' => ['required', 'file', 'max:' . \App\Services\MaintenanceSettings::maxUploadKb(), 'mimes:' . implode(',', $mimes)],
+            'document' => ['required', 'file', 'max:'.MaintenanceSettings::maxUploadKb(), 'mimes:'.implode(',', $mimes)],
             'document_type' => ['nullable', 'string', 'max:100'],
             'linked_to' => ['nullable', 'string', 'max:50'],
         ];

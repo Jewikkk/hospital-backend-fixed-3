@@ -3,12 +3,11 @@
 namespace App\Http\Controllers\EMR;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Emr\ImportPatientsRequest;
 use App\Http\Requests\Emr\StorePatientRequest;
-use App\Models\ActivityLog;
 use App\Models\Admission;
 use App\Models\Appointment;
+use App\Models\ArchiveEvent;
 use App\Models\Department;
 use App\Models\Invoice;
 use App\Models\LaboratoryRequest;
@@ -24,11 +23,18 @@ use App\Models\PatientNote;
 use App\Models\PatientSocialHistory;
 use App\Models\PatientSurgery;
 use App\Models\Prescription;
-use App\Models\PrescriptionItem;
 use App\Models\User;
 use App\Models\VitalSign;
+use App\Services\ArchiveEligibility;
+use App\Services\ArchiveEvents;
+use App\Services\AuditLogger;
+use App\Services\LabResultRecorder;
+use App\Services\PatientSummaryService;
+use App\Services\PiiMasker;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class EmrController extends Controller
@@ -36,12 +42,14 @@ class EmrController extends Controller
     public function showPrescription(Prescription $prescription)
     {
         $prescription->load(['patient', 'items']);
+
         return view('pages.emr.prescription-detail', compact('prescription'));
     }
 
     public function showLabRequest(LaboratoryRequest $labRequest)
     {
         $labRequest->load(['patient', 'results']);
+
         return view('pages.emr.lab-request-detail', compact('labRequest'));
     }
 
@@ -59,7 +67,7 @@ class EmrController extends Controller
         // it now shares one implementation with the API so the two paths cannot
         // drift apart and become different validation rules.
         try {
-            $result = app(\App\Services\LabResultRecorder::class)
+            $result = app(LabResultRecorder::class)
                 ->record($labRequest, $request->all(), $request->user());
         } catch (\RuntimeException $e) {
             return back()->withErrors(['parameter' => $e->getMessage()]);
@@ -84,7 +92,7 @@ class EmrController extends Controller
         abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
 
         $validated = $request->validate([
-            'status' => ['required', \Illuminate\Validation\Rule::in(['Processing', 'Released', 'Cancelled'])],
+            'status' => ['required', Rule::in(['Processing', 'Released', 'Cancelled'])],
         ]);
 
         if (in_array($labRequest->status, ['Released', 'Cancelled'], true)) {
@@ -115,7 +123,7 @@ class EmrController extends Controller
         abort_unless(auth()->user()->canEditModule('emr'), 403, 'You do not have permission to modify medical records.');
 
         $validated = $request->validate([
-            'status' => ['required', \Illuminate\Validation\Rule::in(['Pending Review', 'Dispensed', 'Cancelled'])],
+            'status' => ['required', Rule::in(['Pending Review', 'Dispensed', 'Cancelled'])],
         ]);
 
         if (in_array($prescription->status, ['Dispensed', 'Cancelled'], true)) {
@@ -353,13 +361,13 @@ class EmrController extends Controller
         $patient->loadMissing(['insuranceProvider', 'insurancePackage']);
 
         $canEdit = $request->user()->canEditModule('emr');
-        $maskPhone = fn ($v) => $v ? \App\Services\PiiMasker::maskPhone($v) : '-';
-        $maskEmail = fn ($v) => $v ? \App\Services\PiiMasker::maskEmail($v) : '-';
+        $maskPhone = fn ($v) => $v ? PiiMasker::maskPhone($v) : '-';
+        $maskEmail = fn ($v) => $v ? PiiMasker::maskEmail($v) : '-';
 
         $initials = collect(explode(' ', $patient->full_name))->take(2)
             ->map(fn ($w) => strtoupper(mb_substr($w, 0, 1)))->implode('') ?: '--';
 
-        $summary = (new \App\Services\PatientSummaryService)->build($patient, $request->user());
+        $summary = (new PatientSummaryService)->build($patient, $request->user());
 
         // The same route serves the AJAX panel (JSON) and the centralized
         // patient summary page (HTML). The JSON keeps its original flat keys
@@ -424,50 +432,51 @@ class EmrController extends Controller
         // Issue #50 close-out: atomic counter via billing_sequences (P-).
         // Serializes concurrent creators on the row lock; unique exists-loop
         // remains as backstop (same pattern as BillingController).
-        return \Illuminate\Support\Facades\DB::transaction(function () {
+        return DB::transaction(function () {
             for ($attempt = 0; $attempt < 3; $attempt++) {
-                $row = \Illuminate\Support\Facades\DB::table('billing_sequences')
+                $row = DB::table('billing_sequences')
                     ->where('name', 'P-')->lockForUpdate()->first();
                 if ($row) {
                     $next = (int) $row->last_number + 1;
-                    \Illuminate\Support\Facades\DB::table('billing_sequences')
+                    DB::table('billing_sequences')
                         ->where('name', 'P-')->update(['last_number' => $next, 'updated_at' => now()]);
 
-                    $candidate = 'P-' . str_pad((string) $next, 7, '0', STR_PAD_LEFT);
-                    if (! \App\Models\Patient::withTrashed()->where('patient_no', $candidate)->exists()) {
+                    $candidate = 'P-'.str_pad((string) $next, 7, '0', STR_PAD_LEFT);
+                    if (! Patient::withTrashed()->where('patient_no', $candidate)->exists()) {
                         return $candidate;
                     }
+
                     continue;
                 }
 
-                $max = (int) \App\Models\Patient::withTrashed()->where('patient_no', 'like', 'P-%')
+                $max = (int) Patient::withTrashed()->where('patient_no', 'like', 'P-%')
                     ->get(['patient_no'])
                     ->map(fn ($p) => (int) substr($p->patient_no, 2))
                     ->max();
                 $next = $max + 1;
                 try {
-                    \Illuminate\Support\Facades\DB::table('billing_sequences')->insert([
+                    DB::table('billing_sequences')->insert([
                         'name' => 'P-', 'last_number' => $next,
                         'created_at' => now(), 'updated_at' => now(),
                     ]);
-                } catch (\Illuminate\Database\QueryException $e) {
+                } catch (QueryException $e) {
                     // Lost first-create race: retry and take the locked path.
                     continue;
                 }
 
-                $candidate = 'P-' . str_pad((string) $next, 7, '0', STR_PAD_LEFT);
-                if (! \App\Models\Patient::withTrashed()->where('patient_no', $candidate)->exists()) {
+                $candidate = 'P-'.str_pad((string) $next, 7, '0', STR_PAD_LEFT);
+                if (! Patient::withTrashed()->where('patient_no', $candidate)->exists()) {
                     return $candidate;
                 }
             }
 
             // Fallback: legacy scan (should be unreachable).
-            $last = \App\Models\Patient::withTrashed()->orderByDesc('patient_no')->value('patient_no');
+            $last = Patient::withTrashed()->orderByDesc('patient_no')->value('patient_no');
             $num = $last ? ((int) substr($last, 2)) + 1 : 1;
             do {
-                $candidate = 'P-' . str_pad((string) $num, 7, '0', STR_PAD_LEFT);
+                $candidate = 'P-'.str_pad((string) $num, 7, '0', STR_PAD_LEFT);
                 $num++;
-            } while (\App\Models\Patient::withTrashed()->where('patient_no', $candidate)->exists());
+            } while (Patient::withTrashed()->where('patient_no', $candidate)->exists());
 
             return $candidate;
         });
@@ -475,7 +484,7 @@ class EmrController extends Controller
 
     protected function logPatientActivity(Request $request, string $action, string $severity = 'Info', array|string|null $details = null): void
     {
-        \App\Services\AuditLogger::log($action, 'EMR', $details, $severity, 'Success', $request->user());
+        AuditLogger::log($action, 'EMR', $details, $severity, 'Success', $request->user());
     }
 
     public function storePatient(StorePatientRequest $request)
@@ -594,7 +603,7 @@ class EmrController extends Controller
         $validated = $request->validate([
             'patient_id' => ['required', 'exists:patients,id'],
             'admission_date' => ['required', 'date', 'before_or_equal:today'],
-            'admission_type' => ['required', \Illuminate\Validation\Rule::in(['Emergency', 'Elective', 'Observation', 'Transfer'])],
+            'admission_type' => ['required', Rule::in(['Emergency', 'Elective', 'Observation', 'Transfer'])],
             'diagnosis' => ['nullable', 'string', 'max:255'],
             'department' => ['nullable', 'string', 'max:255'],
             'room' => ['nullable', 'string', 'max:50'],
@@ -602,17 +611,17 @@ class EmrController extends Controller
             'attending_physician' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $patient = \App\Models\Patient::findOrFail($validated['patient_id']);
+        $patient = Patient::findOrFail($validated['patient_id']);
 
-        $active = \App\Models\Admission::where('patient_id', $patient->id)
+        $active = Admission::where('patient_id', $patient->id)
             ->where('status', 'Admitted')
             ->first();
         if ($active) {
             return back()->withErrors(['patient_id' => "Patient {$patient->full_name} is already admitted ({$active->admission_no}). Discharge first before a new admission."])->withInput();
         }
 
-        $admission = \App\Models\Admission::create([
-            'admission_no' => \App\Models\Admission::nextAdmissionNo(),
+        $admission = Admission::create([
+            'admission_no' => Admission::nextAdmissionNo(),
             'patient_id' => $patient->id,
             'admission_date' => $validated['admission_date'],
             'admission_type' => $validated['admission_type'],
@@ -656,7 +665,7 @@ class EmrController extends Controller
             'override' => ['nullable', 'boolean'],
         ]);
 
-        $eligibility = app(\App\Services\ArchiveEligibility::class)->forPatient($patient, $request->user());
+        $eligibility = app(ArchiveEligibility::class)->forPatient($patient, $request->user());
 
         if (! $eligibility['eligible']) {
             $mayOverride = $eligibility['override_allowed'] && $request->boolean('override');
@@ -677,11 +686,11 @@ class EmrController extends Controller
 
         $patient->delete();
 
-        \App\Services\ArchiveEvents::record(
+        ArchiveEvents::record(
             $patient,
             'patient',
             'EMR',
-            \App\Models\ArchiveEvent::ACTION_ARCHIVE,
+            ArchiveEvent::ACTION_ARCHIVE,
             $validated['reason'],
             $request->user(),
             $patientNo
@@ -710,11 +719,11 @@ class EmrController extends Controller
 
         $patient->restore();
 
-        \App\Services\ArchiveEvents::record(
+        ArchiveEvents::record(
             $patient,
             'patient',
             'EMR',
-            \App\Models\ArchiveEvent::ACTION_RESTORE,
+            ArchiveEvent::ACTION_RESTORE,
             $validated['reason'],
             $request->user(),
             $patient->patient_no
@@ -805,7 +814,7 @@ class EmrController extends Controller
 
             if ($missing) {
                 return back()->withErrors([
-                    'patients_csv' => 'The CSV header is missing required column(s): ' . implode(', ', $missing) . '.',
+                    'patients_csv' => 'The CSV header is missing required column(s): '.implode(', ', $missing).'.',
                 ]);
             }
         }
@@ -835,6 +844,7 @@ class EmrController extends Controller
             if (in_array('', $data['__required'], true)) {
                 $skipped[] = $lineNumber;
                 $reasons[$lineNumber] = 'missing first name, last name or birth date';
+
                 continue;
             }
 
@@ -842,12 +852,14 @@ class EmrController extends Controller
             if ($birthDate === null) {
                 $skipped[] = $lineNumber;
                 $reasons[$lineNumber] = 'unreadable birth date';
+
                 continue;
             }
 
             if ($birthDate->isFuture()) {
                 $skipped[] = $lineNumber;
                 $reasons[$lineNumber] = 'birth date is in the future';
+
                 continue;
             }
 
@@ -855,6 +867,7 @@ class EmrController extends Controller
             if ($patientNo === false) {
                 $skipped[] = $lineNumber;
                 $reasons[$lineNumber] = 'patient number already exists';
+
                 continue;
             }
 
@@ -878,13 +891,14 @@ class EmrController extends Controller
                 $skipped[] = $lineNumber;
                 $reasons[$lineNumber] = 'could not be saved';
                 report($e);
+
                 continue;
             }
 
             $imported++;
         }
 
-        \App\Services\AuditLogger::log(
+        AuditLogger::log(
             "Imported {$imported} patients from CSV",
             'EMR',
             ['imported' => $imported, 'skipped_rows' => $skipped],
@@ -894,7 +908,7 @@ class EmrController extends Controller
         if ($imported === 0) {
             $message = 'No patients were imported.';
             if (count($skipped) > 0) {
-                $message .= ' All ' . count($skipped) . ' data row(s) were skipped: ' . $this->importSkipSummary($reasons) . '.';
+                $message .= ' All '.count($skipped).' data row(s) were skipped: '.$this->importSkipSummary($reasons).'.';
             }
 
             return back()->withErrors(['patients_csv' => $message]);
@@ -902,7 +916,7 @@ class EmrController extends Controller
 
         $message = "Imported {$imported} patient(s) successfully.";
         if (count($skipped) > 0) {
-            $message .= ' Skipped ' . count($skipped) . ' row(s): ' . $this->importSkipSummary($reasons) . '.';
+            $message .= ' Skipped '.count($skipped).' row(s): '.$this->importSkipSummary($reasons).'.';
         }
 
         return back()->with('status', $message);
@@ -1115,7 +1129,7 @@ class EmrController extends Controller
 
         fclose($handle);
 
-        return array_values(array_filter($rows, fn ($row) => !empty(array_filter($row))));
+        return array_values(array_filter($rows, fn ($row) => ! empty(array_filter($row))));
     }
 
     /**
@@ -1127,7 +1141,7 @@ class EmrController extends Controller
      * no indication that the requested one was unreachable. Only a request
      * with no ?patient= at all falls back to the last viewed patient.
      *
-     * @return Patient|null  null when nothing is selected yet
+     * @return Patient|null null when nothing is selected yet
      */
     protected function resolvePatientForRecordPage(Request $request): ?Patient
     {
@@ -1393,6 +1407,7 @@ class EmrController extends Controller
             if ($end) {
                 $q->where('admission_date', '<', $end);
             }
+
             return $q->get()
                 ->map(fn ($a) => $a->lengthOfStayDays())
                 ->filter(fn ($days) => $days !== null)
@@ -1442,6 +1457,7 @@ class EmrController extends Controller
 
         $admissionTypes = collect(['Emergency', 'Elective', 'Observation', 'Transfer'])->map(function ($t) use ($typeCounts, $typeTotal) {
             $count = (int) ($typeCounts[$t] ?? 0);
+
             return [
                 'type' => $t,
                 'count' => $count,
@@ -1631,7 +1647,7 @@ class EmrController extends Controller
 
         $headers = [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="admission-history-' . now()->format('Y-m-d') . '.csv"',
+            'Content-Disposition' => 'attachment; filename="admission-history-'.now()->format('Y-m-d').'.csv"',
         ];
 
         $callback = function () use ($admissions) {
@@ -1933,18 +1949,18 @@ class EmrController extends Controller
             // Marked so the client can split the two fragments apart. The card
             // and the table arrive in one response, so they can never drift.
             return '<div id="labTableFragment">'
-                . view('pages.emr.partials.lab-table', [
+                .view('pages.emr.partials.lab-table', [
                     'requests' => $requests,
                 ])->render()
-                . '</div><div id="labPreviewFragment">'
-                . view('pages.emr.partials.lab-preview', [
+                .'</div><div id="labPreviewFragment">'
+                .view('pages.emr.partials.lab-preview', [
                     'previewLabRequest' => $previewLab,
                     'previewAdmission' => $previewLab
                         ? Admission::where('patient_id', $previewLab->patient_id)
                             ->orderByDesc('admission_date')->first()
                         : null,
                 ])->render()
-                . '</div>';
+                .'</div>';
         }
 
         $totalRequests = LaboratoryRequest::count();
@@ -2109,7 +2125,7 @@ class EmrController extends Controller
             'priority' => 'nullable|string|max:50',
         ]);
 
-        $validated['request_no'] = 'LR-' . strtoupper(uniqid());
+        $validated['request_no'] = 'LR-'.strtoupper(uniqid());
         $validated['status'] = 'Pending';
         $validated['date_requested'] = now();
 
@@ -2137,7 +2153,7 @@ class EmrController extends Controller
         ]);
 
         $prescription = Prescription::create([
-            'rx_no' => 'RX-' . strtoupper(uniqid()),
+            'rx_no' => 'RX-'.strtoupper(uniqid()),
             'patient_id' => $validated['patient_id'],
             'prescribed_by' => $validated['prescribed_by'] ?? null,
             'date_prescribed' => $validated['date_prescribed'],
@@ -2162,13 +2178,13 @@ class EmrController extends Controller
             $search = $request->input('search');
             $query->where(function ($q) use ($search) {
                 $q->where('physician', 'like', "%{$search}%")
-                  ->orWhere('reason', 'like', "%{$search}%")
-                  ->orWhere('status', 'like', "%{$search}%")
-                  ->orWhereHas('patient', function ($pq) use ($search) {
-                      $pq->where('first_name', 'like', "%{$search}%")
-                         ->orWhere('last_name', 'like', "%{$search}%")
-                         ->orWhere('patient_no', 'like', "%{$search}%");
-                  });
+                    ->orWhere('reason', 'like', "%{$search}%")
+                    ->orWhere('status', 'like', "%{$search}%")
+                    ->orWhereHas('patient', function ($pq) use ($search) {
+                        $pq->where('first_name', 'like', "%{$search}%")
+                            ->orWhere('last_name', 'like', "%{$search}%")
+                            ->orWhere('patient_no', 'like', "%{$search}%");
+                    });
             });
         }
         if ($request->filled('status')) {
@@ -2210,13 +2226,13 @@ class EmrController extends Controller
             $search = $request->input('search');
             $query->where(function ($q) use ($search) {
                 $q->where('physician', 'like', "%{$search}%")
-                  ->orWhere('reason', 'like', "%{$search}%")
-                  ->orWhere('status', 'like', "%{$search}%")
-                  ->orWhereHas('patient', function ($pq) use ($search) {
-                      $pq->where('first_name', 'like', "%{$search}%")
-                         ->orWhere('last_name', 'like', "%{$search}%")
-                         ->orWhere('patient_no', 'like', "%{$search}%");
-                  });
+                    ->orWhere('reason', 'like', "%{$search}%")
+                    ->orWhere('status', 'like', "%{$search}%")
+                    ->orWhereHas('patient', function ($pq) use ($search) {
+                        $pq->where('first_name', 'like', "%{$search}%")
+                            ->orWhere('last_name', 'like', "%{$search}%")
+                            ->orWhere('patient_no', 'like', "%{$search}%");
+                    });
             });
         }
         if ($request->filled('status')) {
@@ -2251,7 +2267,7 @@ class EmrController extends Controller
 
         $appointment = Appointment::create($validated);
 
-        \App\Services\AuditLogger::log(
+        AuditLogger::log(
             "Scheduled an appointment for {$appointment->patient->full_name} with {$appointment->physician} on {$appointment->scheduled_at->format('M d, Y h:i A')}",
             'EMR',
             ['appointment_id' => $appointment->id, 'patient_id' => $appointment->patient_id],
@@ -2294,7 +2310,7 @@ class EmrController extends Controller
             ->each(function ($request) use (&$days) {
                 $key = Carbon::parse($request->date_requested)->toDateString();
 
-                if (!isset($days[$key])) {
+                if (! isset($days[$key])) {
                     return;
                 }
 
@@ -2382,7 +2398,7 @@ class EmrController extends Controller
             ->each(function ($prescription) use (&$days) {
                 $key = Carbon::parse($prescription->date_prescribed)->toDateString();
 
-                if (!isset($days[$key])) {
+                if (! isset($days[$key])) {
                     return;
                 }
 

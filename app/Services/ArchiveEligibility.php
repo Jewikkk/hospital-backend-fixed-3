@@ -3,11 +3,11 @@
 namespace App\Services;
 
 use App\Models\Admission;
+use App\Models\Claim;
 use App\Models\DischargeClearance;
 use App\Models\Invoice;
-use App\Models\Claim;
-use App\Models\ScheduledReport;
 use App\Models\Patient;
+use App\Models\ScheduledReport;
 use App\Models\User;
 
 /**

@@ -8,6 +8,7 @@ use App\Services\ReportDateWindow;
 use App\Services\ReportRenderer;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -101,7 +102,7 @@ class ReportScheduleRunCommand extends Command
      * timestamp: a daily schedule set for 00:00 should be considered due for the
      * whole of that day, not only in the minute after midnight.
      *
-     * @return \Illuminate\Database\Eloquent\Collection<int, ScheduledReport>
+     * @return Collection<int, ScheduledReport>
      */
     private function dueSchedules()
     {

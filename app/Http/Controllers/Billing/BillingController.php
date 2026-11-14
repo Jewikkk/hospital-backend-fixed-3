@@ -3,20 +3,22 @@
 namespace App\Http\Controllers\Billing;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Billing\StoreInvoiceRequest;
 use App\Http\Requests\Billing\StorePaymentRequest;
 use App\Http\Requests\Billing\UpdateInvoiceRequest;
-use App\Models\ActivityLog;
+use App\Mail\InvoiceCreated;
 use App\Models\Admission;
+use App\Models\ArchiveEvent;
 use App\Models\DischargeChecklistItem;
 use App\Models\DischargeClearance;
 use App\Models\InsuranceCredit;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
-use App\Models\Payment;
 use App\Models\Patient;
-use App\Models\Setting;
+use App\Models\Payment;
+use App\Policies\InvoicePolicy;
+use App\Services\ArchiveEligibility;
+use App\Services\ArchiveEvents;
 use App\Services\AuditLogger;
 use App\Services\BillGenerator;
 use App\Services\BillingSequence;
@@ -24,17 +26,17 @@ use App\Services\BillingSettings;
 use App\Services\ChargeSet;
 use App\Services\InvoiceFinalizer;
 use App\Services\MfaService;
+use App\Services\NotificationSettings;
 use App\Services\PatientBalance;
 use App\Services\RunningBill;
 use App\Services\StepUp;
-
+use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class BillingController extends Controller
@@ -57,7 +59,7 @@ class BillingController extends Controller
         );
 
         // Issue #50 close-out: READ roles see only viewable invoices.
-        $invoiceQuery = \App\Policies\InvoicePolicy::scopeViewable(
+        $invoiceQuery = InvoicePolicy::scopeViewable(
             Invoice::where('patient_id', $patient->id),
             $request->user()
         );
@@ -93,7 +95,7 @@ class BillingController extends Controller
         );
 
         // Issue #50 close-out: READ roles see only viewable invoices.
-        $viewableIds = \App\Policies\InvoicePolicy::scopeViewable(
+        $viewableIds = InvoicePolicy::scopeViewable(
             Invoice::where('patient_id', $patient->id),
             $request->user()
         )->pluck('id')->all();
@@ -450,7 +452,7 @@ class BillingController extends Controller
         };
     }
 
-public function showInvoice(Request $request, Invoice $invoice)
+    public function showInvoice(Request $request, Invoice $invoice)
     {
         // Object-level authorization via InvoicePolicy (issue #50 Phase 1).
         // Currently enforces billing module access; department/care-team
@@ -550,7 +552,7 @@ public function showInvoice(Request $request, Invoice $invoice)
         }
 
         // Issue #50 close-out: READ roles see only own department OR care-team.
-        $query = \App\Policies\InvoicePolicy::scopeViewable($query, $request->user());
+        $query = InvoicePolicy::scopeViewable($query, $request->user());
 
         $invoices = $query->orderByDesc('invoice_date')->paginate(10)->withQueryString();
 
@@ -610,8 +612,8 @@ public function showInvoice(Request $request, Invoice $invoice)
                 ),
                 'outstanding' => $pct(
                     (float) Invoice::sum('total_amount') - (float) Invoice::sum('paid_amount'),
-                    (float) Invoice::whereDate('created_at', '<=', $yesterday . ' 23:59:59')->sum('total_amount')
-                        - (float) Invoice::whereDate('created_at', '<=', $yesterday . ' 23:59:59')->sum('paid_amount')
+                    (float) Invoice::whereDate('created_at', '<=', $yesterday.' 23:59:59')->sum('total_amount')
+                        - (float) Invoice::whereDate('created_at', '<=', $yesterday.' 23:59:59')->sum('paid_amount')
                 ),
                 'generated' => $pct(
                     Invoice::whereDate('invoice_date', today())->count(),
@@ -623,7 +625,7 @@ public function showInvoice(Request $request, Invoice $invoice)
                 ),
                 'overdue' => $pct(
                     Invoice::where('status', 'Overdue')->count(),
-                    Invoice::where('status', 'Overdue')->whereDate('updated_at', '<=', $yesterday . ' 23:59:59')->count()
+                    Invoice::where('status', 'Overdue')->whereDate('updated_at', '<=', $yesterday.' 23:59:59')->count()
                 ),
                 'collection_time' => round($avgCollectionDays - $prevAvgCollection, 1),
             ],
@@ -877,7 +879,7 @@ public function showInvoice(Request $request, Invoice $invoice)
 
         $headers = [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="payments-' . now()->format('Y-m-d') . '.csv"',
+            'Content-Disposition' => 'attachment; filename="payments-'.now()->format('Y-m-d').'.csv"',
         ];
 
         $callback = function () use ($payments) {
@@ -1191,7 +1193,7 @@ public function showInvoice(Request $request, Invoice $invoice)
         ]);
         $clearance->forceFill(['status' => 'Waiting Billing', 'progress' => 0, 'last_updated' => now()])->save();
 
-        $this->logBillingActivity($request, "Opened discharge clearance for patient #{$clearance->patient_id}" . ($clearance->admission ? " ({$clearance->admission->admission_no})" : ''), 'Info', json_encode(['clearance_id' => $clearance->id, 'patient_id' => $clearance->patient_id, 'admission_id' => $clearance->admission_id]));
+        $this->logBillingActivity($request, "Opened discharge clearance for patient #{$clearance->patient_id}".($clearance->admission ? " ({$clearance->admission->admission_no})" : ''), 'Info', json_encode(['clearance_id' => $clearance->id, 'patient_id' => $clearance->patient_id, 'admission_id' => $clearance->admission_id]));
 
         return back()->with('status', 'Discharge clearance opened and queued for billing review.');
     }
@@ -1332,7 +1334,7 @@ public function showInvoice(Request $request, Invoice $invoice)
 
         $headers = [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="receipts-' . now()->format('Y-m-d') . '.csv"',
+            'Content-Disposition' => 'attachment; filename="receipts-'.now()->format('Y-m-d').'.csv"',
         ];
 
         $callback = function () use ($receipts) {
@@ -1556,7 +1558,7 @@ public function showInvoice(Request $request, Invoice $invoice)
         $validated = $request->validated();
 
         // If admission_id given, ensure it belongs to the selected patient
-        if (!empty($validated['admission_id'])) {
+        if (! empty($validated['admission_id'])) {
             $admission = Admission::find($validated['admission_id']);
             if ($admission && (int) $admission->patient_id !== (int) $validated['patient_id']) {
                 return back()->withErrors(['admission_id' => 'The selected admission does not belong to the chosen patient.'])->withInput();
@@ -1609,9 +1611,9 @@ public function showInvoice(Request $request, Invoice $invoice)
             return $inv;
         });
 
-        $this->logBillingActivity($request, "Created draft invoice {$invoice->invoice_no} for patient #{$invoice->patient_id} (PHP " . number_format($total, 2) . ')', 'Info', json_encode(['invoice_id' => $invoice->id, 'invoice_no' => $invoice->invoice_no, 'patient_id' => $invoice->patient_id, 'subtotal' => $pricing['subtotal'], 'tax_rate' => $pricing['tax_rate'], 'tax_amount' => $pricing['tax_amount'], 'total' => $total, 'due_date' => $invoice->due_date?->toDateString()]));
+        $this->logBillingActivity($request, "Created draft invoice {$invoice->invoice_no} for patient #{$invoice->patient_id} (PHP ".number_format($total, 2).')', 'Info', json_encode(['invoice_id' => $invoice->id, 'invoice_no' => $invoice->invoice_no, 'patient_id' => $invoice->patient_id, 'subtotal' => $pricing['subtotal'], 'tax_rate' => $pricing['tax_rate'], 'tax_amount' => $pricing['tax_amount'], 'total' => $total, 'due_date' => $invoice->due_date?->toDateString()]));
 
-        return back()->with('status', "Draft invoice {$invoice->invoice_no} created (PHP " . number_format($total, 2) . ($pricing['tax_rate'] > 0 ? ", incl. {$pricing['tax_rate']}% VAT" : '') . "). It is not yet receivable — review it and finalize it to post it.");
+        return back()->with('status', "Draft invoice {$invoice->invoice_no} created (PHP ".number_format($total, 2).($pricing['tax_rate'] > 0 ? ", incl. {$pricing['tax_rate']}% VAT" : '').'). It is not yet receivable — review it and finalize it to post it.');
     }
 
     /**
@@ -1641,7 +1643,7 @@ public function showInvoice(Request $request, Invoice $invoice)
 
         $validated = $request->validated();
 
-        if (!empty($validated['admission_id'])) {
+        if (! empty($validated['admission_id'])) {
             $admission = Admission::find($validated['admission_id']);
             if ($admission && (int) $admission->patient_id !== (int) $validated['patient_id']) {
                 return back()->withErrors(['admission_id' => 'The selected admission does not belong to the chosen patient.'])->withInput();
@@ -1657,7 +1659,7 @@ public function showInvoice(Request $request, Invoice $invoice)
                 $locked = Invoice::withDrafts()->where('id', $invoice->id)->lockForUpdate()->firstOrFail();
 
                 if ($total < (float) $locked->paid_amount) {
-                    throw new \RuntimeException('Total amount cannot be less than already-paid amount (PHP ' . number_format($locked->paid_amount, 2) . '). Record a refund/adjustment instead.');
+                    throw new \RuntimeException('Total amount cannot be less than already-paid amount (PHP '.number_format($locked->paid_amount, 2).'). Record a refund/adjustment instead.');
                 }
 
                 // A draft stays a draft. It was already asserted above, but the
@@ -1708,36 +1710,36 @@ public function showInvoice(Request $request, Invoice $invoice)
         return back()->with('status', "Draft invoice {$invoice->invoice_no} updated. Finalize it to post it as a receivable.");
     }
 
-/**
- * Generate this patient's bill from the chart.
- *
- * Reachable from the Billing page and from the Discharge Clearance panel, and
- * both call BillGenerator::ensureDraft() - the same method, which returns the
- * existing draft for a stay rather than making a second one. That is why the
- * two buttons can never produce two invoices for one admission.
- *
- * Idempotency middleware is not the thing making that safe: it replays a repeat
- * of the *same* submission. Two people clicking for the same stay are two
- * different submissions, and the guarantee there comes from the unique index on
- * open_draft_key plus the patient row lock inside the generator.
- */
-public function generateBill(Request $request)
-{
-    abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to generate invoices.');
+    /**
+     * Generate this patient's bill from the chart.
+     *
+     * Reachable from the Billing page and from the Discharge Clearance panel, and
+     * both call BillGenerator::ensureDraft() - the same method, which returns the
+     * existing draft for a stay rather than making a second one. That is why the
+     * two buttons can never produce two invoices for one admission.
+     *
+     * Idempotency middleware is not the thing making that safe: it replays a repeat
+     * of the *same* submission. Two people clicking for the same stay are two
+     * different submissions, and the guarantee there comes from the unique index on
+     * open_draft_key plus the patient row lock inside the generator.
+     */
+    public function generateBill(Request $request)
+    {
+        abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to generate invoices.');
 
-    $validated = $request->validate([
-        'patient_id' => ['required', 'exists:patients,id'],
-        'admission_id' => ['nullable', 'exists:admissions,id'],
-    ]);
+        $validated = $request->validate([
+            'patient_id' => ['required', 'exists:patients,id'],
+            'admission_id' => ['nullable', 'exists:admissions,id'],
+        ]);
 
-    $patient = Patient::findOrFail($validated['patient_id']);
-    $admission = ! empty($validated['admission_id']) ? Admission::find($validated['admission_id']) : null;
+        $patient = Patient::findOrFail($validated['patient_id']);
+        $admission = ! empty($validated['admission_id']) ? Admission::find($validated['admission_id']) : null;
 
-    if ($admission && (int) $admission->patient_id !== (int) $patient->id) {
-        return back()->withErrors([
-            'admission_id' => 'The selected admission does not belong to the chosen patient.',
-        ])->withInput();
-    }
+        if ($admission && (int) $admission->patient_id !== (int) $patient->id) {
+            return back()->withErrors([
+                'admission_id' => 'The selected admission does not belong to the chosen patient.',
+            ])->withInput();
+        }
 
         $result = app(BillGenerator::class)->ensureDraft($patient, $admission);
         $invoice = $result['invoice'];
@@ -1772,71 +1774,71 @@ public function generateBill(Request $request)
             ])
         );
 
-    $note = $charges->hasUnpriced()
-        ? ' '.$this->unpricedNotice($charges)
-        : '';
+        $note = $charges->hasUnpriced()
+            ? ' '.$this->unpricedNotice($charges)
+            : '';
 
-    return back()->with(
-        'status',
-        ($result['created']
-            ? "Draft {$invoice->invoice_no} generated with {$charges->count()} line".($charges->count() === 1 ? '' : 's').'.'
-            : "Draft {$invoice->invoice_no} already exists for this stay.").$note
-    );
-}
-
-/**
- * Rebuild a draft from the chart, throwing away manual adjustments.
- *
- * Deliberately a separate action from generateBill: regenerating discards lines a
- * person typed by hand, which must be their decision and not a side effect of
- * pressing the same button twice.
- */
-public function regenerateBill(Request $request, Invoice $invoice)
-{
-    abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to generate invoices.');
-
-    try {
-        $result = app(BillGenerator::class)->regenerate($invoice);
-    } catch (\RuntimeException $e) {
-        return back()->withErrors(['status' => $e->getMessage()]);
+        return back()->with(
+            'status',
+            ($result['created']
+                ? "Draft {$invoice->invoice_no} generated with {$charges->count()} line".($charges->count() === 1 ? '' : 's').'.'
+                : "Draft {$invoice->invoice_no} already exists for this stay.").$note
+        );
     }
 
-    $draft = $result['invoice'];
-    $charges = $result['charges'];
+    /**
+     * Rebuild a draft from the chart, throwing away manual adjustments.
+     *
+     * Deliberately a separate action from generateBill: regenerating discards lines a
+     * person typed by hand, which must be their decision and not a side effect of
+     * pressing the same button twice.
+     */
+    public function regenerateBill(Request $request, Invoice $invoice)
+    {
+        abort_unless($request->user()->canEditModule('billing'), 403, 'You do not have permission to generate invoices.');
 
-    $this->logBillingActivity(
-        $request,
-        "Regenerated draft invoice {$draft->invoice_no} from the chart",
-        'Warning',
-        json_encode([
-            'invoice_id' => $draft->id,
-            'invoice_no' => $draft->invoice_no,
-            'lines' => $charges->count(),
-            'unpriced' => count($charges->unpriced),
-            'subtotal' => $charges->subtotal(),
-        ])
-    );
+        try {
+            $result = app(BillGenerator::class)->regenerate($invoice);
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['status' => $e->getMessage()]);
+        }
 
-    $note = $charges->hasUnpriced() ? ' '.$this->unpricedNotice($charges) : '';
+        $draft = $result['invoice'];
+        $charges = $result['charges'];
 
-    return back()->with(
-        'status',
-        "Draft {$draft->invoice_no} rebuilt from the chart with {$charges->count()} line".($charges->count() === 1 ? '' : 's').'. Any manual adjustments were discarded.'.$note
-    );
-}
+        $this->logBillingActivity(
+            $request,
+            "Regenerated draft invoice {$draft->invoice_no} from the chart",
+            'Warning',
+            json_encode([
+                'invoice_id' => $draft->id,
+                'invoice_no' => $draft->invoice_no,
+                'lines' => $charges->count(),
+                'unpriced' => count($charges->unpriced),
+                'subtotal' => $charges->subtotal(),
+            ])
+        );
 
-private function unpricedNotice(ChargeSet $charges): string
-{
-    $labels = collect($charges->unpriced)->pluck('description')->unique()->take(4);
+        $note = $charges->hasUnpriced() ? ' '.$this->unpricedNotice($charges) : '';
 
-    return count($charges->unpriced).' recorded charge'.(count($charges->unpriced) === 1 ? '' : 's')
-        .' could not be priced and '.($labels->implode(', '))
-        .' '.($labels->count() === 1 ? 'is' : 'are')
-        .' not on the draft — nothing was billed at zero. Price them on the Price List page, then regenerate.';
-}
+        return back()->with(
+            'status',
+            "Draft {$draft->invoice_no} rebuilt from the chart with {$charges->count()} line".($charges->count() === 1 ? '' : 's').'. Any manual adjustments were discarded.'.$note
+        );
+    }
 
-/**
- * Post a reviewed draft as a receivable.
+    private function unpricedNotice(ChargeSet $charges): string
+    {
+        $labels = collect($charges->unpriced)->pluck('description')->unique()->take(4);
+
+        return count($charges->unpriced).' recorded charge'.(count($charges->unpriced) === 1 ? '' : 's')
+            .' could not be priced and '.($labels->implode(', '))
+            .' '.($labels->count() === 1 ? 'is' : 'are')
+            .' not on the draft — nothing was billed at zero. Price them on the Price List page, then regenerate.';
+    }
+
+    /**
+     * Post a reviewed draft as a receivable.
      *
      * This is the gate that makes automatic billing safe. Before it, an invoice
      * became money the instant it was inserted - which is why the create form
@@ -1981,11 +1983,11 @@ private function unpricedNotice(ChargeSet $charges): string
         try {
             $payment = DB::transaction(function () use ($validated) {
                 $invoiceLocked = null;
-                if (!empty($validated['invoice_id'])) {
+                if (! empty($validated['invoice_id'])) {
                     $invoiceLocked = Invoice::where('id', $validated['invoice_id'])->lockForUpdate()->firstOrFail();
                     $outstanding = round((float) $invoiceLocked->total_amount - (float) $invoiceLocked->paid_amount, 2);
                     if (($validated['status'] ?? 'Completed') === 'Completed' && (float) $validated['amount_paid'] > $outstanding + 0.01) {
-                        throw new \RuntimeException('Payment exceeds outstanding balance (PHP ' . number_format($outstanding, 2) . ').');
+                        throw new \RuntimeException('Payment exceeds outstanding balance (PHP '.number_format($outstanding, 2).').');
                     }
                 }
 
@@ -2031,7 +2033,7 @@ private function unpricedNotice(ChargeSet $charges): string
             return back()->withErrors(['amount_paid' => $e->getMessage()])->withInput();
         }
 
-        $this->logBillingActivity($request, "Recorded payment {$payment->receipt_no} (PHP " . number_format($payment->amount_paid, 2) . ") via {$payment->payment_method}", 'Info', json_encode(['payment_id' => $payment->id, 'receipt_no' => $payment->receipt_no, 'invoice_id' => $payment->invoice_id, 'patient_id' => $payment->patient_id, 'amount' => $payment->amount_paid]));
+        $this->logBillingActivity($request, "Recorded payment {$payment->receipt_no} (PHP ".number_format($payment->amount_paid, 2).") via {$payment->payment_method}", 'Info', json_encode(['payment_id' => $payment->id, 'receipt_no' => $payment->receipt_no, 'invoice_id' => $payment->invoice_id, 'patient_id' => $payment->patient_id, 'amount' => $payment->amount_paid]));
 
         return back()->with('status', "Payment {$payment->receipt_no} recorded successfully.");
     }
@@ -2251,7 +2253,7 @@ private function unpricedNotice(ChargeSet $charges): string
 
         $this->logBillingActivity(
             $request,
-            "Recorded insurance remittance {$result['payment']->receipt_no} (PHP " . number_format($amount, 2) . ') for claim '.($result['claim']?->claim_no ?? '—'),
+            "Recorded insurance remittance {$result['payment']->receipt_no} (PHP ".number_format($amount, 2).') for claim '.($result['claim']?->claim_no ?? '—'),
             'Info',
             json_encode([
                 'payment_id' => $result['payment']->id,
@@ -2291,7 +2293,7 @@ private function unpricedNotice(ChargeSet $charges): string
                 if ($invoiceLocked) {
                     $outstanding = round((float) $invoiceLocked->total_amount - (float) $invoiceLocked->paid_amount, 2);
                     if ((float) $locked->amount_paid > $outstanding + 0.01) {
-                        throw new \RuntimeException('Payment exceeds outstanding balance (PHP ' . number_format($outstanding, 2) . ').');
+                        throw new \RuntimeException('Payment exceeds outstanding balance (PHP '.number_format($outstanding, 2).').');
                     }
                     $invoiceLocked->paid_amount = round((float) $invoiceLocked->paid_amount + (float) $locked->amount_paid, 2);
                     $balance = round((float) $invoiceLocked->total_amount - (float) $invoiceLocked->paid_amount, 2);
@@ -2332,7 +2334,7 @@ private function unpricedNotice(ChargeSet $charges): string
         // Checklist validation — Billing must not be pending; Insurance/Pharmacy/Lab must not be pending
         $nonReadyStatuses = ['Waiting Billing', 'Pending Insurance', 'Pending Pharmacy', 'Pending Laboratory'];
         if (in_array($clearance->status, $nonReadyStatuses, true)) {
-            return $this->dischargeBlocked($request, 'status', 'Discharge cannot be finalized while status is "' . $clearance->status . '". Clear all department clearances first.');
+            return $this->dischargeBlocked($request, 'status', 'Discharge cannot be finalized while status is "'.$clearance->status.'". Clear all department clearances first.');
         }
 
         // Outstanding balance — BLOCK when > 0 (owner requirement, issue #50).
@@ -2346,7 +2348,7 @@ private function unpricedNotice(ChargeSet $charges): string
         $balance = new PatientBalance;
         $outstanding = $balance->outstandingForDischarge($clearance->patient_id);
         if ($outstanding > PatientBalance::EPSILON) {
-            return $this->dischargeBlocked($request, 'outstanding', 'Cannot finalize discharge with outstanding balance PHP ' . number_format($outstanding, 2) . '. Settle all invoices before discharge.');
+            return $this->dischargeBlocked($request, 'outstanding', 'Cannot finalize discharge with outstanding balance PHP '.number_format($outstanding, 2).'. Settle all invoices before discharge.');
         }
 
         // Which field a block belongs to. Every RuntimeException thrown inside
@@ -2363,7 +2365,7 @@ private function unpricedNotice(ChargeSet $charges): string
                 }
                 if (in_array($locked->status, ['Waiting Billing', 'Pending Insurance', 'Pending Pharmacy', 'Pending Laboratory'], true)) {
                     $blockedKey = 'status';
-                    throw new \RuntimeException('Discharge cannot be finalized while status is "' . $locked->status . '". Clear all department clearances first.');
+                    throw new \RuntimeException('Discharge cannot be finalized while status is "'.$locked->status.'". Clear all department clearances first.');
                 }
                 // Issue #50 Secure Design — tracked checklist must be all
                 // Cleared. Missing rows (legacy clearances) are created as
@@ -2380,7 +2382,7 @@ private function unpricedNotice(ChargeSet $charges): string
                     ->all();
                 if ($pendingItems !== []) {
                     $blockedKey = 'checklist';
-                    throw new \RuntimeException('Cannot finalize discharge with pending clearances: ' . implode(', ', $pendingItems) . '. Clear all department checklists first.');
+                    throw new \RuntimeException('Cannot finalize discharge with pending clearances: '.implode(', ', $pendingItems).'. Clear all department checklists first.');
                 }
                 // Authoritative outstanding check under lock: locking the
                 // patient's invoice rows serializes against storePayment /
@@ -2397,7 +2399,7 @@ private function unpricedNotice(ChargeSet $charges): string
                 Invoice::where('patient_id', $locked->patient_id)->lockForUpdate()->get(['id']);
                 $lockedOutstanding = (new PatientBalance)->outstandingForDischarge($locked->patient_id);
                 if ($lockedOutstanding > PatientBalance::EPSILON) {
-                    throw new \RuntimeException('Cannot finalize discharge with outstanding balance PHP ' . number_format($lockedOutstanding, 2) . '. Settle all invoices before discharge.');
+                    throw new \RuntimeException('Cannot finalize discharge with outstanding balance PHP '.number_format($lockedOutstanding, 2).'. Settle all invoices before discharge.');
                 }
                 // Use forceFill for guarded status/progress fields (not mass-assignable from request)
                 $locked->forceFill([
@@ -2425,9 +2427,9 @@ private function unpricedNotice(ChargeSet $charges): string
             return $this->dischargeBlocked($request, $blockedKey, $e->getMessage());
         }
 
-        $this->logBillingActivity($request, "Finalized discharge for {$clearance->patient->full_name} ({$clearance->patient->patient_no}) — " . ($clearance->admission->admission_no ?? 'no admission'), 'Info', json_encode(['clearance_id' => $clearance->id, 'patient_id' => $clearance->patient_id, 'admission_id' => $clearance->admission_id, 'outstanding_balance' => $outstanding]));
+        $this->logBillingActivity($request, "Finalized discharge for {$clearance->patient->full_name} ({$clearance->patient->patient_no}) — ".($clearance->admission->admission_no ?? 'no admission'), 'Info', json_encode(['clearance_id' => $clearance->id, 'patient_id' => $clearance->patient_id, 'admission_id' => $clearance->admission_id, 'outstanding_balance' => $outstanding]));
 
-        return back()->with('status', 'Discharge finalized for ' . $clearance->patient->full_name . '.');
+        return back()->with('status', 'Discharge finalized for '.$clearance->patient->full_name.'.');
     }
 
     /**
@@ -2440,10 +2442,10 @@ private function unpricedNotice(ChargeSet $charges): string
      */
     private function patientOutstanding(?int $patientId): float
     {
-return (new PatientBalance)->outstanding($patientId);
+        return (new PatientBalance)->outstanding($patientId);
     }
 
-/**
+    /**
      * Per-patient bill state for the discharge clearance panel.
      *
      * Answers the question the Billing checklist step actually turns on: has this
@@ -2456,11 +2458,11 @@ return (new PatientBalance)->outstanding($patientId);
      * "balance outstanding" beside a gate that is about to wave the patient
      * through is worse than no hint at all.
      *
-     * @return array<int, array{draft: \App\Models\Invoice|null, receivables: int, outstanding: float, settled: bool}>
+     * @return array<int, array{draft: Invoice|null, receivables: int, outstanding: float, settled: bool}>
      */
     private function billStateMapForClearances($clearances): array
     {
-        $patientIds = collect($clearances instanceof \Illuminate\Contracts\Pagination\Paginator
+        $patientIds = collect($clearances instanceof Paginator
             ? $clearances->items()
             : $clearances)
             ->map(fn ($c) => $c->patient_id ?? null)
@@ -2512,7 +2514,7 @@ return (new PatientBalance)->outstanding($patientId);
      */
     private function runningBillsForClearances($clearances): array
     {
-        $items = $clearances instanceof \Illuminate\Contracts\Pagination\Paginator
+        $items = $clearances instanceof Paginator
             ? $clearances->items()
             : (is_iterable($clearances) ? collect($clearances)->all() : []);
 
@@ -2649,6 +2651,7 @@ return (new PatientBalance)->outstanding($patientId);
         foreach (DischargeChecklistItem::TYPES as $type) {
             if (($items[$type]->status ?? null) === DischargeChecklistItem::STATUS_CLEARED) {
                 $cleared++;
+
                 continue;
             }
             $status = $waitingFor[$type];
@@ -2672,7 +2675,7 @@ return (new PatientBalance)->outstanding($patientId);
 
         $clearance->loadMissing('patient');
         $phone = trim((string) ($clearance->patient->contact_number ?? ''));
-        if ($phone !== '' && \App\Services\NotificationSettings::sendSms($phone, "Your discharge clearance is {$clearance->status}.")) {
+        if ($phone !== '' && NotificationSettings::sendSms($phone, "Your discharge clearance is {$clearance->status}.")) {
             $this->logBillingActivity($request, "Notified patient for clearance #{$clearance->id}", 'Info', json_encode(['clearance_id' => $clearance->id]));
 
             return back()->with('status', 'Patient notified (SMS logged).');
@@ -2681,7 +2684,7 @@ return (new PatientBalance)->outstanding($patientId);
         return back()->withErrors(['notify' => 'Could not notify: SMS notifications are off or the patient has no contact number.']);
     }
 
-/**
+    /**
      * Refund a completed payment: records a Refunded reversal and backs
      * the amount out of the linked invoice (floored at zero, status
      * recomputed). Requires step-up authorization, like invoice voids.
@@ -2749,7 +2752,7 @@ return (new PatientBalance)->outstanding($patientId);
         return back()->with('status', "Payment {$payment->receipt_no} refunded.");
     }
 
-/**
+    /**
      * Step-up gate shared by void, restore and refund.
      *
      * This replaced a single shared supervisor PIN: one bcrypt hash in the
@@ -2830,7 +2833,7 @@ return (new PatientBalance)->outstanding($patientId);
             'reason' => ['required', 'string', 'max:500'],
         ]);
 
-        $eligibility = app(\App\Services\ArchiveEligibility::class)->forDraft($invoice);
+        $eligibility = app(ArchiveEligibility::class)->forDraft($invoice);
 
         if (! $eligibility['eligible']) {
             return back()->withErrors(['draft' => implode(' ', $eligibility['blocks'])])->withInput();
@@ -2844,7 +2847,7 @@ return (new PatientBalance)->outstanding($patientId);
                     throw new \RuntimeException("Invoice {$locked->invoice_no} is no longer a draft.");
                 }
 
-                $eligibility = app(\App\Services\ArchiveEligibility::class)->forDraft($locked);
+                $eligibility = app(ArchiveEligibility::class)->forDraft($locked);
 
                 if (! $eligibility['eligible']) {
                     throw new \RuntimeException(implode(' ', $eligibility['blocks']));
@@ -2853,11 +2856,11 @@ return (new PatientBalance)->outstanding($patientId);
                 $locked->forceFill(['open_draft_key' => null])->save();
                 $locked->delete();
 
-                \App\Services\ArchiveEvents::record(
+                ArchiveEvents::record(
                     $locked,
                     'draft',
                     'Billing & Discharge',
-                    \App\Models\ArchiveEvent::ACTION_DISCARD,
+                    ArchiveEvent::ACTION_DISCARD,
                     $validated['reason'],
                     $request->user(),
                     $locked->invoice_no
@@ -2934,11 +2937,11 @@ return (new PatientBalance)->outstanding($patientId);
 
             $locked->delete();
 
-            \App\Services\ArchiveEvents::record(
+            ArchiveEvents::record(
                 $locked,
                 'invoice',
                 'Billing & Discharge',
-                \App\Models\ArchiveEvent::ACTION_ARCHIVE,
+                ArchiveEvent::ACTION_ARCHIVE,
                 $validated['reason'],
                 $request->user(),
                 $locked->invoice_no
@@ -2955,14 +2958,14 @@ return (new PatientBalance)->outstanding($patientId);
     }
 
     /**
- * Pre-condition denial for void/restore, before any step-up is attempted.
- *
- * Kept separate from stepUpDenied() because these are state errors - already
- * voided, not voided - and not failed verifications. Error key stays
- * `supervisor_pin` for compatibility with the existing callers and tests; the
- * PIN is gone but the key is what a JS caller is still reading.
- */
-private function voidDenied(Request $request, string $message)
+     * Pre-condition denial for void/restore, before any step-up is attempted.
+     *
+     * Kept separate from stepUpDenied() because these are state errors - already
+     * voided, not voided - and not failed verifications. Error key stays
+     * `supervisor_pin` for compatibility with the existing callers and tests; the
+     * PIN is gone but the key is what a JS caller is still reading.
+     */
+    private function voidDenied(Request $request, string $message)
     {
         if ($request->expectsJson()) {
             return response()->json(['message' => $message, 'errors' => ['supervisor_pin' => [$message]]], 422);
@@ -3031,11 +3034,11 @@ private function voidDenied(Request $request, string $message)
                 }
             }
 
-            \App\Services\ArchiveEvents::record(
+            ArchiveEvents::record(
                 $locked,
                 'invoice',
                 'Billing & Discharge',
-                \App\Models\ArchiveEvent::ACTION_RESTORE,
+                ArchiveEvent::ACTION_RESTORE,
                 $validated['reason'],
                 $request->user(),
                 $locked->invoice_no
@@ -3106,7 +3109,7 @@ private function voidDenied(Request $request, string $message)
 
         $headers = [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="invoices-' . now()->format('Y-m-d') . '.csv"',
+            'Content-Disposition' => 'attachment; filename="invoices-'.now()->format('Y-m-d').'.csv"',
         ];
 
         $callback = function () use ($invoices) {
@@ -3139,7 +3142,7 @@ private function voidDenied(Request $request, string $message)
      */
     private function maybeEmailInvoice(Invoice $invoice): string
     {
-        if (! \App\Services\NotificationSettings::email()) {
+        if (! NotificationSettings::email()) {
             return '';
         }
         if (! BillingSettings::sendInvoiceEmail()) {
@@ -3152,7 +3155,7 @@ private function voidDenied(Request $request, string $message)
             if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 return ' Email skipped (no patient email).';
             }
-            Mail::to($email)->send(new \App\Mail\InvoiceCreated($invoice));
+            Mail::to($email)->send(new InvoiceCreated($invoice));
 
             return " Emailed to {$email}.";
         } catch (\Throwable $e) {
@@ -3164,7 +3167,7 @@ private function voidDenied(Request $request, string $message)
 
     private function logBillingActivity(Request $request, string $action, string $severity = 'Info', array|string|null $details = null): void
     {
-        \App\Services\AuditLogger::log($action, 'Billing & Discharge', $details, $severity, 'Success', $request->user());
+        AuditLogger::log($action, 'Billing & Discharge', $details, $severity, 'Success', $request->user());
     }
 
     /**
@@ -3208,7 +3211,7 @@ private function voidDenied(Request $request, string $message)
     private function slicesFrom($base, string $column, int $take = 5): array
     {
         // SECURITY: whitelist column to prevent raw SQL injection via interpolated identifier
-        if (!in_array($column, ['payment_method', 'payer'], true)) {
+        if (! in_array($column, ['payment_method', 'payer'], true)) {
             throw new \InvalidArgumentException('Invalid payment slice column.');
         }
 
@@ -3278,7 +3281,7 @@ private function voidDenied(Request $request, string $message)
 
         // Any status outside the standard workflow still gets a slice.
         foreach ($counts as $status => $count) {
-            if (!array_key_exists($status, $colors) && (int) $count > 0) {
+            if (! array_key_exists($status, $colors) && (int) $count > 0) {
                 $mix[] = ['name' => $status, 'value' => (int) $count, 'color' => '#94A3B8'];
             }
         }
@@ -3310,7 +3313,7 @@ private function voidDenied(Request $request, string $message)
         }
 
         foreach ($counts as $status => $count) {
-            if (!array_key_exists($status, $colors) && (int) $count > 0) {
+            if (! array_key_exists($status, $colors) && (int) $count > 0) {
                 $mix[] = ['name' => $status, 'value' => (int) $count, 'color' => '#94A3B8'];
             }
         }
@@ -3343,7 +3346,7 @@ private function voidDenied(Request $request, string $message)
             ->each(function ($invoice) use (&$generated, &$paid, &$overdue, &$collectionDaysSum, &$collectionDaysCount, &$billedDelta) {
                 $key = $invoice->invoice_date?->toDateString();
 
-                if ($key === null || !isset($generated[$key])) {
+                if ($key === null || ! isset($generated[$key])) {
                     return;
                 }
 
@@ -3404,7 +3407,7 @@ private function voidDenied(Request $request, string $message)
             ->each(function ($payment) use (&$collections, &$success, &$pending, &$refunds, &$amountSum, &$amountCount, &$processingSum, &$processingCount) {
                 $key = $payment->payment_date?->toDateString();
 
-                if ($key === null || !isset($collections[$key])) {
+                if ($key === null || ! isset($collections[$key])) {
                     return;
                 }
 
@@ -3461,7 +3464,7 @@ private function voidDenied(Request $request, string $message)
             ->each(function ($payment) use (&$issued, &$amount, &$refunds, &$amountSum, &$amountCount) {
                 $key = $payment->payment_date?->toDateString();
 
-                if ($key === null || !isset($issued[$key])) {
+                if ($key === null || ! isset($issued[$key])) {
                     return;
                 }
 
@@ -3527,7 +3530,7 @@ private function voidDenied(Request $request, string $message)
             ->each(function ($clearance) use (&$waiting, &$ready, &$insurance, &$pharmacy, &$hoursSum, &$hoursCount) {
                 $key = $clearance->created_at?->toDateString();
 
-                if ($key === null || !isset($waiting[$key])) {
+                if ($key === null || ! isset($waiting[$key])) {
                     return;
                 }
 
@@ -3580,7 +3583,7 @@ private function voidDenied(Request $request, string $message)
             ->each(function ($invoice) use (&$billedDelta, &$billSum, &$billCount) {
                 $key = $invoice->invoice_date?->toDateString();
 
-                if ($key === null || !isset($billedDelta[$key])) {
+                if ($key === null || ! isset($billedDelta[$key])) {
                     return;
                 }
 
@@ -3596,7 +3599,7 @@ private function voidDenied(Request $request, string $message)
             ->each(function ($payment) use (&$collected, &$refunds) {
                 $key = $payment->payment_date?->toDateString();
 
-                if ($key === null || !isset($collected[$key])) {
+                if ($key === null || ! isset($collected[$key])) {
                     return;
                 }
 

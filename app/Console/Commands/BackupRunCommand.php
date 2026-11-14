@@ -5,8 +5,11 @@ namespace App\Console\Commands;
 use App\Models\BackupHistory;
 use App\Services\AuditLogger;
 use App\Services\BackupService;
+use App\Services\NotificationSettings;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Process;
 use ZipArchive;
 
@@ -54,12 +57,12 @@ class BackupRunCommand extends Command
             File::delete($defaultsFile);
             if (! $result->successful()) {
                 $detail = trim($result->errorOutput().' '.$result->output());
-                \Illuminate\Support\Facades\Log::error('backup:mysqldump failed (scheduler)', ['exit' => $result->exitCode(), 'detail' => mb_substr($detail, -2000)]);
+                Log::error('backup:mysqldump failed (scheduler)', ['exit' => $result->exitCode(), 'detail' => mb_substr($detail, -2000)]);
                 throw new \RuntimeException('mysqldump failed (exit '.$result->exitCode().'): '.mb_substr($detail !== '' ? $detail : 'no output — is MySQL running?', 0, 500));
             }
             File::put($sqlFile, $result->output());
 
-            $zip = new ZipArchive();
+            $zip = new ZipArchive;
             if ($zip->open($zipFile, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
                 throw new \RuntimeException('Could not create zip archive.');
             }
@@ -123,17 +126,17 @@ class BackupRunCommand extends Command
     private function notifyBackupFailure(string $backupName, string $error): void
     {
         try {
-            if (! \App\Services\NotificationSettings::backupFailures()
-                || ! \App\Services\NotificationSettings::email()
+            if (! NotificationSettings::backupFailures()
+                || ! NotificationSettings::email()
             ) {
                 return;
             }
-            $recipients = \App\Services\NotificationSettings::adminEmails();
+            $recipients = NotificationSettings::adminEmails();
             if ($recipients === []) {
                 return;
             }
             foreach ($recipients as $email) {
-                \Illuminate\Support\Facades\Mail::raw(
+                Mail::raw(
                     "Scheduled backup {$backupName} failed: {$error}\nCheck Admin > Backup & Restore.",
                     fn ($m) => $m->to($email)->subject("HIMS backup failed: {$backupName}")
                 );

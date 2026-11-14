@@ -212,19 +212,19 @@ class ServiceCatalogTest extends TestCase
     }
 
     /**
- * Pagination has to look like the rest of the application and behave like it.
- *
- * This page was the only one in the codebase using Laravel's own ->links(),
- * which emits raw Bootstrap markup the theme styles nowhere - so the price list
- * had pagination no other page had. Every other list renders the same footer:
- * a "Showing X to Y of Z" line, then square numbered controls with a filled
- * primary for the current page.
- *
- * The links are anchors rather than the JS buttons those tables use, because
- * this list is server-paginated over a GET form - which means the filters have
- * to survive the jump, or page 2 silently shows the unfiltered list.
- */
-public function test_the_footer_and_pagination_match_the_module_and_keep_the_filters(): void
+     * Pagination has to look like the rest of the application and behave like it.
+     *
+     * This page was the only one in the codebase using Laravel's own ->links(),
+     * which emits raw Bootstrap markup the theme styles nowhere - so the price list
+     * had pagination no other page had. Every other list renders the same footer:
+     * a "Showing X to Y of Z" line, then square numbered controls with a filled
+     * primary for the current page.
+     *
+     * The links are anchors rather than the JS buttons those tables use, because
+     * this list is server-paginated over a GET form - which means the filters have
+     * to survive the jump, or page 2 silently shows the unfiltered list.
+     */
+    public function test_the_footer_and_pagination_match_the_module_and_keep_the_filters(): void
     {
         for ($i = 1; $i <= 30; $i++) {
             ServiceCatalog::create([

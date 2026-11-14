@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Invoice;
 use App\Models\Payment;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -50,7 +51,7 @@ class BillingSequence
                     ]);
 
                     return $next;
-                } catch (\Illuminate\Database\QueryException) {
+                } catch (QueryException) {
                     // Lost first-create race: retry and take the locked path.
                     continue;
                 }

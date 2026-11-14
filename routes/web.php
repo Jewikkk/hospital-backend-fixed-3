@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\InsuranceController;
+use App\Http\Controllers\Admin\PrivacyController;
 use App\Http\Controllers\Analytics\AnalyticsController;
+use App\Http\Controllers\Archive\ArchiveCenterController;
 use App\Http\Controllers\Auth\MfaSetupController;
 use App\Http\Controllers\Billing\BillingController;
 use App\Http\Controllers\Billing\ServiceCatalogController;
@@ -41,7 +43,7 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
     // (sidebar + module gate), even though it reads records from every
     // module. Each module's own restore route stays the write path, so
     // eligibility is re-checked and a reason is required per record.
-    Route::get('/archive-center', [\App\Http\Controllers\Archive\ArchiveCenterController::class, 'index'])
+    Route::get('/archive-center', [ArchiveCenterController::class, 'index'])
         ->middleware('module:admin')->name('archive.center');
 
     // Live notification bell (polled JSON — same source as server-rendered bell).
@@ -78,8 +80,8 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         Route::get('patient-records', [EmrController::class, 'patientRecords'])->name('patient-records');
         Route::post('patient-records/notes', [EmrController::class, 'storeNote'])->name('patient-records.notes.store');
 
-    // Height and weight, from which BMI is derived rather than stored.
-    Route::post('patients/{patient}/anthropometrics', [EmrController::class, 'updateAnthropometrics'])->name('patients.anthropometrics.update');
+        // Height and weight, from which BMI is derived rather than stored.
+        Route::post('patients/{patient}/anthropometrics', [EmrController::class, 'updateAnthropometrics'])->name('patients.anthropometrics.update');
         Route::get('admission-history', [EmrController::class, 'admissionHistory'])->name('admission-history');
         Route::get('admission-history/export', [EmrController::class, 'exportAdmissionHistory'])->name('admission-history.export');
         Route::post('admissions', [EmrController::class, 'storeAdmission'])->name('admissions.store');
@@ -230,30 +232,30 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         // requests, staff-only incident register, retention rules, and
         // portal account verification. Nothing here claims legal
         // compliance; periods and procedures require DPO validation.
-        Route::get('/privacy', [\App\Http\Controllers\Admin\PrivacyController::class, 'index'])->name('privacy.index');
-        Route::get('/privacy/notices', [\App\Http\Controllers\Admin\PrivacyController::class, 'notices'])->name('privacy.notices');
-        Route::post('/privacy/notices', [\App\Http\Controllers\Admin\PrivacyController::class, 'storeNotice'])->middleware('idempotency')->name('privacy.notices.store');
-        Route::post('/privacy/notices/{notice}/toggle', [\App\Http\Controllers\Admin\PrivacyController::class, 'toggleNotice'])->middleware('idempotency')->name('privacy.notices.toggle');
-        Route::get('/privacy/consents', [\App\Http\Controllers\Admin\PrivacyController::class, 'consents'])->name('privacy.consents');
-        Route::post('/privacy/consents', [\App\Http\Controllers\Admin\PrivacyController::class, 'storeConsent'])->middleware('idempotency')->name('privacy.consents.store');
-        Route::get('/privacy/requests', [\App\Http\Controllers\Admin\PrivacyController::class, 'dsr'])->name('privacy.requests');
-        Route::get('/privacy/requests/{dsr}', [\App\Http\Controllers\Admin\PrivacyController::class, 'showDsr'])->name('privacy.requests.show');
-        Route::post('/privacy/requests/{dsr}', [\App\Http\Controllers\Admin\PrivacyController::class, 'updateDsr'])->middleware('idempotency')->name('privacy.requests.update');
-        Route::get('/privacy/incidents', [\App\Http\Controllers\Admin\PrivacyController::class, 'incidents'])->name('privacy.incidents');
-        Route::post('/privacy/incidents', [\App\Http\Controllers\Admin\PrivacyController::class, 'storeIncident'])->middleware('idempotency')->name('privacy.incidents.store');
-        Route::get('/privacy/incidents/{incident}', [\App\Http\Controllers\Admin\PrivacyController::class, 'showIncident'])->name('privacy.incidents.show');
-        Route::post('/privacy/incidents/{incident}', [\App\Http\Controllers\Admin\PrivacyController::class, 'updateIncident'])->middleware('idempotency')->name('privacy.incidents.update');
-        Route::post('/privacy/incidents/{incident}/notify', [\App\Http\Controllers\Admin\PrivacyController::class, 'approveNotification'])->middleware('idempotency')->name('privacy.incidents.notify');
-        Route::post('/privacy/notifications/{notification}/withdraw', [\App\Http\Controllers\Admin\PrivacyController::class, 'withdrawNotification'])->middleware('idempotency')->name('privacy.notifications.withdraw');
-        Route::get('/privacy/retention', [\App\Http\Controllers\Admin\PrivacyController::class, 'retention'])->name('privacy.retention');
-        Route::post('/privacy/retention', [\App\Http\Controllers\Admin\PrivacyController::class, 'storeRetention'])->middleware('idempotency')->name('privacy.retention.store');
-        Route::post('/privacy/retention/{policy}/sign', [\App\Http\Controllers\Admin\PrivacyController::class, 'signRetention'])->middleware('idempotency')->name('privacy.retention.sign');
-        Route::get('/privacy/accounts', [\App\Http\Controllers\Admin\PrivacyController::class, 'accounts'])->name('privacy.accounts');
-        Route::get('/privacy/patients/search', [\App\Http\Controllers\Admin\PrivacyController::class, 'searchPatients'])->name('privacy.patients.search');
-        Route::post('/privacy/accounts/{account}/link', [\App\Http\Controllers\Admin\PrivacyController::class, 'linkAccount'])->middleware('idempotency')->name('privacy.accounts.link');
-        Route::post('/privacy/accounts/{account}/lock', [\App\Http\Controllers\Admin\PrivacyController::class, 'lockAccount'])->middleware('idempotency')->name('privacy.accounts.lock');
-        Route::post('/privacy/accounts/{account}/unlock', [\App\Http\Controllers\Admin\PrivacyController::class, 'unlockAccount'])->middleware('idempotency')->name('privacy.accounts.unlock');
-        Route::get('/data-quality', [\App\Http\Controllers\Analytics\AnalyticsController::class, 'dataQuality'])->name('data-quality');
+        Route::get('/privacy', [PrivacyController::class, 'index'])->name('privacy.index');
+        Route::get('/privacy/notices', [PrivacyController::class, 'notices'])->name('privacy.notices');
+        Route::post('/privacy/notices', [PrivacyController::class, 'storeNotice'])->middleware('idempotency')->name('privacy.notices.store');
+        Route::post('/privacy/notices/{notice}/toggle', [PrivacyController::class, 'toggleNotice'])->middleware('idempotency')->name('privacy.notices.toggle');
+        Route::get('/privacy/consents', [PrivacyController::class, 'consents'])->name('privacy.consents');
+        Route::post('/privacy/consents', [PrivacyController::class, 'storeConsent'])->middleware('idempotency')->name('privacy.consents.store');
+        Route::get('/privacy/requests', [PrivacyController::class, 'dsr'])->name('privacy.requests');
+        Route::get('/privacy/requests/{dsr}', [PrivacyController::class, 'showDsr'])->name('privacy.requests.show');
+        Route::post('/privacy/requests/{dsr}', [PrivacyController::class, 'updateDsr'])->middleware('idempotency')->name('privacy.requests.update');
+        Route::get('/privacy/incidents', [PrivacyController::class, 'incidents'])->name('privacy.incidents');
+        Route::post('/privacy/incidents', [PrivacyController::class, 'storeIncident'])->middleware('idempotency')->name('privacy.incidents.store');
+        Route::get('/privacy/incidents/{incident}', [PrivacyController::class, 'showIncident'])->name('privacy.incidents.show');
+        Route::post('/privacy/incidents/{incident}', [PrivacyController::class, 'updateIncident'])->middleware('idempotency')->name('privacy.incidents.update');
+        Route::post('/privacy/incidents/{incident}/notify', [PrivacyController::class, 'approveNotification'])->middleware('idempotency')->name('privacy.incidents.notify');
+        Route::post('/privacy/notifications/{notification}/withdraw', [PrivacyController::class, 'withdrawNotification'])->middleware('idempotency')->name('privacy.notifications.withdraw');
+        Route::get('/privacy/retention', [PrivacyController::class, 'retention'])->name('privacy.retention');
+        Route::post('/privacy/retention', [PrivacyController::class, 'storeRetention'])->middleware('idempotency')->name('privacy.retention.store');
+        Route::post('/privacy/retention/{policy}/sign', [PrivacyController::class, 'signRetention'])->middleware('idempotency')->name('privacy.retention.sign');
+        Route::get('/privacy/accounts', [PrivacyController::class, 'accounts'])->name('privacy.accounts');
+        Route::get('/privacy/patients/search', [PrivacyController::class, 'searchPatients'])->name('privacy.patients.search');
+        Route::post('/privacy/accounts/{account}/link', [PrivacyController::class, 'linkAccount'])->middleware('idempotency')->name('privacy.accounts.link');
+        Route::post('/privacy/accounts/{account}/lock', [PrivacyController::class, 'lockAccount'])->middleware('idempotency')->name('privacy.accounts.lock');
+        Route::post('/privacy/accounts/{account}/unlock', [PrivacyController::class, 'unlockAccount'])->middleware('idempotency')->name('privacy.accounts.unlock');
+        Route::get('/data-quality', [AnalyticsController::class, 'dataQuality'])->name('data-quality');
         // HMO / insurer and coverage-package master data.
         Route::get('/insurance', [InsuranceController::class, 'index'])->name('insurance.index');
         Route::post('/insurance/providers', [InsuranceController::class, 'storeProvider'])->middleware('idempotency')->name('insurance.providers.store');

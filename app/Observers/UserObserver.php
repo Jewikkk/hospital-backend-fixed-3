@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Models\User;
+use App\Services\AuditLogger;
 
 class UserObserver extends BaseAuditObserver
 {
@@ -35,7 +36,7 @@ class UserObserver extends BaseAuditObserver
         unset($changes['password'], $changes['remember_token']);
         // Role/status changes are privilege-sensitive — escalate severity.
         $severity = isset($changes['role']) || isset($changes['status']) ? 'Warning' : 'Info';
-        \App\Services\AuditLogger::log(
+        AuditLogger::log(
             'Updated '.$this->describe($model),
             $this->module(),
             array_merge($this->context($model), ['changed' => array_keys($changes)]),

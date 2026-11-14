@@ -10,6 +10,9 @@ use App\Models\LaboratoryRequest;
 use App\Models\Patient;
 use App\Models\Payment;
 use App\Models\Prescription;
+use App\Models\Setting;
+use App\Models\User;
+use App\Services\NotificationSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -23,7 +26,7 @@ class WorkflowTest extends TestCase
 
     private function makeUser(string $role)
     {
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
         $user->forceFill(['role' => $role, 'status' => 'Active'])->save();
 
         return $user->refresh();
@@ -32,7 +35,7 @@ class WorkflowTest extends TestCase
     private function makePatient(): Patient
     {
         return Patient::create([
-            'patient_no' => 'P-WF-' . uniqid(),
+            'patient_no' => 'P-WF-'.uniqid(),
             'first_name' => 'Work',
             'last_name' => 'Flow',
             'birth_date' => '1990-01-01',
@@ -49,7 +52,7 @@ class WorkflowTest extends TestCase
         // patient with no billing history was previously accepted and only
         // surfaced later, inside approve(), when the credit could not be raised.
         Invoice::create([
-            'invoice_no' => 'INV-WF-' . uniqid(),
+            'invoice_no' => 'INV-WF-'.uniqid(),
             'patient_id' => $patient->id,
             'department' => 'Internal Medicine',
             'invoice_date' => now()->toDateString(),
@@ -70,7 +73,7 @@ class WorkflowTest extends TestCase
         $claim = Claim::where('patient_id', $patient->id)->firstOrFail();
         $this->assertSame('Pending', $claim->status);
         $this->assertSame('For Review', $claim->next_action);
-        $this->assertMatchesRegularExpression('/^CLM-' . now()->format('Y') . '-/', $claim->claim_no);
+        $this->assertMatchesRegularExpression('/^CLM-'.now()->format('Y').'-/', $claim->claim_no);
 
         $this->actingAs($officer)->get(route('claims.pending', ['search' => $claim->claim_no]))
             ->assertOk()->assertSee($claim->claim_no);
@@ -82,7 +85,7 @@ class WorkflowTest extends TestCase
         $patient = $this->makePatient();
         $other = $this->makePatient();
         $admission = Admission::create([
-            'admission_no' => 'ADM-WF-' . uniqid(),
+            'admission_no' => 'ADM-WF-'.uniqid(),
             'patient_id' => $other->id,
             'admission_date' => now(),
         ]);
@@ -103,7 +106,7 @@ class WorkflowTest extends TestCase
         $officer = $this->makeUser('Medical Records Officer');
         $patient = $this->makePatient();
         $request = LaboratoryRequest::create([
-            'request_no' => 'LR-WF-' . uniqid(),
+            'request_no' => 'LR-WF-'.uniqid(),
             'patient_id' => $patient->id,
             'test_type' => 'Blood Chemistry',
             'status' => 'Pending',
@@ -134,7 +137,7 @@ class WorkflowTest extends TestCase
         $officer = $this->makeUser('Medical Records Officer');
         $patient = $this->makePatient();
         $rx = Prescription::create([
-            'rx_no' => 'RX-WF-' . uniqid(),
+            'rx_no' => 'RX-WF-'.uniqid(),
             'patient_id' => $patient->id,
             'date_prescribed' => now()->toDateString(),
             'status' => 'Pending',
@@ -153,7 +156,7 @@ class WorkflowTest extends TestCase
         $officer = $this->makeUser('Billing Officer');
         $patient = $this->makePatient();
         $admission = Admission::create([
-            'admission_no' => 'ADM-WF-' . uniqid(),
+            'admission_no' => 'ADM-WF-'.uniqid(),
             'patient_id' => $patient->id,
             'admission_date' => now(),
             'status' => 'Admitted',
@@ -191,8 +194,8 @@ class WorkflowTest extends TestCase
     {
         $officer = $this->makeUser('Billing Officer');
         $patient = $this->makePatient();
-        $invoice = \App\Models\Invoice::create([
-            'invoice_no' => 'INV-WF-' . uniqid(),
+        $invoice = Invoice::create([
+            'invoice_no' => 'INV-WF-'.uniqid(),
             'patient_id' => $patient->id,
             'department' => 'Internal Medicine',
             'invoice_date' => now()->toDateString(),
@@ -200,7 +203,7 @@ class WorkflowTest extends TestCase
             'status' => 'Unpaid',
         ]);
         $payment = Payment::create([
-            'receipt_no' => 'RCPT-WF-' . uniqid(),
+            'receipt_no' => 'RCPT-WF-'.uniqid(),
             'invoice_id' => $invoice->id,
             'patient_id' => $patient->id,
             'payment_date' => now()->toDateString(),
@@ -240,7 +243,7 @@ class WorkflowTest extends TestCase
         $patient = $this->makePatient();
         foreach ([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as $i) {
             Claim::create([
-                'claim_no' => 'CLM-PG-' . $i . '-' . uniqid(),
+                'claim_no' => 'CLM-PG-'.$i.'-'.uniqid(),
                 'patient_id' => $patient->id,
                 'date_filed' => now()->toDateString(),
                 'status' => 'Pending',
@@ -258,7 +261,7 @@ class WorkflowTest extends TestCase
         $officer = $this->makeUser('Claims Officer');
         $patient = $this->makePatient();
         $claim = Claim::create([
-            'claim_no' => 'CLM-WF-' . uniqid(),
+            'claim_no' => 'CLM-WF-'.uniqid(),
             'patient_id' => $patient->id,
             'date_filed' => now()->toDateString(),
             'status' => 'Pending',
@@ -277,8 +280,8 @@ class WorkflowTest extends TestCase
     {
         $officer = $this->makeUser('Billing Officer');
         $patient = $this->makePatient();
-        $invoice = \App\Models\Invoice::create([
-            'invoice_no' => 'INV-WF-' . uniqid(),
+        $invoice = Invoice::create([
+            'invoice_no' => 'INV-WF-'.uniqid(),
             'patient_id' => $patient->id,
             'department' => 'Internal Medicine',
             'invoice_date' => now()->toDateString(),
@@ -287,7 +290,7 @@ class WorkflowTest extends TestCase
             'status' => 'Paid',
         ]);
         $payment = Payment::create([
-            'receipt_no' => 'RCPT-WF-' . uniqid(),
+            'receipt_no' => 'RCPT-WF-'.uniqid(),
             'invoice_id' => $invoice->id,
             'patient_id' => $patient->id,
             'payment_date' => now()->toDateString(),
@@ -303,8 +306,8 @@ class WorkflowTest extends TestCase
         $this->assertSame(0.0, (float) $invoice->refresh()->paid_amount);
         $this->assertSame('Unpaid', $invoice->status);
         // The payment is now refunded, and the state check runs before any step-up:
-// demanding a code to tell someone their refund already happened would be
-// pointless. Repeat attempts therefore get the state error, not a code prompt.
+        // demanding a code to tell someone their refund already happened would be
+        // pointless. Repeat attempts therefore get the state error, not a code prompt.
         $this->actingAs($officer)->post(route('billing.payments.refund', $payment), [
             'password' => 'password',
             'reason' => 'Again',
@@ -313,7 +316,7 @@ class WorkflowTest extends TestCase
         // A refundable payment with a wrong verification is refused outright.
         $this->flushSession();
         $second = Payment::create([
-            'receipt_no' => 'RCPT-WF2-' . uniqid(),
+            'receipt_no' => 'RCPT-WF2-'.uniqid(),
             'invoice_id' => $invoice->id,
             'patient_id' => $patient->id,
             'payment_date' => now()->toDateString(),
@@ -345,13 +348,13 @@ class WorkflowTest extends TestCase
             'attending_physician' => 'Dr. Probe',
         ]);
 
-        \App\Models\Setting::updateOrCreate(['setting_key' => 'sms_notifications'], ['setting_value' => '1', 'group' => 'notifications']);
-        \App\Services\NotificationSettings::flushCache();
+        Setting::updateOrCreate(['setting_key' => 'sms_notifications'], ['setting_value' => '1', 'group' => 'notifications']);
+        NotificationSettings::flushCache();
         $this->actingAs($officer)->post(route('billing.discharge-clearance.notify', $clearance))
             ->assertSessionHasNoErrors();
 
-        \App\Models\Setting::updateOrCreate(['setting_key' => 'sms_notifications'], ['setting_value' => '0', 'group' => 'notifications']);
-        \App\Services\NotificationSettings::flushCache();
+        Setting::updateOrCreate(['setting_key' => 'sms_notifications'], ['setting_value' => '0', 'group' => 'notifications']);
+        NotificationSettings::flushCache();
         $this->actingAs($officer)->post(route('billing.discharge-clearance.notify', $clearance))
             ->assertSessionHasErrors('notify');
     }

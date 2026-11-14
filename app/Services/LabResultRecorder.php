@@ -34,7 +34,6 @@ class LabResultRecorder
 
     /**
      * @param  array<string,mixed>  $data
-     * @return LaboratoryResult
      *
      * @throws ValidationException-ish RuntimeException on bad input
      */

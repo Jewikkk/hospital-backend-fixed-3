@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Services\AuditLogger;
+use App\Services\MaintenanceSettings;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 
@@ -19,7 +21,7 @@ class PruneTempFilesCommand extends Command
 
     public function handle(): int
     {
-        $frequency = \App\Services\MaintenanceSettings::purgeFrequency();
+        $frequency = MaintenanceSettings::purgeFrequency();
 
         if ($frequency === 'Disabled') {
             $this->info('Temp-file auto-purge is disabled in System Settings.');
@@ -27,7 +29,7 @@ class PruneTempFilesCommand extends Command
             return self::SUCCESS;
         }
 
-        if (! \App\Services\MaintenanceSettings::shouldPurgeToday()) {
+        if (! MaintenanceSettings::shouldPurgeToday()) {
             $this->info("Temp-file auto-purge ({$frequency}) is not due today.");
 
             return self::SUCCESS;
@@ -48,11 +50,11 @@ class PruneTempFilesCommand extends Command
                     $deleted++;
                 }
             } catch (\Throwable $e) {
-                $this->warn('Skipped ' . $file->getFilename() . ': ' . $e->getMessage());
+                $this->warn('Skipped '.$file->getFilename().': '.$e->getMessage());
             }
         }
 
-        \App\Services\AuditLogger::log(
+        AuditLogger::log(
             "Pruned {$deleted} temp file(s) older than 7 days",
             'Administration',
             ['count' => $deleted, 'frequency' => $frequency]

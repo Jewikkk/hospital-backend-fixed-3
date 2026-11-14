@@ -3,25 +3,34 @@
 namespace App\Http\Controllers\Claims;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Claims\ReviewClaimRequest;
 use App\Http\Requests\Claims\UploadClaimDocumentRequest;
+use App\Mail\ClaimStatusChanged;
 use App\Models\ActivityLog;
+use App\Models\Admission;
+use App\Models\ArchiveEvent;
 use App\Models\Claim;
 use App\Models\ClaimDocument;
-use App\Models\Admission;
 use App\Models\InsuranceCredit;
 use App\Models\InsurancePackage;
 use App\Models\InsuranceProvider;
 use App\Models\Invoice;
+use App\Models\Patient;
+use App\Services\ArchiveEligibility;
+use App\Services\ArchiveEvents;
+use App\Services\AuditLogger;
 use App\Services\BillingSettings;
 use App\Services\ClaimInsights;
 use App\Services\InsuranceCoverageService;
-
+use App\Services\MaintenanceSettings;
+use App\Services\NotificationSettings;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class ClaimsController extends Controller
 {
@@ -204,11 +213,17 @@ class ClaimsController extends Controller
             // aged as zero days. The accessor derives it from date_filed.
             $days = $c->pendingDays();
             $totalDays += $days;
-            if ($days <= 7) $agingBuckets['0 - 7 Days']++;
-            elseif ($days <= 15) $agingBuckets['8 - 15 Days']++;
-            elseif ($days <= 30) $agingBuckets['16 - 30 Days']++;
-            elseif ($days <= 60) $agingBuckets['31 - 60 Days']++;
-            else $agingBuckets['Over 60 Days']++;
+            if ($days <= 7) {
+                $agingBuckets['0 - 7 Days']++;
+            } elseif ($days <= 15) {
+                $agingBuckets['8 - 15 Days']++;
+            } elseif ($days <= 30) {
+                $agingBuckets['16 - 30 Days']++;
+            } elseif ($days <= 60) {
+                $agingBuckets['31 - 60 Days']++;
+            } else {
+                $agingBuckets['Over 60 Days']++;
+            }
         }
         $agingData = [];
         $agingMax = max($agingBuckets) ?: 1;
@@ -302,7 +317,7 @@ class ClaimsController extends Controller
             'pendingByProvider' => ClaimInsights::groupTotals('insurance_provider', ClaimInsights::PENDING_STATUSES),
             'pendingDocs' => ClaimInsights::documentHealth(ClaimInsights::PENDING_STATUSES),
             'deltas' => $this->computeClaimDeltas($stats, ['total_pending', 'for_review', 'awaiting', 'authorization', 'verification', 'amount_pending']),
-            'patients' => \App\Models\Patient::orderBy('last_name')->orderBy('first_name')->get(['id', 'patient_no', 'first_name', 'last_name']),
+            'patients' => Patient::orderBy('last_name')->orderBy('first_name')->get(['id', 'patient_no', 'first_name', 'last_name']),
             'admissions' => Admission::orderByDesc('admission_date')->limit(100)->get(['id', 'admission_no', 'patient_id']),
             'defaultProvider' => BillingSettings::defaultInsuranceProvider(),
         ]);
@@ -563,17 +578,17 @@ class ClaimsController extends Controller
             $search = $request->input('search');
             $query->where(function ($q) use ($search) {
                 $q->where('document_name', 'like', "%{$search}%")
-                  ->orWhere('document_type', 'like', "%{$search}%")
-                  ->orWhere('linked_to', 'like', "%{$search}%")
-                  ->orWhere('uploaded_by', 'like', "%{$search}%")
-                  ->orWhere('status', 'like', "%{$search}%")
-                  ->orWhereHas('claim', function ($cq) use ($search) {
-                      $cq->where('claim_no', 'like', "%{$search}%")
-                         ->orWhereHas('patient', function ($pq) use ($search) {
-                             $pq->where('first_name', 'like', "%{$search}%")
-                                ->orWhere('last_name', 'like', "%{$search}%");
-                         });
-                  });
+                    ->orWhere('document_type', 'like', "%{$search}%")
+                    ->orWhere('linked_to', 'like', "%{$search}%")
+                    ->orWhere('uploaded_by', 'like', "%{$search}%")
+                    ->orWhere('status', 'like', "%{$search}%")
+                    ->orWhereHas('claim', function ($cq) use ($search) {
+                        $cq->where('claim_no', 'like', "%{$search}%")
+                            ->orWhereHas('patient', function ($pq) use ($search) {
+                                $pq->where('first_name', 'like', "%{$search}%")
+                                    ->orWhere('last_name', 'like', "%{$search}%");
+                            });
+                    });
             });
         }
         if ($request->filled('document_type')) {
@@ -595,7 +610,7 @@ class ClaimsController extends Controller
             'uploaded' => $allDocs->where('status', 'Verified')->count(),
             'file_size' => $totalMb,
             'pending_verify' => $allDocs->where('status', 'Pending')->count(),
-            'expiring_soon' => $allDocs->filter(fn ($d) => $d->date_uploaded && \App\Services\MaintenanceSettings::isExpiringSoon($d->date_uploaded))->count(),
+            'expiring_soon' => $allDocs->filter(fn ($d) => $d->date_uploaded && MaintenanceSettings::isExpiringSoon($d->date_uploaded))->count(),
         ];
         $folderCounts = $allDocs->countBy('document_type');
         $storageTop = $allDocs->groupBy('document_type')
@@ -621,8 +636,8 @@ class ClaimsController extends Controller
         ];
 
         $claims = Claim::orderByDesc('date_filed')->get(['id', 'claim_no']);
-        $uploadLimitMb = (int) (\App\Services\MaintenanceSettings::maxUploadKb() / 1024);
-        $uploadAccepts = implode(', ', array_map(fn ($e) => strtoupper($e), \App\Services\MaintenanceSettings::allowedExtensions()));
+        $uploadLimitMb = (int) (MaintenanceSettings::maxUploadKb() / 1024);
+        $uploadAccepts = implode(', ', array_map(fn ($e) => strtoupper($e), MaintenanceSettings::allowedExtensions()));
         $documentTypes = [
             'Claim Form',
             'Medical Document',
@@ -658,17 +673,17 @@ class ClaimsController extends Controller
             $search = $request->input('search');
             $query->where(function ($q) use ($search) {
                 $q->where('document_name', 'like', "%{$search}%")
-                  ->orWhere('document_type', 'like', "%{$search}%")
-                  ->orWhere('linked_to', 'like', "%{$search}%")
-                  ->orWhere('uploaded_by', 'like', "%{$search}%")
-                  ->orWhere('status', 'like', "%{$search}%")
-                  ->orWhereHas('claim', function ($cq) use ($search) {
-                      $cq->where('claim_no', 'like', "%{$search}%")
-                         ->orWhereHas('patient', function ($pq) use ($search) {
-                             $pq->where('first_name', 'like', "%{$search}%")
-                                ->orWhere('last_name', 'like', "%{$search}%");
-                         });
-                  });
+                    ->orWhere('document_type', 'like', "%{$search}%")
+                    ->orWhere('linked_to', 'like', "%{$search}%")
+                    ->orWhere('uploaded_by', 'like', "%{$search}%")
+                    ->orWhere('status', 'like', "%{$search}%")
+                    ->orWhereHas('claim', function ($cq) use ($search) {
+                        $cq->where('claim_no', 'like', "%{$search}%")
+                            ->orWhereHas('patient', function ($pq) use ($search) {
+                                $pq->where('first_name', 'like', "%{$search}%")
+                                    ->orWhere('last_name', 'like', "%{$search}%");
+                            });
+                    });
             });
         }
         if ($request->filled('document_type')) {
@@ -774,7 +789,7 @@ class ClaimsController extends Controller
      */
     public function storeClaimDocument(UploadClaimDocumentRequest $request)
     {
-        if (!auth()->check() || !auth()->user()->canEditModule('claims')) {
+        if (! auth()->check() || ! auth()->user()->canEditModule('claims')) {
             abort(403, 'You do not have permission to upload claim documents.');
         }
 
@@ -785,7 +800,7 @@ class ClaimsController extends Controller
         $file = $request->file('document');
         $path = $file->storeAs(
             'claim-documents',
-            now()->format('Ymd_His') . '_' . preg_replace('/[^\w.\-]/', '_', $file->getClientOriginalName()),
+            now()->format('Ymd_His').'_'.preg_replace('/[^\w.\-]/', '_', $file->getClientOriginalName()),
             'local'
         );
 
@@ -801,7 +816,7 @@ class ClaimsController extends Controller
             'file_path' => $path,
         ]);
 
-        \App\Services\AuditLogger::log(
+        AuditLogger::log(
             "Uploaded document '{$document->document_name}' to claim {$claim->claim_no}",
             'Claims',
             [
@@ -828,13 +843,13 @@ class ClaimsController extends Controller
         $this->authorizeClaimsEdit();
 
         $validated = $request->validate([
-            'status' => ['required', \Illuminate\Validation\Rule::in(['Verified', 'Pending'])],
+            'status' => ['required', Rule::in(['Verified', 'Pending'])],
         ]);
 
         $document->update(['status' => $validated['status']]);
         $claim = $document->claim()->with('documents')->first();
 
-        \App\Services\AuditLogger::log(
+        AuditLogger::log(
             "Marked document '{$document->document_name}' as {$validated['status']} on claim {$claim->claim_no}",
             'Claims',
             ['document_id' => $document->id, 'claim_id' => $claim->id, 'claim_no' => $claim->claim_no, 'status' => $validated['status']]
@@ -849,7 +864,7 @@ class ClaimsController extends Controller
             && in_array($claim->status, ['Awaiting Requirements', 'Document Verification', 'Pending'], true)
         ) {
             $claim->update(['status' => 'Pending', 'next_action' => 'For Review']);
-            \App\Services\AuditLogger::log(
+            AuditLogger::log(
                 "Auto-submitted claim {$claim->claim_no} — all documents verified",
                 'Claims',
                 ['claim_id' => $claim->id, 'claim_no' => $claim->claim_no, 'status' => $claim->status]
@@ -866,7 +881,7 @@ class ClaimsController extends Controller
      */
     public function downloadClaimDocument(Request $request, ClaimDocument $document)
     {
-        if ($document->file_path === null || !\Storage::disk('local')->exists($document->file_path)) {
+        if ($document->file_path === null || ! \Storage::disk('local')->exists($document->file_path)) {
             return redirect()->route('claims.documents')
                 ->with('error', "No file is attached to '{$document->document_name}'.");
         }
@@ -874,9 +889,9 @@ class ClaimsController extends Controller
         // System Settings > Documents > Default Watermark: stamped on the
         // served response (no PDF/image toolkit is installed for binary
         // stamping) and recorded in the audit trail.
-        $watermark = \App\Services\MaintenanceSettings::watermark();
+        $watermark = MaintenanceSettings::watermark();
 
-        \App\Services\AuditLogger::log(
+        AuditLogger::log(
             "Downloaded document '{$document->document_name}'",
             'Claims',
             [
@@ -914,14 +929,14 @@ class ClaimsController extends Controller
     private function formatFileSize(int $bytes): string
     {
         if ($bytes >= 1048576) {
-            return round($bytes / 1048576, 1) . ' MB';
+            return round($bytes / 1048576, 1).' MB';
         }
 
         if ($bytes >= 1024) {
-            return round($bytes / 1024, 1) . ' KB';
+            return round($bytes / 1024, 1).' KB';
         }
 
-        return $bytes . ' B';
+        return $bytes.' B';
     }
 
     /**
@@ -1029,7 +1044,7 @@ class ClaimsController extends Controller
         // The suggestion is what is still OWED, not what was billed. Filing for
         // money the patient has already paid hands the insurer a claim against a
         // settled bill.
-        $patient = \App\Models\Patient::find($patientId);
+        $patient = Patient::find($patientId);
         $coverage = $patient
             ? app(InsuranceCoverageService::class)->suggestedClaim($patient, (float) $scope['outstanding'], $validated['claim_type'] ?? null)
             : null;
@@ -1073,7 +1088,7 @@ class ClaimsController extends Controller
             }
         }
 
-        $patient = \App\Models\Patient::find($validated['patient_id']);
+        $patient = Patient::find($validated['patient_id']);
         $package = ! empty($validated['insurance_package_id'])
             ? InsurancePackage::with('provider')->find($validated['insurance_package_id'])
             : null;
@@ -1170,7 +1185,7 @@ class ClaimsController extends Controller
 
         try {
             $claim = Claim::create($claimData);
-        } catch (\Illuminate\Database\QueryException $e) {
+        } catch (QueryException $e) {
             // The unique dedupe_key rejected a second live claim for the same
             // admission and type.
             if (! $this->isDuplicateClaimError($e)) {
@@ -1216,7 +1231,7 @@ class ClaimsController extends Controller
         return $admissionId ? 'adm-'.$admissionId.'-'.strtolower($claimType) : null;
     }
 
-    protected function isDuplicateClaimError(\Illuminate\Database\QueryException $e): bool
+    protected function isDuplicateClaimError(QueryException $e): bool
     {
         $message = strtolower($e->getMessage());
 
@@ -1296,7 +1311,7 @@ class ClaimsController extends Controller
             : ' No invoice exists for this patient yet, so no credit was raised. Record the invoice, then re-approve to apply the coverage.';
 
         return redirect()->back()
-            ->with('success', "Claim {$claim->claim_no} approved (" . number_format((float) $approved, 2) . ").{$creditNote}{$notifyNote}");
+            ->with('success', "Claim {$claim->claim_no} approved (".number_format((float) $approved, 2).").{$creditNote}{$notifyNote}");
     }
 
     /**
@@ -1442,7 +1457,7 @@ class ClaimsController extends Controller
         }
 
         $validated = $request->validated();
-        $validator = \Illuminate\Support\Facades\Validator::make($validated, [
+        $validator = Validator::make($validated, [
             'rejection_reason' => ['required', 'string', 'max:255'],
         ]);
         if ($validator->fails()) {
@@ -1500,7 +1515,7 @@ class ClaimsController extends Controller
         $claim->update([
             'status' => 'Awaiting Requirements',
             'next_action' => $note !== ''
-                ? 'Returned for additional requirements: ' . $note
+                ? 'Returned for additional requirements: '.$note
                 : 'Submit missing requirements',
             // Back to pending, so clear the decision fields and the credit.
             'amount_approved' => 0,
@@ -1540,17 +1555,17 @@ class ClaimsController extends Controller
             'reason' => ['required', 'string', 'max:500'],
         ]);
 
-        $eligibility = app(\App\Services\ArchiveEligibility::class)->forClaim($claim);
+        $eligibility = app(ArchiveEligibility::class)->forClaim($claim);
 
         if (! $eligibility['eligible']) {
             return redirect()->back()->withErrors(['archive' => implode(' ', $eligibility['blocks'])])->withInput();
         }
 
         try {
-            \Illuminate\Support\Facades\DB::transaction(function () use ($request, $claim, $validated) {
+            DB::transaction(function () use ($request, $claim, $validated) {
                 $locked = Claim::where('id', $claim->id)->lockForUpdate()->firstOrFail();
 
-                $eligibility = app(\App\Services\ArchiveEligibility::class)->forClaim($locked);
+                $eligibility = app(ArchiveEligibility::class)->forClaim($locked);
 
                 if (! $eligibility['eligible']) {
                     throw new \RuntimeException(implode(' ', $eligibility['blocks']));
@@ -1560,11 +1575,11 @@ class ClaimsController extends Controller
                 $locked->forceFill(['dedupe_key' => null])->save();
                 $locked->delete();
 
-                \App\Services\ArchiveEvents::record(
+                ArchiveEvents::record(
                     $locked,
                     'claim',
                     'Claims',
-                    \App\Models\ArchiveEvent::ACTION_ARCHIVE,
+                    ArchiveEvent::ACTION_ARCHIVE,
                     $validated['reason'],
                     $request->user(),
                     $locked->claim_no
@@ -1596,11 +1611,11 @@ class ClaimsController extends Controller
 
         $claim->restore();
 
-        \App\Services\ArchiveEvents::record(
+        ArchiveEvents::record(
             $claim,
             'claim',
             'Claims',
-            \App\Models\ArchiveEvent::ACTION_RESTORE,
+            ArchiveEvent::ACTION_RESTORE,
             $validated['reason'],
             $request->user(),
             $claim->claim_no
@@ -1625,11 +1640,11 @@ class ClaimsController extends Controller
         }
 
         $claims = $query->get();
-        $this->logClaimAction($request, $claims->first() ?? new Claim(), "Exported {$claims->count()} claims to CSV");
+        $this->logClaimAction($request, $claims->first() ?? new Claim, "Exported {$claims->count()} claims to CSV");
 
         $headers = [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="claims-' . now()->format('Y-m-d') . '.csv"',
+            'Content-Disposition' => 'attachment; filename="claims-'.now()->format('Y-m-d').'.csv"',
         ];
 
         $callback = function () use ($claims) {
@@ -1684,7 +1699,7 @@ class ClaimsController extends Controller
 
         $headers = [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="claim-documents-' . now()->format('Y-m-d') . '.csv"',
+            'Content-Disposition' => 'attachment; filename="claim-documents-'.now()->format('Y-m-d').'.csv"',
         ];
 
         $callback = function () use ($documents) {
@@ -1710,7 +1725,7 @@ class ClaimsController extends Controller
 
     private function authorizeClaimsEdit(): void
     {
-        if (!auth()->check() || !auth()->user()->canEditModule('claims')) {
+        if (! auth()->check() || ! auth()->user()->canEditModule('claims')) {
             abort(403, 'You do not have permission to modify claims.');
         }
     }
@@ -1736,17 +1751,17 @@ class ClaimsController extends Controller
         $note = '';
         try {
             $claim->loadMissing('patient');
-            if (\App\Services\NotificationSettings::email()) {
+            if (NotificationSettings::email()) {
                 $email = trim((string) ($claim->patient->email ?? ''));
                 if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
                     $note .= ' Patient email skipped (no email on file).';
                 } else {
-                    Mail::to($email)->send(new \App\Mail\ClaimStatusChanged($claim, $action));
+                    Mail::to($email)->send(new ClaimStatusChanged($claim, $action));
                     $note .= " Patient notified at {$email}.";
                 }
             }
             $phone = trim((string) ($claim->patient->contact_number ?? ''));
-            if ($phone !== '' && \App\Services\NotificationSettings::sendSms($phone, "Claim {$claim->claim_no} {$action}.")) {
+            if ($phone !== '' && NotificationSettings::sendSms($phone, "Claim {$claim->claim_no} {$action}.")) {
                 $note .= ' SMS logged.';
             }
         } catch (\Throwable $e) {
@@ -1764,7 +1779,7 @@ class ClaimsController extends Controller
 
     private function logClaimAction(Request $request, Claim $claim, string $action): void
     {
-        \App\Services\AuditLogger::log(
+        AuditLogger::log(
             "{$action} {$claim->claim_no} ({$claim->status})",
             'Claims',
             [

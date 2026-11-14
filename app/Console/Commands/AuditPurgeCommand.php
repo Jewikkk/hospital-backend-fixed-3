@@ -3,6 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Models\ActivityLog;
+use App\Services\AuditLogger;
+use App\Services\MaintenanceSettings;
+use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -28,7 +31,7 @@ class AuditPurgeCommand extends Command
     {
         $retain = $this->option('retain') !== null
             ? max(1, (int) $this->option('retain'))
-            : \App\Services\MaintenanceSettings::logRetentionDays();
+            : MaintenanceSettings::logRetentionDays();
         $archiveRetention = max(1, (int) $this->option('archive-retention'));
         $dryRun = (bool) $this->option('dry-run');
         $cutoff = now()->subDays($retain);
@@ -102,7 +105,7 @@ class AuditPurgeCommand extends Command
         // Prune archives older than 1yr.
         $pruned = 0;
         foreach (File::files($dir) as $archive) {
-            if (now()->subDays($archiveRetention)->greaterThan(\Carbon\Carbon::createFromTimestamp($archive->getMTime()))) {
+            if (now()->subDays($archiveRetention)->greaterThan(Carbon::createFromTimestamp($archive->getMTime()))) {
                 File::delete($archive->getPathname());
                 $pruned++;
             }
@@ -111,7 +114,7 @@ class AuditPurgeCommand extends Command
             $this->info("Pruned {$pruned} archive(s) older than {$archiveRetention}d.");
         }
 
-        \App\Services\AuditLogger::log(
+        AuditLogger::log(
             "Archived {$count} audit rows (retention {$retain}d, pruned {$pruned} old archives)",
             'Administration', ['count' => $count], 'Info'
         );

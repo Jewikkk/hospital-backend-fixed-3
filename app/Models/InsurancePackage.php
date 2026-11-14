@@ -184,9 +184,9 @@ class InsurancePackage extends Model
     public function getCoverageLabelAttribute(): string
     {
         $limit = $this->annual_limit !== null
-            ? ' · PHP ' . number_format((float) $this->annual_limit, 2) . '/year'
+            ? ' · PHP '.number_format((float) $this->annual_limit, 2).'/year'
             : ' · no annual limit';
 
-        return $this->name . ' · ' . rtrim(rtrim(number_format((float) $this->coverage_percentage, 2), '0'), '.') . '%' . $limit;
+        return $this->name.' · '.rtrim(rtrim(number_format((float) $this->coverage_percentage, 2), '0'), '.').'%'.$limit;
     }
 }

@@ -2,16 +2,24 @@
 
 namespace Tests\Feature;
 
+use App\Models\Admission;
 use App\Models\Claim;
 use App\Models\ClaimDocument;
 use App\Models\InsuranceCredit;
+use App\Models\Invoice;
+use App\Models\InvoiceItem;
 use App\Models\Patient;
+use App\Models\PatientFamilyHistory;
 use App\Models\Payment;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\BillingSettings;
 use App\Services\MfaService;
+use App\Services\PatientBalance;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -39,18 +47,18 @@ class SeederSmokeTest extends TestCase
         // Core entities every screen and the analytics layer depend on.
         $this->assertGreaterThan(0, User::count());
         $this->assertGreaterThan(0, Patient::count());
-        $this->assertGreaterThan(0, \App\Models\Admission::count());
-        $this->assertGreaterThan(0, \App\Models\Invoice::count());
-        $this->assertGreaterThan(0, \App\Models\Payment::count());
-        $this->assertGreaterThan(0, \App\Models\Claim::count());
-        $this->assertGreaterThan(0, \App\Models\ClaimDocument::count());
+        $this->assertGreaterThan(0, Admission::count());
+        $this->assertGreaterThan(0, Invoice::count());
+        $this->assertGreaterThan(0, Payment::count());
+        $this->assertGreaterThan(0, Claim::count());
+        $this->assertGreaterThan(0, ClaimDocument::count());
     }
 
     public function test_every_seeded_invoice_has_line_items(): void
     {
         $this->runSeeder();
 
-        foreach (\App\Models\Invoice::with('items')->get() as $invoice) {
+        foreach (Invoice::with('items')->get() as $invoice) {
             $this->assertGreaterThan(
                 0,
                 $invoice->items->count(),
@@ -66,7 +74,7 @@ class SeederSmokeTest extends TestCase
         // application itself considers impossible.
         $this->runSeeder();
 
-        $mismatched = \App\Models\Payment::query()
+        $mismatched = Payment::query()
             ->join('invoices', 'payments.invoice_id', '=', 'invoices.id')
             ->whereNull('invoices.deleted_at')
             ->whereColumn('payments.patient_id', '!=', 'invoices.patient_id')
@@ -85,7 +93,7 @@ class SeederSmokeTest extends TestCase
         // drags the headline ALOS figure down.
         $this->runSeeder();
 
-        $impossible = \App\Models\Admission::query()
+        $impossible = Admission::query()
             ->whereNotNull('discharge_date')
             ->whereColumn('discharge_date', '<', 'admission_date')
             ->count();
@@ -100,7 +108,7 @@ class SeederSmokeTest extends TestCase
         // billing:refresh-overdue command has nothing to act on.
         $this->runSeeder();
 
-        $this->assertSame(0, \App\Models\Invoice::whereNull('due_date')->count());
+        $this->assertSame(0, Invoice::whereNull('due_date')->count());
     }
 
     public function test_no_seeded_user_is_blocked_from_the_app_by_mfa(): void
@@ -201,7 +209,7 @@ class SeederSmokeTest extends TestCase
         // withDrafts(): a draft is half-generated on purpose and must satisfy
         // the same provenance rules, so the review queue cannot contain a bill
         // whose numbers nobody can account for.
-        $invoices = \App\Models\Invoice::withDrafts()->with('items')->get();
+        $invoices = Invoice::withDrafts()->with('items')->get();
 
         $this->assertGreaterThan(0, $invoices->count());
 
@@ -216,7 +224,7 @@ class SeederSmokeTest extends TestCase
                     "{$invoice->invoice_no}: the line '{$item->description}' records no source, so it cannot be traced to an admission, a lab result or a dispensed drug."
                 );
                 $this->assertNotSame(
-                    \App\Models\InvoiceItem::SOURCE_MANUAL,
+                    InvoiceItem::SOURCE_MANUAL,
                     $item->source_type,
                     "{$invoice->invoice_no}: a seeded line is hand-entered, which is the thing the seeder no longer does."
                 );
@@ -233,7 +241,7 @@ class SeederSmokeTest extends TestCase
     {
         $this->runSeeder();
 
-        foreach (\App\Models\Invoice::get() as $invoice) {
+        foreach (Invoice::get() as $invoice) {
             $this->assertNotNull(
                 $invoice->finalized_at,
                 "{$invoice->invoice_no} is receivable but carries no finalization, so it skipped the posting step the application requires."
@@ -249,9 +257,9 @@ class SeederSmokeTest extends TestCase
     {
         $this->runSeeder();
 
-        $clinical = \App\Models\InvoiceItem::whereIn('source_type', [
-            \App\Models\InvoiceItem::SOURCE_LAB,
-            \App\Models\InvoiceItem::SOURCE_PHARMACY,
+        $clinical = InvoiceItem::whereIn('source_type', [
+            InvoiceItem::SOURCE_LAB,
+            InvoiceItem::SOURCE_PHARMACY,
         ])->count();
 
         $this->assertGreaterThan(
@@ -266,11 +274,11 @@ class SeederSmokeTest extends TestCase
         $this->runSeeder();
 
         // The review queue a billing officer opens has to have something in it.
-        $open = \App\Models\Admission::whereNull('discharge_date')->get();
+        $open = Admission::whereNull('discharge_date')->get();
         $this->assertGreaterThan(0, $open->count());
 
         foreach ($open as $admission) {
-            $draft = \App\Models\Invoice::drafts()
+            $draft = Invoice::drafts()
                 ->where('admission_id', $admission->id)
                 ->first();
 
@@ -289,10 +297,10 @@ class SeederSmokeTest extends TestCase
     {
         $this->runSeeder();
 
-        $drafts = \App\Models\Invoice::withDrafts()->where('status', \App\Models\Invoice::STATUS_DRAFT)->get();
+        $drafts = Invoice::withDrafts()->where('status', Invoice::STATUS_DRAFT)->get();
         $this->assertGreaterThan(0, $drafts->count());
 
-        $balance = new \App\Services\PatientBalance;
+        $balance = new PatientBalance;
 
         foreach ($drafts as $draft) {
             // What the patient owes, computed without the draft in sight: the
@@ -302,9 +310,9 @@ class SeederSmokeTest extends TestCase
             // Asserting a flat zero would be wrong - these patients have
             // finalized bills of their own. What matters is that the draft
             // contributes nothing to their balance.
-            $receivableIds = \App\Models\Invoice::where('patient_id', $draft->patient_id)->pluck('id');
+            $receivableIds = Invoice::where('patient_id', $draft->patient_id)->pluck('id');
 
-            $expected = (float) \App\Models\Invoice::where('patient_id', $draft->patient_id)->sum('total_amount')
+            $expected = (float) Invoice::where('patient_id', $draft->patient_id)->sum('total_amount')
                 - (float) Payment::whereIn('invoice_id', $receivableIds)
                     ->where('status', Payment::STATUS_COMPLETED)->sum('amount_paid')
                 - (float) InsuranceCredit::where('patient_id', $draft->patient_id)->counting()->sum('amount');
@@ -322,7 +330,7 @@ class SeederSmokeTest extends TestCase
     {
         $this->runSeeder();
 
-        $balance = new \App\Services\PatientBalance;
+        $balance = new PatientBalance;
 
         foreach (Patient::pluck('id') as $patientId) {
             $outstanding = (float) $balance->outstanding($patientId);
@@ -340,11 +348,11 @@ class SeederSmokeTest extends TestCase
         $this->runSeeder();
 
         foreach (Claim::get() as $claim) {
-            $billed = (float) \App\Models\Invoice::where('invoices.patient_id', $claim->patient_id)
+            $billed = (float) Invoice::where('invoices.patient_id', $claim->patient_id)
                 ->when($claim->admission_id, fn ($q) => $q->where('invoices.admission_id', $claim->admission_id))
                 ->sum('total_amount');
 
-            $paid = (float) \App\Models\Invoice::where('invoices.patient_id', $claim->patient_id)
+            $paid = (float) Invoice::where('invoices.patient_id', $claim->patient_id)
                 ->when($claim->admission_id, fn ($q) => $q->where('invoices.admission_id', $claim->admission_id))
                 ->join('payments', 'payments.invoice_id', '=', 'invoices.id')
                 ->where('payments.status', Payment::STATUS_COMPLETED)
@@ -368,7 +376,7 @@ class SeederSmokeTest extends TestCase
     {
         $this->runSeeder();
 
-        foreach (\App\Models\Invoice::with('items')->get() as $invoice) {
+        foreach (Invoice::with('items')->get() as $invoice) {
             $pricing = BillingSettings::computeInvoiceTotal(
                 $invoice->items->map(fn ($item) => ['amount' => $item->amount])->toArray()
             );
@@ -386,7 +394,7 @@ class SeederSmokeTest extends TestCase
     {
         $this->runSeeder();
 
-        foreach (\App\Models\Invoice::all() as $invoice) {
+        foreach (Invoice::all() as $invoice) {
             $completed = Payment::where('invoice_id', $invoice->id)
                 ->where('status', Payment::STATUS_COMPLETED)
                 ->sum('amount_paid');
@@ -404,7 +412,7 @@ class SeederSmokeTest extends TestCase
     {
         $this->runSeeder();
 
-        foreach (\App\Models\Invoice::all() as $invoice) {
+        foreach (Invoice::all() as $invoice) {
             $this->assertLessThanOrEqual(
                 (float) $invoice->total_amount + 0.01,
                 (float) $invoice->paid_amount,
@@ -455,7 +463,7 @@ class SeederSmokeTest extends TestCase
         }
 
         // A refund must never still be counted in its invoice's paid_amount.
-        foreach (\App\Models\Invoice::all() as $invoice) {
+        foreach (Invoice::all() as $invoice) {
             $completed = Payment::where('invoice_id', $invoice->id)
                 ->where('status', Payment::STATUS_COMPLETED)
                 ->sum('amount_paid');
@@ -473,7 +481,7 @@ class SeederSmokeTest extends TestCase
         foreach (['send_invoice_email', 'notify_claim_status'] as $key) {
             $this->assertSame(
                 '0',
-                (string) \App\Models\Setting::where('setting_key', $key)->value('setting_value'),
+                (string) Setting::where('setting_key', $key)->value('setting_value'),
                 "{$key} must default to off in a seed whose patient addresses are deliverable."
             );
         }
@@ -485,8 +493,8 @@ class SeederSmokeTest extends TestCase
         // aging chart had a single filled bucket.
         $this->runSeeder();
 
-        $dates = \App\Models\Invoice::pluck('invoice_date')
-            ->map(fn ($d) => \Illuminate\Support\Carbon::parse($d)->toDateString())
+        $dates = Invoice::pluck('invoice_date')
+            ->map(fn ($d) => Carbon::parse($d)->toDateString())
             ->unique();
 
         $this->assertGreaterThanOrEqual(
@@ -503,13 +511,12 @@ class SeederSmokeTest extends TestCase
      * four Approved claims asked the insurer for more than that patient was ever
      * billed — which raiseInsuranceCredit() refuses outright.
      */
-
     public function test_no_seeded_claim_exceeds_what_the_patient_was_billed(): void
     {
         $this->runSeeder();
 
-        foreach (\App\Models\Claim::with('patient')->get() as $claim) {
-            $billed = (float) \App\Models\Invoice::where('patient_id', $claim->patient_id)->sum('total_amount');
+        foreach (Claim::with('patient')->get() as $claim) {
+            $billed = (float) Invoice::where('patient_id', $claim->patient_id)->sum('total_amount');
 
             $this->assertGreaterThan(0, $billed, "{$claim->claim_no} is filed against a patient with no invoice at all.");
 
@@ -527,7 +534,7 @@ class SeederSmokeTest extends TestCase
         // and the discharge gate charges a patient cash for insurer-covered care.
         $this->runSeeder();
 
-        $approved = \App\Models\Claim::where('status', 'Approved')->get();
+        $approved = Claim::where('status', 'Approved')->get();
 
         $this->assertGreaterThan(0, $approved->count(), 'No approved claim to demo settlement with.');
 
@@ -554,8 +561,8 @@ class SeederSmokeTest extends TestCase
         // The exact guard raiseInsuranceCredit() throws on.
         $this->runSeeder();
 
-        foreach (\App\Models\Patient::all() as $patient) {
-            $billed = (float) \App\Models\Invoice::where('patient_id', $patient->id)->sum('total_amount');
+        foreach (Patient::all() as $patient) {
+            $billed = (float) Invoice::where('patient_id', $patient->id)->sum('total_amount');
             $credited = (float) InsuranceCredit::where('patient_id', $patient->id)->counting()->sum('amount');
 
             $this->assertLessThanOrEqual(
@@ -577,7 +584,7 @@ class SeederSmokeTest extends TestCase
 
         $canonical = ['For Review', 'Record Insurance Payment', 'Assess appeal eligibility'];
 
-        $offending = \App\Models\Claim::whereNotIn('next_action', $canonical)->pluck('next_action');
+        $offending = Claim::whereNotIn('next_action', $canonical)->pluck('next_action');
 
         $this->assertSame(
             [],
@@ -585,7 +592,7 @@ class SeederSmokeTest extends TestCase
             'A seeded next_action value is one the application cannot produce.'
         );
 
-        $offendingPayments = \App\Models\Claim::whereNotNull('payment_status')
+        $offendingPayments = Claim::whereNotNull('payment_status')
             ->whereNotIn('payment_status', ['Paid', 'Partially Paid', 'Awaiting Remittance'])
             ->pluck('payment_status');
 
@@ -598,9 +605,9 @@ class SeederSmokeTest extends TestCase
         // claim on that admission fails.
         $this->runSeeder();
 
-        $duplicates = \App\Models\Claim::query()
+        $duplicates = Claim::query()
             ->whereNotNull('dedupe_key')
-            ->select('admission_id', 'claim_type', \Illuminate\Support\Facades\DB::raw('COUNT(*) n'))
+            ->select('admission_id', 'claim_type', DB::raw('COUNT(*) n'))
             ->groupBy('admission_id', 'claim_type')
             ->havingRaw('COUNT(*) > 1')
             ->get();
@@ -612,7 +619,7 @@ class SeederSmokeTest extends TestCase
         );
     }
 
-public function test_rejected_claims_release_their_dedupe_key(): void
+    public function test_rejected_claims_release_their_dedupe_key(): void
     {
         // A rejected claim is no longer live, so a legitimate re-file must
         // still be allowed.
@@ -630,7 +637,6 @@ public function test_rejected_claims_release_their_dedupe_key(): void
      *
      * None of these render wrong. They are the details a clinician notices.
      */
-
     public function test_only_seeded_physicians_are_the_attending_physician_of_record(): void
     {
         // The seeder named a Hospital Administrator, a Cashier, a Data Analyst
@@ -643,7 +649,7 @@ public function test_rejected_claims_release_their_dedupe_key(): void
 
         $this->assertGreaterThan(0, $physicians->count(), 'No seeded Physician to admit under.');
 
-        $offenders = \App\Models\Admission::distinct()->pluck('attending_physician')
+        $offenders = Admission::distinct()->pluck('attending_physician')
             ->reject(function ($name) use ($physicians) {
                 return $name !== null
                     && $physicians->contains(trim(str_replace('Dr. ', '', $name)));
@@ -663,13 +669,13 @@ public function test_rejected_claims_release_their_dedupe_key(): void
         // which put a 41-year-old on a paediatric ward.
         $this->runSeeder();
 
-        $paediatric = \App\Models\Admission::with('patient')->where('department', 'Pediatrics')->get();
+        $paediatric = Admission::with('patient')->where('department', 'Pediatrics')->get();
 
         $this->assertGreaterThan(0, $paediatric->count(), 'Paediatrics has no admissions at all.');
 
         foreach ($paediatric as $admission) {
-            $ageAtAdmission = \Illuminate\Support\Carbon::parse($admission->admission_date)
-                ->diffInYears(\Illuminate\Support\Carbon::parse($admission->patient->birth_date));
+            $ageAtAdmission = Carbon::parse($admission->admission_date)
+                ->diffInYears(Carbon::parse($admission->patient->birth_date));
 
             $this->assertLessThan(
                 18,
@@ -685,7 +691,7 @@ public function test_rejected_claims_release_their_dedupe_key(): void
         // registered.
         $this->runSeeder();
 
-        foreach (\App\Models\Admission::with('patient')->get() as $admission) {
+        foreach (Admission::with('patient')->get() as $admission) {
             $this->assertLessThanOrEqual(
                 $admission->admission_date->copy()->startOfDay(),
                 $admission->patient->created_at->copy()->startOfDay(),
@@ -748,7 +754,7 @@ public function test_rejected_claims_release_their_dedupe_key(): void
     {
         $this->runSeeder();
 
-        foreach (\App\Models\PatientFamilyHistory::with('patient')->get() as $row) {
+        foreach (PatientFamilyHistory::with('patient')->get() as $row) {
             $last = $row->patient->last_name;
             $this->assertStringEndsWith(
                 ' '.$last,
@@ -778,7 +784,6 @@ public function test_rejected_claims_release_their_dedupe_key(): void
      * so one claim form was attached to three unrelated claims while the claim
      * it was named after had none.
      */
-
     public function test_every_claim_form_is_attached_to_the_claim_it_is_named_after(): void
     {
         $this->runSeeder();
@@ -820,7 +825,7 @@ public function test_rejected_claims_release_their_dedupe_key(): void
         // supporting papers predated claims filed months earlier.
         $this->runSeeder();
 
-        $offenders = \Illuminate\Support\Facades\DB::table('claim_documents as d')
+        $offenders = DB::table('claim_documents as d')
             ->join('claims as c', 'd.claim_id', '=', 'c.id')
             ->whereColumn('d.date_uploaded', '<', 'c.date_filed')
             ->count();

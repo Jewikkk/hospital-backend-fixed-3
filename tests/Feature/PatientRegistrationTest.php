@@ -6,6 +6,7 @@ use App\Models\Patient;
 use App\Models\PatientSocialHistory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -153,7 +154,7 @@ class PatientRegistrationTest extends TestCase
             'address_province' => 'Metro Manila',
         ])->assertSessionHasNoErrors();
 
-        $raw = \Illuminate\Support\Facades\DB::table('patients')
+        $raw = DB::table('patients')
             ->where('first_name', 'Ana')->value('address_street');
 
         $this->assertStringNotContainsString(
@@ -245,7 +246,7 @@ class PatientRegistrationTest extends TestCase
             'philsys_no' => '0123456789012345',
         ])->assertSessionHasNoErrors();
 
-        $raw = \Illuminate\Support\Facades\DB::table('patients')->where('first_name', 'Ana')->value('philhealth_no');
+        $raw = DB::table('patients')->where('first_name', 'Ana')->value('philhealth_no');
 
         $this->assertStringNotContainsString('34567890', (string) $raw);
     }

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * A recurring report job.
@@ -114,7 +115,7 @@ class ScheduledReport extends Model
 
         $this->forceFill([
             'last_run' => $at,
-            'last_error' => \Illuminate\Support\Str::limit($reason, 500, ''),
+            'last_error' => Str::limit($reason, 500, ''),
             'next_run' => $this->nextOccurrence($at),
         ])->save();
     }

@@ -19,8 +19,10 @@ use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Request;
 use Illuminate\Support\Facades\Route;
@@ -68,7 +70,7 @@ class AppServiceProvider extends ServiceProvider
         // docblock; an image is compiled before the runtime secrets exist, so
         // these would fail every build against config defaults rather than
         // against anything real.
-        (new ProductionPosture())->enforce();
+        (new ProductionPosture)->enforce();
 
         // Catch mass-assignment / N+1 mistakes early in non-prod.
         Model::preventSilentlyDiscardingAttributes(! app()->isProduction());
@@ -106,7 +108,7 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return $query->find($value)
-                ?? throw new \Illuminate\Database\Eloquent\ModelNotFoundException(
+                ?? throw new ModelNotFoundException(
                     'No invoice matches that id. Note that voided invoices live in Billing → Archive.'
                 );
         });
@@ -143,7 +145,7 @@ class AppServiceProvider extends ServiceProvider
                     'login_at' => now()->format('M d, Y h:i A'),
                 ], 'Info', 'Success', $user);
             } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning('Failed to record login activity', ['error' => $e->getMessage()]);
+                Log::warning('Failed to record login activity', ['error' => $e->getMessage()]);
             }
         });
 
@@ -154,7 +156,7 @@ class AppServiceProvider extends ServiceProvider
                 $email = $event->credentials['email'] ?? $request?->input('email') ?? 'unknown';
                 $resolved = null;
                 try {
-                    $resolved = \App\Models\User::where('email', $email)->first();
+                    $resolved = User::where('email', $email)->first();
                 } catch (\Throwable $ignored) {
                 }
                 AuditLogger::log('Failed login attempt', 'Authentication', [
@@ -162,7 +164,7 @@ class AppServiceProvider extends ServiceProvider
                     'attempted_at' => now()->format('M d, Y h:i A'),
                 ], 'Warning', 'Failed', $resolved);
             } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning('Failed to record failed-login activity', ['error' => $e->getMessage()]);
+                Log::warning('Failed to record failed-login activity', ['error' => $e->getMessage()]);
             }
         });
 
@@ -177,7 +179,7 @@ class AppServiceProvider extends ServiceProvider
                     'logout_at' => now()->format('M d, Y h:i A'),
                 ], 'Info', 'Success', $user);
             } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning('Failed to record logout activity', ['error' => $e->getMessage()]);
+                Log::warning('Failed to record logout activity', ['error' => $e->getMessage()]);
             }
         });
 

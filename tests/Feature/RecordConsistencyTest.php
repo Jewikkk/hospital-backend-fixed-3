@@ -7,6 +7,8 @@ use App\Models\Invoice;
 use App\Models\LaboratoryRequest;
 use App\Models\LaboratoryResult;
 use App\Models\Patient;
+use App\Models\PatientFamilyHistory;
+use App\Models\PatientMedication;
 use App\Models\Prescription;
 use App\Models\PrescriptionItem;
 use App\Models\User;
@@ -39,7 +41,7 @@ class RecordConsistencyTest extends TestCase
     private function makePatient(array $overrides = []): Patient
     {
         return Patient::create(array_merge([
-            'patient_no' => 'P-RC-' . str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT),
+            'patient_no' => 'P-RC-'.str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT),
             'first_name' => 'Consistency',
             'middle_name' => 'Middle',
             'last_name' => 'Probe',
@@ -57,7 +59,7 @@ class RecordConsistencyTest extends TestCase
     private function makeAdmission(Patient $patient, array $overrides = []): Admission
     {
         return Admission::create(array_merge([
-            'admission_no' => 'ADM-RC-' . str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT),
+            'admission_no' => 'ADM-RC-'.str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT),
             'patient_id' => $patient->id,
             'admission_date' => now()->subDays(5)->setTime(9, 0),
             'discharge_date' => now()->setTime(9, 0),
@@ -74,7 +76,7 @@ class RecordConsistencyTest extends TestCase
     private function makeInvoice(Admission $admission, array $overrides = []): Invoice
     {
         return Invoice::create(array_merge([
-            'invoice_no' => 'INV-RC-' . str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT),
+            'invoice_no' => 'INV-RC-'.str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT),
             'patient_id' => $admission->patient_id,
             'admission_id' => $admission->id,
             'invoice_date' => now()->toDateString(),
@@ -87,7 +89,7 @@ class RecordConsistencyTest extends TestCase
     private function makePrescription(Patient $patient, array $overrides = []): Prescription
     {
         return Prescription::create(array_merge([
-            'rx_no' => 'RX-RC-' . str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT),
+            'rx_no' => 'RX-RC-'.str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT),
             'patient_id' => $patient->id,
             'prescribed_by' => 'Dr. Prescriber',
             'date_prescribed' => now()->toDateString(),
@@ -107,7 +109,7 @@ class RecordConsistencyTest extends TestCase
     /** Pull a JSON blob the page injected onto window, e.g. window.ahData = {...}; */
     private function injectedJson(string $html, string $global): ?array
     {
-        if (! preg_match('/window\.' . preg_quote($global, '/') . '\s*=\s*(\{.*?\});/s', $html, $m)) {
+        if (! preg_match('/window\.'.preg_quote($global, '/').'\s*=\s*(\{.*?\});/s', $html, $m)) {
             return null;
         }
 
@@ -118,7 +120,7 @@ class RecordConsistencyTest extends TestCase
 
     private function dom(string $html): \DOMDocument
     {
-        $dom = new \DOMDocument();
+        $dom = new \DOMDocument;
         libxml_use_internal_errors(true);
         $dom->loadHTML($html);
         libxml_clear_errors();
@@ -146,7 +148,7 @@ class RecordConsistencyTest extends TestCase
         }
 
         $options = [];
-        foreach ($xpath->query('.//select[@name=' . json_encode($selectName) . ']', $form) as $select) {
+        foreach ($xpath->query('.//select[@name='.json_encode($selectName).']', $form) as $select) {
             foreach ($xpath->query('.//option', $select) as $option) {
                 $options[] = trim($option->textContent);
             }
@@ -423,7 +425,7 @@ class RecordConsistencyTest extends TestCase
     public function test_no_page_prints_a_literal_html_entity_as_visible_text(): void
     {
         $patient = $this->makePatient();
-        \App\Models\PatientMedication::create([
+        PatientMedication::create([
             'patient_id' => $patient->id,
             'medication' => 'Paracetamol',
             'dosage' => '500mg',
@@ -524,7 +526,7 @@ class RecordConsistencyTest extends TestCase
     public function test_family_history_notes_are_not_injected_as_a_css_class(): void
     {
         $patient = $this->makePatient();
-        \App\Models\PatientFamilyHistory::create([
+        PatientFamilyHistory::create([
             'patient_id' => $patient->id,
             'condition' => 'Diabetes',
             'relation' => 'Parent',
@@ -627,7 +629,7 @@ class RecordConsistencyTest extends TestCase
         $this->assertStringContainsString('id="rxTableWrap"', $html, 'The AJAX payload must include the table block.');
         $this->assertStringContainsString('id="rxPreviewSlot"', $html, 'The AJAX payload must include the preview card block.');
         $this->assertStringContainsString('RX-RC-SECOND', $html);
-        $this->assertStringNotContainsString('ZzUnlistedProbe', $html, "The card shows medications belonging to a different prescription.");
+        $this->assertStringNotContainsString('ZzUnlistedProbe', $html, 'The card shows medications belonging to a different prescription.');
     }
 
     public function test_prescription_card_is_not_partially_patched_client_side(): void

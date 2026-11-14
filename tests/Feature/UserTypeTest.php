@@ -40,7 +40,7 @@ class UserTypeTest extends TestCase
 
     public function test_label_falls_back_to_role_before_the_column_is_populated(): void
     {
-        $user = new User();
+        $user = new User;
         $user->forceFill(['role' => 'System Administrator']);
 
         $this->assertSame('Super Admin', $user->userTypeLabel());

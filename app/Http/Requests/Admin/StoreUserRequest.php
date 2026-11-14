@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Controllers\Admin\AdminController;
 use App\Services\PasswordPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -21,7 +22,7 @@ class StoreUserRequest extends FormRequest
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'emp_id' => ['required', 'string', 'max:50', 'unique:users,emp_id'],
             'department' => ['required', 'string', 'max:255'],
-            'role' => ['required', Rule::in(\App\Http\Controllers\Admin\AdminController::assignableRoles())],
+            'role' => ['required', Rule::in(AdminController::assignableRoles())],
             'password' => PasswordPolicy::rules(),
         ];
     }

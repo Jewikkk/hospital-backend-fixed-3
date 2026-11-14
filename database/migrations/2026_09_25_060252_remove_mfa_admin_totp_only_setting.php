@@ -1,8 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
@@ -13,10 +12,10 @@ return new class extends Migration
     {
         // Retire the admin TOTP-only toggle: admins may now use Gmail OTP too.
         try {
-            \Illuminate\Support\Facades\DB::table('settings')
+            DB::table('settings')
                 ->where('setting_key', 'mfa_admin_totp_only')
                 ->delete();
-        } catch (\Throwable) {
+        } catch (Throwable) {
         }
     }
 
@@ -26,11 +25,11 @@ return new class extends Migration
     public function down(): void
     {
         try {
-            \Illuminate\Support\Facades\DB::table('settings')->updateOrInsert(
+            DB::table('settings')->updateOrInsert(
                 ['setting_key' => 'mfa_admin_totp_only'],
                 ['setting_value' => '1', 'group' => 'security', 'created_at' => now(), 'updated_at' => now()]
             );
-        } catch (\Throwable) {
+        } catch (Throwable) {
         }
     }
 };

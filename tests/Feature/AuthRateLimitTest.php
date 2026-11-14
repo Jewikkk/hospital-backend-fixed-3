@@ -106,7 +106,7 @@ class AuthRateLimitTest extends TestCase
     public function test_password_resets_from_one_ip_do_not_exhaust_the_others(): void
     {
         foreach (range(1, 6) as $n) {
-            $this->post(route('password.request'), ["email" => "reset{$n}@citycare.hospital.com"])
+            $this->post(route('password.request'), ['email' => "reset{$n}@citycare.hospital.com"])
                 ->assertStatus(302)
                 ->assertDontSee('Too Many Requests');
         }
@@ -129,7 +129,7 @@ class AuthRateLimitTest extends TestCase
         ])->assertStatus(429);
     }
 
-public function test_repeated_reset_links_for_one_account_are_capped(): void
+    public function test_repeated_reset_links_for_one_account_are_capped(): void
     {
         $user = $this->user('forgetful@citycare.hospital.com');
 
@@ -163,7 +163,7 @@ public function test_repeated_reset_links_for_one_account_are_capped(): void
         );
     }
 
-private function isRateLimited(string $key): bool
+    private function isRateLimited(string $key): bool
     {
         return RateLimiter::tooManyAttempts($key, 30);
     }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\EmailOtpService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -33,6 +34,6 @@ class MfaEmailCode extends Model
         return $this->consumed_at === null
             && $this->expires_at !== null
             && $this->expires_at->isFuture()
-            && $this->attempts < \App\Services\EmailOtpService::MAX_ATTEMPTS;
+            && $this->attempts < EmailOtpService::MAX_ATTEMPTS;
     }
 }

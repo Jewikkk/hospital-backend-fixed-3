@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class ActivityLog extends Model
 {
@@ -35,7 +36,7 @@ class ActivityLog extends Model
                 $log->logged_at = now();
             }
             if (empty($log->request_id)) {
-                $log->request_id = (string) \Illuminate\Support\Str::uuid();
+                $log->request_id = (string) Str::uuid();
             }
             try {
                 $prev = static::orderByDesc('id')->value('hash_chain') ?? 'GENESIS';

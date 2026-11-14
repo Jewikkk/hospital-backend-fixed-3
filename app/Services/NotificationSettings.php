@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Models\ActivityLog;
 use App\Models\BackupHistory;
 use App\Models\Claim;
+use App\Models\Invoice;
 use App\Models\Setting;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -191,7 +193,7 @@ class NotificationSettings
 
         if (static::lowStorage() && static::storageWarningActive()) {
             $items[] = (object) [
-                'action' => 'Storage is ' . static::storageUsagePercent() . '% full — consider pruning backups',
+                'action' => 'Storage is '.static::storageUsagePercent().'% full — consider pruning backups',
                 'module' => 'Administration',
                 'logged_at' => now(),
                 'severity' => 'Warning',
@@ -200,7 +202,7 @@ class NotificationSettings
 
         if (static::readmissionAlerts() && static::highRiskReadmissionCount() > 0) {
             $items[] = (object) [
-                'action' => static::highRiskReadmissionCount() . ' patient(s) flagged at high readmission risk',
+                'action' => static::highRiskReadmissionCount().' patient(s) flagged at high readmission risk',
                 'module' => 'Healthcare Analytics',
                 'logged_at' => now(),
                 'severity' => 'Warning',
@@ -232,7 +234,7 @@ class NotificationSettings
     public static function adminEmails(): array
     {
         try {
-            return \App\Models\User::whereIn('role', ['System Administrator', 'Hospital Administrator'])
+            return User::whereIn('role', ['System Administrator', 'Hospital Administrator'])
                 ->whereNotNull('email')
                 ->pluck('email')
                 ->filter(fn ($e) => filter_var($e, FILTER_VALIDATE_EMAIL))
@@ -254,7 +256,7 @@ class NotificationSettings
         }
 
         try {
-            Log::channel('audit')->info('[SMS] to ' . $to . ': ' . $message);
+            Log::channel('audit')->info('[SMS] to '.$to.': '.$message);
 
             return true;
         } catch (\Throwable $e) {
@@ -276,8 +278,8 @@ class NotificationSettings
             $pendingClaims = 0;
         }
         try {
-            $unpaidInvoices = \App\Models\Invoice::whereIn('status', ['Unpaid', 'Partially Paid', 'Overdue'])->count();
-            $outstanding = (float) \App\Models\Invoice::sum('total_amount') - (float) \App\Models\Invoice::sum('paid_amount');
+            $unpaidInvoices = Invoice::whereIn('status', ['Unpaid', 'Partially Paid', 'Overdue'])->count();
+            $outstanding = (float) Invoice::sum('total_amount') - (float) Invoice::sum('paid_amount');
         } catch (\Throwable $e) {
             $unpaidInvoices = 0;
             $outstanding = 0.0;

@@ -7,6 +7,7 @@ use App\Models\Claim;
 use App\Models\InsurancePackage;
 use App\Models\InsuranceProvider;
 use App\Models\Invoice;
+use App\Models\InvoiceItem;
 use App\Models\Patient;
 use App\Models\User;
 use App\Services\InsuranceCoverageService;
@@ -472,7 +473,7 @@ class InsuranceCoverageTest extends TestCase
         $invoice->items()->create([
             'description' => 'Room & Board',
             'amount' => $total,
-            'source_type' => \App\Models\InvoiceItem::SOURCE_MANUAL,
+            'source_type' => InvoiceItem::SOURCE_MANUAL,
         ]);
 
         return $invoice;

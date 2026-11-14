@@ -13,9 +13,7 @@ class DailyDigest extends Mailable
     use Queueable, SerializesModels;
 
     /** @param array<string,mixed> $summary */
-    public function __construct(public array $summary)
-    {
-    }
+    public function __construct(public array $summary) {}
 
     public function envelope(): Envelope
     {

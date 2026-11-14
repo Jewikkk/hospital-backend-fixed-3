@@ -3,9 +3,11 @@
 namespace App\Http\Middleware;
 
 use App\Models\Setting;
+use App\Services\SecuritySettings;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureSessionTimeout
@@ -15,7 +17,7 @@ class EnsureSessionTimeout
      * Supports exact IPs and CIDR ranges. Fail-closed when enabled with
      * empty whitelist, except loopback recovery path.
      */
-    public static function ipAllowed(\Illuminate\Http\Request $request): bool
+    public static function ipAllowed(Request $request): bool
     {
         $ipRestriction = Setting::where('setting_key', 'ip_restriction')->value('setting_value');
         if ($ipRestriction !== 'Enabled') {
@@ -39,7 +41,7 @@ class EnsureSessionTimeout
             return in_array($ip, ['127.0.0.1', '::1'], true);
         }
 
-        \Illuminate\Support\Facades\Log::warning('IP restriction enabled but ip_whitelist empty', ['ip' => $ip, 'user_id' => \Illuminate\Support\Facades\Auth::id()]);
+        Log::warning('IP restriction enabled but ip_whitelist empty', ['ip' => $ip, 'user_id' => Auth::id()]);
 
         return in_array($ip, ['127.0.0.1', '::1'], true);
     }
@@ -80,7 +82,7 @@ class EnsureSessionTimeout
                 // are shared workstations: an unlocked session left behind at a
                 // nurses' station is a patient-privacy exposure, so the safe answer
                 // to "no configuration" is the short one, not a forgiving default.
-                $timeoutMinutes = \App\Services\SecuritySettings::idleSessionTimeoutMinutes();
+                $timeoutMinutes = SecuritySettings::idleSessionTimeoutMinutes();
                 $lastActivity = $request->session()->get('last_activity');
                 $now = time();
                 if ($lastActivity && ($now - $lastActivity) > $timeoutMinutes * 60) {
@@ -103,7 +105,7 @@ class EnsureSessionTimeout
             }
 
             // Max concurrent sessions — enforce by pruning oldest DB sessions
-            $maxSessions = (int)(Setting::where('setting_key', 'max_concurrent_sessions')->value('setting_value') ?? 3);
+            $maxSessions = (int) (Setting::where('setting_key', 'max_concurrent_sessions')->value('setting_value') ?? 3);
             if ($maxSessions > 0) {
                 try {
                     $sessionCount = \DB::table('sessions')->where('user_id', Auth::id())->count();
@@ -120,10 +122,11 @@ class EnsureSessionTimeout
                         }
                     }
                 } catch (\Throwable $e) {
-                    \Illuminate\Support\Facades\Log::warning('Failed to enforce max_concurrent_sessions', ['error' => $e->getMessage()]);
+                    Log::warning('Failed to enforce max_concurrent_sessions', ['error' => $e->getMessage()]);
                 }
             }
         }
+
         return $next($request);
     }
 }

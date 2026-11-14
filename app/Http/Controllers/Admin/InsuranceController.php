@@ -82,11 +82,11 @@ class InsuranceController extends Controller
 
         $this->audit(
             $request,
-            ($provider->active ? 'Reactivated' : 'Deactivated') . " insurance provider {$provider->name}",
+            ($provider->active ? 'Reactivated' : 'Deactivated')." insurance provider {$provider->name}",
             $provider
         );
 
-        return back()->with('status', "{$provider->name} is now " . ($provider->active ? 'active' : 'inactive') . '.');
+        return back()->with('status', "{$provider->name} is now ".($provider->active ? 'active' : 'inactive').'.');
     }
 
     public function storePackage(Request $request): RedirectResponse
@@ -125,11 +125,11 @@ class InsuranceController extends Controller
 
         $this->audit(
             $request,
-            ($package->active ? 'Reactivated' : 'Deactivated') . " insurance package {$package->name}",
+            ($package->active ? 'Reactivated' : 'Deactivated')." insurance package {$package->name}",
             $package
         );
 
-        return back()->with('status', "{$package->name} is now " . ($package->active ? 'active' : 'inactive') . '.');
+        return back()->with('status', "{$package->name} is now ".($package->active ? 'active' : 'inactive').'.');
     }
 
     private function authorizeEdit(Request $request): void

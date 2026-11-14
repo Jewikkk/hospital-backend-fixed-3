@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Invoice;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Issue #50 Phase 1 — object-level authorization skeleton for billing.
@@ -29,7 +30,7 @@ class InvoicePolicy
      * FULL billing/admin: no filter. READ: department match OR care-team
      * (admission.attending_physician = user.name).
      */
-    public static function scopeViewable(\Illuminate\Database\Eloquent\Builder $query, User $user): \Illuminate\Database\Eloquent\Builder
+    public static function scopeViewable(Builder $query, User $user): Builder
     {
         if ($user->canEditModule('billing') || $user->canEditModule('admin')) {
             return $query;

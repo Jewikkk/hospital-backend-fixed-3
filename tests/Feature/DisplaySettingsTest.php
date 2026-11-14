@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Setting;
+use App\Models\User;
 use App\Services\AppearanceSettings;
 use App\Services\LocaleSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -18,7 +19,7 @@ class DisplaySettingsTest extends TestCase
 
     private function makeAdmin()
     {
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
         $user->forceFill(['role' => 'System Administrator', 'status' => 'Active'])->save();
 
         return $user->refresh();
@@ -87,7 +88,7 @@ class DisplaySettingsTest extends TestCase
         $this->assertMatchesRegularExpression('/html\[data-theme="dark"\]\s*\{[^}]*--notes-bg:/s', $vars);
         // Selected rows must use the token, never a hardcoded surface.
         foreach (['pages/approved-claims.css', 'pages/prescriptions.css', 'pages/patient-registry.css'] as $file) {
-            $page = (string) file_get_contents(base_path('public/assets/css/' . $file));
+            $page = (string) file_get_contents(base_path('public/assets/css/'.$file));
             $this->assertDoesNotMatchRegularExpression('/tr\.selected\s*\{\s*background:\s*#(fff|FFF|FFFFFF)/', $page);
             $this->assertDoesNotMatchRegularExpression('/\.rx-row\.active\s*\{\s*background:\s*#(fff|FFF|FFFFFF)/', $page);
         }
@@ -96,7 +97,7 @@ class DisplaySettingsTest extends TestCase
     public function test_dark_tables_modals_and_actions_are_covered(): void
     {
         $cssDir = base_path('public/assets/css');
-        $vars = (string) file_get_contents($cssDir . '/variables.css');
+        $vars = (string) file_get_contents($cssDir.'/variables.css');
         // Dark shell: modals, dropdowns, table vars, close button, borders.
         foreach (['--bs-modal-bg', '--bs-dropdown-bg', '--bs-table-bg', '.btn-close', '--border-navbar: #334155', 'color-scheme: dark'] as $needle) {
             $this->assertStringContainsString($needle, $vars, "Missing dark rule: {$needle}");
@@ -106,18 +107,18 @@ class DisplaySettingsTest extends TestCase
         // Actions cells are plain table cells with an inner flex wrapper
         // (flex directly on a td breaks row borders/backgrounds).
         foreach (['pages/patient-registry.css', 'pages/admission-history.css'] as $file) {
-            $page = (string) file_get_contents($cssDir . '/' . $file);
+            $page = (string) file_get_contents($cssDir.'/'.$file);
             $this->assertDoesNotMatchRegularExpression('/td\.row-actions\s*\{/', $page, "Flex on td in {$file}");
             $this->assertMatchesRegularExpression('/\.row-actions\s*\{[^}]*align-items:\s*center/s', $page, "Unaligned actions in {$file}");
             $this->assertMatchesRegularExpression('/tr\.row-selected\s*>\s*td\s*\{/', $page, "Selected cells not painted in {$file}");
         }
         foreach (['partials/patient-table.blade.php', 'partials/admission-table.blade.php'] as $partial) {
-            $blade = (string) file_get_contents(base_path('resources/views/pages/emr/' . $partial));
+            $blade = (string) file_get_contents(base_path('resources/views/pages/emr/'.$partial));
             $this->assertStringContainsString('row-actions-cell', $blade, "Missing actions cell in {$partial}");
         }
         // Lab/prescription eye buttons center the icon like other row buttons.
         foreach (['pages/laboratory-results.css', 'pages/prescriptions.css'] as $file) {
-            $page = (string) file_get_contents($cssDir . '/' . $file);
+            $page = (string) file_get_contents($cssDir.'/'.$file);
             $this->assertMatchesRegularExpression('/\.lab-action-btn\s*\{[^}]*inline-flex/s', $page, "Uncentered action in {$file}");
         }
     }
@@ -145,7 +146,7 @@ class DisplaySettingsTest extends TestCase
         $this->assertSame('UTC', config('app.timezone'));
         $this->assertSame('fil', app()->getLocale());
         // 2026-05-31 is a Sunday: Monday-start weeks begin 05-25, Sunday-start 05-31.
-        $this->assertSame('2026-05-25', \App\Services\LocaleSettings::startOfWeek('2026-05-31')->toDateString());
+        $this->assertSame('2026-05-25', LocaleSettings::startOfWeek('2026-05-31')->toDateString());
     }
 
     public function test_money_and_date_helpers_follow_settings(): void

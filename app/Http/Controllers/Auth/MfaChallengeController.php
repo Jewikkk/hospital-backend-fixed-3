@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\MfaEmailCode;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\EmailOtpService;
@@ -38,7 +39,7 @@ class MfaChallengeController extends Controller
         // mail hiccups land here with nothing usable — issue on demand.
         // Throttle (recent usable code) simply reuses the inbox code.
         if ($method === MfaService::METHOD_EMAIL) {
-            $latest = \App\Models\MfaEmailCode::where('user_id', $user->id)
+            $latest = MfaEmailCode::where('user_id', $user->id)
                 ->whereNull('consumed_at')
                 ->latest('id')
                 ->first();

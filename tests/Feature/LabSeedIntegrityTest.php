@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Models\LaboratoryRequest;
 use App\Models\LaboratoryResult;
 use App\Models\Patient;
+use App\Models\Prescription;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Config;
 use Tests\TestCase;
 
@@ -217,7 +219,7 @@ class LabSeedIntegrityTest extends TestCase
 
     public function test_requests_span_several_weeks_and_include_the_current_week(): void
     {
-        $dates = LaboratoryRequest::pluck('date_requested')->map(fn ($d) => \Illuminate\Support\Carbon::parse($d));
+        $dates = LaboratoryRequest::pluck('date_requested')->map(fn ($d) => Carbon::parse($d));
 
         $weeks = $dates->map(fn ($d) => $d->format('Y-W'))->unique();
         $this->assertGreaterThanOrEqual(4, $weeks->count());
@@ -260,7 +262,7 @@ class LabSeedIntegrityTest extends TestCase
             $penicillinAllergy = $allergens->contains(fn ($a) => str_contains($a, 'penicillin') || str_contains($a, 'amoxicillin'));
             $nsaidAllergy = $allergens->contains(fn ($a) => str_contains($a, 'aspirin') || str_contains($a, 'ibuprofen'));
 
-            $medications = \App\Models\Prescription::where('patient_id', $patient->id)
+            $medications = Prescription::where('patient_id', $patient->id)
                 ->with('items')->get()->pluck('items')->flatten()
                 ->map(fn ($i) => strtolower($i->medication));
 
@@ -287,7 +289,7 @@ class LabSeedIntegrityTest extends TestCase
 
         $inWindow = LaboratoryRequest::whereBetween(
             'date_requested',
-            [\Illuminate\Support\Carbon::parse($anchor)->subDays(6)->startOfDay(), \Illuminate\Support\Carbon::parse($anchor)->endOfDay()]
+            [Carbon::parse($anchor)->subDays(6)->startOfDay(), Carbon::parse($anchor)->endOfDay()]
         )->count();
 
         $this->assertGreaterThanOrEqual(4, $inWindow);

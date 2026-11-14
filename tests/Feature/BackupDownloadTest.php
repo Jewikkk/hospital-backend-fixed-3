@@ -2,10 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivityLog;
 use App\Models\BackupHistory;
 use App\Models\BackupSchedule;
+use App\Models\Invoice;
+use App\Models\Patient;
 use App\Models\User;
 use App\Services\BackupService;
+use App\Services\StepUp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\File;
@@ -74,7 +78,7 @@ class BackupDownloadTest extends TestCase
 
         $zipPath = $dir.DIRECTORY_SEPARATOR.$name.'.zip';
 
-        $zip = new \ZipArchive();
+        $zip = new \ZipArchive;
         $this->assertTrue(
             $zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) === true,
             'Test archive could not be created.'
@@ -149,7 +153,7 @@ class BackupDownloadTest extends TestCase
         $tmp = tempnam(sys_get_temp_dir(), 'bk');
         file_put_contents($tmp, $body);
 
-        $zip = new \ZipArchive();
+        $zip = new \ZipArchive;
         $this->assertTrue($zip->open($tmp) === true, 'Downloaded bytes must open as a ZIP.');
 
         $entry = $zip->getNameIndex(0);
@@ -404,7 +408,7 @@ class BackupDownloadTest extends TestCase
         $backup = $this->makeDumpArchive();
 
         // Satisfy a billing step-up the ordinary way, over HTTP.
-        $invoice = \App\Models\Invoice::create([
+        $invoice = Invoice::create([
             'invoice_no' => 'INV-STEP-'.strtoupper(uniqid()),
             'patient_id' => $this->makePatientForExport()->id,
             'department' => 'Cardiology',
@@ -421,7 +425,7 @@ class BackupDownloadTest extends TestCase
 
         // That verification is genuinely fresh.
         $this->assertTrue(
-            (new \App\Services\StepUp)->isFresh(request()),
+            (new StepUp)->isFresh(request()),
             'Voiding an invoice should have opened the freshness window.'
         );
 
@@ -436,9 +440,9 @@ class BackupDownloadTest extends TestCase
         ]);
     }
 
-    private function makePatientForExport(): \App\Models\Patient
+    private function makePatientForExport(): Patient
     {
-        return \App\Models\Patient::create([
+        return Patient::create([
             'patient_no' => 'P-EXP-'.strtoupper(uniqid()),
             'first_name' => 'Export',
             'last_name' => 'Subject',
@@ -456,7 +460,7 @@ class BackupDownloadTest extends TestCase
             'password' => 'password',
         ])->assertOk();
 
-        $log = \App\Models\ActivityLog::where('action', 'like', 'Exported readable database dump%')->first();
+        $log = ActivityLog::where('action', 'like', 'Exported readable database dump%')->first();
 
         $this->assertNotNull($log, 'Releasing the whole database in plaintext must leave a trail.');
         $this->assertSame('Warning', $log->severity);

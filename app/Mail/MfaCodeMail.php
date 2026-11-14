@@ -20,8 +20,7 @@ class MfaCodeMail extends Mailable
         public string $appUrl = 'http://localhost',
         public string $ip = 'unknown',
         public string $userAgent = 'Unknown device',
-    ) {
-    }
+    ) {}
 
     public function envelope(): Envelope
     {

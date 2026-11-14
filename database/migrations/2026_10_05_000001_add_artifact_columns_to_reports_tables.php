@@ -83,7 +83,7 @@ return new class extends Migration
             Schema::table('reports', function (Blueprint $table) {
                 $table->index(['category', 'generated_at'], self::INDEX);
             });
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             if (! $this->isDuplicateIndex($e)) {
                 throw $e;
             }
@@ -96,7 +96,7 @@ return new class extends Migration
             Schema::table('reports', function (Blueprint $table) {
                 $table->dropIndex(self::INDEX);
             });
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             if (! $this->isDuplicateIndex($e)) {
                 throw $e;
             }
@@ -132,7 +132,7 @@ return new class extends Migration
      * already exists", "Can't DROP ... check that column/key exists"), so match
      * on the shape rather than one exact string. Anything else propagates.
      */
-    private function isDuplicateIndex(\Throwable $e): bool
+    private function isDuplicateIndex(Throwable $e): bool
     {
         $message = strtolower($e->getMessage());
 

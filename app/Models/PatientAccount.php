@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Notifications\PortalResetPassword;
+use App\Notifications\PortalVerifyEmail;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -71,13 +73,13 @@ class PatientAccount extends Authenticatable
     /** Verification links must land on the portal route, never staff auth. */
     public function sendEmailVerificationNotification(): void
     {
-        $this->notify(new \App\Notifications\PortalVerifyEmail);
+        $this->notify(new PortalVerifyEmail);
     }
 
     /** Reset links must land on the portal route, never staff auth. */
     public function sendPasswordResetNotification($token): void
     {
-        $this->notify(new \App\Notifications\PortalResetPassword($token));
+        $this->notify(new PortalResetPassword($token));
     }
 
     /** Verified, linked and unlocked: the only state that may see records. */

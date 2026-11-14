@@ -1,9 +1,19 @@
 <?php
 
+use App\Http\Middleware\ApplyDisplaySettings;
 use App\Http\Middleware\ContentSecurityPolicy;
 use App\Http\Middleware\EnsureIdempotency;
+use App\Http\Middleware\EnsureMfaEnrolled;
+use App\Http\Middleware\EnsureNotInMaintenance;
+use App\Http\Middleware\EnsurePatientIsActive;
+use App\Http\Middleware\EnsurePatientLinked;
+use App\Http\Middleware\EnsurePatientSessionTimeout;
+use App\Http\Middleware\EnsurePatientVerified;
+use App\Http\Middleware\EnsureSessionTimeout;
 use App\Http\Middleware\EnsureUserCanAccessModule;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\PortalAuthenticate;
+use App\Http\Middleware\RedirectIfPortalAuthenticated;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -39,15 +49,15 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'active' => EnsureUserIsActive::class,
             'module' => EnsureUserCanAccessModule::class,
-            'session.timeout' => \App\Http\Middleware\EnsureSessionTimeout::class,
-            'mfa.enrolled' => \App\Http\Middleware\EnsureMfaEnrolled::class,
+            'session.timeout' => EnsureSessionTimeout::class,
+            'mfa.enrolled' => EnsureMfaEnrolled::class,
             // Patient Portal gates (separate guard + session from staff).
-            'portal.auth' => \App\Http\Middleware\PortalAuthenticate::class,
-            'portal.guest' => \App\Http\Middleware\RedirectIfPortalAuthenticated::class,
-            'portal.active' => \App\Http\Middleware\EnsurePatientIsActive::class,
-            'portal.linked' => \App\Http\Middleware\EnsurePatientLinked::class,
-            'portal.timeout' => \App\Http\Middleware\EnsurePatientSessionTimeout::class,
-            'portal.verified' => \App\Http\Middleware\EnsurePatientVerified::class,
+            'portal.auth' => PortalAuthenticate::class,
+            'portal.guest' => RedirectIfPortalAuthenticated::class,
+            'portal.active' => EnsurePatientIsActive::class,
+            'portal.linked' => EnsurePatientLinked::class,
+            'portal.timeout' => EnsurePatientSessionTimeout::class,
+            'portal.verified' => EnsurePatientVerified::class,
             // Issue #50 Secure Design.
             'idempotency' => EnsureIdempotency::class,
         ]);
@@ -60,8 +70,8 @@ return Application::configure(basePath: dirname(__DIR__))
             SecurityHeaders::class,
         ]);
         $middleware->web(prepend: [
-            \App\Http\Middleware\ApplyDisplaySettings::class,
-            \App\Http\Middleware\EnsureNotInMaintenance::class,
+            ApplyDisplaySettings::class,
+            EnsureNotInMaintenance::class,
         ]);
 
         // API responses skip CSP (no HTML) but still get HSTS + framing guards.

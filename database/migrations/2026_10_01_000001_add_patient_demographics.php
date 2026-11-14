@@ -93,22 +93,22 @@ return new class extends Migration
     }
 
     /**
- * Rollback removes the added columns.
- *
- * The column *types* are deliberately NOT reverted, and this is the important
- * part:
- *
- *  - Narrowing address / emergency_contact back to varchar(255) truncates
- *    ciphertext that no longer fits, and MySQL rejects the ALTER outright once
- *    real data is present. That failure leaves the table half-migrated.
- *  - Narrowing gender / blood_type / status back to ENUM would truncate any
- *    free-text value the form now accepts.
- *
- * Restoring either would mean destroying stored patient PII or failing
- * mid-rollback, so the widening is treated as one-way. Widening a column to
- * hold ciphertext is not something an application normally reverses anyway.
- */
-public function down(): void
+     * Rollback removes the added columns.
+     *
+     * The column *types* are deliberately NOT reverted, and this is the important
+     * part:
+     *
+     *  - Narrowing address / emergency_contact back to varchar(255) truncates
+     *    ciphertext that no longer fits, and MySQL rejects the ALTER outright once
+     *    real data is present. That failure leaves the table half-migrated.
+     *  - Narrowing gender / blood_type / status back to ENUM would truncate any
+     *    free-text value the form now accepts.
+     *
+     * Restoring either would mean destroying stored patient PII or failing
+     * mid-rollback, so the widening is treated as one-way. Widening a column to
+     * hold ciphertext is not something an application normally reverses anyway.
+     */
+    public function down(): void
     {
         Schema::table('patients', function (Blueprint $table) {
             $table->dropColumn(self::COLUMNS);

@@ -17,7 +17,7 @@ Schedule::command('audit:purge')->dailyAt('02:00');
 try {
     $earliest = BackupSchedule::where('status', 'Active')->orderBy('time')->value('time');
     Schedule::command('backup:run')->dailyAt($earliest ?: '01:00');
-} catch (\Throwable) {
+} catch (Throwable) {
     Schedule::command('backup:run')->dailyAt('01:00');
 }
 Schedule::command('backup:prune')->dailyAt('03:00');

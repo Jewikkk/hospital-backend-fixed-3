@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Controllers\Admin\AdminController;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -22,7 +23,7 @@ class UpdateUserRequest extends FormRequest
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
             'emp_id' => ['required', 'string', 'max:50', Rule::unique('users', 'emp_id')->ignore($userId)],
             'department' => ['required', 'string', 'max:255'],
-            'role' => ['required', Rule::in(\App\Http\Controllers\Admin\AdminController::assignableRoles())],
+            'role' => ['required', Rule::in(AdminController::assignableRoles())],
         ];
     }
 }

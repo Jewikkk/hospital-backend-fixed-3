@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\MfaEmailCode;
+use App\Services\AppearanceSettings;
 use App\Services\MfaService;
 use App\Services\UserAppearanceSettings;
 use Illuminate\Http\RedirectResponse;
@@ -61,7 +63,7 @@ class ProfileController extends Controller
         // them so only codes sent to the new address verify.
         if ($emailChanged) {
             try {
-                \App\Models\MfaEmailCode::where('user_id', $request->user()->id)->delete();
+                MfaEmailCode::where('user_id', $request->user()->id)->delete();
             } catch (\Throwable) {
             }
         }
@@ -104,7 +106,7 @@ class ProfileController extends Controller
             ])->save();
         }
 
-        \App\Services\AppearanceSettings::flushCache();
+        AppearanceSettings::flushCache();
 
         return Redirect::route('profile.edit', ['tab' => 'appearance'])->with('status', 'appearance-updated');
     }

@@ -11,9 +11,11 @@ use App\Models\PatientNotification;
 use App\Models\PrivacyIncident;
 use App\Models\PrivacyNotice;
 use App\Models\RetentionPolicy;
+use App\Models\Setting;
 use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -179,7 +181,7 @@ class PrivacyController extends Controller
 
         return view('pages.admin.privacy.dsr', [
             'requests' => $query->paginate(10)->withQueryString(),
-            'targetDays' => (int) (\App\Models\Setting::where('setting_key', 'dsr_target_days')->value('setting_value') ?? 15),
+            'targetDays' => (int) (Setting::where('setting_key', 'dsr_target_days')->value('setting_value') ?? 15),
         ]);
     }
 
@@ -432,7 +434,7 @@ class PrivacyController extends Controller
             $validated = $request->validate([
                 'q' => ['required', 'string', 'min:2', 'max:100'],
             ]);
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             if ($request->expectsJson()) {
                 return response()->json([
                     'message' => 'Type at least 2 characters to search.',

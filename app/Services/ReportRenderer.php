@@ -244,7 +244,7 @@ class ReportRenderer
         return $relative !== null && Storage::disk('local')->exists($relative);
     }
 
-/**
+    /**
      * Letterhead, from System Settings, with the same fallbacks the app uses.
      *
      * get() rather than array access: a Collection throws on a missing key

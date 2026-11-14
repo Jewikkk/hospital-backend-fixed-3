@@ -41,12 +41,12 @@ class SendDailyDigestCommand extends Command
             }
         } catch (\Throwable $e) {
             report($e);
-            $this->error('Daily digest failed: ' . $e->getMessage());
+            $this->error('Daily digest failed: '.$e->getMessage());
 
             return self::FAILURE;
         }
 
-        $this->info('Daily digest sent to ' . count($recipients) . ' administrator(s).');
+        $this->info('Daily digest sent to '.count($recipients).' administrator(s).');
 
         return self::SUCCESS;
     }

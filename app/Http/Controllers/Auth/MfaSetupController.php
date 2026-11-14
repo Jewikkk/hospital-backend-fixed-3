@@ -7,6 +7,7 @@ use App\Services\AuditLogger;
 use App\Services\EmailOtpService;
 use App\Services\MfaService;
 use App\Services\TotpService;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -56,7 +57,7 @@ class MfaSetupController extends Controller
         // Pending secrets expire after TTL so abandoned setups don't linger.
         try {
             $issuedAt = $request->session()->get('mfa:totp_secret_at');
-            if (is_string($issuedAt) && now()->diffInMinutes(\Carbon\Carbon::parse($issuedAt)) > self::PENDING_TTL_MINUTES) {
+            if (is_string($issuedAt) && now()->diffInMinutes(Carbon::parse($issuedAt)) > self::PENDING_TTL_MINUTES) {
                 $request->session()->forget(['mfa:totp_secret', 'mfa:totp_secret_at']);
 
                 return back()->withErrors(['code' => 'Enrollment expired. Please start again.'], 'mfa');

@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\MfaEmailCode;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\AppearanceSettings;
 use App\Services\MfaService;
 use App\Services\TotpService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class AccountCenterTest extends TestCase
@@ -109,7 +112,7 @@ class AccountCenterTest extends TestCase
 
         // Layout reflects per-user override even when global is Light.
         Setting::updateOrCreate(['setting_key' => 'interface_theme'], ['setting_value' => 'Light', 'group' => 'appearance']);
-        \App\Services\AppearanceSettings::flushCache();
+        AppearanceSettings::flushCache();
         $this->actingAs($fresh)->get(route('dashboard'))->assertSee('data-theme="dark"', false);
         $this->actingAs($fresh)->get(route('dashboard'))->assertSee('--primary:#2563EB', false);
     }
@@ -128,9 +131,9 @@ class AccountCenterTest extends TestCase
     public function test_email_change_clears_pending_codes(): void
     {
         $user = $this->makeUser();
-        \App\Models\MfaEmailCode::create([
+        MfaEmailCode::create([
             'user_id' => $user->id,
-            'code_hash' => \Illuminate\Support\Facades\Hash::make('123456'),
+            'code_hash' => Hash::make('123456'),
             'expires_at' => now()->addMinutes(10),
         ]);
         $this->assertDatabaseCount('mfa_email_codes', 1);

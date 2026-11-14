@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $category
  * @property string $unit
  * @property string $price
- * @property string $department  '' means every department
+ * @property string $department '' means every department
  * @property bool $active
  * @property int $sort
  */

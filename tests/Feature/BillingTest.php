@@ -7,7 +7,9 @@ use App\Models\DischargeClearance;
 use App\Models\Invoice;
 use App\Models\Patient;
 use App\Models\Payment;
+use App\Models\Setting;
 use App\Models\User;
+use App\Services\BillingSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -185,7 +187,7 @@ class BillingTest extends TestCase
         $patient = $this->makePatient();
         $invoice = $this->makeInvoice($patient, 1000.00, 600.00);
 
-        $this->assertNotSame(\App\Models\Invoice::STATUS_DRAFT, $invoice->status, 'Fixture must be a receivable.');
+        $this->assertNotSame(Invoice::STATUS_DRAFT, $invoice->status, 'Fixture must be a receivable.');
 
         $response = $this->actingAs($officer)->put(route('billing.invoices.update', $invoice), [
             'patient_id' => $patient->id,
@@ -205,11 +207,11 @@ class BillingTest extends TestCase
         // the paid guard never fires because a draft's paid_amount is always 0.
         $officer = $this->makeUser('Billing Officer');
         $patient = $this->makePatient();
-        \App\Models\Setting::updateOrCreate(
+        Setting::updateOrCreate(
             ['setting_key' => 'default_tax_rate'],
             ['setting_value' => '0', 'group' => 'billing']
         );
-        \App\Services\BillingSettings::flushCache();
+        BillingSettings::flushCache();
 
         $this->actingAs($officer)->post(route('billing.invoices.store'), [
             'patient_id' => $patient->id,
@@ -218,7 +220,7 @@ class BillingTest extends TestCase
             'items' => [['description' => 'Room & Board', 'amount' => '1000.00']],
         ])->assertSessionHasNoErrors();
 
-        $draft = \App\Models\Invoice::withDrafts()->latest('id')->first();
+        $draft = Invoice::withDrafts()->latest('id')->first();
 
         $this->actingAs($officer)->put(route('billing.invoices.update', $draft->id), [
             'patient_id' => $patient->id,

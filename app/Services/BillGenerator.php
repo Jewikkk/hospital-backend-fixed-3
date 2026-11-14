@@ -32,7 +32,7 @@ class BillGenerator
         private readonly BillingSequence $sequence = new BillingSequence,
     ) {}
 
-/**
+    /**
      * Find or create this stay's draft, priced from the chart.
      *
      * Does NOT discard an existing draft's manual adjustments. Regenerating is an
@@ -103,7 +103,7 @@ class BillGenerator
         $admission = $draft->admission_id ? Admission::find($draft->admission_id) : null;
         $charges = $this->builder->build($patient->id, $admission);
 
-        DB::transaction(function () use ($draft, $patient, $admission, $charges) {
+        DB::transaction(function () use ($draft, $patient, $charges) {
             Patient::whereKey($patient->id)->lockForUpdate()->first();
 
             $locked = Invoice::withDrafts()->where('id', $draft->id)->lockForUpdate()->firstOrFail();

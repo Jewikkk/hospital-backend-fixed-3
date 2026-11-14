@@ -2,12 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Models\Admission;
 use App\Models\Invoice;
 use App\Models\Patient;
 use App\Models\Report;
 use App\Models\User;
 use App\Services\ReportDateWindow;
+use App\Services\ReportRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -212,7 +212,7 @@ class ReportDateRangeTest extends TestCase
         // in the raw file even though any reader displays it.
         $html = view('reports.pdf.report', [
             'report' => $report,
-            'dataset' => app(\App\Services\ReportRenderer::class)->dataset($report),
+            'dataset' => app(ReportRenderer::class)->dataset($report),
             'format' => 'PDF',
             'generatedAt' => now(),
             'hospital' => ['name' => 'Test', 'address' => 'Test', 'phone' => 'Test', 'tin' => 'Test'],

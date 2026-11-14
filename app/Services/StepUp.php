@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\MfaEmailCode;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -216,7 +217,7 @@ class StepUp
             return ['autoSent' => false, 'mailError' => null];
         }
 
-        $latest = \App\Models\MfaEmailCode::where('user_id', $user->id)
+        $latest = MfaEmailCode::where('user_id', $user->id)
             ->whereNull('consumed_at')
             ->latest('id')
             ->first();

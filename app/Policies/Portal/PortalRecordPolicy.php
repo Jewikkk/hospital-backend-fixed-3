@@ -2,6 +2,7 @@
 
 namespace App\Policies\Portal;
 
+use App\Models\Patient;
 use App\Models\PatientAccount;
 
 /**
@@ -22,7 +23,7 @@ class PortalRecordPolicy
             return false;
         }
 
-        if ($record instanceof \App\Models\Patient) {
+        if ($record instanceof Patient) {
             return (int) $record->id === (int) $account->patient_id;
         }
 

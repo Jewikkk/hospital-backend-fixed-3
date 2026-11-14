@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\PatientAccount;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,7 +21,7 @@ class EnsurePatientIsActive
     {
         $account = Auth::guard('patient')->user();
 
-        if ($account && $account->status === \App\Models\PatientAccount::STATUS_LOCKED) {
+        if ($account && $account->status === PatientAccount::STATUS_LOCKED) {
             Auth::guard('patient')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

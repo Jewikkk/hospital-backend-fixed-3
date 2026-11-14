@@ -7,8 +7,6 @@ use App\Http\Requests\Portal\PortalLoginRequest;
 use App\Models\PatientAccount;
 use App\Services\AuditLogger;
 use App\Services\PasswordPolicy;
-use Illuminate\Auth\Events\PasswordReset;
-use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;

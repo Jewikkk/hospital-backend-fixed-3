@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -30,14 +31,14 @@ class EnsureUserCanAccessModule
         }
 
         $user = $request->user();
-        $level = $user?->moduleAccess($module) ?? \App\Models\User::NONE;
+        $level = $user?->moduleAccess($module) ?? User::NONE;
 
-        abort_if($level === \App\Models\User::NONE, 403, 'You do not have access to this module.');
+        abort_if($level === User::NONE, 403, 'You do not have access to this module.');
 
         $request->attributes->set('module_access', $level);
         $request->attributes->set('module_slug', $module);
         view()->share('moduleAccess', $level);
-        view()->share('canEditModule', $level === \App\Models\User::FULL);
+        view()->share('canEditModule', $level === User::FULL);
 
         return $next($request);
     }

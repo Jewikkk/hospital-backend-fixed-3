@@ -88,9 +88,9 @@ class ReadmissionRiskService
     /**
      * Candidate patient IDs used by the readmission cohort (2+ admissions).
      *
-     * @return \Illuminate\Support\Collection<int,int>
+     * @return Collection<int,int>
      */
-    protected static function candidateIds(): \Illuminate\Support\Collection
+    protected static function candidateIds(): Collection
     {
         return Admission::where('admission_date', '>=', now()->subMonths(6))
             ->select('patient_id')
@@ -290,7 +290,7 @@ class ReadmissionRiskService
      * Predicted positive = score >= 70.
      *
      * @param  array<int,array>  $scored
-     * @param  array<int,bool>  $actualPositives keyed by patient_id
+     * @param  array<int,bool>  $actualPositives  keyed by patient_id
      */
     public static function evaluate(array $scored, array $actualPositives): array
     {

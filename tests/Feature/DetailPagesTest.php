@@ -7,6 +7,7 @@ use App\Models\Invoice;
 use App\Models\LaboratoryRequest;
 use App\Models\Patient;
 use App\Models\Prescription;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -20,7 +21,7 @@ class DetailPagesTest extends TestCase
 
     private function makeUser(string $role)
     {
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
         $user->forceFill(['role' => $role, 'status' => 'Active'])->save();
 
         return $user->refresh();
@@ -29,7 +30,7 @@ class DetailPagesTest extends TestCase
     private function makePatient(): Patient
     {
         return Patient::create([
-            'patient_no' => 'P-DET-' . uniqid(),
+            'patient_no' => 'P-DET-'.uniqid(),
             'first_name' => 'Detail',
             'last_name' => 'Probe',
             'birth_date' => '1990-01-01',
@@ -46,13 +47,13 @@ class DetailPagesTest extends TestCase
         // hydrating more than one model, matching the real paginator.
         foreach ([0, 1] as $i) {
             $rx = Prescription::create([
-                'rx_no' => 'RX-DET-' . $i . '-' . uniqid(),
+                'rx_no' => 'RX-DET-'.$i.'-'.uniqid(),
                 'patient_id' => $patient->id,
                 'prescribed_by' => 'Dr. Probe',
                 'date_prescribed' => now()->toDateString(),
                 'status' => 'Pending',
             ]);
-            $rx->items()->create(['medication' => 'Med ' . $i, 'dosage' => '1 tab']);
+            $rx->items()->create(['medication' => 'Med '.$i, 'dosage' => '1 tab']);
         }
 
         // Regression: table touched prescription->items without eager load
@@ -65,7 +66,7 @@ class DetailPagesTest extends TestCase
         $officer = $this->makeUser('Claims Officer');
         $patient = $this->makePatient();
         $claim = Claim::create([
-            'claim_no' => 'CLM-DET-' . uniqid(),
+            'claim_no' => 'CLM-DET-'.uniqid(),
             'patient_id' => $patient->id,
             'date_filed' => now()->toDateString(),
         ]);
@@ -78,7 +79,7 @@ class DetailPagesTest extends TestCase
         $officer = $this->makeUser('Billing Officer');
         $patient = $this->makePatient();
         $invoice = Invoice::create([
-            'invoice_no' => 'INV-DET-' . uniqid(),
+            'invoice_no' => 'INV-DET-'.uniqid(),
             'patient_id' => $patient->id,
             'department' => 'Internal Medicine',
             'invoice_date' => now()->toDateString(),
@@ -94,7 +95,7 @@ class DetailPagesTest extends TestCase
         $officer = $this->makeUser('Medical Records Officer');
         $patient = $this->makePatient();
         $request = LaboratoryRequest::create([
-            'request_no' => 'LR-DET-' . uniqid(),
+            'request_no' => 'LR-DET-'.uniqid(),
             'patient_id' => $patient->id,
             'test_type' => 'Blood Chemistry',
             'status' => 'Pending',

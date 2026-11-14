@@ -23,7 +23,7 @@ return new class extends Migration
             if ($stored !== null && is_numeric($stored)) {
                 $rate = min(max((float) $stored, 0.0), 100.0);
             }
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // Settings table unavailable — fall back to 12%.
         }
 

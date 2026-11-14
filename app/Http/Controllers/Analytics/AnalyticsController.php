@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Analytics;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Analytics\GenerateReportRequest;
 use App\Http\Requests\Analytics\ReportScheduleRequest;
 use App\Models\Admission;
+use App\Models\ArchiveEvent;
 use App\Models\Claim;
 use App\Models\Department;
+use App\Models\DischargeClearance;
 use App\Models\Financial;
 use App\Models\Invoice;
 use App\Models\Patient;
@@ -16,19 +17,22 @@ use App\Models\Payment;
 use App\Models\Report;
 use App\Models\ScheduledReport;
 use App\Models\Setting;
+use App\Services\ArchiveEligibility;
+use App\Services\ArchiveEvents;
 use App\Services\AuditLogger;
 use App\Services\DataQualityService;
 use App\Services\ReadmissionRiskService;
 use App\Services\ReportDateWindow;
 use App\Services\ReportRenderer;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
 
 class AnalyticsController extends Controller
 {
@@ -368,7 +372,7 @@ class AnalyticsController extends Controller
         $genderSplit = Patient::select('gender', DB::raw('COUNT(*) as total'))->groupBy('gender')->pluck('total', 'gender');
 
         $rangeLabel = $start && $end
-            ? $start->format('M d, Y') . ' – ' . $end->format('M d, Y')
+            ? $start->format('M d, Y').' – '.$end->format('M d, Y')
             : 'All Time';
 
         // 7-day sparklines for the KPI strip.
@@ -599,7 +603,7 @@ class AnalyticsController extends Controller
         $overview = [
             'avg_age' => $avgAge,
             'median_age' => $medianAge,
-            'mf_ratio' => $femaleCount > 0 ? round($maleCount / $femaleCount, 2) . ' : 1' : ($maleCount > 0 ? '—' : '0 : 0'),
+            'mf_ratio' => $femaleCount > 0 ? round($maleCount / $femaleCount, 2).' : 1' : ($maleCount > 0 ? '—' : '0 : 0'),
             'avg_visits' => $totalPatients > 0 ? round($admissionCount / $totalPatients, 1) : 0,
             'conversion' => $totalPatients > 0 ? round(($newPatients / $totalPatients) * 100, 1) : 0,
             'chronic_condition_patients' => (clone $patientScope())
@@ -652,7 +656,7 @@ class AnalyticsController extends Controller
         $insuranceMix = $claimRows->map(function ($row) use ($claimTotal) {
             $provider = (string) $row->insurance_provider;
             $label = stripos($provider, 'philhealth') !== false ? 'PhilHealth'
-                : (preg_match('/maxicare|medicard|intellicare|hmo/i', $provider) ? 'HMO (' . $provider . ')'
+                : (preg_match('/maxicare|medicard|intellicare|hmo/i', $provider) ? 'HMO ('.$provider.')'
                 : (stripos($provider, 'private') !== false ? 'Private Insurance' : $provider));
 
             return ['name' => $label, 'count' => $row->total, 'pct' => round(($row->total / $claimTotal) * 100, 1)];
@@ -683,6 +687,7 @@ class AnalyticsController extends Controller
                 $windowEnd = $base->copy()->addMonths($m)->endOfMonth();
                 if ($windowStart->isFuture()) {
                     $row['cells'][] = null;
+
                     continue;
                 }
                 $active = Admission::whereIn('patient_id', $ids)
@@ -710,7 +715,7 @@ class AnalyticsController extends Controller
             'growth' => $spark(fn ($day) => (clone $patientScope())->whereDate('created_at', $day->toDateString())->count()),
         ];
 
-        $rangeLabel = $start && $end ? $start->format('M d, Y') . ' – ' . $end->format('M d, Y') : 'All Time';
+        $rangeLabel = $start && $end ? $start->format('M d, Y').' – '.$end->format('M d, Y') : 'All Time';
         $departments = Department::orderBy('name')->pluck('name');
         $providers = Claim::select('insurance_provider')->distinct()->orderBy('insurance_provider')->pluck('insurance_provider');
         $newVsReturning = [
@@ -764,7 +769,7 @@ class AnalyticsController extends Controller
             'collection_rate' => $collectionRate,
             'ar_outstanding' => $totalInvoiced - $totalCollected,
             'avg_revenue' => $avgRevenue,
-            'range_label' => $start && $end ? $start->format('M d, Y') . ' – ' . $end->format('M d, Y') : 'All Time',
+            'range_label' => $start && $end ? $start->format('M d, Y').' – '.$end->format('M d, Y') : 'All Time',
         ];
 
         $deltas = [
@@ -875,7 +880,7 @@ class AnalyticsController extends Controller
             }),
         ];
 
-        $fmtCompact = fn ($v) => $v >= 1000000 ? round($v / 1000000, 2) . 'M' : ($v >= 1000 ? round($v / 1000, 1) . 'K' : number_format($v, 2));
+        $fmtCompact = fn ($v) => $v >= 1000000 ? round($v / 1000000, 2).'M' : ($v >= 1000 ? round($v / 1000, 1).'K' : number_format($v, 2));
 
         return view('pages.analytics.financial', compact(
             'stats', 'period', 'chartLabels', 'chartRevenue', 'deltas',
@@ -983,14 +988,14 @@ class AnalyticsController extends Controller
         usort($scoreStats, fn ($a, $b) => $b['score'] <=> $a['score']);
 
         // Discharge process from real clearances.
-        $clearanceBase = \App\Models\DischargeClearance::query();
+        $clearanceBase = DischargeClearance::query();
         $clearancePending = (clone $clearanceBase)->where('status', '!=', 'Ready for Discharge')->count();
         $clearanceReady = (clone $clearanceBase)->where('status', 'Ready for Discharge')->count();
         $clearanceProgress = round((float) (clone $clearanceBase)->avg('progress') ?? 0, 1);
         $dischargeProcess = [
             ['label' => 'Pending Clearances', 'value' => number_format($clearancePending), 'delta' => null],
             ['label' => 'Ready for Discharge', 'value' => number_format($clearanceReady), 'delta' => null],
-            ['label' => 'Avg Clearance Progress', 'value' => $clearanceProgress . '%', 'delta' => null],
+            ['label' => 'Avg Clearance Progress', 'value' => $clearanceProgress.'%', 'delta' => null],
         ];
 
         // Patient flow from live admissions.
@@ -1047,7 +1052,7 @@ class AnalyticsController extends Controller
             }),
         ];
 
-        $rangeLabel = $start && $end ? $start->format('M d, Y') . ' — ' . $end->format('M d, Y') : 'All Time';
+        $rangeLabel = $start && $end ? $start->format('M d, Y').' — '.$end->format('M d, Y') : 'All Time';
 
         // Patients handled by each doctor (attending physician), period-scoped.
         $doctorWorkload = (clone $admissionsQuery)
@@ -1259,7 +1264,7 @@ class AnalyticsController extends Controller
                 ->count();
         }
 
-        $rangeLabel = $start && $end ? $start->format('M d, Y') . ' – ' . $end->format('M d, Y') : 'All Time';
+        $rangeLabel = $start && $end ? $start->format('M d, Y').' – '.$end->format('M d, Y') : 'All Time';
 
         // ---- Predictive Patient Readmission Risk (main HADS feature) ----
         // Transparent 0-100 score per patient via ReadmissionRiskService.
@@ -1276,7 +1281,7 @@ class AnalyticsController extends Controller
         $actualMap = ReadmissionRiskService::actual30dMap();
         $modelMetrics = ReadmissionRiskService::evaluate($scored, $actualMap);
         $modelVersion = ReadmissionRiskService::MODEL_VERSION;
-        $medianInterval = $intervals->isNotEmpty() ? $intervals->sort()->values()[ (int) floor($intervals->count() / 2) ] : 0;
+        $medianInterval = $intervals->isNotEmpty() ? $intervals->sort()->values()[(int) floor($intervals->count() / 2)] : 0;
 
         // Live top diagnoses among at-risk cohort (replaces sample list).
         $candidateAdmissions = Admission::whereIn('patient_id', $cohortIds)->whereNotNull('diagnosis')->where('diagnosis', '!=', '')->get(['diagnosis']);
@@ -1361,7 +1366,7 @@ class AnalyticsController extends Controller
         ));
     }
 
-public function generateReport(GenerateReportRequest $request)
+    public function generateReport(GenerateReportRequest $request)
     {
         abort_unless(auth()->user()->canEditModule('analytics'), 403, 'You do not have permission to manage reports.');
 
@@ -1605,7 +1610,7 @@ public function generateReport(GenerateReportRequest $request)
     }
 
     /**
-     * @return \Illuminate\Http\JsonResponse|\Symfony\Component\HttpFoundation\Response|null
+     * @return JsonResponse|Response|null
      */
     private function reportPasswordLockout(Request $request)
     {
@@ -1711,7 +1716,7 @@ public function generateReport(GenerateReportRequest $request)
         // Only a paused schedule may archive. Archiving an Active schedule
         // would silently stop report generation with no trace of who
         // turned it off.
-        $eligibility = app(\App\Services\ArchiveEligibility::class)->forSchedule($schedule);
+        $eligibility = app(ArchiveEligibility::class)->forSchedule($schedule);
 
         if (! $eligibility['eligible']) {
             $message = implode(' ', $eligibility['blocks']);
@@ -1732,11 +1737,11 @@ public function generateReport(GenerateReportRequest $request)
 
         $schedule->delete();
 
-        \App\Services\ArchiveEvents::record(
+        ArchiveEvents::record(
             $schedule,
             'schedule',
             'Analytics',
-            \App\Models\ArchiveEvent::ACTION_ARCHIVE,
+            ArchiveEvent::ACTION_ARCHIVE,
             $validated['reason'] ?? null,
             $request->user(),
             $schedule->report_name
@@ -1762,11 +1767,11 @@ public function generateReport(GenerateReportRequest $request)
 
         $schedule->restore();
 
-        \App\Services\ArchiveEvents::record(
+        ArchiveEvents::record(
             $schedule,
             'schedule',
             'Analytics',
-            \App\Models\ArchiveEvent::ACTION_RESTORE,
+            ArchiveEvent::ACTION_RESTORE,
             $validated['reason'],
             $request->user(),
             $schedule->report_name
@@ -1799,17 +1804,17 @@ public function generateReport(GenerateReportRequest $request)
 
         $schedule->forceDelete();
 
-        \App\Services\ArchiveEvents::record(
+        ArchiveEvents::record(
             $schedule,
             'schedule',
             'Analytics',
-            \App\Models\ArchiveEvent::ACTION_FORCE_DELETE,
+            ArchiveEvent::ACTION_FORCE_DELETE,
             $validated['reason'],
             $request->user(),
             $name
         );
 
-        \App\Services\AuditLogger::log(
+        AuditLogger::log(
             "Permanently deleted scheduled report {$name}",
             'Analytics',
             ['reason' => $validated['reason'], 'schedule_id' => $scheduleId],
@@ -1840,7 +1845,7 @@ public function generateReport(GenerateReportRequest $request)
             return response()->json([
                 'success' => true,
                 'schedule' => $schedule,
-                'message' => 'Schedule ' . strtolower($schedule->status) . '.',
+                'message' => 'Schedule '.strtolower($schedule->status).'.',
             ]);
         }
 
@@ -1848,23 +1853,23 @@ public function generateReport(GenerateReportRequest $request)
     }
 
     /**
- * When this schedule should next fire.
- *
- * Delegates to ScheduledReport::nextOccurrence so there is one definition of how
- * a frequency advances. This used to be a second, different implementation
- * living in the controller, which is how the form and the runner could disagree
- * about when something is due.
- *
- * The old version set a clock time (08:00, 09:00, 10:00) that nothing ever read:
- * isDue() compares whole days, because a Daily schedule due at 08:00 should be
- * considered due for that whole day rather than only in the minute after it.
- */
-protected function computeNextRun(string $frequency): Carbon
-{
-    $schedule = new ScheduledReport(['frequency' => ucfirst(strtolower($frequency))]);
+     * When this schedule should next fire.
+     *
+     * Delegates to ScheduledReport::nextOccurrence so there is one definition of how
+     * a frequency advances. This used to be a second, different implementation
+     * living in the controller, which is how the form and the runner could disagree
+     * about when something is due.
+     *
+     * The old version set a clock time (08:00, 09:00, 10:00) that nothing ever read:
+     * isDue() compares whole days, because a Daily schedule due at 08:00 should be
+     * considered due for that whole day rather than only in the minute after it.
+     */
+    protected function computeNextRun(string $frequency): Carbon
+    {
+        $schedule = new ScheduledReport(['frequency' => ucfirst(strtolower($frequency))]);
 
-    return $schedule->nextOccurrence();
-}
+        return $schedule->nextOccurrence();
+    }
 
     protected function pctDelta(float $current, float $previous): float
     {

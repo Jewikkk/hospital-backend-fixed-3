@@ -2,13 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Models\Admission;
 use App\Models\Claim;
 use App\Models\ClaimDocument;
 use App\Models\Invoice;
 use App\Models\Patient;
 use App\Models\Payment;
 use App\Models\Setting;
+use App\Models\User;
 use App\Services\BillingSettings;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Tests\Feature\Concerns\FinalizesInvoices;
@@ -25,7 +28,7 @@ class BillingSettingsTest extends TestCase
 
     private function makeUser(string $role)
     {
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
         $user->forceFill(['role' => $role, 'status' => 'Active'])->save();
 
         return $user->refresh();
@@ -34,7 +37,7 @@ class BillingSettingsTest extends TestCase
     private function makePatient(): Patient
     {
         return Patient::create([
-            'patient_no' => 'P-BSET-' . uniqid(),
+            'patient_no' => 'P-BSET-'.uniqid(),
             'first_name' => 'Billing',
             'last_name' => 'Settings',
             'birth_date' => '1990-01-01',
@@ -170,11 +173,11 @@ class BillingSettingsTest extends TestCase
     {
         // Mirror browser behavior (AppServiceProvider enables prevention in
         // non-prod, but the flag is off under phpunit): any lazy load throws.
-        \Illuminate\Database\Eloquent\Model::preventLazyLoading(true);
+        Model::preventLazyLoading(true);
         $officer = $this->makeUser('Billing Officer');
         $patient = $this->makePatient();
-        $admission = \App\Models\Admission::create([
-            'admission_no' => 'ADM-BSET-' . uniqid(),
+        $admission = Admission::create([
+            'admission_no' => 'ADM-BSET-'.uniqid(),
             'patient_id' => $patient->id,
             'admission_date' => now(),
         ]);
@@ -182,7 +185,7 @@ class BillingSettingsTest extends TestCase
         // prevention when hydrating multiple rows, matching the real page.
         foreach (['Cash', 'GCash'] as $i => $method) {
             $invoice = Invoice::create([
-                'invoice_no' => 'INV-BSET-' . $i . '-' . uniqid(),
+                'invoice_no' => 'INV-BSET-'.$i.'-'.uniqid(),
                 'patient_id' => $patient->id,
                 'admission_id' => $admission->id,
                 'department' => 'Internal Medicine',
@@ -191,7 +194,7 @@ class BillingSettingsTest extends TestCase
                 'status' => 'Unpaid',
             ]);
             Payment::create([
-                'receipt_no' => 'RCPT-BSET-' . $i . '-' . uniqid(),
+                'receipt_no' => 'RCPT-BSET-'.$i.'-'.uniqid(),
                 'invoice_id' => $invoice->id,
                 'patient_id' => $patient->id,
                 'payment_date' => now()->toDateString(),
@@ -211,7 +214,7 @@ class BillingSettingsTest extends TestCase
         $this->set('claim_number_format', 'HMO-YYYY-###', 'insurance');
 
         $no = Claim::nextClaimNo();
-        $this->assertMatchesRegularExpression('/^HMO-' . now()->format('Y') . '-\d{3}$/', $no);
+        $this->assertMatchesRegularExpression('/^HMO-'.now()->format('Y').'-\d{3}$/', $no);
     }
 
     public function test_approve_blocked_until_documents_verified(): void
@@ -222,7 +225,7 @@ class BillingSettingsTest extends TestCase
         $this->set('notify_claim_status', '0', 'insurance');
 
         $claim = Claim::create([
-            'claim_no' => 'CLM-BSET-' . uniqid(),
+            'claim_no' => 'CLM-BSET-'.uniqid(),
             'patient_id' => $patient->id,
             'date_filed' => now()->toDateString(),
         ]);
@@ -250,7 +253,7 @@ class BillingSettingsTest extends TestCase
         $this->set('auto_submit_claims', '1', 'insurance');
 
         $claim = Claim::create([
-            'claim_no' => 'CLM-BSET-' . uniqid(),
+            'claim_no' => 'CLM-BSET-'.uniqid(),
             'patient_id' => $patient->id,
             'date_filed' => now()->toDateString(),
             'status' => 'Awaiting Requirements',
@@ -278,7 +281,7 @@ class BillingSettingsTest extends TestCase
         $this->set('max_file_size', '5', 'documents');
 
         $claim = Claim::create([
-            'claim_no' => 'CLM-BSET-' . uniqid(),
+            'claim_no' => 'CLM-BSET-'.uniqid(),
             'patient_id' => $patient->id,
             'date_filed' => now()->toDateString(),
         ]);

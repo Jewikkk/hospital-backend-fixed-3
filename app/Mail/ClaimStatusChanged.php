@@ -13,9 +13,7 @@ class ClaimStatusChanged extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public Claim $claim, public string $action)
-    {
-    }
+    public function __construct(public Claim $claim, public string $action) {}
 
     public function envelope(): Envelope
     {

@@ -13,14 +13,12 @@ class InvoiceCreated extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public Invoice $invoice)
-    {
-    }
+    public function __construct(public Invoice $invoice) {}
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: "Invoice {$this->invoice->invoice_no} — PHP " . number_format((float) $this->invoice->total_amount, 2),
+            subject: "Invoice {$this->invoice->invoice_no} — PHP ".number_format((float) $this->invoice->total_amount, 2),
         );
     }
 

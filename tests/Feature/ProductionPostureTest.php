@@ -59,7 +59,7 @@ class ProductionPostureTest extends TestCase
     {
         $_SERVER['argv'] = ['artisan', 'package:discover', '--ansi'];
 
-        (new ProductionPosture())->enforce();
+        (new ProductionPosture)->enforce();
 
         // Asserted by reaching this line.
         $this->assertTrue(true);
@@ -91,7 +91,7 @@ class ProductionPostureTest extends TestCase
             $_SERVER['argv'] = ['artisan', $command];
 
             try {
-                (new ProductionPosture())->enforce();
+                (new ProductionPosture)->enforce();
                 $this->addToAssertionCount(1);
             } catch (RuntimeException $e) {
                 $this->fail("`{$command}` must be exempt from the posture guards, but it threw: {$e->getMessage()}");
@@ -110,7 +110,7 @@ class ProductionPostureTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('must not use the database superuser');
 
-        (new ProductionPosture())->enforce();
+        (new ProductionPosture)->enforce();
     }
 
     /**
@@ -132,7 +132,7 @@ class ProductionPostureTest extends TestCase
         $_SERVER['argv'] = ['artisan', 'migrate'];
 
         // The mysql credentials say root, but nothing is connecting to mysql.
-        (new ProductionPosture())->enforce();
+        (new ProductionPosture)->enforce();
 
         $this->assertTrue(true);
     }
@@ -145,7 +145,7 @@ class ProductionPostureTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('must not use the database superuser');
 
-        (new ProductionPosture())->enforce();
+        (new ProductionPosture)->enforce();
     }
 
     /**
@@ -164,7 +164,7 @@ class ProductionPostureTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('SESSION_SECURE_COOKIE must be true in production');
 
-        (new ProductionPosture())->enforce();
+        (new ProductionPosture)->enforce();
     }
 
     public function test_a_correctly_configured_production_passes(): void
@@ -175,7 +175,7 @@ class ProductionPostureTest extends TestCase
         ]);
         $_SERVER['argv'] = ['artisan', 'migrate'];
 
-        (new ProductionPosture())->enforce();
+        (new ProductionPosture)->enforce();
 
         $this->assertTrue(true);
     }
@@ -189,7 +189,7 @@ class ProductionPostureTest extends TestCase
         $this->app['env'] = 'local';
         $_SERVER['argv'] = ['artisan', 'migrate'];
 
-        (new ProductionPosture())->enforce();
+        (new ProductionPosture)->enforce();
 
         $this->assertTrue(true);
     }

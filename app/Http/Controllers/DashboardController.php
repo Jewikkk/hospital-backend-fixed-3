@@ -14,7 +14,6 @@ use App\Models\Patient;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\PiiMasker;
-
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -405,9 +404,9 @@ class DashboardController extends Controller
             ->where('status', 'Overdue')
             ->orderBy('invoice_date')->take(5)->get();
         $actionDischarge = DischargeClearance::with([
-                'patient:id,patient_no,first_name,middle_name,last_name',
-                'admission:id,admission_no,department',
-            ])
+            'patient:id,patient_no,first_name,middle_name,last_name',
+            'admission:id,admission_no,department',
+        ])
             ->whereIn('status', $dischargePendingStatuses)
             ->orderBy('last_updated')->take(5)->get();
         $actionAgingClaims = Claim::with('patient:id,patient_no,first_name,middle_name,last_name')

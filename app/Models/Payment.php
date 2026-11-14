@@ -9,7 +9,9 @@ use Illuminate\Support\Str;
 class Payment extends Model
 {
     public const STATUS_COMPLETED = 'Completed';
+
     public const STATUS_PENDING = 'Pending';
+
     public const STATUS_REFUNDED = 'Refunded';
 
     /**

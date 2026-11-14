@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Models\Admission;
 use App\Models\Claim;
 use App\Models\Financial;
-use App\Models\Invoice;
 use App\Models\Patient;
+use App\Models\Report;
 use App\Models\Setting;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -21,7 +23,7 @@ class AnalyticsLiveTest extends TestCase
 
     private function makeUser(string $role)
     {
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
         $user->forceFill(['role' => $role, 'status' => 'Active'])->save();
 
         return $user->refresh();
@@ -30,7 +32,7 @@ class AnalyticsLiveTest extends TestCase
     private function makePatient(string $suffix = ''): Patient
     {
         return Patient::create([
-            'patient_no' => 'P-AN-' . $suffix . uniqid(),
+            'patient_no' => 'P-AN-'.$suffix.uniqid(),
             'first_name' => 'Analytics',
             'last_name' => 'Probe',
             'birth_date' => '1990-01-01',
@@ -76,7 +78,7 @@ class AnalyticsLiveTest extends TestCase
         $patient = $this->makePatient();
         foreach ([0, 1] as $i) {
             Admission::create([
-                'admission_no' => 'ADM-AN-' . $i . '-' . uniqid(),
+                'admission_no' => 'ADM-AN-'.$i.'-'.uniqid(),
                 'patient_id' => $patient->id,
                 'admission_date' => now(),
                 'admission_type' => 'Emergency',
@@ -92,8 +94,8 @@ class AnalyticsLiveTest extends TestCase
     {
         $analyst = $this->makeUser('Data Analyst');
         $patient = $this->makePatient();
-        Claim::create(['claim_no' => 'CLM-AN-A-' . uniqid(), 'patient_id' => $patient->id, 'date_filed' => now()->toDateString(), 'status' => 'Approved']);
-        Claim::create(['claim_no' => 'CLM-AN-R-' . uniqid(), 'patient_id' => $patient->id, 'date_filed' => now()->toDateString(), 'status' => 'Rejected']);
+        Claim::create(['claim_no' => 'CLM-AN-A-'.uniqid(), 'patient_id' => $patient->id, 'date_filed' => now()->toDateString(), 'status' => 'Approved']);
+        Claim::create(['claim_no' => 'CLM-AN-R-'.uniqid(), 'patient_id' => $patient->id, 'date_filed' => now()->toDateString(), 'status' => 'Rejected']);
 
         $this->actingAs($analyst)->get(route('analytics.executive'))->assertOk()->assertSee('>50%<', false);
         $this->assertStringNotContainsString('92.3%', $this->actingAs($analyst)->get(route('analytics.executive'))->getContent());
@@ -109,7 +111,7 @@ class AnalyticsLiveTest extends TestCase
         // the patient out of the readmission cohort.
         foreach ([0, 1, 2] as $i) {
             Admission::create([
-                'admission_no' => 'ADM-AN-' . $i . '-' . uniqid(),
+                'admission_no' => 'ADM-AN-'.$i.'-'.uniqid(),
                 'patient_id' => $patient->id,
                 'admission_date' => now()->startOfMonth()->addDays($i),
                 'admission_type' => 'Emergency',
@@ -132,7 +134,7 @@ class AnalyticsLiveTest extends TestCase
         // Month-anchored for the same reason as the readmission test above.
         foreach ([0, 1] as $i) {
             Admission::create([
-                'admission_no' => 'ADM-AN-' . $i . '-' . uniqid(),
+                'admission_no' => 'ADM-AN-'.$i.'-'.uniqid(),
                 'patient_id' => $patient->id,
                 'admission_date' => now()->startOfMonth()->addDays($i),
                 'admission_type' => 'Emergency',
@@ -141,7 +143,7 @@ class AnalyticsLiveTest extends TestCase
             ]);
         }
         Financial::create(['item_type' => 'Revenue', 'category' => 'Inpatient', 'amount' => 1000, 'recorded_at' => now()->toDateString()]);
-        Claim::create(['claim_no' => 'CLM-AN-' . uniqid(), 'patient_id' => $patient->id, 'date_filed' => now()->toDateString(), 'status' => 'Pending', 'insurance_provider' => 'PhilHealth']);
+        Claim::create(['claim_no' => 'CLM-AN-'.uniqid(), 'patient_id' => $patient->id, 'date_filed' => now()->toDateString(), 'status' => 'Pending', 'insurance_provider' => 'PhilHealth']);
 
         foreach (['analytics.executive', 'analytics.patient', 'analytics.financial', 'analytics.operational', 'analytics.readmission'] as $route) {
             $this->actingAs($analyst)->get(route($route))->assertOk();
@@ -172,13 +174,13 @@ class AnalyticsLiveTest extends TestCase
         ]);
         $download->assertOk();
 
-        $report = \App\Models\Report::find($reportId);
+        $report = Report::find($reportId);
 
         // The size is now recorded when the artifact is written, so it is
         // compared against the file rather than against a response body that
         // arrives in chunks.
         $this->assertNotNull($report->file_path);
-        $bytes = \Illuminate\Support\Facades\Storage::disk('local')->size($report->file_path);
+        $bytes = Storage::disk('local')->size($report->file_path);
 
         $this->assertSame($bytes, $report->size_bytes);
         $this->assertGreaterThan(0, $bytes);

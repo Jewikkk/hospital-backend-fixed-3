@@ -11,6 +11,7 @@ use App\Models\ServiceCatalog;
 use App\Models\User;
 use App\Services\BillGenerator;
 use App\Services\ChargeCatalog;
+use App\Services\PatientBalance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -231,7 +232,7 @@ class BillGenerationTest extends TestCase
 
         $this->assertSame(1, Invoice::withDrafts()->count());
         $this->assertSame(0, Invoice::count());
-        $this->assertSame(0.0, (new \App\Services\PatientBalance)->outstanding($patient->id));
+        $this->assertSame(0.0, (new PatientBalance)->outstanding($patient->id));
     }
 
     public function test_generated_lines_carry_their_source_and_price(): void

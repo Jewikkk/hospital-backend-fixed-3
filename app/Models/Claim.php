@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Services\BillingSettings;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 class Claim extends Model
 {
@@ -14,6 +18,7 @@ class Claim extends Model
     // dashboard, pending/approved/rejected lists, exports and claimable
     // amounts automatically; restore brings them back with history intact.
     use SoftDeletes;
+
     protected $fillable = [
         'claim_no',
         'patient_id',
@@ -100,41 +105,41 @@ class Claim extends Model
      */
     public static function nextClaimNo(): string
     {
-        return \Illuminate\Support\Facades\DB::transaction(function () {
-            $parts = \App\Services\BillingSettings::claimNumberParts();
+        return DB::transaction(function () {
+            $parts = BillingSettings::claimNumberParts();
             $prefix = $parts['prefix'];
             $width = $parts['width'];
             for ($attempt = 0; $attempt < 3; $attempt++) {
-                $row = \Illuminate\Support\Facades\DB::table('billing_sequences')
+                $row = DB::table('billing_sequences')
                     ->where('name', $prefix)->lockForUpdate()->first();
                 if ($row) {
                     $next = (int) $row->last_number + 1;
-                    \Illuminate\Support\Facades\DB::table('billing_sequences')
+                    DB::table('billing_sequences')
                         ->where('name', $prefix)->update(['last_number' => $next, 'updated_at' => now()]);
                 } else {
-                    $max = (int) static::where('claim_no', 'like', $prefix . '%')
+                    $max = (int) static::where('claim_no', 'like', $prefix.'%')
                         ->get(['claim_no'])
                         ->map(fn ($c) => (int) substr($c->claim_no, strlen($prefix)))
                         ->max();
                     $next = $max + 1;
                     try {
-                        \Illuminate\Support\Facades\DB::table('billing_sequences')->insert([
+                        DB::table('billing_sequences')->insert([
                             'name' => $prefix, 'last_number' => $next,
                             'created_at' => now(), 'updated_at' => now(),
                         ]);
-                    } catch (\Illuminate\Database\QueryException $e) {
+                    } catch (QueryException $e) {
                         continue;
                     }
                 }
-                $candidate = $prefix . str_pad((string) $next, $width, '0', STR_PAD_LEFT);
+                $candidate = $prefix.str_pad((string) $next, $width, '0', STR_PAD_LEFT);
                 if (! static::where('claim_no', $candidate)->exists()) {
                     return $candidate;
                 }
             }
 
-            $candidate = $prefix . str_pad((string) random_int(1, 9999), $width, '0', STR_PAD_LEFT);
+            $candidate = $prefix.str_pad((string) random_int(1, 9999), $width, '0', STR_PAD_LEFT);
             while (static::where('claim_no', $candidate)->exists()) {
-                $candidate = $prefix . str_pad((string) random_int(1, 9999), $width, '0', STR_PAD_LEFT);
+                $candidate = $prefix.str_pad((string) random_int(1, 9999), $width, '0', STR_PAD_LEFT);
             }
 
             return $candidate;
@@ -151,13 +156,13 @@ class Claim extends Model
         }
 
         return $this->date_filed
-            ? (int) \Carbon\Carbon::parse($this->date_filed)->diffInDays(now())
+            ? (int) Carbon::parse($this->date_filed)->diffInDays(now())
             : 0;
     }
 
-    public function submissionDeadline(): \Carbon\Carbon
+    public function submissionDeadline(): Carbon
     {
-        return \App\Services\BillingSettings::submissionDeadlineFor($this->date_filed ?? now());
+        return BillingSettings::submissionDeadlineFor($this->date_filed ?? now());
     }
 
     public function isSubmissionOverdue(): bool
@@ -166,9 +171,9 @@ class Claim extends Model
             && now()->greaterThan($this->submissionDeadline()->endOfDay());
     }
 
-    public function appealDeadline(): ?\Carbon\Carbon
+    public function appealDeadline(): ?Carbon
     {
-        return \App\Services\BillingSettings::appealDeadlineFor($this);
+        return BillingSettings::appealDeadlineFor($this);
     }
 
     public function documents(): HasMany

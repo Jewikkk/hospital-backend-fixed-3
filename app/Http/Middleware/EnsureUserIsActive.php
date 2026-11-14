@@ -19,7 +19,7 @@ class EnsureUserIsActive
     {
         $user = $request->user();
 
-        if ($user && ! $user->isActive() && ! $request->routeIs('account.pending') ) {
+        if ($user && ! $user->isActive() && ! $request->routeIs('account.pending')) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

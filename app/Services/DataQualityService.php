@@ -82,8 +82,8 @@ class DataQualityService
         $seen = [];
 
         foreach ($patients as $patient) {
-            $key = strtolower(trim((string) $patient->first_name)) . '|' .
-                strtolower(trim((string) $patient->last_name)) . '|' .
+            $key = strtolower(trim((string) $patient->first_name)).'|'.
+                strtolower(trim((string) $patient->last_name)).'|'.
                 optional($patient->birth_date)->format('Y-m-d');
 
             if (trim((string) $patient->first_name) === '' || trim((string) $patient->last_name) === '') {
@@ -91,7 +91,7 @@ class DataQualityService
             }
 
             if (isset($seen[$key])) {
-                $issues[] = $this->issue($patient, 'duplicate_patient', 'Possible duplicate patient: same name and birth date as patient #' . $seen[$key] . '.');
+                $issues[] = $this->issue($patient, 'duplicate_patient', 'Possible duplicate patient: same name and birth date as patient #'.$seen[$key].'.');
             } else {
                 $seen[$key] = $patient->id;
             }
@@ -104,7 +104,7 @@ class DataQualityService
                 continue;
             }
             if (isset($patientNos[$number])) {
-                $issues[] = $this->issue($patient, 'duplicate_patient_no', 'Duplicate patient number ' . $number . '.');
+                $issues[] = $this->issue($patient, 'duplicate_patient_no', 'Duplicate patient number '.$number.'.');
             } else {
                 $patientNos[$number] = $patient->id;
             }
@@ -174,7 +174,7 @@ class DataQualityService
             }
 
             if ($missing !== []) {
-                $issues[] = $this->issue($patient, 'incomplete_record', 'Incomplete patient record: ' . implode(', ', $missing) . '.');
+                $issues[] = $this->issue($patient, 'incomplete_record', 'Incomplete patient record: '.implode(', ', $missing).'.');
             }
         }
 

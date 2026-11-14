@@ -3,26 +3,35 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Models\ActivityLog;
+use App\Models\ArchiveEvent;
 use App\Models\BackupHistory;
 use App\Models\BackupSchedule;
 use App\Models\Department;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\AppearanceSettings;
+use App\Services\ArchiveEvents;
+use App\Services\AuditLogger;
+use App\Services\BackupService;
+use App\Services\BillingSettings;
+use App\Services\LocaleSettings;
+use App\Services\MaintenanceSettings;
 use App\Services\MfaService;
-use App\Services\PasswordPolicy;
+use App\Services\NotificationSettings;
 use App\Services\StepUp;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -33,21 +42,44 @@ class AdminController extends Controller
 {
     private function formatDevice(?string $ua): string
     {
-        if (!$ua) return 'Unknown device';
+        if (! $ua) {
+            return 'Unknown device';
+        }
         $ua = trim($ua);
-        if (str_starts_with($ua, 'Chrome ') || str_starts_with($ua, 'Edge ') || str_starts_with($ua, 'Firefox') || str_starts_with($ua, 'Safari')) return $ua;
-        $browser = 'Unknown Browser'; $version='';
-        if (preg_match('/Edg\/([\d\.]+)/i', $ua, $m)) { $browser='Edge'; $version=explode('.', $m[1])[0]; }
-        elseif (preg_match('/Chrome\/([\d\.]+)/i', $ua, $m) && !str_contains($ua,'Chromium')) { $browser='Chrome'; $version=explode('.', $m[1])[0]; }
-        elseif (preg_match('/Firefox\/([\d\.]+)/i', $ua, $m)) { $browser='Firefox'; $version=explode('.', $m[1])[0]; }
-        elseif (preg_match('/Version\/([\d\.]+).*Safari/i', $ua, $m)) { $browser='Safari'; $version=explode('.', $m[1])[0]; }
-        elseif (str_contains(strtolower($ua),'safari') && !str_contains(strtolower($ua),'chrome')) { $browser='Safari'; }
-        $os='Unknown OS';
-        if (preg_match('/Windows NT 10\.0/i', $ua)) $os='Windows 11/10';
-        elseif (preg_match('/Mac OS X ([\d_]+)/i', $ua, $m)) $os='macOS '.str_replace('_','.',$m[1]);
-        elseif (preg_match('/Android ([\d\.]+)/i', $ua, $m)) $os='Android '.$m[1];
-        elseif (stripos($ua,'Linux')!==false) $os='Linux';
-        if ($version!=='') return "$browser $version on $os";
+        if (str_starts_with($ua, 'Chrome ') || str_starts_with($ua, 'Edge ') || str_starts_with($ua, 'Firefox') || str_starts_with($ua, 'Safari')) {
+            return $ua;
+        }
+        $browser = 'Unknown Browser';
+        $version = '';
+        if (preg_match('/Edg\/([\d\.]+)/i', $ua, $m)) {
+            $browser = 'Edge';
+            $version = explode('.', $m[1])[0];
+        } elseif (preg_match('/Chrome\/([\d\.]+)/i', $ua, $m) && ! str_contains($ua, 'Chromium')) {
+            $browser = 'Chrome';
+            $version = explode('.', $m[1])[0];
+        } elseif (preg_match('/Firefox\/([\d\.]+)/i', $ua, $m)) {
+            $browser = 'Firefox';
+            $version = explode('.', $m[1])[0];
+        } elseif (preg_match('/Version\/([\d\.]+).*Safari/i', $ua, $m)) {
+            $browser = 'Safari';
+            $version = explode('.', $m[1])[0];
+        } elseif (str_contains(strtolower($ua), 'safari') && ! str_contains(strtolower($ua), 'chrome')) {
+            $browser = 'Safari';
+        }
+        $os = 'Unknown OS';
+        if (preg_match('/Windows NT 10\.0/i', $ua)) {
+            $os = 'Windows 11/10';
+        } elseif (preg_match('/Mac OS X ([\d_]+)/i', $ua, $m)) {
+            $os = 'macOS '.str_replace('_', '.', $m[1]);
+        } elseif (preg_match('/Android ([\d\.]+)/i', $ua, $m)) {
+            $os = 'Android '.$m[1];
+        } elseif (stripos($ua, 'Linux') !== false) {
+            $os = 'Linux';
+        }
+        if ($version !== '') {
+            return "$browser $version on $os";
+        }
+
         return "$browser on $os";
     }
 
@@ -71,10 +103,10 @@ class AdminController extends Controller
             $search = $request->input('search');
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('emp_id', 'like', "%{$search}%")
-                  ->orWhere('department', 'like', "%{$search}%")
-                  ->orWhere('role', 'like', "%{$search}%");
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('emp_id', 'like', "%{$search}%")
+                    ->orWhere('department', 'like', "%{$search}%")
+                    ->orWhere('role', 'like', "%{$search}%");
             });
         }
         if ($request->filled('role')) {
@@ -118,7 +150,9 @@ class AdminController extends Controller
             $chartLabels[] = $month->format('M');
             $chartTotalUsers[] = User::where('created_at', '<=', $monthEnd)->count();
             $chartActiveUsers[] = User::where('status', 'Active')->where('created_at', '<=', $monthEnd)->count();
-            $chartAdmins[] = User::where(function ($q) { $q->where('role', 'System Administrator')->orWhere('role', 'Hospital Administrator'); })->where('created_at', '<=', $monthEnd)->count();
+            $chartAdmins[] = User::where(function ($q) {
+                $q->where('role', 'System Administrator')->orWhere('role', 'Hospital Administrator');
+            })->where('created_at', '<=', $monthEnd)->count();
             $chartClinical[] = User::whereIn('role', ['Physician', 'Nurse'])->where('created_at', '<=', $monthEnd)->count();
             $chartLocked[] = User::where('status', 'Locked')->where('created_at', '<=', $monthEnd)->count();
             $chartPending[] = User::where('status', 'Pending')->where('created_at', '<=', $monthEnd)->count();
@@ -200,10 +234,10 @@ class AdminController extends Controller
             $search = $request->input('search');
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('emp_id', 'like', "%{$search}%")
-                  ->orWhere('department', 'like', "%{$search}%")
-                  ->orWhere('role', 'like', "%{$search}%");
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('emp_id', 'like', "%{$search}%")
+                    ->orWhere('department', 'like', "%{$search}%")
+                    ->orWhere('role', 'like', "%{$search}%");
             });
         }
         if ($request->filled('role')) {
@@ -257,13 +291,13 @@ class AdminController extends Controller
         $value = trim((string) $request->input('value', ''));
         $excludeId = $request->input('exclude_id');
 
-        if (!in_array($field, ['email', 'emp_id'], true)) {
+        if (! in_array($field, ['email', 'emp_id'], true)) {
             return response()->json(['available' => false, 'message' => 'Invalid field.', 'valid' => false], 422);
         }
         if ($value === '') {
-            return response()->json(['available' => false, 'message' => ucfirst(str_replace('_', ' ', $field)) . ' is required.', 'valid' => false]);
+            return response()->json(['available' => false, 'message' => ucfirst(str_replace('_', ' ', $field)).' is required.', 'valid' => false]);
         }
-        if ($field === 'email' && !filter_var($value, FILTER_VALIDATE_EMAIL)) {
+        if ($field === 'email' && ! filter_var($value, FILTER_VALIDATE_EMAIL)) {
             return response()->json(['available' => false, 'message' => 'Invalid email format.', 'valid' => false]);
         }
         if ($field === 'emp_id' && strlen($value) < 3) {
@@ -280,14 +314,14 @@ class AdminController extends Controller
             return response()->json([
                 'available' => false,
                 'valid' => false,
-                'message' => ucfirst(str_replace('_', ' ', $field)) . ' already taken.',
+                'message' => ucfirst(str_replace('_', ' ', $field)).' already taken.',
             ]);
         }
 
         return response()->json([
             'available' => true,
             'valid' => true,
-            'message' => ucfirst(str_replace('_', ' ', $field)) . ' is available.',
+            'message' => ucfirst(str_replace('_', ' ', $field)).' is available.',
         ]);
     }
 
@@ -321,7 +355,7 @@ class AdminController extends Controller
             'status' => 'Active',
         ])->save();
 
-        \App\Services\AuditLogger::log(
+        AuditLogger::log(
             "Created user account for {$user->name} ({$user->role})",
             'Administration',
             ['email' => $user->email, 'role' => $user->role, 'emp_id' => $user->emp_id, 'department' => $user->department],
@@ -353,7 +387,7 @@ class AdminController extends Controller
         ]);
         $user->forceFill(['role' => $validated['role']])->save();
 
-        \App\Services\AuditLogger::log(
+        AuditLogger::log(
             "Updated user account for {$user->name} (role: {$user->role})",
             'Administration',
             ['email' => $user->email, 'new_role' => $validated['role'], 'department' => $validated['department']],
@@ -377,7 +411,7 @@ class AdminController extends Controller
 
         $user->forceFill(['status' => $newStatus])->save();
 
-        \App\Services\AuditLogger::log(
+        AuditLogger::log(
             ($newStatus === 'Locked' ? 'Locked' : 'Unlocked')." user account {$user->name}",
             'Administration',
             ['target_email' => $user->email, 'new_status' => $newStatus],
@@ -397,7 +431,7 @@ class AdminController extends Controller
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
         abort_if($user->id === $request->user()->id, 403, 'To change your own MFA, use Profile > Multi-Factor Authentication.');
 
-        \App\Services\MfaService::resetFor($user, $request->user());
+        MfaService::resetFor($user, $request->user());
 
         return back()->with('status', "MFA reset for {$user->name}.");
     }
@@ -435,17 +469,17 @@ class AdminController extends Controller
             $user->delete();
         });
 
-        \App\Services\ArchiveEvents::record(
+        ArchiveEvents::record(
             $user,
             'user',
             'Administration',
-            \App\Models\ArchiveEvent::ACTION_ARCHIVE,
+            ArchiveEvent::ACTION_ARCHIVE,
             $validated['reason'],
             $request->user(),
             $user->email
         );
 
-        \App\Services\AuditLogger::log(
+        AuditLogger::log(
             "Archived user account {$name}",
             'Administration',
             ['archived_role' => $user->role ?? null, 'note' => 'API tokens and sessions revoked'],
@@ -468,17 +502,17 @@ class AdminController extends Controller
 
         $user->restore();
 
-        \App\Services\ArchiveEvents::record(
+        ArchiveEvents::record(
             $user,
             'user',
             'Administration',
-            \App\Models\ArchiveEvent::ACTION_RESTORE,
+            ArchiveEvent::ACTION_RESTORE,
             $validated['reason'],
             $request->user(),
             $user->email
         );
 
-        \App\Services\AuditLogger::log(
+        AuditLogger::log(
             "Restored user account {$user->name}",
             'Administration',
             ['restored_role' => $user->role ?? null],
@@ -520,17 +554,17 @@ class AdminController extends Controller
             $user->forceDelete();
         });
 
-        \App\Services\ArchiveEvents::record(
+        ArchiveEvents::record(
             $user,
             'user',
             'Administration',
-            \App\Models\ArchiveEvent::ACTION_FORCE_DELETE,
+            ArchiveEvent::ACTION_FORCE_DELETE,
             $validated['reason'],
             $request->user(),
             $user->email
         );
 
-        \App\Services\AuditLogger::log(
+        AuditLogger::log(
             "Permanently deleted user account {$name}",
             'Administration',
             ['reason' => $validated['reason'], 'deleted_user_id' => $userId],
@@ -555,9 +589,9 @@ class AdminController extends Controller
             $search = $request->input('search');
             $query->where(function ($q) use ($search) {
                 $q->where('user', 'like', "%{$search}%")
-                  ->orWhere('action', 'like', "%{$search}%")
-                  ->orWhere('module', 'like', "%{$search}%")
-                  ->orWhere('details', 'like', "%{$search}%");
+                    ->orWhere('action', 'like', "%{$search}%")
+                    ->orWhere('module', 'like', "%{$search}%")
+                    ->orWhere('details', 'like', "%{$search}%");
             });
         }
 
@@ -580,7 +614,7 @@ class AdminController extends Controller
             $query->where('logged_at', '>=', $request->input('date_from'));
         }
         if ($request->filled('date_to')) {
-            $query->where('logged_at', '<=', $request->input('date_to') . ' 23:59:59');
+            $query->where('logged_at', '<=', $request->input('date_to').' 23:59:59');
         }
 
         $query->orderByDesc('logged_at');
@@ -704,9 +738,9 @@ class AdminController extends Controller
             $search = $request->input('search');
             $query->where(function ($q) use ($search) {
                 $q->where('user', 'like', "%{$search}%")
-                  ->orWhere('action', 'like', "%{$search}%")
-                  ->orWhere('module', 'like', "%{$search}%")
-                  ->orWhere('details', 'like', "%{$search}%");
+                    ->orWhere('action', 'like', "%{$search}%")
+                    ->orWhere('module', 'like', "%{$search}%")
+                    ->orWhere('details', 'like', "%{$search}%");
             });
         }
 
@@ -729,7 +763,7 @@ class AdminController extends Controller
             $query->where('logged_at', '>=', $request->input('date_from'));
         }
         if ($request->filled('date_to')) {
-            $query->where('logged_at', '<=', $request->input('date_to') . ' 23:59:59');
+            $query->where('logged_at', '<=', $request->input('date_to').' 23:59:59');
         }
 
         $logs = $query->orderByDesc('logged_at')->paginate($perPage)->withQueryString();
@@ -782,7 +816,7 @@ class AdminController extends Controller
             'db_status' => $dbStatus,
             'db_version' => $dbVersion,
             'backup_status' => $lastBackup ? 'Up to date' : 'No backups yet',
-            'backup_sub' => $lastBackup ? 'Last backup: ' . $lastBackup->run_at->format('M d, Y h:i A') : 'No successful backup found',
+            'backup_sub' => $lastBackup ? 'Last backup: '.$lastBackup->run_at->format('M d, Y h:i A') : 'No successful backup found',
             'license' => $settings['license_type'] ?? 'Premium',
             'license_expiry' => $settings['license_expiry'] ?? 'May 01, 2027',
         ];
@@ -833,38 +867,38 @@ class AdminController extends Controller
         $validated = $request->validate([
             'system_name' => ['required', 'string', 'max:255'],
             'system_short_name' => ['required', 'string', 'max:50'],
-            'default_dashboard' => ['nullable', 'string', Rule::in(['Executive Dashboard','EMR Dashboard','Billing Dashboard','Analytics Dashboard'])],
-            'items_per_page' => ['nullable', Rule::in(['10','25','50','100'])],
+            'default_dashboard' => ['nullable', 'string', Rule::in(['Executive Dashboard', 'EMR Dashboard', 'Billing Dashboard', 'Analytics Dashboard'])],
+            'items_per_page' => ['nullable', Rule::in(['10', '25', '50', '100'])],
             // Localization-owned (single source of truth in Localization tab).
-            'date_format' => ['nullable', Rule::in(['MMM DD, YYYY','DD/MM/YYYY','MM/DD/YYYY','YYYY-MM-DD'])],
-            'time_format' => ['nullable', Rule::in(['12 Hour','24 Hour'])],
-            'timezone' => ['nullable', Rule::in(['Asia/Manila','Asia/Singapore','Asia/Tokyo','UTC','America/New_York'])],
-            'currency' => ['nullable', Rule::in(['PHP (₱)','USD ($)','EUR (€)'])],
-            'system_language' => ['nullable', Rule::in(['English (US)','Filipino'])],
-            'first_day_of_week' => ['nullable', Rule::in(['Sunday','Monday'])],
-            'number_format' => ['nullable', Rule::in(['1,234.56','1.234,56'])],
-            'measurement_units' => ['nullable', Rule::in(['Metric (kg, cm)','Imperial (lb, in)'])],
-            'session_timeout' => ['nullable', Rule::in(['2','3','5','15','30','60','120'])],
-            'max_login_attempts' => ['nullable', Rule::in(['3','5','10'])],
+            'date_format' => ['nullable', Rule::in(['MMM DD, YYYY', 'DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'])],
+            'time_format' => ['nullable', Rule::in(['12 Hour', '24 Hour'])],
+            'timezone' => ['nullable', Rule::in(['Asia/Manila', 'Asia/Singapore', 'Asia/Tokyo', 'UTC', 'America/New_York'])],
+            'currency' => ['nullable', Rule::in(['PHP (₱)', 'USD ($)', 'EUR (€)'])],
+            'system_language' => ['nullable', Rule::in(['English (US)', 'Filipino'])],
+            'first_day_of_week' => ['nullable', Rule::in(['Sunday', 'Monday'])],
+            'number_format' => ['nullable', Rule::in(['1,234.56', '1.234,56'])],
+            'measurement_units' => ['nullable', Rule::in(['Metric (kg, cm)', 'Imperial (lb, in)'])],
+            'session_timeout' => ['nullable', Rule::in(['2', '3', '5', '15', '30', '60', '120'])],
+            'max_login_attempts' => ['nullable', Rule::in(['3', '5', '10'])],
             // 3 minutes is the default: shared ward workstations make an
             // unattended session a patient-privacy exposure, so the short option
             // has to be selectable or the default cannot be kept.
-            'idle_session_timeout' => ['nullable', Rule::in(['2','3','5','15','30','60','120'])],
-            'max_concurrent_sessions' => ['nullable', Rule::in(['1','3','5','10'])],
-            'account_lockout_duration' => ['nullable', Rule::in(['15','30','60'])],
-            'ip_restriction' => ['nullable', Rule::in(['Disabled','Enabled'])],
+            'idle_session_timeout' => ['nullable', Rule::in(['2', '3', '5', '15', '30', '60', '120'])],
+            'max_concurrent_sessions' => ['nullable', Rule::in(['1', '3', '5', '10'])],
+            'account_lockout_duration' => ['nullable', Rule::in(['15', '30', '60'])],
+            'ip_restriction' => ['nullable', Rule::in(['Disabled', 'Enabled'])],
             'ip_whitelist' => ['nullable', 'string', 'max:1000', 'regex:/^[0-9a-zA-Z\.\,\s\/:]+$/'],
-            'password_min_length' => ['nullable', Rule::in(['6','7','8','9','10','11','12','13','14'])],
-            'mfa_email_code_ttl' => ['nullable', Rule::in(['5','10','15','30'])],
-            'email_verification_expire' => ['nullable', Rule::in(['2','5','10','15','30'])],
+            'password_min_length' => ['nullable', Rule::in(['6', '7', '8', '9', '10', '11', '12', '13', '14'])],
+            'mfa_email_code_ttl' => ['nullable', Rule::in(['5', '10', '15', '30'])],
+            'email_verification_expire' => ['nullable', Rule::in(['2', '5', '10', '15', '30'])],
             'mfa_allowed_methods' => ['nullable', Rule::in(['totp,email', 'totp', 'email'])],
-            'password_expiration_days' => ['nullable', Rule::in(['0','30','60','90','180'])],
-            'password_prevent_reuse' => ['nullable', Rule::in(['0','1','2','3','4','5','6','7','8','9','10'])],
-            'audit_log_retention_days' => ['nullable', Rule::in(['30','90','180','365'])],
+            'password_expiration_days' => ['nullable', Rule::in(['0', '30', '60', '90', '180'])],
+            'password_prevent_reuse' => ['nullable', Rule::in(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'])],
+            'audit_log_retention_days' => ['nullable', Rule::in(['30', '90', '180', '365'])],
             // Internal DSR working target (days). Proposed default 15, pending
             // DPO approval. Distinct from any statutory deadline and never
             // presented as one.
-            'dsr_target_days' => ['nullable', Rule::in(['7','15','30'])],
+            'dsr_target_days' => ['nullable', Rule::in(['7', '15', '30'])],
             'hospital_name' => ['required', 'string', 'max:255'],
             'hospital_type' => ['nullable', 'string', 'max:100'],
             'hospital_bed_capacity' => ['nullable', 'integer', 'min:1', 'max:10000'],
@@ -881,28 +915,28 @@ class AdminController extends Controller
             'default_tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'rounding_method' => ['nullable', 'string', 'max:100'],
             'default_payment_terms' => ['nullable', 'string', 'max:100'],
-            'late_payment_grace_period' => ['nullable', Rule::in(['0','7','15','30'])],
+            'late_payment_grace_period' => ['nullable', Rule::in(['0', '7', '15', '30'])],
             // Step-up authorization window and policy for finalize/void/restore/refund.
             'billing_stepup_window_minutes' => ['nullable', 'integer', 'min:1', 'max:120'],
-            'insurance_credit_unblocks_discharge' => ['nullable', Rule::in(['0','1'])],
+            'insurance_credit_unblocks_discharge' => ['nullable', Rule::in(['0', '1'])],
             'claim_number_format' => ['nullable', 'string', 'max:50'],
             'default_insurance_provider' => ['nullable', 'string', 'max:100'],
-            'claim_submission_deadline' => ['nullable', Rule::in(['30','60','90'])],
-            'appeal_window' => ['nullable', Rule::in(['7','15','30'])],
-            'max_file_size' => ['nullable', Rule::in(['5','10','25','50'])],
+            'claim_submission_deadline' => ['nullable', Rule::in(['30', '60', '90'])],
+            'appeal_window' => ['nullable', Rule::in(['7', '15', '30'])],
+            'max_file_size' => ['nullable', Rule::in(['5', '10', '25', '50'])],
             'allowed_file_types' => ['nullable', 'string', 'max:255'],
-            'document_retention_period' => ['nullable', Rule::in(['3','5','7','10'])],
+            'document_retention_period' => ['nullable', Rule::in(['3', '5', '7', '10'])],
             'default_watermark' => ['nullable', 'string', 'max:100'],
-            'log_retention_period' => ['nullable', Rule::in(['30','90','180','365'])],
-            'auto_purge_temp_files' => ['nullable', Rule::in(['Daily','Weekly','Monthly','Disabled'])],
-            'cache_lifetime' => ['nullable', Rule::in(['1','6','12','24','48'])],
+            'log_retention_period' => ['nullable', Rule::in(['30', '90', '180', '365'])],
+            'auto_purge_temp_files' => ['nullable', Rule::in(['Daily', 'Weekly', 'Monthly', 'Disabled'])],
+            'cache_lifetime' => ['nullable', Rule::in(['1', '6', '12', '24', '48'])],
             'maintenance_scheduled_window' => ['nullable', 'string', 'max:255'],
             'maintenance_message' => ['nullable', 'string', 'max:500'],
-            'accent_color' => ['nullable', Rule::in(['#0AA66A','#2563EB','#7C5CFC','#D97706','#DC2626','#0AA6C9'])],
-            'interface_theme' => ['nullable', Rule::in(['Light','Dark','System Default'])],
-            'sidebar_style' => ['nullable', Rule::in(['Expanded','Collapsed by default'])],
-            'font_size' => ['nullable', Rule::in(['Default','Large','Extra Large'])],
-            'table_density' => ['nullable', Rule::in(['Comfortable','Compact'])],
+            'accent_color' => ['nullable', Rule::in(['#0AA66A', '#2563EB', '#7C5CFC', '#D97706', '#DC2626', '#0AA6C9'])],
+            'interface_theme' => ['nullable', Rule::in(['Light', 'Dark', 'System Default'])],
+            'sidebar_style' => ['nullable', Rule::in(['Expanded', 'Collapsed by default'])],
+            'font_size' => ['nullable', Rule::in(['Default', 'Large', 'Extra Large'])],
+            'table_density' => ['nullable', Rule::in(['Comfortable', 'Compact'])],
             'system_logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
             'favicon' => ['nullable', 'file', 'mimes:ico,png', 'max:1024'],
         ]);
@@ -976,7 +1010,7 @@ class AdminController extends Controller
         }
 
         // Exclude file keys from generic string handling (already stored as paths above)
-        $fileKeys = ['system_logo','favicon'];
+        $fileKeys = ['system_logo', 'favicon'];
         $allKeys = array_diff($allKeys, $fileKeys);
 
         foreach ($allKeys as $key) {
@@ -997,7 +1031,7 @@ class AdminController extends Controller
         // the Security tab are the same policy. Keep them mirrored instead of
         // letting an administrator see one number and enforce another.
         $sessionTimeout = $request->input('idle_session_timeout') ?? $request->input('session_timeout');
-        if ($sessionTimeout !== null && in_array((string) $sessionTimeout, ['2','3','5','15','30','60','120'], true)) {
+        if ($sessionTimeout !== null && in_array((string) $sessionTimeout, ['2', '3', '5', '15', '30', '60', '120'], true)) {
             foreach (['idle_session_timeout' => 'security', 'session_timeout' => 'general'] as $key => $group) {
                 Setting::updateOrCreate(
                     ['setting_key' => $key],
@@ -1016,24 +1050,32 @@ class AdminController extends Controller
 
         // Build details with actually submitted general settings for clarity (no brackets - rendered as pills)
         $details = [];
-        foreach (['system_name','system_short_name','default_dashboard','items_per_page','session_timeout','max_login_attempts'] as $k) {
-            if ($request->has($k)) $details[$k] = $request->input($k);
+        foreach (['system_name', 'system_short_name', 'default_dashboard', 'items_per_page', 'session_timeout', 'max_login_attempts'] as $k) {
+            if ($request->has($k)) {
+                $details[$k] = $request->input($k);
+            }
         }
-        if ($request->hasFile('system_logo')) $details['system_logo'] = 'updated';
-        if ($request->hasFile('favicon')) $details['favicon'] = 'updated';
-        if (empty($details)) $details = ['updated_keys' => implode(', ', array_filter($allKeys, fn($k)=>$request->has($k)))];
+        if ($request->hasFile('system_logo')) {
+            $details['system_logo'] = 'updated';
+        }
+        if ($request->hasFile('favicon')) {
+            $details['favicon'] = 'updated';
+        }
+        if (empty($details)) {
+            $details = ['updated_keys' => implode(', ', array_filter($allKeys, fn ($k) => $request->has($k)))];
+        }
 
-        \App\Services\AuditLogger::log('Updated system settings', 'Administration', $details, 'Info', 'Success', $request->user());
+        AuditLogger::log('Updated system settings', 'Administration', $details, 'Info', 'Success', $request->user());
 
         // Branding/appearance caches must reflect the new values immediately
         // instead of waiting out the cache-lifetime setting.
         try {
-            \Illuminate\Support\Facades\Cache::forget('auth-brand');
-            \App\Services\BillingSettings::flushCache();
-            \App\Services\NotificationSettings::flushCache();
-            \App\Services\AppearanceSettings::flushCache();
-            \App\Services\LocaleSettings::flushCache();
-            \App\Services\MaintenanceSettings::flushCache();
+            Cache::forget('auth-brand');
+            BillingSettings::flushCache();
+            NotificationSettings::flushCache();
+            AppearanceSettings::flushCache();
+            LocaleSettings::flushCache();
+            MaintenanceSettings::flushCache();
         } catch (\Throwable $e) {
             // Cache failures must never block a settings save.
         }
@@ -1112,12 +1154,12 @@ class AdminController extends Controller
         // the figure on screen is the directory actually being written to, and
         // uploads are measured across every leaf that exists rather than only
         // storage/app/public, which this application never creates.
-        $backupDir = \App\Services\BackupService::dir();
+        $backupDir = BackupService::dir();
         $backupSize = File::isDirectory($backupDir)
             ? round(collect(File::allFiles($backupDir))->sum(fn ($f) => $f->getSize()) / 1048576, 2)
             : 0;
         $filesSize = round(
-            collect(\App\Services\BackupService::uploadDirectories())
+            collect(BackupService::uploadDirectories())
                 ->flatMap(fn (string $dir) => File::isDirectory($dir) ? File::allFiles($dir) : [])
                 ->sum(fn ($f) => $f->getSize()) / 1048576,
             2
@@ -1186,7 +1228,7 @@ class AdminController extends Controller
      */
     public function runBackup(Request $request): RedirectResponse
     {
-        if (!auth()->check() || !auth()->user()->canEditModule('admin')) {
+        if (! auth()->check() || ! auth()->user()->canEditModule('admin')) {
             abort(403, 'You do not have permission to create backups.');
         }
 
@@ -1195,12 +1237,12 @@ class AdminController extends Controller
         $backupDir = (string) config('backup.dir', storage_path('backups'));
         File::ensureDirectoryExists($backupDir);
 
-        $sqlFile = $backupDir . "/{$backupName}.sql";
-        $zipFile = $backupDir . "/{$backupName}.zip";
+        $sqlFile = $backupDir."/{$backupName}.sql";
+        $zipFile = $backupDir."/{$backupName}.zip";
 
         try {
             // Encryption key first: fail fast before touching the DB.
-            $zipPassword = \App\Services\BackupService::requireKey();
+            $zipPassword = BackupService::requireKey();
 
             // Preflight: mysqldump must exist (MySQL mode).
             $dumpBin = (string) (env('MYSQLDUMP_PATH', 'mysqldump') ?: 'mysqldump');
@@ -1220,7 +1262,7 @@ class AdminController extends Controller
             $username = (string) ($dbConfig['username'] ?? '');
             $password = (string) ($dbConfig['password'] ?? '');
             if (! preg_match('/^[A-Za-z0-9_.-]+$/', $host) || $port < 1 || $port > 65535 || ! preg_match('/^[A-Za-z0-9_$-]+$/', $database)) {
-                throw new \RuntimeException("Invalid MySQL connection settings (host/port/database). Check .env DB_HOST/DB_PORT/DB_DATABASE.");
+                throw new \RuntimeException('Invalid MySQL connection settings (host/port/database). Check .env DB_HOST/DB_PORT/DB_DATABASE.');
             }
 
             // SECURITY: Use --defaults-extra-file instead of --password to
@@ -1249,13 +1291,13 @@ class AdminController extends Controller
 
             if (! $result->successful()) {
                 $detail = implode(' | ', $attemptDetails);
-                \Illuminate\Support\Facades\Log::error('backup:mysqldump failed', ['exit' => $result->exitCode(), 'detail' => mb_substr($detail, -2000), 'host' => $host, 'port' => $port, 'database' => $database]);
+                Log::error('backup:mysqldump failed', ['exit' => $result->exitCode(), 'detail' => mb_substr($detail, -2000), 'host' => $host, 'port' => $port, 'database' => $database]);
                 throw new \RuntimeException('mysqldump failed (exit '.$result->exitCode().'): '.mb_substr($detail !== '' ? $detail : 'no output — is MySQL running and DB_DATABASE correct?', 0, 500));
             }
             File::put($sqlFile, $result->output());
 
             // 2. Zip the database dump + every uploaded file (AES-256 encrypted)
-            $zip = new ZipArchive();
+            $zip = new ZipArchive;
             if ($zip->open($zipFile, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
                 throw new \RuntimeException('Could not create zip archive.');
             }
@@ -1263,7 +1305,7 @@ class AdminController extends Controller
 
             $dbEntry = "{$backupName}/database.sql";
             $zip->addFile($sqlFile, $dbEntry);
-            \App\Services\BackupService::encryptEntry($zip, $dbEntry, $zipPassword);
+            BackupService::encryptEntry($zip, $dbEntry, $zipPassword);
 
             // Uploaded files come from every leaf that exists, not a hardcoded
             // storage/app/public. That directory does not exist in this
@@ -1271,12 +1313,12 @@ class AdminController extends Controller
             // else - a restore would have silently lost every uploaded document
             // while reporting success.
             $archivedFiles = 0;
-            foreach (\App\Services\BackupService::uploadDirectories() as $label => $directory) {
+            foreach (BackupService::uploadDirectories() as $label => $directory) {
                 foreach (File::allFiles($directory) as $file) {
                     $relative = ltrim(str_replace($directory, '', $file->getPathname()), '\\/');
                     $entry = "{$backupName}/storage/{$label}/{$relative}";
                     $zip->addFile($file->getPathname(), $entry);
-                    \App\Services\BackupService::encryptEntry($zip, $entry, $zipPassword);
+                    BackupService::encryptEntry($zip, $entry, $zipPassword);
                     $archivedFiles++;
                 }
             }
@@ -1288,12 +1330,12 @@ class AdminController extends Controller
 
             // 4. Record in backup_history (checksum + expiry for retention)
             $sizeBytes = File::size($zipFile);
-            $fileSize = \App\Services\BackupService::formatBytes($sizeBytes);
+            $fileSize = BackupService::formatBytes($sizeBytes);
             // Retention belongs to the schedule that owns this backup type. It
             // used to be the minimum across every active schedule, so a 3-day
             // transaction log shortened the life of every archive including the
             // yearly one.
-            $retentionDays = \App\Services\BackupService::retentionDays('Full Backup');
+            $retentionDays = BackupService::retentionDays('Full Backup');
             $backup = BackupHistory::create([
                 'backup_name' => $backupName,
                 'backup_type' => 'Full Backup',
@@ -1303,14 +1345,14 @@ class AdminController extends Controller
                 'created_by' => $request->user()->name,
                 // Stored relative to the storage directory so a moved deployment
                 // still finds its archives.
-                'storage_path' => \App\Services\BackupService::relative($zipFile),
-                'checksum_sha256' => \App\Services\BackupService::checksum($zipFile),
-                'encryption_algorithm' => \App\Services\BackupService::ALGORITHM,
+                'storage_path' => BackupService::relative($zipFile),
+                'checksum_sha256' => BackupService::checksum($zipFile),
+                'encryption_algorithm' => BackupService::ALGORITHM,
                 'encrypted_at' => now(),
                 'expires_at' => now()->addDays($retentionDays),
             ]);
 
-            \App\Services\AuditLogger::log(
+            AuditLogger::log(
                 "Created backup: {$backupName} ({$fileSize})",
                 'Administration',
                 [
@@ -1319,7 +1361,7 @@ class AdminController extends Controller
                     'size' => $fileSize,
                     'size_bytes' => $sizeBytes,
                     'archived_files' => $archivedFiles,
-                    'algorithm' => \App\Services\BackupService::ALGORITHM,
+                    'algorithm' => BackupService::ALGORITHM,
                 ],
                 'Info', 'Success', $request->user()
             );
@@ -1340,7 +1382,7 @@ class AdminController extends Controller
                 'created_by' => $request->user()->name,
             ]);
 
-            \App\Services\AuditLogger::log(
+            AuditLogger::log(
                 "Backup failed: {$backupName}",
                 'Administration',
                 ['error' => $e->getMessage()],
@@ -1357,14 +1399,14 @@ class AdminController extends Controller
      */
     public function restoreBackup(Request $request, BackupHistory $backup): RedirectResponse
     {
-        if (!auth()->check() || !auth()->user()->canEditModule('admin')) {
+        if (! auth()->check() || ! auth()->user()->canEditModule('admin')) {
             abort(403, 'You do not have permission to restore backups.');
         }
 
         // The archive's location comes from the row's recorded storage_path, not from
         // re-deriving it from the display name. Rebuilding it is what let a row
         // and its file drift apart until every download 302'd to nothing.
-        $zipPath = \App\Services\BackupService::resolve($backup);
+        $zipPath = BackupService::resolve($backup);
 
         if ($zipPath === null) {
             abort(400, 'Invalid backup name.');
@@ -1383,12 +1425,12 @@ class AdminController extends Controller
                 }
             }
 
-            $zip = new ZipArchive();
+            $zip = new ZipArchive;
             if ($zip->open($zipPath) !== true) {
                 throw new \RuntimeException('Could not open backup zip (wrong BACKUP_ENCRYPTION_KEY or corrupt file).');
             }
             // Encrypted archives need the password after open, before extract.
-            $zip->setPassword(\App\Services\BackupService::requireKey());
+            $zip->setPassword(BackupService::requireKey());
 
             $tmpDir = storage_path("app/tmp_restore_{$backup->id}");
             File::ensureDirectoryExists($tmpDir);
@@ -1403,14 +1445,14 @@ class AdminController extends Controller
                 $relative = ltrim(str_replace($tmpDir, '', $file->getPathname()), '\\/');
                 if (str_contains($relative, '..')) {
                     File::deleteDirectory($tmpDir);
-                    throw new \RuntimeException("Backup archive contains unsafe file paths — restore aborted.");
+                    throw new \RuntimeException('Backup archive contains unsafe file paths — restore aborted.');
                 }
             }
 
             // Find and import the SQL dump
-            $sqlFiles = File::glob($tmpDir . '/*/*.sql');
+            $sqlFiles = File::glob($tmpDir.'/*/*.sql');
             if (empty($sqlFiles)) {
-                throw new \RuntimeException("No .sql file found in backup.");
+                throw new \RuntimeException('No .sql file found in backup.');
             }
 
             $sqlFile = $sqlFiles[0];
@@ -1442,12 +1484,12 @@ class AdminController extends Controller
 
             if (! $result->successful()) {
                 $detail = trim($result->errorOutput().' '.$result->output());
-                \Illuminate\Support\Facades\Log::error('backup:mysql restore failed', ['exit' => $result->exitCode(), 'detail' => mb_substr($detail, -2000)]);
+                Log::error('backup:mysql restore failed', ['exit' => $result->exitCode(), 'detail' => mb_substr($detail, -2000)]);
                 throw new \RuntimeException('MySQL restore failed (exit '.$result->exitCode().'): '.mb_substr($detail !== '' ? $detail : 'no output — check DB credentials and that the database exists', 0, 500));
             }
 
             // Restore storage files (skip the backups directory itself)
-            $storageDirs = File::glob($tmpDir . '/*/storage/*');
+            $storageDirs = File::glob($tmpDir.'/*/storage/*');
             $publicPath = storage_path('app/public');
             foreach ($storageDirs as $item) {
                 if (File::isDirectory($item)) {
@@ -1455,9 +1497,9 @@ class AdminController extends Controller
                     if ($dirName === 'backups') {
                         continue;
                     }
-                    File::copyDirectory($item, $publicPath . '/' . $dirName);
+                    File::copyDirectory($item, $publicPath.'/'.$dirName);
                 } elseif (File::isFile($item)) {
-                    File::copy($item, $publicPath . '/' . basename($item));
+                    File::copy($item, $publicPath.'/'.basename($item));
                 }
             }
 
@@ -1466,7 +1508,7 @@ class AdminController extends Controller
 
             $backup->forceFill(['restored_at' => now()])->saveQuietly();
 
-            \App\Services\AuditLogger::log(
+            AuditLogger::log(
                 "Restored system from backup: {$backup->backup_name}",
                 'Administration',
                 ['backup_id' => $backup->id],
@@ -1478,7 +1520,7 @@ class AdminController extends Controller
         } catch (\Throwable $e) {
             File::deleteDirectory(storage_path("app/tmp_restore_{$backup->id}"));
 
-            \App\Services\AuditLogger::log(
+            AuditLogger::log(
                 "Restore failed from backup: {$backup->backup_name}",
                 'Administration',
                 ['error' => $e->getMessage(), 'backup_id' => $backup->id],
@@ -1489,27 +1531,27 @@ class AdminController extends Controller
         }
     }
 
-/**
- * Download a backup archive.
- *
- * The archive is AES-256 encrypted, which Windows Explorer's built-in ZIP reader
- * cannot open at all - it reports the file as empty or damaged. 7-Zip or WinZip
- * will open it with the passphrase. The UI says so, because "the file is empty"
- * was the natural conclusion when nothing on the page mentioned it.
- */
-public function downloadBackup(BackupHistory $backup): BinaryFileResponse|RedirectResponse
+    /**
+     * Download a backup archive.
+     *
+     * The archive is AES-256 encrypted, which Windows Explorer's built-in ZIP reader
+     * cannot open at all - it reports the file as empty or damaged. 7-Zip or WinZip
+     * will open it with the passphrase. The UI says so, because "the file is empty"
+     * was the natural conclusion when nothing on the page mentioned it.
+     */
+    public function downloadBackup(BackupHistory $backup): BinaryFileResponse|RedirectResponse
     {
-        if (!auth()->check() || !auth()->user()->canEditModule('admin')) {
+        if (! auth()->check() || ! auth()->user()->canEditModule('admin')) {
             abort(403, 'You do not have permission to download backups.');
         }
 
-        $zipPath = \App\Services\BackupService::resolve($backup);
+        $zipPath = BackupService::resolve($backup);
 
         if ($zipPath === null) {
             abort(400, 'Invalid backup name.');
         }
 
-        if (!File::exists($zipPath)) {
+        if (! File::exists($zipPath)) {
             return back()->with('error', 'The archive for this backup is no longer on disk. It may have been pruned by retention, in which case the history row is kept for the audit trail only.');
         }
 
@@ -1517,7 +1559,7 @@ public function downloadBackup(BackupHistory $backup): BinaryFileResponse|Redire
 
         return response()->download($zipPath, "{$backup->backup_name}.zip", [
             'Content-Type' => 'application/zip',
-            'X-Backup-Encryption' => (string) ($backup->encryption_algorithm ?: \App\Services\BackupService::ALGORITHM),
+            'X-Backup-Encryption' => (string) ($backup->encryption_algorithm ?: BackupService::ALGORITHM),
             'X-Backup-Size-Bytes' => (string) $sizeBytes,
         ]);
     }
@@ -1545,11 +1587,11 @@ public function downloadBackup(BackupHistory $backup): BinaryFileResponse|Redire
      */
     public function exportReadableBackup(Request $request, BackupHistory $backup): Response|RedirectResponse
     {
-        if (!auth()->check() || !auth()->user()->canEditModule('admin')) {
+        if (! auth()->check() || ! auth()->user()->canEditModule('admin')) {
             abort(403, 'You do not have permission to export backups.');
         }
 
-        if (!\App\Services\BackupService::hasArtifact($backup)) {
+        if (! BackupService::hasArtifact($backup)) {
             return back()->with('error', 'The archive for this backup is no longer on disk, so there is nothing to export.');
         }
 
@@ -1580,7 +1622,7 @@ public function downloadBackup(BackupHistory $backup): BinaryFileResponse|Redire
             }
 
             if (! $verified) {
-                \App\Services\AuditLogger::log(
+                AuditLogger::log(
                     'Rejected readable backup export - step-up not satisfied',
                     'Security',
                     ['backup_id' => $backup->id, 'backup_name' => $backup->backup_name],
@@ -1594,14 +1636,14 @@ public function downloadBackup(BackupHistory $backup): BinaryFileResponse|Redire
         }
 
         try {
-            $dump = \App\Services\BackupService::readDump($backup);
+            $dump = BackupService::readDump($backup);
         } catch (\Throwable $e) {
             report($e);
 
             return back()->with('error', 'This backup could not be read: '.$e->getMessage());
         }
 
-        \App\Services\AuditLogger::log(
+        AuditLogger::log(
             "Exported readable database dump from backup: {$backup->backup_name}",
             'Administration',
             [

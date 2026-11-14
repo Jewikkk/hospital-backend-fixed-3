@@ -28,7 +28,7 @@ class PatientSummarySyncTest extends TestCase
     private function makePatient(array $overrides = []): Patient
     {
         return Patient::create(array_merge([
-            'patient_no' => 'P-SYNC-' . uniqid(),
+            'patient_no' => 'P-SYNC-'.uniqid(),
             'first_name' => 'Sync',
             'last_name' => 'Probe',
             'birth_date' => '1990-05-05',
@@ -104,7 +104,7 @@ class PatientSummarySyncTest extends TestCase
         $patient = $this->makePatient(['first_name' => 'SummaryProbe']);
 
         Admission::create([
-            'admission_no' => 'ADM-SUM-' . uniqid(),
+            'admission_no' => 'ADM-SUM-'.uniqid(),
             'patient_id' => $patient->id,
             'admission_date' => now()->toDateString(),
             'department' => 'Cardiology',
@@ -129,14 +129,14 @@ class PatientSummarySyncTest extends TestCase
         $neurology = $this->makePatient(['first_name' => 'NeuroOnly']);
 
         Admission::create([
-            'admission_no' => 'ADM-DEP-' . uniqid(),
+            'admission_no' => 'ADM-DEP-'.uniqid(),
             'patient_id' => $cardiology->id,
             'admission_date' => now()->toDateString(),
             'department' => 'Cardiology',
             'status' => 'Admitted',
         ]);
         Admission::create([
-            'admission_no' => 'ADM-DEP-' . uniqid(),
+            'admission_no' => 'ADM-DEP-'.uniqid(),
             'patient_id' => $neurology->id,
             'admission_date' => now()->toDateString(),
             'department' => 'Neurology',

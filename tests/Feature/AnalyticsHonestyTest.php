@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Claim;
 use App\Models\ClaimDocument;
+use App\Models\DischargeClearance;
 use App\Models\Invoice;
 use App\Models\Patient;
 use App\Models\Payment;
@@ -280,7 +281,7 @@ class AnalyticsHonestyTest extends TestCase
         $user = $this->makeUser('Billing Officer');
         $patient = $this->makePatient();
 
-        \App\Models\DischargeClearance::create([
+        DischargeClearance::create([
             'patient_id' => $patient->id,
             'room' => 'Room 1',
         ])->forceFill(['status' => 'Waiting Billing'])->save();

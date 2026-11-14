@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\MfaEmailCode;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -248,7 +250,7 @@ class MfaService
         ])->save();
 
         try {
-            \App\Models\MfaEmailCode::where('user_id', $user->id)->delete();
+            MfaEmailCode::where('user_id', $user->id)->delete();
         } catch (\Throwable) {
         }
 
@@ -258,7 +260,7 @@ class MfaService
         } catch (\Throwable) {
         }
         try {
-            \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $user->id)->delete();
+            DB::table('sessions')->where('user_id', $user->id)->delete();
         } catch (\Throwable) {
             // Sessions table may not exist (e.g. array driver in tests).
         }

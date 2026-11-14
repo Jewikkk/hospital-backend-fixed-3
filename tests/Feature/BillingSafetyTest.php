@@ -113,7 +113,7 @@ class BillingSafetyTest extends TestCase
      */
     private function xpath(string $html): array
     {
-        $dom = new \DOMDocument();
+        $dom = new \DOMDocument;
         libxml_use_internal_errors(true);
         $dom->loadHTML($html);
         libxml_clear_errors();

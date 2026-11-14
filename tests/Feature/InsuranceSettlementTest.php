@@ -10,7 +10,9 @@ use App\Models\InsuranceCredit;
 use App\Models\Invoice;
 use App\Models\Patient;
 use App\Models\Payment;
+use App\Models\Setting;
 use App\Models\User;
+use App\Services\BillingSettings;
 use App\Services\PatientBalance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -55,9 +57,9 @@ class InsuranceSettlementTest extends TestCase
 
     /**
      * @param  Admission|null  $admission  links the bill to a stay, which is what
-     *                                         makes a claim admission-scoped. Left
-     *                                         null the bill is account-wide, which is
-     *                                         what an outpatient claim relies on.
+     *                                     makes a claim admission-scoped. Left
+     *                                     null the bill is account-wide, which is
+     *                                     what an outpatient claim relies on.
      */
     private function makeInvoice(Patient $patient, float $total, float $paid = 0.0, ?Admission $admission = null): Invoice
     {
@@ -294,8 +296,8 @@ class InsuranceSettlementTest extends TestCase
     }
 
     // ---------------------------------------------------------------
-// Every screen that prints a balance prints the same one
-// ---------------------------------------------------------------
+    // Every screen that prints a balance prints the same one
+    // ---------------------------------------------------------------
 
     public function test_the_ledger_and_statement_agree_with_the_discharge_gate(): void
     {
@@ -503,9 +505,9 @@ class InsuranceSettlementTest extends TestCase
         $default = new PatientBalance;
         $this->assertSame(0.0, $default->outstandingForDischarge($patient->id));
 
-        $setting = \App\Models\Setting::firstOrNew(['setting_key' => 'insurance_credit_unblocks_discharge']);
+        $setting = Setting::firstOrNew(['setting_key' => 'insurance_credit_unblocks_discharge']);
         $setting->forceFill(['setting_value' => '0', 'group' => 'billing'])->save();
-        \App\Services\BillingSettings::flushCache();
+        BillingSettings::flushCache();
 
         // Strict: the insurer must actually have paid before discharge.
         $strict = new PatientBalance;
@@ -516,7 +518,7 @@ class InsuranceSettlementTest extends TestCase
         $this->assertSame(100000.0, $strict->insuranceCovered($patient->id));
         $this->assertSame(0.0, $strict->outstanding($patient->id));
 
-        \App\Services\BillingSettings::flushCache();
+        BillingSettings::flushCache();
     }
 
     // ---------------------------------------------------------------

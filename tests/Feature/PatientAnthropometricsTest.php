@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Patient;
 use App\Models\User;
-use App\Services\PatientAnthropometrics;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -122,7 +122,7 @@ class PatientAnthropometricsTest extends TestCase
 
         $this->assertArrayNotHasKey(
             'bmi',
-            \Illuminate\Support\Facades\Schema::getColumnListing('patients'),
+            Schema::getColumnListing('patients'),
             'BMI must not be a column; it is derived.'
         );
     }
@@ -253,7 +253,7 @@ class PatientAnthropometricsTest extends TestCase
         $this->assertStringContainsString('Obese class I', $html);
     }
 
-public function test_the_patient_record_says_not_measured_rather_than_showing_a_dash_for_bmi(): void
+    public function test_the_patient_record_says_not_measured_rather_than_showing_a_dash_for_bmi(): void
     {
         $physician = $this->makeUser();
         $patient = $this->makePatient();
@@ -295,7 +295,7 @@ public function test_the_patient_record_says_not_measured_rather_than_showing_a_
             ->assertOk()
             ->getContent();
 
-        $dom = new \DOMDocument();
+        $dom = new \DOMDocument;
         @$dom->loadHTML($html);
         $xpath = new \DOMXPath($dom);
 

@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -59,7 +60,7 @@ class RegisteredUserController extends Controller
         try {
             event(new Registered($user));
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('Registered event mail failed (user still created)', [
+            Log::warning('Registered event mail failed (user still created)', [
                 'user_id' => $user->id,
                 'email' => $user->email,
                 'error' => $e->getMessage(),

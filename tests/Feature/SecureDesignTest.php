@@ -2,14 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivityLog;
+use App\Models\Admission;
 use App\Models\DischargeClearance;
 use App\Models\Invoice;
 use App\Models\Patient;
 use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\User;
+use App\Policies\InvoicePolicy;
+use App\Services\AuditLogger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -76,7 +81,7 @@ class SecureDesignTest extends TestCase
      * An invoice void left no trace of who authorized it. Step-up verification is
      * per-account, so the audit row names the operator.
      */
-private function stepUpPassword(): string
+    private function stepUpPassword(): string
     {
         return 'password';
     }
@@ -166,8 +171,8 @@ private function stepUpPassword(): string
             base_path('routes'),
             base_path('database/seeders'),
         ])->flatMap(fn (string $dir) => str_contains($dir, '/views')
-            ? collect(\Illuminate\Support\Facades\File::allFiles($dir))
-            : \Illuminate\Support\Facades\File::allFiles($dir));
+            ? collect(File::allFiles($dir))
+            : File::allFiles($dir));
 
         $offenders = $sources
             ->filter(fn ($file) => str_contains((string) $file, 'stepup-fields.blade.php') === false)
@@ -179,80 +184,80 @@ private function stepUpPassword(): string
     }
 
     /**
- * No view may call out to a public avatar service for a person.
- *
- * Every patient avatar was an <img> pointing at randomuser.me or i.pravatar.cc.
- * Those serve photographs of strangers, so each row of the billing ledger, the
- * payments panel and the discharge clearance list was displaying a stock
- * photograph as the identity of a named patient - a fabricated identifier, in a
- * system whose whole argument is that its figures are not fabricated.
- *
- * It also meant a third-party request per row, carrying a patient's name to
- * somebody else's server, on pages a hospital network may not be able to reach
- * at all. Avatars are now a monogram rendered from the name in
- * partials/avatar.blade.php.
- */
-public function test_no_view_fetches_a_picture_of_a_person_from_the_internet(): void
-{
-    $services = ['randomuser.me', 'i.pravatar.cc', 'ui-avatars.com', 'gravatar.com', 'pravatar.com'];
+     * No view may call out to a public avatar service for a person.
+     *
+     * Every patient avatar was an <img> pointing at randomuser.me or i.pravatar.cc.
+     * Those serve photographs of strangers, so each row of the billing ledger, the
+     * payments panel and the discharge clearance list was displaying a stock
+     * photograph as the identity of a named patient - a fabricated identifier, in a
+     * system whose whole argument is that its figures are not fabricated.
+     *
+     * It also meant a third-party request per row, carrying a patient's name to
+     * somebody else's server, on pages a hospital network may not be able to reach
+     * at all. Avatars are now a monogram rendered from the name in
+     * partials/avatar.blade.php.
+     */
+    public function test_no_view_fetches_a_picture_of_a_person_from_the_internet(): void
+    {
+        $services = ['randomuser.me', 'i.pravatar.cc', 'ui-avatars.com', 'gravatar.com', 'pravatar.com'];
 
-    $offenders = collect(\Illuminate\Support\Facades\File::allFiles(base_path('resources/views')))
-        ->filter(function ($file) use ($services) {
-            $source = (string) file_get_contents($file->getPathname());
+        $offenders = collect(File::allFiles(base_path('resources/views')))
+            ->filter(function ($file) use ($services) {
+                $source = (string) file_get_contents($file->getPathname());
 
-            foreach ($services as $service) {
-                if (str_contains($source, $service)) {
-                    return true;
+                foreach ($services as $service) {
+                    if (str_contains($source, $service)) {
+                        return true;
+                    }
                 }
-            }
 
-            return false;
-        })
-        ->map(fn ($file) => str_replace(base_path().'\\', '', $file->getPathname()))
-        ->values();
+                return false;
+            })
+            ->map(fn ($file) => str_replace(base_path().'\\', '', $file->getPathname()))
+            ->values();
 
-    $this->assertSame(
-        [],
-        $offenders->all(),
-        'These views fetch an avatar of a real person from a third-party service: '.$offenders->implode(', ')
-    );
+        $this->assertSame(
+            [],
+            $offenders->all(),
+            'These views fetch an avatar of a real person from a third-party service: '.$offenders->implode(', ')
+        );
 
-    // And the replacement has to actually be used, or the guard above would
-    // also be satisfied by every avatar having been deleted.
-    $this->assertStringContainsString(
-        'class="avatar',
-        (string) file_get_contents(base_path('resources/views/partials/avatar.blade.php')),
-        'The monogram partial must render the avatar class the stylesheet targets.'
-    );
-}
+        // And the replacement has to actually be used, or the guard above would
+        // also be satisfied by every avatar having been deleted.
+        $this->assertStringContainsString(
+            'class="avatar',
+            (string) file_get_contents(base_path('resources/views/partials/avatar.blade.php')),
+            'The monogram partial must render the avatar class the stylesheet targets.'
+        );
+    }
 
-public function test_the_step_up_fields_are_labelled_and_never_placeholder_only(): void
-{
-    // Placeholder-only inputs are the reason this was rewritten: a placeholder
-    // is not an accessible name, and it disappears the moment the box has a
-    // value - which for a reason box is the moment it matters most.
-    $source = (string) file_get_contents(
-        base_path('resources/views/pages/billing/partials/stepup-fields.blade.php')
-    );
+    public function test_the_step_up_fields_are_labelled_and_never_placeholder_only(): void
+    {
+        // Placeholder-only inputs are the reason this was rewritten: a placeholder
+        // is not an accessible name, and it disappears the moment the box has a
+        // value - which for a reason box is the moment it matters most.
+        $source = (string) file_get_contents(
+            base_path('resources/views/pages/billing/partials/stepup-fields.blade.php')
+        );
 
-    $this->assertStringContainsString('<label for="{{ $stepUpId }}-reason">', $source);
-    $this->assertStringContainsString('<label for="{{ $stepUpId }}-password">', $source);
-    $this->assertStringContainsString('class="stepup-field"', $source);
+        $this->assertStringContainsString('<label for="{{ $stepUpId }}-reason">', $source);
+        $this->assertStringContainsString('<label for="{{ $stepUpId }}-password">', $source);
+        $this->assertStringContainsString('class="stepup-field"', $source);
 
-    // Included once per invoice on the Archive page, so the ids have to be
-    // parameterised or every row after the first labels the first row's input.
-    $this->assertStringContainsString('$stepUpId', $source);
+        // Included once per invoice on the Archive page, so the ids have to be
+        // parameterised or every row after the first labels the first row's input.
+        $this->assertStringContainsString('$stepUpId', $source);
 
-    // And the styling must be somewhere all three including pages load. It used
-    // to live only in billing.css, which the Payments page does not.
-    $this->assertStringContainsString(
-        "components/stepup.css",
-        (string) file_get_contents(base_path('public/assets/css/app.css')),
-        'The step-up field styles must be a globally imported component.'
-    );
-}
+        // And the styling must be somewhere all three including pages load. It used
+        // to live only in billing.css, which the Payments page does not.
+        $this->assertStringContainsString(
+            'components/stepup.css',
+            (string) file_get_contents(base_path('public/assets/css/app.css')),
+            'The step-up field styles must be a globally imported component.'
+        );
+    }
 
-public function test_finalize_blocked_when_checklist_pending(): void
+    public function test_finalize_blocked_when_checklist_pending(): void
     {
         $officer = $this->makeUser('Billing Officer');
         $clearance = $this->makeClearance($this->makePatient());
@@ -380,7 +385,7 @@ public function test_finalize_blocked_when_checklist_pending(): void
     public function test_care_team_can_view_cross_department_invoice(): void
     {
         $patient = $this->makePatient();
-        $admission = \App\Models\Admission::create([
+        $admission = Admission::create([
             'admission_no' => 'ADM-SEC-'.uniqid(),
             'patient_id' => $patient->id,
             'admission_date' => now(),
@@ -416,23 +421,23 @@ public function test_finalize_blocked_when_checklist_pending(): void
         $response->assertOk();
         // Detail gate already covered; list must not leak other depts.
         $this->assertTrue(
-            \App\Policies\InvoicePolicy::scopeViewable(Invoice::query(), $nurse)->where('id', $surgeryInvoice->id)->exists()
+            InvoicePolicy::scopeViewable(Invoice::query(), $nurse)->where('id', $surgeryInvoice->id)->exists()
         );
         $this->assertFalse(
-            \App\Policies\InvoicePolicy::scopeViewable(Invoice::query(), $nurse)->where('department', 'Cardiology')->exists()
+            InvoicePolicy::scopeViewable(Invoice::query(), $nurse)->where('department', 'Cardiology')->exists()
         );
     }
 
     public function test_audit_masks_json_string_details(): void
     {
         $officer = $this->makeUser('Billing Officer');
-        \App\Services\AuditLogger::log(
+        AuditLogger::log(
             'String payload check', 'Billing',
             json_encode(['email' => 'doc@example.com', 'patient_id' => 1]),
             'Info', 'Success', $officer
         );
 
-        $row = \App\Models\ActivityLog::orderByDesc('id')->firstOrFail();
+        $row = ActivityLog::orderByDesc('id')->firstOrFail();
         $this->assertStringNotContainsString('doc@example.com', (string) $row->details);
     }
 

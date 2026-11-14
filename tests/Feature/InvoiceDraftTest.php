@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Admission;
+use App\Models\DischargeClearance;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\Patient;
@@ -10,7 +11,9 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\BillingSettings;
 use App\Services\PatientBalance;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 /**
@@ -150,7 +153,7 @@ class InvoiceDraftTest extends TestCase
         $this->draft($patient, 99000.00);
 
         $user = $this->billingUser();
-        $clearance = \App\Models\DischargeClearance::create([
+        $clearance = DischargeClearance::create([
             'patient_id' => $patient->id,
             'admission_id' => $admission->id,
         ]);
@@ -186,7 +189,7 @@ class InvoiceDraftTest extends TestCase
         // The uniqueness is enforced by an index, not by application code, so
         // two officers clicking Generate Bill at the same instant cannot both
         // win a check-then-insert race.
-        $this->expectException(\Illuminate\Database\QueryException::class);
+        $this->expectException(QueryException::class);
 
         Invoice::create([
             'invoice_no' => 'INV-B-'.uniqid(),
@@ -285,7 +288,7 @@ class InvoiceDraftTest extends TestCase
 
         $patient = $this->patient();
 
-        \Illuminate\Support\Facades\Mail::fake();
+        Mail::fake();
 
         $this->actingAs($this->billingUser())->post(route('billing.invoices.store'), [
             'patient_id' => $patient->id,
@@ -294,7 +297,7 @@ class InvoiceDraftTest extends TestCase
             'items' => [['description' => 'Room & Board', 'amount' => '1500.00']],
         ]);
 
-        \Illuminate\Support\Facades\Mail::assertNothingSent();
+        Mail::assertNothingSent();
     }
 
     // ---- Editing -----------------------------------------------------------

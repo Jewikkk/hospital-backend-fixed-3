@@ -253,7 +253,7 @@ class PatientImportTest extends TestCase
 
         $this->assertStringContainsString('data-bs-target="#importPatientsModal"', $html);
 
-        $dom = new \DOMDocument();
+        $dom = new \DOMDocument;
         libxml_use_internal_errors(true);
         $dom->loadHTML($html);
         libxml_clear_errors();
@@ -265,7 +265,7 @@ class PatientImportTest extends TestCase
             $this->assertStringNotContainsString(
                 'modal',
                 $node->getAttribute('class'),
-                'Import modal is nested inside #' . $node->getAttribute('id') . ' and could never be shown.'
+                'Import modal is nested inside #'.$node->getAttribute('id').' and could never be shown.'
             );
         }
     }

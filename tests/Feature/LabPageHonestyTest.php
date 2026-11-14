@@ -3,11 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\LaboratoryRequest;
-use App\Models\LaboratoryResult;
 use App\Models\Patient;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Config;
 use Tests\TestCase;
 
 /**
@@ -341,7 +339,7 @@ class LabPageHonestyTest extends TestCase
         );
     }
 
-public function test_a_result_can_only_be_recorded_where_the_screen_no_longer_offers_it(): void
+    public function test_a_result_can_only_be_recorded_where_the_screen_no_longer_offers_it(): void
     {
         // The form is gone, so this now guards the API seam: a lab system posts a
         // result, the first one moves a Pending request to Processing, and the
@@ -621,7 +619,7 @@ public function test_a_result_can_only_be_recorded_where_the_screen_no_longer_of
             ->assertOk()
             ->getContent();
 
-// Keyed by the interpretation itself, not by a verification state.
+        // Keyed by the interpretation itself, not by a verification state.
         // The old mapping borrowed cd-verify-status: Normal became "verified",
         // High/Critical "unverified", and everything else fell into the grey
         // "pending" class, so a legitimate Low read as unverified.

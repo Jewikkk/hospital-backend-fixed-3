@@ -59,91 +59,91 @@ class BackupService
         return $directories;
     }
 
-/**
- * The archive's absolute path, or null when it cannot be determined safely.
- *
- * Prefers the recorded storage_path. Falls back to the conventional name for
- * rows written before that column was populated, so existing backups stay
- * downloadable.
- *
- * A recorded path may be relative to the storage directory (which is what the
- * create path writes, so a moved deployment still finds its archives) or
- * absolute.
- */
-public static function resolve(BackupHistory $backup): ?string
-{
-    $recorded = trim((string) ($backup->storage_path ?? ''));
+    /**
+     * The archive's absolute path, or null when it cannot be determined safely.
+     *
+     * Prefers the recorded storage_path. Falls back to the conventional name for
+     * rows written before that column was populated, so existing backups stay
+     * downloadable.
+     *
+     * A recorded path may be relative to the storage directory (which is what the
+     * create path writes, so a moved deployment still finds its archives) or
+     * absolute.
+     */
+    public static function resolve(BackupHistory $backup): ?string
+    {
+        $recorded = trim((string) ($backup->storage_path ?? ''));
 
-    if ($recorded !== '') {
-        return self::absolutise($recorded);
+        if ($recorded !== '') {
+            return self::absolutise($recorded);
+        }
+
+        $name = trim((string) $backup->backup_name);
+
+        if ($name === '' || ! self::isSafeName($name)) {
+            return null;
+        }
+
+        return self::absolutise(self::dir().DIRECTORY_SEPARATOR.$name.'.zip');
     }
 
-    $name = trim((string) $backup->backup_name);
+    public static function hasArtifact(BackupHistory $backup): bool
+    {
+        $path = self::resolve($backup);
 
-    if ($name === '' || ! self::isSafeName($name)) {
-        return null;
+        return $path !== null && File::exists($path);
     }
 
-    return self::absolutise(self::dir().DIRECTORY_SEPARATOR.$name.'.zip');
-}
+    /**
+     * Make a recorded path absolute, treating anything relative as relative to the
+     * storage directory.
+     */
+    public static function absolutise(string $path): string
+    {
+        $path = str_replace(['/', '\\'], DIRECTORY_SEPARATOR, trim($path));
 
-public static function hasArtifact(BackupHistory $backup): bool
-{
-    $path = self::resolve($backup);
+        if ($path === '') {
+            return '';
+        }
 
-    return $path !== null && File::exists($path);
-}
+        if (preg_match('#^[A-Za-z]:[\\\\/]#', $path) === 1 || str_starts_with($path, '/')) {
+            return $path;
+        }
 
-/**
- * Make a recorded path absolute, treating anything relative as relative to the
- * storage directory.
- */
-public static function absolutise(string $path): string
-{
-    $path = str_replace(['/', '\\'], DIRECTORY_SEPARATOR, trim($path));
-
-    if ($path === '') {
-        return '';
+        return storage_path($path);
     }
 
-    if (preg_match('#^[A-Za-z]:[\\\\/]#', $path) === 1 || str_starts_with($path, '/')) {
-        return $path;
+    /**
+     * The path as stored on the row: relative to the storage directory where
+     * possible, so moving the deployment does not orphan every archive.
+     */
+    public static function relative(string $absolute): string
+    {
+        $storage = str_replace(['/', '\\'], DIRECTORY_SEPARATOR, storage_path());
+        $normalised = str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $absolute);
+
+        if (str_starts_with($normalised, $storage)) {
+            return ltrim(substr($normalised, strlen($storage)), DIRECTORY_SEPARATOR);
+        }
+
+        return $normalised;
     }
 
-    return storage_path($path);
-}
+    /**
+     * Display size from a real byte count.
+     *
+     * The history table stored round(bytes / 1MB) with two decimals, so a genuine
+     * 70 KB archive recorded "0.07 MB" and anything under ~5 KB recorded "0.0 MB" -
+     * indistinguishable from empty.
+     */
+    public static function formatBytes(int $bytes): string
+    {
+        if ($bytes >= 1048576) {
+            return round($bytes / 1048576, 2).' MB';
+        }
 
-/**
- * The path as stored on the row: relative to the storage directory where
- * possible, so moving the deployment does not orphan every archive.
- */
-public static function relative(string $absolute): string
-{
-    $storage = str_replace(['/', '\\'], DIRECTORY_SEPARATOR, storage_path());
-    $normalised = str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $absolute);
-
-    if (str_starts_with($normalised, $storage)) {
-        return ltrim(substr($normalised, strlen($storage)), DIRECTORY_SEPARATOR);
+        return round(max(1, $bytes) / 1024, 1).' KB';
     }
-
-    return $normalised;
-}
-
-/**
- * Display size from a real byte count.
- *
- * The history table stored round(bytes / 1MB) with two decimals, so a genuine
- * 70 KB archive recorded "0.07 MB" and anything under ~5 KB recorded "0.0 MB" -
- * indistinguishable from empty.
- */
-public static function formatBytes(int $bytes): string
-{
-    if ($bytes >= 1048576) {
-        return round($bytes / 1048576, 2).' MB';
-    }
-
-    return round(max(1, $bytes) / 1024, 1).' KB';
-}
 
     /**
      * A backup name becomes a filename, so it must not be able to escape the
@@ -207,40 +207,40 @@ public static function formatBytes(int $bytes): string
     }
 
     /**
- * How long a backup of this type should be kept.
- *
- * This used to take min() across every active schedule, so a schedule with a
- * 3-day retention silently shortened the life of every backup including the
- * yearly archive. The real answer is per backup type: a 30-day full backup and a
- * 3-day transaction log are different jobs with different retention, and the
- * value belongs to the schedule that owns the type.
- *
- * With no type given it returns the maximum across active schedules, which is the
- * conservative direction: never delete sooner than the schedule that wants the
- * longest kept archive allows.
- */
-public static function retentionDays(?string $backupType = null): int
-{
-    try {
-        $query = BackupSchedule::where('status', 'Active');
+     * How long a backup of this type should be kept.
+     *
+     * This used to take min() across every active schedule, so a schedule with a
+     * 3-day retention silently shortened the life of every backup including the
+     * yearly archive. The real answer is per backup type: a 30-day full backup and a
+     * 3-day transaction log are different jobs with different retention, and the
+     * value belongs to the schedule that owns the type.
+     *
+     * With no type given it returns the maximum across active schedules, which is the
+     * conservative direction: never delete sooner than the schedule that wants the
+     * longest kept archive allows.
+     */
+    public static function retentionDays(?string $backupType = null): int
+    {
+        try {
+            $query = BackupSchedule::where('status', 'Active');
 
-        if ($backupType !== null && trim($backupType) !== '') {
-            $scoped = (clone $query)->where('backup_type', $backupType)->max('retention_days');
-            if ((int) $scoped > 0) {
-                return (int) $scoped;
+            if ($backupType !== null && trim($backupType) !== '') {
+                $scoped = (clone $query)->where('backup_type', $backupType)->max('retention_days');
+                if ((int) $scoped > 0) {
+                    return (int) $scoped;
+                }
             }
+
+            $broadest = (int) ($query->max('retention_days') ?? 0);
+            if ($broadest > 0) {
+                return $broadest;
+            }
+        } catch (\Throwable) {
+            // Table may not exist yet (fresh install) — fall through to config.
         }
 
-        $broadest = (int) ($query->max('retention_days') ?? 0);
-        if ($broadest > 0) {
-            return $broadest;
-        }
-    } catch (\Throwable) {
-        // Table may not exist yet (fresh install) — fall through to config.
+        return max(1, (int) config('backup.retention_days', 30));
     }
-
-    return max(1, (int) config('backup.retention_days', 30));
-}
 
     /**
      * The dump inside an archive, decrypted, with the paths and sizes of
@@ -271,7 +271,7 @@ public static function retentionDays(?string $backupType = null): int
             throw new \RuntimeException('The archive for this backup is no longer on disk.');
         }
 
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
 
         if ($zip->open($path) !== true) {
             throw new \RuntimeException('The archive could not be opened.');

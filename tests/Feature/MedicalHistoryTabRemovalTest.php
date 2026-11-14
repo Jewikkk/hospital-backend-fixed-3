@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Admission;
 use App\Models\Patient;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;

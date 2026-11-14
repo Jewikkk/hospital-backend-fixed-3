@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Admission;
 use App\Models\Patient;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -17,7 +18,7 @@ class AdmissionTest extends TestCase
 
     private function makeUser(string $role)
     {
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
         $user->forceFill(['role' => $role, 'status' => 'Active'])->save();
 
         return $user->refresh();
@@ -26,7 +27,7 @@ class AdmissionTest extends TestCase
     private function makePatient(): Patient
     {
         return Patient::create([
-            'patient_no' => 'P-ADM-' . uniqid(),
+            'patient_no' => 'P-ADM-'.uniqid(),
             'first_name' => 'Admit',
             'last_name' => 'Probe',
             'birth_date' => '1990-01-01',
@@ -58,7 +59,7 @@ class AdmissionTest extends TestCase
 
         $admission = Admission::where('patient_id', $patient->id)->firstOrFail();
         $this->assertSame('Admitted', $admission->status);
-        $this->assertMatchesRegularExpression('/^ADM-' . now()->format('Y') . '-\d{4}$/', $admission->admission_no);
+        $this->assertMatchesRegularExpression('/^ADM-'.now()->format('Y').'-\d{4}$/', $admission->admission_no);
 
         $this->actingAs($officer)->get(route('emr.admission-history', ['search' => $admission->admission_no]))
             ->assertOk()

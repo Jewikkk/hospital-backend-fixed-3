@@ -7,6 +7,8 @@ use App\Models\ActivityLog;
 use App\Models\BackupHistory;
 use App\Models\Patient;
 use App\Models\Setting;
+use App\Models\User;
+use App\Services\BillingSettings;
 use App\Services\NotificationSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -22,7 +24,7 @@ class NotificationSettingsTest extends TestCase
 
     private function makeUser(string $role, ?string $email = null)
     {
-        $user = \App\Models\User::factory()->create(['email' => $email ?? 'admin-' . uniqid() . '@example.com']);
+        $user = User::factory()->create(['email' => $email ?? 'admin-'.uniqid().'@example.com']);
         $user->forceFill(['role' => $role, 'status' => 'Active'])->save();
 
         return $user->refresh();
@@ -49,7 +51,7 @@ class NotificationSettingsTest extends TestCase
     public function test_security_trigger_filters_critical_logs_from_bell(): void
     {
         $admin = $this->makeUser('System Administrator');
-        $action = 'SEC-PROBE-' . uniqid();
+        $action = 'SEC-PROBE-'.uniqid();
         ActivityLog::create([
             'action' => $action,
             'module' => 'Authentication',
@@ -102,7 +104,7 @@ class NotificationSettingsTest extends TestCase
         Mail::fake();
         $officer = $this->makeUser('Billing Officer');
         $patient = Patient::create([
-            'patient_no' => 'P-NOTIF-' . uniqid(),
+            'patient_no' => 'P-NOTIF-'.uniqid(),
             'first_name' => 'Notif',
             'last_name' => 'Probe',
             'birth_date' => '1990-01-01',
@@ -110,7 +112,7 @@ class NotificationSettingsTest extends TestCase
         ]);
         Setting::updateOrCreate(['setting_key' => 'send_invoice_email'], ['setting_value' => '1', 'group' => 'billing']);
         Setting::updateOrCreate(['setting_key' => 'default_tax_rate'], ['setting_value' => '0', 'group' => 'billing']);
-        \App\Services\BillingSettings::flushCache();
+        BillingSettings::flushCache();
         $this->set('email_notifications', '0');
 
         $this->actingAs($officer)->post(route('billing.invoices.store'), [
@@ -135,7 +137,7 @@ class NotificationSettingsTest extends TestCase
     public function test_live_endpoint_returns_bell_payload(): void
     {
         $admin = $this->makeUser('System Administrator');
-        $action = 'LIVE-PROBE-' . uniqid();
+        $action = 'LIVE-PROBE-'.uniqid();
         ActivityLog::create([
             'action' => $action,
             'module' => 'Authentication',

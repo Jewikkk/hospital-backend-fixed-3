@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Billing;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\InvoiceResource;
 use App\Models\Invoice;
+use App\Policies\InvoicePolicy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -21,7 +22,7 @@ class InvoiceController extends Controller
             ->when($request->query('patient_id'), fn ($q, $id) => $q->where('patient_id', $id));
 
         // Issue #50 close-out: READ lists match detail scoping.
-        $query = \App\Policies\InvoicePolicy::scopeViewable($query, $request->user());
+        $query = InvoicePolicy::scopeViewable($query, $request->user());
 
         $invoices = $query->orderByDesc('invoice_date')
             ->paginate(min($request->integer('per_page', 25), 100));

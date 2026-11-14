@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Admission;
+use App\Models\Claim;
+use App\Models\InsuranceCredit;
 use App\Models\Invoice;
 use App\Models\LaboratoryRequest;
 use App\Models\Patient;
@@ -139,8 +141,8 @@ class RunningBillTest extends TestCase
         ]);
         $invoice->items()->create(['description' => 'Prior bill', 'amount' => 1000.00, 'source_type' => 'manual']);
 
-        \App\Models\InsuranceCredit::create([
-            'claim_id' => \App\Models\Claim::create([
+        InsuranceCredit::create([
+            'claim_id' => Claim::create([
                 'claim_no' => 'CLM-RB-'.uniqid(),
                 'patient_id' => $patient->id,
                 'admission_id' => $admission->id,
@@ -151,7 +153,7 @@ class RunningBillTest extends TestCase
             'patient_id' => $patient->id,
             'admission_id' => $admission->id,
             'amount' => 100.00,
-            'status' => \App\Models\InsuranceCredit::STATUS_PENDING,
+            'status' => InsuranceCredit::STATUS_PENDING,
         ]);
 
         $running = app(RunningBill::class)->forAdmission($admission->fresh());

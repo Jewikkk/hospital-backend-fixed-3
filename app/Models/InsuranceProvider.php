@@ -74,6 +74,6 @@ class InsuranceProvider extends Model
     /** "Maxicare (HMO)" for selects and detail labels. */
     public function getDisplayNameAttribute(): string
     {
-        return trim($this->name . ($this->type ? " ({$this->type})" : ''));
+        return trim($this->name.($this->type ? " ({$this->type})" : ''));
     }
 }

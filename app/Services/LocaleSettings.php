@@ -142,7 +142,7 @@ class LocaleSettings
         }
 
         try {
-            return Carbon::parse($date)->format(static::dateFormat() . ' ' . static::timeFormat());
+            return Carbon::parse($date)->format(static::dateFormat().' '.static::timeFormat());
         } catch (\Throwable $e) {
             return '-';
         }
@@ -152,7 +152,7 @@ class LocaleSettings
     {
         $sep = static::numberSeparators();
 
-        return static::currencySymbol() . number_format((float) ($amount ?? 0), $decimals, $sep['decimal'], $sep['thousands']);
+        return static::currencySymbol().number_format((float) ($amount ?? 0), $decimals, $sep['decimal'], $sep['thousands']);
     }
 
     public static function measurementUnits(): string

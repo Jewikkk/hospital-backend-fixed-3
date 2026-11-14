@@ -23,19 +23,20 @@ use App\Models\PatientFamilyHistory;
 use App\Models\PatientImmunization;
 use App\Models\PatientLifestyle;
 use App\Models\PatientMedication;
+use App\Models\PatientNote;
 use App\Models\PatientSocialHistory;
 use App\Models\PatientSurgery;
 use App\Models\Payment;
 use App\Models\Prescription;
-use App\Models\PrescriptionItem;
 use App\Models\Report;
 use App\Models\ScheduledReport;
 use App\Models\ServiceCatalog;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\VitalSign;
-use App\Services\BillingSettings;
+use App\Services\BackupService;
 use App\Services\BillGenerator;
+use App\Services\BillingSettings;
 use App\Services\ChargeCatalog;
 use App\Services\InvoiceFinalizer;
 use Illuminate\Database\Seeder;
@@ -158,8 +159,8 @@ class DatabaseSeeder extends Seeder
                     'name' => $row['name'],
                     'type' => $row['type'],
                     'contact_person' => 'Provider Relations',
-                    'contact_number' => '(+63 2) 8888-' . str_pad((string) (1000 + crc32($row['code']) % 9000), 4, '0', STR_PAD_LEFT),
-                    'email' => strtolower($row['code']) . '@example-hospital.test',
+                    'contact_number' => '(+63 2) 8888-'.str_pad((string) (1000 + crc32($row['code']) % 9000), 4, '0', STR_PAD_LEFT),
+                    'email' => strtolower($row['code']).'@example-hospital.test',
                     'address' => 'Metro Manila, Philippines',
                     'active' => true,
                     'notes' => $row['notes'],
@@ -601,22 +602,22 @@ class DatabaseSeeder extends Seeder
                 'status' => $p[6],
                 'last_visit_at' => $p[7],
                 'blood_type' => $p[8],
-                'email' => strtolower(str_replace(' ', '.', $p[1] . '.' . $p[2])) . '@mail.com',
+                'email' => strtolower(str_replace(' ', '.', $p[1].'.'.$p[2])).'@mail.com',
                 // A street line, so the split address columns have something to
                 // show on the panel. The single `address` column stays as the
                 // free-text original and is no longer written by the form.
-                'address' => 'Unit ' . (10 + $i) . ', San Francisco St, Quezon City, Metro Manila',
-                'address_street' => 'Unit ' . (10 + $i) . ', San Francisco St',
+                'address' => 'Unit '.(10 + $i).', San Francisco St, Quezon City, Metro Manila',
+                'address_street' => 'Unit '.(10 + $i).', San Francisco St',
                 'address_city' => 'Quezon City',
                 'address_province' => 'Metro Manila',
-                'emergency_contact' => '0917-000-000' . $i,
+                'emergency_contact' => '0917-000-000'.$i,
                 'emergency_contact_name' => ['Ana Dela Cruz', 'Jose Santos', 'Maria Lopez', 'Pedro Reyes', 'Liza Bautista', 'Ramon Cruz', 'Carla Mendoza', 'Andres Lim', 'Grace Tan', 'Miguel Sy', 'Teresa Ong', 'Carlo Dizon', 'Bea Villanueva', 'Rico Aquino', 'Nina Alonzo'][$i % 15],
                 'emergency_contact_relationship' => ['Spouse', 'Parent', 'Sibling', 'Friend', 'Guardian'][$i % 5],
-                'philhealth_no' => '12-34567890' . str_pad((string) (10 + $i), 2, '0', STR_PAD_LEFT) . '-5678-9012-3456',
-                'philsys_no' => '0000000000000000' . str_pad((string) $i, 3, '0', STR_PAD_LEFT),
+                'philhealth_no' => '12-34567890'.str_pad((string) (10 + $i), 2, '0', STR_PAD_LEFT).'-5678-9012-3456',
+                'philsys_no' => '0000000000000000'.str_pad((string) $i, 3, '0', STR_PAD_LEFT),
                 'insurance_provider_id' => $payerProvider?->id,
                 'insurance_package_id' => $payerPackage?->id,
-                'policy_no' => $payerProvider ? 'POL-' . str_pad((string) (100000 + $i), 6, '0', STR_PAD_LEFT) : null,
+                'policy_no' => $payerProvider ? 'POL-'.str_pad((string) (100000 + $i), 6, '0', STR_PAD_LEFT) : null,
                 'primary_care_program' => $i % 4 === 0 ? null : $primaryCarePrograms[$i % count($primaryCarePrograms)],
                 // Registered before anything is recorded against them. This was
                 // now()->subDays(30 - $i), which put 42 of the seeded admissions
@@ -781,7 +782,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         // One demo clinical note for the patient (used in patient-records & medical-history notes)
-        \App\Models\PatientNote::firstOrCreate(
+        PatientNote::firstOrCreate(
             ['patient_id' => $patientId, 'note' => 'Patient has a history of hypertension and diabetes. Monitor blood pressure and blood sugar levels regularly. Advise low-salt diet and regular exercise.'],
             ['authored_by' => 'Dr. Maria Santos']
         );
@@ -844,66 +845,66 @@ class DatabaseSeeder extends Seeder
         }
 
         // Only real Physicians may be the attending physician of record. The old
-            // list was ['Dr. Maria Santos', 'Dr. Allen Reyes', 'Dr. Jose Tan'],
-            // and Maria Santos is seeded as a Hospital Administrator — so the
-            // most senior-looking name in the ledger belonged to an
-            // administrator. Read from the seeded roles rather than a literal,
-            // so the two cannot drift.
-            $physicians = User::where('role', 'Physician')->pluck('name')->values();
-            $physicianNames = $physicians->isNotEmpty()
-                ? $physicians->all()
-                : ['Dr. Allen Reyes'];
+        // list was ['Dr. Maria Santos', 'Dr. Allen Reyes', 'Dr. Jose Tan'],
+        // and Maria Santos is seeded as a Hospital Administrator — so the
+        // most senior-looking name in the ledger belonged to an
+        // administrator. Read from the seeded roles rather than a literal,
+        // so the two cannot drift.
+        $physicians = User::where('role', 'Physician')->pluck('name')->values();
+        $physicianNames = $physicians->isNotEmpty()
+            ? $physicians->all()
+            : ['Dr. Allen Reyes'];
 
-            // Pediatrics holds patients only. Previously the department was
-            // drawn from the same flat list as the others, which put five
-            // adults — a 41-year-old among them — on a paediatric ward.
-            $adultDepartments = ['Internal Medicine', 'Cardiology', 'Surgery', 'Ob-GYN', 'Orthopedics', 'ENT'];
+        // Pediatrics holds patients only. Previously the department was
+        // drawn from the same flat list as the others, which put five
+        // adults — a 41-year-old among them — on a paediatric ward.
+        $adultDepartments = ['Internal Medicine', 'Cardiology', 'Surgery', 'Ob-GYN', 'Orthopedics', 'ENT'];
 
-            for ($i = 1; $i <= 40; $i++) {
-                $patient = Patient::inRandomOrder()->first();
+        for ($i = 1; $i <= 40; $i++) {
+            $patient = Patient::inRandomOrder()->first();
 
-                $isChild = $patient->age < 18;
+            $isChild = $patient->age < 18;
 
-                $department = $isChild
-                    ? 'Pediatrics'
-                    : $adultDepartments[array_rand($adultDepartments)];
+            $department = $isChild
+                ? 'Pediatrics'
+                : $adultDepartments[array_rand($adultDepartments)];
 
-                // Discharge is derived from admission rather than drawn from a
-                // second independent rand() range. Two independent ranges produced
-                // admissions discharged before they started in roughly 1 in 3
-                // cases, and averageLengthOfStay() does not clamp, so the headline
-                // "Avg Length of Stay" was partly computed from negative stays.
-                //
-                // The 2-day floor matters: subDays(1) followed by setTime() can land
-                // in the future, and then the future-discharge clamp below produces
-                // now()->subDay(), which is *before* that admission. That made
-                // SeederSmokeTest::test_seeded_admissions_are_not_discharged_before_admission
-                // fail on roughly 1 run in 6.
-                $admissionDate = now()->subDays(rand(2, 180))->setTime(rand(6, 20), rand(0, 59));
-                $dischargeDate = (clone $admissionDate)->addDays(rand(1, 12));
-                // A discharge cannot be in the future. Truncate the stay instead of
-                // jumping the date: now()->subDay() could precede the admission.
+            // Discharge is derived from admission rather than drawn from a
+            // second independent rand() range. Two independent ranges produced
+            // admissions discharged before they started in roughly 1 in 3
+            // cases, and averageLengthOfStay() does not clamp, so the headline
+            // "Avg Length of Stay" was partly computed from negative stays.
+            //
+            // The 2-day floor matters: subDays(1) followed by setTime() can land
+            // in the future, and then the future-discharge clamp below produces
+            // now()->subDay(), which is *before* that admission. That made
+            // SeederSmokeTest::test_seeded_admissions_are_not_discharged_before_admission
+            // fail on roughly 1 run in 6.
+            $admissionDate = now()->subDays(rand(2, 180))->setTime(rand(6, 20), rand(0, 59));
+            $dischargeDate = (clone $admissionDate)->addDays(rand(1, 12));
+            // A discharge cannot be in the future. Truncate the stay instead of
+            // jumping the date: now()->subDay() could precede the admission.
+            if ($dischargeDate->isFuture()) {
+                $dischargeDate = (clone $admissionDate)->addHours(rand(6, 20));
                 if ($dischargeDate->isFuture()) {
-                    $dischargeDate = (clone $admissionDate)->addHours(rand(6, 20));
-                    if ($dischargeDate->isFuture()) {
-                        $dischargeDate = now()->subHour();
-                    }
+                    $dischargeDate = now()->subHour();
                 }
-
-                Admission::create([
-                    'admission_no' => 'ADM-HIST-' . str_pad($i, 4, '0', STR_PAD_LEFT),
-                    'patient_id' => $patient->id,
-                    'admission_date' => $admissionDate,
-                    'discharge_date' => $dischargeDate,
-                    'admission_type' => ['Emergency', 'Elective', 'Observation', 'Transfer'][array_rand(['Emergency', 'Elective', 'Observation', 'Transfer'])],
-                    'department' => $department,
-                    'room' => strval(rand(100, 700)),
-                    'bed' => 'A',
-                    'attending_physician' => $physicianNames[array_rand($physicianNames)],
-                    'status' => 'Discharged',
-                    'diagnosis' => $diagnoses[array_rand($diagnoses)],
-                ]);
             }
+
+            Admission::create([
+                'admission_no' => 'ADM-HIST-'.str_pad($i, 4, '0', STR_PAD_LEFT),
+                'patient_id' => $patient->id,
+                'admission_date' => $admissionDate,
+                'discharge_date' => $dischargeDate,
+                'admission_type' => ['Emergency', 'Elective', 'Observation', 'Transfer'][array_rand(['Emergency', 'Elective', 'Observation', 'Transfer'])],
+                'department' => $department,
+                'room' => strval(rand(100, 700)),
+                'bed' => 'A',
+                'attending_physician' => $physicianNames[array_rand($physicianNames)],
+                'status' => 'Discharged',
+                'diagnosis' => $diagnoses[array_rand($diagnoses)],
+            ]);
+        }
 
         // A patient's registration status must agree with their beds. Three
         // were Inpatient with no open admission while one was Discharged while
@@ -1142,7 +1143,7 @@ class DatabaseSeeder extends Seeder
             .str_pad((string) (450 + $sequence), 4, '0', STR_PAD_LEFT);
     }
 
-        /**
+    /**
      * Discharge clearance checklists, left as declared rows.
      *
      * These are workflow state rather than derived money, so the literal
@@ -1407,7 +1408,7 @@ class DatabaseSeeder extends Seeder
         return 'CLM-'.$date->format('Y').'-'.str_pad((string) (250 + $sequence), 4, '0', STR_PAD_LEFT);
     }
 
-        /**
+    /**
      * Claim documents, generated from the claim they belong to.
      *
      * This walked `$claimRows[$i % count]` and `$docNames[$i % count]` at
@@ -1833,11 +1834,11 @@ class DatabaseSeeder extends Seeder
             $a = $actions[$i % count($actions)];
             ActivityLog::create([
                 'logged_at' => now()->subMinutes($i * 23 + rand(1, 15)),
-                'user' => $users[$i % count($users)]->name . ' (' . $users[$i % count($users)]->role . ')',
+                'user' => $users[$i % count($users)]->name.' ('.$users[$i % count($users)]->role.')',
                 'action' => $a[0],
                 'module' => $a[1],
                 'details' => $a[2],
-                'ip_address' => '192.168.1.' . rand(1, 254),
+                'ip_address' => '192.168.1.'.rand(1, 254),
                 'device' => ['Chrome 125.0 Windows 11', 'Firefox 126.0 Windows 11', 'Safari 17.5 macOS', 'Chrome 125.0 Android'][$i % 4],
                 'severity' => $a[3],
                 'status' => $a[4],
@@ -1887,7 +1888,7 @@ class DatabaseSeeder extends Seeder
                 'status' => $h[3],
                 'created_by' => $h[4],
                 'storage_path' => null,
-                'encryption_algorithm' => \App\Services\BackupService::ALGORITHM,
+                'encryption_algorithm' => BackupService::ALGORITHM,
             ]);
         }
 

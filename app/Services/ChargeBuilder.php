@@ -10,7 +10,6 @@ use App\Models\Patient;
 use App\Models\Prescription;
 use App\Models\ServiceCatalog;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Carbon;
 
 /**
  * Derives what a patient owes from what the EMR actually records.
@@ -49,9 +48,6 @@ class ChargeBuilder
 {
     public function __construct(private readonly ChargeCatalog $catalog = new ChargeCatalog) {}
 
-    /**
-     * @param  int  $patientId
-     */
     public function build(int $patientId, ?Admission $admission = null): ChargeSet
     {
         $items = [];

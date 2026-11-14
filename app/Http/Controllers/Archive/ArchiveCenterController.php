@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Archive;
 
 use App\Http\Controllers\Controller;
-use App\Models\Admission;
 use App\Models\ArchiveEvent;
 use App\Models\Claim;
 use App\Models\Invoice;

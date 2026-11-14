@@ -75,13 +75,13 @@ class BillingSettings
             $width = min(max(strlen($m[1]), 2), 8);
             $resolved = str_replace($m[1], str_repeat('#', $width), $format);
         } else {
-            $resolved = rtrim($format, '- ') . '-####';
+            $resolved = rtrim($format, '- ').'-####';
         }
         $resolved = str_replace('YYYY', $year, $resolved);
         // Prefix is everything up to the # run; sanitize the literal part.
         $pos = strpos($resolved, '#');
         $literal = substr($resolved, 0, $pos);
-        $prefix = static::sanitizePrefix($literal, 'CLM-' . $year . '-');
+        $prefix = static::sanitizePrefix($literal, 'CLM-'.$year.'-');
 
         return ['prefix' => $prefix, 'width' => $width];
     }

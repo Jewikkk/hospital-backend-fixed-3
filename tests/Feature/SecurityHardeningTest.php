@@ -3,14 +3,16 @@
 namespace Tests\Feature;
 
 use App\Console\Commands\AuditPurgeCommand;
-use App\Models\ActivityLog;
 use App\Models\Patient;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\BackupService;
 use App\Services\PiiMasker;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -137,10 +139,10 @@ class SecurityHardeningTest extends TestCase
         $password = BackupService::requireKey();
 
         $dir = storage_path('app/test-backups');
-        \Illuminate\Support\Facades\File::ensureDirectoryExists($dir);
+        File::ensureDirectoryExists($dir);
         $zipPath = $dir.'/hardening-test.zip';
 
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         $this->assertTrue($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE));
         $zip->setPassword($password);
         $zip->addFromString('database.sql', 'secret-phi-payload');
@@ -151,7 +153,7 @@ class SecurityHardeningTest extends TestCase
         $raw = file_get_contents($zipPath);
         $this->assertStringNotContainsString('secret-phi-payload', (string) $raw);
 
-        $zip2 = new ZipArchive();
+        $zip2 = new ZipArchive;
         $this->assertTrue($zip2->open($zipPath));
         $zip2->setPassword($password);
         $this->assertSame('secret-phi-payload', $zip2->getFromName('database.sql'));
@@ -159,16 +161,16 @@ class SecurityHardeningTest extends TestCase
 
         $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', BackupService::checksum($zipPath));
 
-        \Illuminate\Support\Facades\File::delete($zipPath);
+        File::delete($zipPath);
     }
 
     public function test_password_reset_rejects_weak_password(): void
     {
-        \Illuminate\Support\Facades\Notification::fake();
+        Notification::fake();
         $user = User::factory()->create();
         $this->post('/forgot-password', ['email' => $user->email]);
 
-        \Illuminate\Support\Facades\Notification::assertSentTo($user, \Illuminate\Auth\Notifications\ResetPassword::class, function ($notification) use ($user) {
+        Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
             $response = $this->post('/reset-password', [
                 'token' => $notification->token,
                 'email' => $user->email,

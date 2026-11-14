@@ -2,12 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Patient;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\MfaService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -115,7 +116,7 @@ class RealAdminAccountTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $onRealMailbox = \App\Models\Patient::where('email', 'like', '%@mail.com')->count();
+        $onRealMailbox = Patient::where('email', 'like', '%@mail.com')->count();
 
         $this->assertGreaterThan(
             0,
@@ -128,7 +129,7 @@ class RealAdminAccountTest extends TestCase
         foreach (['send_invoice_email', 'notify_claim_status'] as $key) {
             $this->assertSame(
                 '0',
-                (string) \App\Models\Setting::where('setting_key', $key)->value('setting_value'),
+                (string) Setting::where('setting_key', $key)->value('setting_value'),
                 "{$key} is on, so a demo invoice would be delivered to an @mail.com address. See #59."
             );
         }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Admission;
 use App\Models\DataSubjectRequest;
 use App\Models\Invoice;
@@ -11,8 +12,10 @@ use App\Models\PatientAccount;
 use App\Models\PatientNotification;
 use App\Models\Payment;
 use App\Models\Prescription;
+use App\Models\Setting;
 use App\Policies\Portal\PortalRecordPolicy;
 use App\Services\AuditLogger;
+use App\Services\PasswordPolicy;
 use App\Services\PatientBalance;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -273,7 +276,7 @@ class PortalController extends Controller
         ]);
 
         $account = $this->account();
-        $targetDays = (int) (\App\Models\Setting::where('setting_key', 'dsr_target_days')->value('setting_value') ?? 15);
+        $targetDays = (int) (Setting::where('setting_key', 'dsr_target_days')->value('setting_value') ?? 15);
 
         // The reference is only a pointer the reviewer reads — but it must
         // still be theirs, or one patient could file requests annotated
@@ -382,7 +385,7 @@ class PortalController extends Controller
     {
         $request->validate([
             'current_password' => ['required', 'current_password:patient'],
-            'password' => \App\Services\PasswordPolicy::rules(),
+            'password' => PasswordPolicy::rules(),
         ]);
 
         $account = $this->account();
@@ -399,7 +402,7 @@ class PortalController extends Controller
     {
         $patientId = $this->patientId();
 
-        $events = \App\Models\ActivityLog::where('details', 'like', '%"patient_id":'.$patientId.'%')
+        $events = ActivityLog::where('details', 'like', '%"patient_id":'.$patientId.'%')
             ->orWhere('details', 'like', '%"patient_id":"'.$patientId.'"%')
             ->orderByDesc('logged_at')
             ->paginate(10)

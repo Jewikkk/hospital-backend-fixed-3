@@ -7,9 +7,12 @@ use App\Models\Invoice;
 use App\Models\LaboratoryRequest;
 use App\Models\Patient;
 use App\Models\PatientAccount;
+use App\Models\PatientAllergy;
+use App\Models\PatientCondition;
+use App\Models\PatientImmunization;
 use App\Models\PatientNotification;
+use App\Models\PatientSurgery;
 use App\Models\Prescription;
-use App\Models\PrescriptionItem;
 use App\Models\PrivacyIncident;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -203,21 +206,21 @@ class PortalOwnershipTest extends TestCase
             'attending_physician' => 'Dr. Reyes',
             'status' => 'Discharged',
         ]);
-        \App\Models\PatientCondition::create([
+        PatientCondition::create([
             'patient_id' => $patient->id, 'condition' => 'Hypertension',
             'diagnosis_date' => now()->subYear()->toDateString(),
             'status' => 'Ongoing', 'severity' => 'Moderate',
         ]);
-        \App\Models\PatientAllergy::create([
+        PatientAllergy::create([
             'patient_id' => $patient->id, 'allergen' => 'Penicillin',
             'reaction' => 'Rash', 'severity' => 'Severe',
         ]);
-        \App\Models\PatientSurgery::create([
+        PatientSurgery::create([
             'patient_id' => $patient->id, 'procedure' => 'Appendectomy',
             'surgery_date' => now()->subYears(2)->toDateString(),
             'surgeon' => 'Dr. Cruz', 'facility' => 'Main OR',
         ]);
-        \App\Models\PatientImmunization::create([
+        PatientImmunization::create([
             'patient_id' => $patient->id, 'vaccine' => 'Flu 2026',
             'date_administered' => now()->subMonths(6)->toDateString(),
             'status' => 'Completed',

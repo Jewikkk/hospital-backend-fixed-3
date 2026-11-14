@@ -6,8 +6,8 @@ use App\Models\Invoice;
 use App\Models\Patient;
 use App\Models\Payment;
 use App\Models\User;
+use App\Services\PatientBalance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 /**
@@ -550,7 +550,7 @@ class PaymentRobustnessTest extends TestCase
         $this->payAcross($user, $patient, 1001.00)->assertSessionHasNoErrors();
 
         $this->assertEqualsWithDelta(1001.00, (float) Payment::sum('amount_paid'), 0.001);
-        $this->assertSame(0.0, (float) (new \App\Services\PatientBalance)->outstanding($patient->id));
+        $this->assertSame(0.0, (float) (new PatientBalance)->outstanding($patient->id));
     }
 
     public function test_allocation_ignores_invoices_that_already_settle_up(): void

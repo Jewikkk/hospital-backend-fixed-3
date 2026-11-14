@@ -6,11 +6,9 @@ use App\Models\ActivityLog;
 use App\Models\Invoice;
 use App\Models\Patient;
 use App\Models\ScheduledReport;
-use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 

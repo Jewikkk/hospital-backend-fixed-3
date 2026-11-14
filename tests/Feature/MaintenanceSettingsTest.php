@@ -6,6 +6,7 @@ use App\Models\ActivityLog;
 use App\Models\Claim;
 use App\Models\Patient;
 use App\Models\Setting;
+use App\Models\User;
 use App\Services\MaintenanceSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -30,7 +31,7 @@ class MaintenanceSettingsTest extends TestCase
 
     private function makeUser(string $role)
     {
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
         $user->forceFill(['role' => $role, 'status' => 'Active'])->save();
 
         return $user->refresh();
@@ -85,8 +86,8 @@ class MaintenanceSettingsTest extends TestCase
     {
         $dir = storage_path('app/tmp');
         @mkdir($dir, 0777, true);
-        $old = $dir . '/probe-old.tmp';
-        $fresh = $dir . '/probe-fresh.tmp';
+        $old = $dir.'/probe-old.tmp';
+        $fresh = $dir.'/probe-fresh.tmp';
         file_put_contents($old, 'old');
         file_put_contents($fresh, 'fresh');
         touch($old, now()->subDays(30)->getTimestamp());
@@ -107,14 +108,14 @@ class MaintenanceSettingsTest extends TestCase
     {
         $officer = $this->makeUser('Claims Officer');
         $patient = Patient::create([
-            'patient_no' => 'P-MNT-' . uniqid(),
+            'patient_no' => 'P-MNT-'.uniqid(),
             'first_name' => 'Maint',
             'last_name' => 'Probe',
             'birth_date' => '1990-01-01',
             'gender' => 'Male',
         ]);
         $claim = Claim::create([
-            'claim_no' => 'CLM-MNT-' . uniqid(),
+            'claim_no' => 'CLM-MNT-'.uniqid(),
             'patient_id' => $patient->id,
             'date_filed' => now()->toDateString(),
         ]);
@@ -148,14 +149,14 @@ class MaintenanceSettingsTest extends TestCase
         Storage::fake('local');
         $officer = $this->makeUser('Claims Officer');
         $patient = Patient::create([
-            'patient_no' => 'P-MNT-' . uniqid(),
+            'patient_no' => 'P-MNT-'.uniqid(),
             'first_name' => 'Water',
             'last_name' => 'Mark',
             'birth_date' => '1990-01-01',
             'gender' => 'Male',
         ]);
         $claim = Claim::create([
-            'claim_no' => 'CLM-MNT-' . uniqid(),
+            'claim_no' => 'CLM-MNT-'.uniqid(),
             'patient_id' => $patient->id,
             'date_filed' => now()->toDateString(),
         ]);

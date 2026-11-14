@@ -6,6 +6,7 @@ use App\Models\Admission;
 use App\Models\Claim;
 use App\Models\InsuranceCredit;
 use App\Models\Invoice;
+use App\Models\InvoiceItem;
 use App\Models\Patient;
 use App\Models\User;
 use App\Services\PatientBalance;
@@ -81,7 +82,7 @@ class ClaimAmountDerivationTest extends TestCase
         $invoice->items()->create([
             'description' => 'Room & Board',
             'amount' => $total,
-            'source_type' => \App\Models\InvoiceItem::SOURCE_MANUAL,
+            'source_type' => InvoiceItem::SOURCE_MANUAL,
         ]);
 
         return $invoice;

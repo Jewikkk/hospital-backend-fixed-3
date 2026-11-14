@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Consent;
+use App\Models\Admission;
 use App\Models\DataSubjectRequest;
 use App\Models\Patient;
 use App\Models\PatientAccount;
@@ -161,7 +161,7 @@ class PrivacyGovernanceTest extends TestCase
             'email_verified_at' => now(),
         ])->save();
 
-        $visit = \App\Models\Admission::create([
+        $visit = Admission::create([
             'admission_no' => 'ADM-DSR-'.uniqid(),
             'patient_id' => $mine->id,
             'admission_date' => now()->subDay(),
@@ -169,7 +169,7 @@ class PrivacyGovernanceTest extends TestCase
             'department' => 'Surgery',
             'status' => 'Discharged',
         ]);
-        $foreign = \App\Models\Admission::create([
+        $foreign = Admission::create([
             'admission_no' => 'ADM-DSR-'.uniqid(),
             'patient_id' => $theirs->id,
             'admission_date' => now()->subDay(),

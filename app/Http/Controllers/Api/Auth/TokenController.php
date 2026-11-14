@@ -146,7 +146,4 @@ class TokenController extends Controller
 
         return response()->json(['message' => 'Verification code sent.']);
     }
-
-
 }
-

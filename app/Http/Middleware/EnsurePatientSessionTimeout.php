@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\SecuritySettings;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -21,7 +22,7 @@ class EnsurePatientSessionTimeout
     public function handle(Request $request, Closure $next): Response
     {
         if (Auth::guard('patient')->check()) {
-            $timeoutMinutes = \App\Services\SecuritySettings::idleSessionTimeoutMinutes();
+            $timeoutMinutes = SecuritySettings::idleSessionTimeoutMinutes();
             $lastActivity = $request->session()->get('portal_last_activity');
             $now = time();
 

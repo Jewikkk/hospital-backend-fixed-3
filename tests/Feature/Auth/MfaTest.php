@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Mail\MfaCodeMail;
 use App\Models\MfaEmailCode;
 use App\Models\Setting;
 use App\Models\User;
@@ -154,7 +155,7 @@ class MfaTest extends TestCase
             ->assertRedirect()
             ->assertSessionHasNoErrors();
 
-        Mail::assertSent(\App\Mail\MfaCodeMail::class, function ($mail) use ($user) {
+        Mail::assertSent(MfaCodeMail::class, function ($mail) use ($user) {
             $this->assertSame("Here's your verification code", $mail->envelope()->subject);
 
             $html = view('emails.mfa-code-html', [
