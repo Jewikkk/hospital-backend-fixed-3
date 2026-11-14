@@ -1,0 +1,91 @@
+name: CI
+
+# Tests/build/style for every push to main and every PR. CI never deploys —
+# HostForge auto-deploys from GitHub independently (see docs/deploy/hostforge.md).
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - '.env.production.example'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - '.env.production.example'
+
+# Superseded runs on the same branch are cancelled to save minutes.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: PHP 8.3 — test suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          # sqlite drivers: the suite runs on in-memory SQLite (phpunit.xml),
+          # no database service is needed.
+          extensions: mbstring, xml, ctype, iconv, bcmath, pdo_sqlite, sqlite3, intl
+          coverage: none
+          cache: composer
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Prepare environment
+        run: cp .env.example .env && php artisan key:generate
+
+      - name: Run test suite
+        run: composer test
+
+      # Advisory only for now: turn blocking once flagged advisories are triaged.
+      - name: Dependency audit
+        run: composer audit
+        continue-on-error: true
+
+  frontend:
+    name: Node 22 — vite build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22' # Vite 8 requires Node ^20.19 || >=22.12
+          cache: npm
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build assets
+        run: npm run build
+
+  lint:
+    name: Pint — code style
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          cache: composer
+
+      # --no-scripts: pint only needs the dev tool, not the app bootstrapped.
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress --no-scripts
+
+      - name: Check code style
+        run: vendor/bin/pint --test

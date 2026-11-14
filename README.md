@@ -6,6 +6,7 @@
 <p>
   <a href="https://laravel.com"><img src="https://img.shields.io/badge/Laravel-13.8-FF2D20?logo=laravel" alt="Laravel 13.8"></a>
   <a href="https://php.net"><img src="https://img.shields.io/badge/PHP-8.3-777BB4?logo=php" alt="PHP 8.3"></a>
+  <a href="https://github.com/Jewikkk/hospital-backend-fixed-3/actions/workflows/ci.yml"><img src="https://github.com/Jewikkk/hospital-backend-fixed-3/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/Jewikkk/hospital-backend-fixed-3"><img src="https://img.shields.io/badge/Repo-hospital--backend--fixed--3-0AA66A?logo=github" alt="Repo"></a>
   <a href="https://github.com/Jewikkk/hospital-backend-fixed-3/milestone/1"><img src="https://img.shields.io/badge/Milestone-Post--Defense--Phase--2-2563EB" alt="Milestone"></a>
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-94A3B8" alt="MIT"></a>
