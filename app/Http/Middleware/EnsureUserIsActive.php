@@ -20,14 +20,25 @@ class EnsureUserIsActive
         $user = $request->user();
 
         if ($user && ! $user->isActive() && ! $request->routeIs('account.pending')) {
+            $message = $user->status === 'Pending'
+                ? 'Your account is awaiting administrator approval.'
+                : 'Your account has been locked. Contact a System Administrator.';
+
+            // Stateful (web) requests get the session killed and a redirect to
+            // the login screen. Stateless API requests (Sanctum tokens) have
+            // no session to invalidate — calling $request->session() there
+            // used to throw "Session store not set on request" and turn the
+            // denial into a 500 instead of a clean 403.
+            if (! $request->hasSession()) {
+                return response()->json(['message' => $message], 403);
+            }
+
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
             return redirect()->route('login')->withErrors([
-                'email' => $user->status === 'Pending'
-                    ? 'Your account is awaiting administrator approval.'
-                    : 'Your account has been locked. Contact a System Administrator.',
+                'email' => $message,
             ]);
         }
 

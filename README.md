@@ -43,11 +43,13 @@ The IHIMS comprises 8 top-level domains (from the capstone map in Image 1). Team
 | **Billing and Discharge Management System** | **BDMS** | Revenue cycle + discharge | ` /billing/*` 16 routes `routes/web.php:60` · `GET /api/billing/invoices` `routes/api.php:23` | `invoices`, `invoice_items`, `payments`, `discharge_clearances`, `financials` `2026_08_09_000003_create_admissions_billing_tables.php:11` | ✅ Done |
 | **HMO and Insurance Claims System** | **HICS** | Claims lifecycle vs PhilHealth/HMO, insurer/package master data | ` /claims/*` 13 routes `routes/web.php:80` · `GET /api/claims/claims` `routes/api.php:28` | `claims`, `claim_documents`, `insurance_providers`, `insurance_packages` `2026_08_09_000004_create_claims_tables.php:11` | ✅ Done |
 | **Healthcare Analytics and Dashboard System** | **HADS** | Executive / Financial / Operational / Readmission + reports | ` /analytics/*` 9 routes `routes/web.php:96` · `GET /api/analytics/executive` `routes/api.php:33` | `reports`, `scheduled_reports`, aggregates over above `2026_08_09_000006_create_administration_tables.php:46` | ✅ Done |
-| **Security and Administration System** | **SAS** | RBAC, audit, backup, settings | ` /admin/*` 8 routes `routes/web.php:112` | `users`, `activity_logs`, `settings`, `backup_history/schedules`, `departments` `2026_08_09_000006_create_administration_tables.php:11` | ✅ Done |
+| **Security and Administration System** | **SAS** | RBAC, audit, backup, settings | ` /admin/*` 8 routes `routes/web.php:112` · `GET /api/admin/roles` · `GET/POST /api/admin/users` · `GET/PUT/PATCH /api/admin/users/{user}` · `PATCH /api/admin/users/{user}/toggle-lock` `routes/api.php:49` | `users`, `activity_logs`, `settings`, `backup_history/schedules`, `departments` `2026_08_09_000006_create_administration_tables.php:11` | ✅ Done |
 
 Views: `resources/views/pages/{emr,billing,claims,analytics,admin}` + `resources/views/pages/dashboard/index.blade.php`.
 
-Detailed controller map: `app/Http/Controllers/EMR/EmrController.php:30` · `Billing/BillingController.php:19` · `Claims/ClaimsController.php` · `Analytics/AnalyticsController.php:21` · `Admin/AdminController.php:24` · `Api/EMR/PatientController.php` · `Api/Billing/InvoiceController.php` · `Api/Claims/ClaimController.php` · `Api/Analytics/SummaryController.php`.
+Detailed controller map: `app/Http/Controllers/EMR/EmrController.php:30` · `Billing/BillingController.php:19` · `Claims/ClaimsController.php` · `Analytics/AnalyticsController.php:21` · `Admin/AdminController.php:24` · `Api/EMR/PatientController.php` · `Api/Billing/InvoiceController.php` · `Api/Claims/ClaimController.php` · `Api/Analytics/SummaryController.php` · `Api/Admin/UserController.php` · `Api/Admin/RoleController.php`.
+
+Users & Roles token-API integration guide (local testing): `docs/integration/users-roles-api.md`.
 
 ## 4. Tech Stack
 

@@ -344,14 +344,16 @@ class AdminController extends Controller
             'department' => $validated['department'],
             'password' => $validated['password'],
             'mfa' => 'Disabled',
-            'email_verified_at' => now(),
         ]);
 
-        // role/status aren't mass-assignable (privilege-escalation guard —
-        // see User model) so set them explicitly, same pattern as the seeder.
+        // role/status/email_verified_at aren't mass-assignable (privilege-
+        // escalation guard — see the User model) so set them explicitly, same
+        // pattern as the seeder. Passing email_verified_at through create()
+        // used to throw a MassAssignmentException 500 on every Add User.
         $user->forceFill([
             'role' => $validated['role'],
             'status' => 'Active',
+            'email_verified_at' => now(),
         ])->save();
 
         AuditLogger::log(

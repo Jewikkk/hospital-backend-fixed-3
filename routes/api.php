@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\RoleController;
+use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\Analytics\SummaryController;
 use App\Http\Controllers\Api\Auth\TokenController;
 use App\Http\Controllers\Api\Billing\InvoiceController;
@@ -43,5 +45,20 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
     Route::prefix('analytics')->middleware('module:analytics')->group(function () {
         Route::get('/executive', [SummaryController::class, 'executive']);
+    });
+
+    // Users & Roles over the API — same Role Permission Matrix as the web
+    // console. `module:admin` lets through only roles with admin access
+    // (today that is System Administrator alone); the write endpoints
+    // additionally enforce Full access inside the controllers, mirroring
+    // AdminController exactly (FormRequests, forceFill guards, audit log).
+    Route::prefix('admin')->middleware('module:admin')->group(function () {
+        Route::get('/roles', [RoleController::class, 'index']);
+
+        Route::get('/users', [UserController::class, 'index']);
+        Route::post('/users', [UserController::class, 'store']);
+        Route::get('/users/{user}', [UserController::class, 'show']);
+        Route::match(['put', 'patch'], '/users/{user}', [UserController::class, 'update']);
+        Route::patch('/users/{user}/toggle-lock', [UserController::class, 'toggleLock']);
     });
 });
