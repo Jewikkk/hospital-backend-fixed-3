@@ -2048,3 +2048,27 @@
     color:var(--text-light);
     margin:10px 0 0 0;
 }
+
+/* Sync HR1 button (Pending Account Requests card) */
+.ur-requests-title{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+.ur-sync-btn{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    font-size:11px;
+    font-weight:600;
+    color:var(--info);
+    background:var(--info-bg-alt);
+    border:none;
+    border-radius:8px;
+    padding:5px 10px;
+    cursor:pointer;
+    white-space:nowrap;
+}
+.ur-sync-btn:hover{
+    filter:brightness(.96);
+}

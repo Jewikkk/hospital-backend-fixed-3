@@ -76,6 +76,30 @@ return [
             ]) : [],
         ],
 
+        // Read-only window into the HR1 (Core HR) database — used only by
+        // `php artisan corehr:sync-accounts` to import new accounts as
+        // pending requests (source=corehr). The HIMS app never writes here.
+        // Configured via HR1_DB_* env keys; empty HR1_DB_DATABASE disables it.
+        'hr1' => [
+            'driver' => 'mysql',
+            'url' => env('HR1_DB_URL'),
+            'host' => env('HR1_DB_HOST', '127.0.0.1'),
+            'port' => env('HR1_DB_PORT', '3306'),
+            'database' => env('HR1_DB_DATABASE', 'hr3_system'),
+            'username' => env('HR1_DB_USERNAME', 'root'),
+            'password' => env('HR1_DB_PASSWORD', ''),
+            'unix_socket' => env('HR1_DB_SOCKET', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+            'options' => extension_loaded('pdo_mysql') ? array_filter([
+                Mysql::ATTR_SSL_CA => env('HR1_DB_SSL_CA'),
+            ]) : [],
+        ],
+
         'mariadb' => [
             'driver' => 'mariadb',
             'url' => env('DB_URL', env('DATABASE_URL')),

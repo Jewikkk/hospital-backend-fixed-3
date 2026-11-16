@@ -31,10 +31,65 @@ Core HR                                        HIMS (administration.djnrmhs.com)
                         without a queue worker; re-runnable anytime)
 ```
 
-## 1. Direction A — Core HR pushes who needs an account (inbound)
+## 1. Direction A — how HR1's data gets INTO HIMS
 
-Core HR pushes with the same ingest endpoint used by the other partners —
-the source is the only difference:
+The HR1 (Core HR) system **cannot be modified** (it is the other team's
+system), and its API is behind a two-step password + verification-code
+login — so instead of an HTTP push, HIMS reads HR1's database **read-only**
+and imports new accounts as pending requests:
+
+```bash
+php artisan corehr:sync-accounts           # import what's new
+php artisan corehr:sync-accounts --dry-run # show what would import
+```
+
+Or press the **Sync HR1** button on the Users & Roles page (System
+Administrator only) — same import, run in-request.
+
+Rules of the import (see `app/Services/Hr1AccountImportService.php`):
+
+- Read-only SQL: joins HR1's `users` + `employees` tables.
+- Every account the HIMS side has not seen before becomes a pending
+  request: `source=corehr`, `external_ref=HR1-<hr1 user id>`,
+  `emp_id=employees.employee_code` when present, else `HR1-<id>`,
+  `department` from the employee profile, else `General`.
+- Idempotent: the `(source, external_ref)` unique index + the email check
+  against the `users` table make re-runs no-ops.
+- Roles imported: `HR1`–`HR4`, `ADMIN`, `EMPLOYEE`, `TRAINEE`,
+  `HR_OFFICER`, `HR_STAFF` — `SUPER_ADMIN` and `PATIENT` are excluded.
+- The full HR1 snapshot (role, employee_code, position, created_at) is kept
+  verbatim in the request's `payload`.
+
+Configuration (env; the sync is on by default):
+
+| Key | Purpose |
+|---|---|
+| `HR1_DB_HOST` / `HR1_DB_PORT` | HR1's MySQL host/port (default `127.0.0.1:3306`) |
+| `HR1_DB_DATABASE` | HR1 database (default `hr3_system`) |
+| `HR1_DB_USERNAME` / `HR1_DB_PASSWORD` | credentials (use a read-only user if possible) |
+| `HR1_SYNC_ENABLED` | `false` disables the command and the button |
+| `HR1_DB_CONNECTION` | override the named connection (default `hr1`) |
+
+### Where to run it
+
+- **On HostForge** — if BOTH apps live in the same HostForge account, the
+  HR1 database (`mariadb-*.internal`) is usually reachable from the HIMS
+  container. Set `HR1_DB_*` in the HIMS env editor with HR1's cloud
+  credentials (host/database/user from HR SYSTEM's `hims.env`; the
+  password is the one typed when H1 cloud mode starts), then trigger a
+  deployment and run `php artisan corehr:sync-accounts` in the app shell.
+- **From your PC** — when HR1 stays on the PC/XAMPP, the HIMS domain can
+  never reach it; instead run the sync locally against a copy of HR1's DB
+  (or let the pending import be created on the HIMS domain in a one-shot
+  run when both systems come up together), or ask the HR1 team to add a
+  push hook (POST /api/account-requests, `source=corehr`) — the HIMS side
+  of that contract is fully built and documented.
+
+## Direction A (HTTP push — only if HR1 gets a push hook later)
+
+If the HR1 team ever agrees to a one-line push hook on account creation,
+the same users flow through the ordinary ingest endpoint — the source is
+the only difference:
 
 ```http
 POST https://administration.djnrmhs.com/api/account-requests

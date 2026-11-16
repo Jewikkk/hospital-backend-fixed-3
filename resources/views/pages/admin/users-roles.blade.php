@@ -244,10 +244,20 @@
 
             <div class="ur-side-card ur-requests-card">
                 <div class="ur-side-card-header-row">
-                    <h4 style="margin-bottom:0;">Pending Account Requests</h4>
-                    <span class="ur-requests-badge {{ ($pendingAccountRequestCount ?? 0) > 0 ? 'hot' : '' }}">{{ number_format($pendingAccountRequestCount ?? 0) }}</span>
+                    <div class="ur-requests-title">
+                        <h4 style="margin-bottom:0;">Pending Account Requests</h4>
+                        <span class="ur-requests-badge {{ ($pendingAccountRequestCount ?? 0) > 0 ? 'hot' : '' }}">{{ number_format($pendingAccountRequestCount ?? 0) }}</span>
+                    </div>
+                    @canEdit('admin')
+                        <form method="POST" action="{{ route('admin.corehr.sync') }}" style="margin:0;" onsubmit="return confirm('Import new accounts from HR1 into this queue?');">
+                            @csrf
+                            <button type="submit" class="ur-sync-btn" data-no-global-action title="Import new HR1 (Core HR) accounts into this queue">
+                                <i class="fa-solid fa-arrows-rotate"></i><span>Sync HR1</span>
+                            </button>
+                        </form>
+                    @endcanEdit
                 </div>
-                <p class="ur-requests-sub">Pushed by SPRS / IBMS / Core HR — the data needed to create each account.</p>
+                <p class="ur-requests-sub">Pushed by SPRS / IBMS / Core HR, or imported from the HR1 database.</p>
                 <ul class="ur-requests-list">
                     @forelse($pendingAccountRequests ?? [] as $accountRequest)
                         <li class="ur-request-item">

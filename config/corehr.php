@@ -35,4 +35,19 @@ return [
     // Per-request timeout in seconds — an unreachable Core HR must fail
     // fast, never hang the admin console.
     'timeout' => (int) env('COREHR_TIMEOUT', 10),
+
+    // Inbound leg (HR1 → HIMS): `php artisan corehr:sync-accounts` reads
+    // HR1's database read-only and imports new accounts as pending
+    // requests. HIMS never writes to the HR1 database.
+    'sync' => [
+        // HR1_SYNC_ENABLED=false turns the command and the web "Sync HR1"
+        // button into a no-op (the page keeps working as usual).
+        'enabled' => env('HR1_SYNC_ENABLED', true),
+        // Named connection from config/database.php.
+        'connection' => env('HR1_DB_CONNECTION', 'hr1'),
+        // HR1 roles imported into HIMS as pending accounts. SUPER_ADMIN and
+        // PATIENT are deliberately absent — HIMS administration is HIMS'
+        // own concern, and hospital patients don't belong in the admin queue.
+        'roles' => ['HR1', 'HR2', 'HR3', 'HR4', 'ADMIN', 'EMPLOYEE', 'TRAINEE', 'HR_OFFICER', 'HR_STAFF'],
+    ],
 ];
