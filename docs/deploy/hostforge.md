@@ -85,6 +85,26 @@ into the HostForge env editor. Summary of what was wrong on the domain:
    shell — otherwise a cached config keeps serving the old values.
 4. Verify with `php artisan about` and a hard refresh.
 
+## Backups on HostForge (no client binaries needed)
+
+The HostForge app container ships **neither `mysqldump` nor `mysql`** — the
+Admin → Backup & Restore page used to fail with *"mysqldump not found … sh:
+exec: mysqldump: not found"*. Since `DatabaseDumpService` this is handled:
+
+- **Run Backup**: tries `MYSQLDUMP_PATH`, `mysqldump`, then `mariadb-dump`;
+  when none exists it dumps the whole database through pure PHP (schema via
+  `SHOW CREATE TABLE` + quoted batched inserts) — no external tools.
+- **Restore**: tries `MYSQL_PATH`, `mysql`, then `mariadb`; without a client
+  it replays the dump statement-by-statement through PDO.
+- The scheduled `backup:run` command uses the same logic.
+
+So on the domain you can leave `MYSQLDUMP_PATH` / `MYSQL_PATH` empty. Set
+`BACKUP_ENCRYPTION_KEY` (same value as local, or accept the domain's as
+canonical) — the zip encryption itself needs it, with or without binaries.
+One caveat: dumps produced **with** mysqldump on a dev machine include
+stored routines/triggers, which the pure-PHP restore path cannot replay —
+restore those with the mysql client instead.
+
 ## Keys & secrets
 
 - `APP_KEY`: rotating it invalidates sessions, encrypted cookies and MFA

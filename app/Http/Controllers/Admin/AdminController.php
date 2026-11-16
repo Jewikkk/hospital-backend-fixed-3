@@ -17,6 +17,7 @@ use App\Services\ArchiveEvents;
 use App\Services\AuditLogger;
 use App\Services\BackupService;
 use App\Services\BillingSettings;
+use App\Services\DatabaseDumpService;
 use App\Services\LocaleSettings;
 use App\Services\MaintenanceSettings;
 use App\Services\MfaService;
@@ -31,8 +32,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Process;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -1208,33 +1207,10 @@ class AdminController extends Controller
     }
 
     /**
-     * Environment for spawned MySQL client processes.
-     *
-     * Web SAPIs (Apache/mod_php, php-cgi) may run with a stripped
-     * environment; without SystemRoot the child cannot initialize
-     * Winsock and mysqldump dies with "error 2004: Can't create TCP/IP
-     * socket (10106)" even though the DB is up (CLI works because the
-     * interactive shell provides a full environment).
-     */
-    private function mysqlChildEnv(): array
-    {
-        $env = array_merge(getenv() ?: [], $_ENV ?? []);
-        $env['SystemRoot'] = $env['SystemRoot'] ?? ($_SERVER['SystemRoot'] ?? 'C:\\Windows');
-        $env['SYSTEMDRIVE'] = $env['SYSTEMDRIVE'] ?? 'C:';
-        $env['TEMP'] = $env['TEMP'] ?? sys_get_temp_dir();
-        $env['TMP'] = $env['TMP'] ?? sys_get_temp_dir();
-        if (empty($env['Path']) && ! empty($env['PATH'])) {
-            $env['Path'] = $env['PATH'];
-        }
-
-        return $env;
-    }
-
-    /**
-     * Create a new backup: dump the database with mysqldump and zip the
-     * storage/app/public directory with AES-256 encryption. The resulting
-     * file is stored under storage/backups/ and a record (with SHA-256
-     * checksum + expiry) is written to backup_history.
+     * Create a new backup: dump the database, zip the dump together with every
+     * uploaded file under AES-256 encryption. The resulting file is stored
+     * under storage/backups/ and a record (with SHA-256 checksum + expiry) is
+     * written to backup_history.
      */
     public function runBackup(Request $request): RedirectResponse
     {
@@ -1254,57 +1230,10 @@ class AdminController extends Controller
             // Encryption key first: fail fast before touching the DB.
             $zipPassword = BackupService::requireKey();
 
-            // Preflight: mysqldump must exist (MySQL mode).
-            $dumpBin = (string) (env('MYSQLDUMP_PATH', 'mysqldump') ?: 'mysqldump');
-            $childEnv = $this->mysqlChildEnv();
-            $preflight = Process::env($childEnv)->run([$dumpBin, '--version']);
-            if (! $preflight->successful()) {
-                throw new \RuntimeException(
-                    'mysqldump not found. Install MySQL 8 client tools and add to PATH, or set MYSQLDUMP_PATH in .env. ('.trim($preflight->errorOutput().' '.$preflight->output()).')'
-                );
-            }
-
-            // 1. Dump the database
-            $dbConfig = config('database.connections.mysql');
-            $host = (string) ($dbConfig['host'] ?? '127.0.0.1');
-            $port = (int) ($dbConfig['port'] ?? 3306);
-            $database = (string) ($dbConfig['database'] ?? '');
-            $username = (string) ($dbConfig['username'] ?? '');
-            $password = (string) ($dbConfig['password'] ?? '');
-            if (! preg_match('/^[A-Za-z0-9_.-]+$/', $host) || $port < 1 || $port > 65535 || ! preg_match('/^[A-Za-z0-9_$-]+$/', $database)) {
-                throw new \RuntimeException('Invalid MySQL connection settings (host/port/database). Check .env DB_HOST/DB_PORT/DB_DATABASE.');
-            }
-
-            // SECURITY: Use --defaults-extra-file instead of --password to
-            // prevent the DB password from appearing in the process list.
-            $defaultsFile = tempnam(sys_get_temp_dir(), 'hims_db_');
-            $defaultsContent = "[mysqldump]\nuser={$username}\npassword={$password}\n";
-            File::put($defaultsFile, $defaultsContent);
-            @chmod($defaultsFile, 0600);
-
-            // On some web SAPIs the TCP provider fails for 127.0.0.1 but
-            // localhost resolves differently — retry once before giving up.
-            $hostsToTry = array_values(array_unique([$host, 'localhost']));
-            $result = null;
-            $attemptDetails = [];
-            foreach ($hostsToTry as $tryHost) {
-                $cmd = [$dumpBin, "--defaults-extra-file={$defaultsFile}", "--host={$tryHost}", "--port={$port}", '--single-transaction', '--routines', '--triggers', $database];
-                $result = Process::env($childEnv)->run($cmd);
-                if ($result->successful()) {
-                    break;
-                }
-                $attemptDetails[] = $tryHost.': exit '.$result->exitCode().' '.trim($result->errorOutput().' '.$result->output());
-            }
-
-            // Clean up the credentials file immediately.
-            File::delete($defaultsFile);
-
-            if (! $result->successful()) {
-                $detail = implode(' | ', $attemptDetails);
-                Log::error('backup:mysqldump failed', ['exit' => $result->exitCode(), 'detail' => mb_substr($detail, -2000), 'host' => $host, 'port' => $port, 'database' => $database]);
-                throw new \RuntimeException('mysqldump failed (exit '.$result->exitCode().'): '.mb_substr($detail !== '' ? $detail : 'no output — is MySQL running and DB_DATABASE correct?', 0, 500));
-            }
-            File::put($sqlFile, $result->output());
+            // 1. Dump the database — via mysqldump/mariadb-dump when a binary
+            //    exists, otherwise the pure-PHP PDO dump (managed containers
+            //    like HostForge ship neither client binary).
+            File::put($sqlFile, DatabaseDumpService::dump());
 
             // 2. Zip the database dump + every uploaded file (AES-256 encrypted)
             $zip = new ZipArchive;
@@ -1466,37 +1395,10 @@ class AdminController extends Controller
             }
 
             $sqlFile = $sqlFiles[0];
-            $dbConfig = config('database.connections.mysql');
-            $host = (string) ($dbConfig['host'] ?? '127.0.0.1');
-            $port = (int) ($dbConfig['port'] ?? 3306);
-            $database = (string) ($dbConfig['database'] ?? '');
-            $username = (string) ($dbConfig['username'] ?? '');
-            $password = (string) ($dbConfig['password'] ?? '');
 
-            $mysqlBin = (string) (env('MYSQL_PATH', 'mysql') ?: 'mysql');
-            $childEnv = $this->mysqlChildEnv();
-            $preflight = Process::env($childEnv)->run([$mysqlBin, '--version']);
-            if (! $preflight->successful()) {
-                throw new \RuntimeException('mysql client not found. Install MySQL 8 client tools and add to PATH, or set MYSQL_PATH in .env.');
-            }
-
-            // SECURITY: Use --defaults-extra-file instead of --password.
-            $defaultsFile = tempnam(sys_get_temp_dir(), 'hims_db_');
-            $defaultsContent = "[mysql]\nuser={$username}\npassword={$password}\n";
-            File::put($defaultsFile, $defaultsContent);
-            @chmod($defaultsFile, 0600);
-
-            $sqlContents = File::get($sqlFile);
-            $result = Process::env($childEnv)->input($sqlContents)->run([$mysqlBin, "--defaults-extra-file={$defaultsFile}", "--host={$host}", "--port={$port}", $database]);
-
-            // Clean up the credentials file immediately.
-            File::delete($defaultsFile);
-
-            if (! $result->successful()) {
-                $detail = trim($result->errorOutput().' '.$result->output());
-                Log::error('backup:mysql restore failed', ['exit' => $result->exitCode(), 'detail' => mb_substr($detail, -2000)]);
-                throw new \RuntimeException('MySQL restore failed (exit '.$result->exitCode().'): '.mb_substr($detail !== '' ? $detail : 'no output — check DB credentials and that the database exists', 0, 500));
-            }
+            // Replay the dump — via the mysql/mariadb client when available,
+            // otherwise through the pure-PHP PDO path (see DatabaseDumpService).
+            DatabaseDumpService::restore(File::get($sqlFile));
 
             // Restore storage files (skip the backups directory itself)
             $storageDirs = File::glob($tmpDir.'/*/storage/*');

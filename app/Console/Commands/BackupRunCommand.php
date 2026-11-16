@@ -5,12 +5,11 @@ namespace App\Console\Commands;
 use App\Models\BackupHistory;
 use App\Services\AuditLogger;
 use App\Services\BackupService;
+use App\Services\DatabaseDumpService;
 use App\Services\NotificationSettings;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Process;
 use ZipArchive;
 
 /**
@@ -23,7 +22,7 @@ class BackupRunCommand extends Command
 {
     protected $signature = 'backup:run {--type=Full Backup : Backup type label}';
 
-    protected $description = 'Create an AES-256 encrypted local backup (mysqldump + storage)';
+    protected $description = 'Create an AES-256 encrypted local backup (database dump + storage)';
 
     public function handle(): int
     {
@@ -38,29 +37,9 @@ class BackupRunCommand extends Command
         try {
             $zipPassword = BackupService::requireKey();
 
-            // Guarantee Winsock-capable env even under stripped schedulers.
-            $childEnv = array_merge(getenv() ?: [], $_ENV ?? []);
-            $childEnv['SystemRoot'] = $childEnv['SystemRoot'] ?? ($_SERVER['SystemRoot'] ?? 'C:\\Windows');
-
-            $dumpBin = (string) (env('MYSQLDUMP_PATH', 'mysqldump') ?: 'mysqldump');
-            $preflight = Process::env($childEnv)->run([$dumpBin, '--version']);
-            if (! $preflight->successful()) {
-                throw new \RuntimeException('mysqldump not found. Install MySQL 8 client tools and add to PATH, or set MYSQLDUMP_PATH in .env.');
-            }
-
-            $db = config('database.connections.mysql');
-            $defaultsFile = tempnam(sys_get_temp_dir(), 'hims_db_');
-            File::put($defaultsFile, "[mysqldump]\nuser={$db['username']}\npassword={$db['password']}\n");
-            @chmod($defaultsFile, 0600);
-            $cmd = [$dumpBin, "--defaults-extra-file={$defaultsFile}", "--host={$db['host']}", '--port='.($db['port'] ?? 3306), '--single-transaction', '--routines', '--triggers', $db['database']];
-            $result = Process::env($childEnv)->run($cmd);
-            File::delete($defaultsFile);
-            if (! $result->successful()) {
-                $detail = trim($result->errorOutput().' '.$result->output());
-                Log::error('backup:mysqldump failed (scheduler)', ['exit' => $result->exitCode(), 'detail' => mb_substr($detail, -2000)]);
-                throw new \RuntimeException('mysqldump failed (exit '.$result->exitCode().'): '.mb_substr($detail !== '' ? $detail : 'no output — is MySQL running?', 0, 500));
-            }
-            File::put($sqlFile, $result->output());
+            // Dump via mysqldump/mariadb-dump when a binary exists, otherwise
+            // the pure-PHP PDO dump (managed containers ship neither binary).
+            File::put($sqlFile, DatabaseDumpService::dump());
 
             $zip = new ZipArchive;
             if ($zip->open($zipFile, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
