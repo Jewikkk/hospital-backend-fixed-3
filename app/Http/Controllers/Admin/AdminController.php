@@ -1148,7 +1148,17 @@ class AdminController extends Controller
     {
         $schedules = BackupSchedule::get();
         $history = BackupHistory::orderByDesc('run_at')->paginate(10);
-        $used = round(collect(File::allFiles(storage_path('app')))->sum(fn ($f) => $f->getSize()) / 1048576, 2);
+        // File::allFiles() throws DirectoryNotFoundException for a missing path.
+        // Fresh container images (HostForge) have no storage/app because the
+        // runtime upload root is deliberately untracked — every other scan on
+        // this page guards with File::isDirectory(); this one must too.
+        $appDir = storage_path('app');
+        $used = round(
+            File::isDirectory($appDir)
+                ? collect(File::allFiles($appDir))->sum(fn ($f) => $f->getSize()) / 1048576
+                : 0,
+            2
+        );
 
         // Storage breakdown donut. The backup directory comes from the service so
         // the figure on screen is the directory actually being written to, and

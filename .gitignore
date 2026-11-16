@@ -27,6 +27,9 @@ yarn-error.log
 
 # Runtime uploads (may contain PHI) must never be committed.
 /storage/app/*
+# ...but track the placeholder so fresh clones (and the HostForge image) keep
+# the directory itself — the Backup & Restore page reads this directory.
+!/storage/app/.gitignore
 
 # The SQLite database file must never be committed. It used to be, which meant
 # every deployment shipped a copy inside the image and replaced it, so anything
