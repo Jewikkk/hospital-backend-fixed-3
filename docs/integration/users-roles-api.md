@@ -4,6 +4,10 @@ Token-based endpoints for integrating systems that need to list, create or
 update HIMS user accounts and read the role catalog. Same Role Permission
 Matrix, validation rules and audit trail as the web console.
 
+> Looking for the end-to-end **integration flow** with the partner systems
+> (SPRS / IBMS pushing account data for admin review)? See
+> [`account-requests-flow.md`](./account-requests-flow.md).
+
 ## Base URL (local testing)
 
 ```
