@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
+use App\Jobs\PushAccountToCoreHr;
 use App\Models\ActivityLog;
 use App\Models\ArchiveEvent;
 use App\Models\BackupHistory;
@@ -404,6 +405,29 @@ class AdminController extends Controller
         }
 
         AuditLogger::log($action, 'Administration', $details, 'Info', 'Success', $request->user());
+
+        // Core HR sync — AFTER commit, best-effort. The account exists
+        // whether or not Core HR is reachable; a failed push is audited
+        // (see PushAccountToCoreHr::failed()) and re-pushable with
+        // `php artisan corehr:repush <id>`.
+        try {
+            PushAccountToCoreHr::dispatch(
+                $user->id,
+                $fromRequest?->id,
+                $request->user()->id,
+                $fromRequest?->source ?? 'manual',
+                $fromRequest?->external_ref,
+                $fromRequest?->created_at?->toIso8601String(),
+                now()->toIso8601String(),
+            );
+        } catch (\Throwable $e) {
+            AuditLogger::log(
+                "Core HR push could not be scheduled for {$user->name} ({$user->emp_id})",
+                'Administration',
+                ['user_id' => $user->id, 'error' => $e->getMessage()],
+                'Critical', 'Failed', $request->user()
+            );
+        }
 
         return back()->with('status', "Account created for {$user->name}.");
     }

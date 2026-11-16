@@ -1,0 +1,159 @@
+# Core HR account sync — end-to-end flow (HIMS ↔ Core HR)
+
+The closed loop between HIMS and Core HR. Core HR decides WHO needs an
+account; HIMS holds it as a pending request for a System Administrator to
+review; when that admin creates the account, HIMS pushes the creation
+details back to Core HR, which registers the employee account on its side.
+
+> API endpoints (ingest + create): [`users-roles-api.md`](./users-roles-api.md)
+> Partner push flow: [`account-requests-flow.md`](./account-requests-flow.md) —
+> this doc covers the Core HR leg (inbound `corehr` source + outbound push).
+
+```
+Core HR                                        HIMS (administration.djnrmhs.com)
+─────────                                        ─────────────────────────────────
+ A.  COREHR → HIMS      POST /api/account-requests
+        new-employee    source = "corehr"        → Pending Account Requests card
+        data (contract  external_ref,            on Users & Roles; admin reviews
+        in account-     name/email/emp_id/…    → Review & Create (Add User modal
+        requests-flow)  (or Dismiss)              prefilled) or Dismiss
+
+ B.  Admin creates the account (web Add User / API POST /api/admin/users)
+        user Active, email pre-verified — the account EXISTS at this point
+        and is never rolled back over this integration
+
+ C.  HIMS → COREHR      POST {COREHR_BASE_URL}/api/accounts
+        account-        queued job (retry 5xx/transport, 4xx terminal)
+        creation        → Core HR uses it as the EMPLOYEE ACCOUNT
+        details         (hims_user_id + external_ref correlate the records)
+
+ D.  Fallback:          php artisan corehr:repush {userId|email}   (sync, works
+                        without a queue worker; re-runnable anytime)
+```
+
+## 1. Direction A — Core HR pushes who needs an account (inbound)
+
+Core HR pushes with the same ingest endpoint used by the other partners —
+the source is the only difference:
+
+```http
+POST https://administration.djnrmhs.com/api/account-requests
+Authorization: Bearer <corehr-ingest-token>
+Content-Type: application/json
+
+{
+  "source": "corehr",
+  "external_ref": "COREHR-2026-0042",
+  "name": "Maria Santos",
+  "email": "maria.santos@hospital.local",
+  "emp_id": "EMP-CORE-0001",
+  "department": "Nursing",
+  "suggested_role": "Nurse"
+}
+```
+
+- Sources accepted over the wire: `sprs`, `ibms`, `corehr`. `manual` is
+  never accepted (it marks admin-created accounts, set server-side only).
+- Token: `php artisan partner:token corehr-service@hims.local` on the
+  server — ability `account-requests:ingest`, cannot create accounts.
+- Everything else (validation, idempotency, pending queue, review) behaves
+  exactly like [account-requests-flow.md](./account-requests-flow.md).
+
+## 2. Direction B/C — Account created → Core HR receives the details (outbound)
+
+Fires for EVERY new staff account (any creation path): web Add User,
+Review & Create from a pending request, and the token API
+`POST /api/admin/users`. Fire-and-forget, AFTER the account transaction
+commits.
+
+### Payload (JSON body, `Authorization: Bearer <COREHR_API_KEY>`)
+
+```json
+{
+  "hims_user_id": 17,
+  "emp_id": "EMP-CORE-0001",
+  "name": "Maria Santos",
+  "email": "maria.santos@hospital.local",
+  "department": "Nursing",
+  "role": "Nurse",
+  "user_type": "staff",
+  "source": "corehr",
+  "external_ref": "COREHR-2026-0042",
+  "requested_at": "2026-11-16T05:00:02+00:00",
+  "reviewed_by": { "user_id": 15, "name": "Demo Admin" },
+  "approved_at": "2026-11-16T05:00:04+00:00"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `hims_user_id` | PK in HIMS — Core HR stores it as the cross-system link |
+| `emp_id` | Employee number — the natural key back to the Core HR employee |
+| `source` | `sprs` / `ibms` / `corehr` / **`manual`** (manually created) |
+| `external_ref` | The id sent in Direction A (null for manual accounts) |
+| `requested_at` | When Core HR pushed the request (null for manual) |
+| `reviewed_by` | The System Administrator who approved + `approved_at` |
+
+**No password is ever sent.** Core HR registers the account from this
+identity/org payload and issues its own credentials.
+
+### What Core HR must implement to accept this
+
+1. Endpoint: `POST {COREHR_BASE_URL}{COREHR_PUSH_PATH}` (default `/api/accounts`,
+   env-overridable without a code deploy).
+2. Auth: `Authorization: Bearer <COREHR_API_KEY>` — the key is shared
+   out-of-band and configured in HIMS via env.
+3. Idempotency: treat `hims_user_id` (or `emp_id`) as unique; re-POSTs of
+   the same account must return `200`/`201` and not duplicate the employee.
+4. Status semantics: `2xx` = accepted. `4xx` = permanent rejection (HIMS
+   will NOT retry). `5xx`/unreachable = HIMS retries.
+
+### Failure behavior (contract of this integration)
+
+| Core HR answers/behaves | HIMS does |
+|---|---|
+| 2xx | audit `Info — Pushed account … to Core HR` |
+| 4xx | **no retry**; audit `Warning — Core HR rejected account …` |
+| 5xx / timeout / DNS / refused | retries (3 attempts: 10s/60s/300s); audit `Critical — Core HR push FAILED …` after the last attempt |
+| No queue worker (HostForge) | the job runs inline but never breaks account creation; failure is audited the same |
+| Not configured (`COREHR_BASE_URL` empty) | push skipped, audited as skipped; accounts created normally |
+| Deleted before push | push skipped, audited |
+
+Recovery: `php artisan corehr:repush 17` (or the email) re-sends the SAME
+correlation payload synchronously and exits non-zero on failure. Use it after
+an outage or once the Core HR endpoint goes live.
+
+## 3. Configuration (HostForge env editor — never commit keys)
+
+| Key | Default | Notes |
+|---|---|---|
+| `COREHR_PUSH_ENABLED` | `true` | `false` disables the push silently (audited skip) |
+| `COREHR_BASE_URL` | *(empty)* | Core HR origin, e.g. `https://corehr.example.test` |
+| `COREHR_PUSH_PATH` | `/api/accounts` | Path on Core HR side |
+| `COREHR_API_KEY` | *(empty)* | Shared bearer key from Core HR team |
+| `COREHR_TIMEOUT` | `10` | Per-request timeout (s) |
+
+Template values live in `.env.production.example` (and `.env.example`).
+
+## 4. Domain deployment checklist
+
+1. Deploy contains no new migration — run `composer release` only for the
+   usual env/build steps (already part of the deploy).
+2. Set `COREHR_*` in the HostForge env editor; start with `COREHR_BASE_URL`
+   empty if Core HR's side isn't live yet (everything keeps working).
+3. If Core HR pushes IN, mint the `corehr` token on the server:
+   `php artisan partner:token corehr-service@hims.local` and hand it over.
+4. Egress: the HostForge server must reach `COREHR_BASE_URL` (host allow-list
+   + TLS); Core HR must accept the domain's egress IP if it restricts.
+5. Live smoke (both directions): Core HR pushes a request → admin converts it
+   → check `Activity Logs (Administration)` for `Pushed account … to Core HR`
+   and confirm Core HR received the payload.
+
+## 5. Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| Card empty after Core HR pushes | Token wrong (ingest ability) or `source` not in `sprs/ibms/corehr` |
+| Accounts created, no rows in Core HR | `COREHR_BASE_URL` empty → audited as skipped; else `Activity Logs` for `Critical — Core HR push FAILED` |
+| `Rejected — HTTP 4xx` in audit | Payload/auth rejected by Core HR — their side owns the contract; `corehr:repush` after they fix it |
+| Want retries after an outage | `php artisan queue:work --tries=3 --stop-when-empty` once, or `php artisan corehr:repush <user>` |

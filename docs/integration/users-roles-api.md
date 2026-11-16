@@ -5,7 +5,7 @@ update HIMS user accounts and read the role catalog. Same Role Permission
 Matrix, validation rules and audit trail as the web console.
 
 > Looking for the end-to-end **integration flow** with the partner systems
-> (SPRS / IBMS pushing account data for admin review)? See
+> (SPRS / IBMS / Core HR pushing account data for admin review)? See
 > [`account-requests-flow.md`](./account-requests-flow.md).
 
 ## Base URL (local testing)
@@ -96,7 +96,7 @@ Add User screen.
 web edit form). `user_type` follows `role` automatically. `password` is not
 updated here (that stays with the profile/password flows).
 
-## 3. Partner account requests (ingest — SPRS / IBMS)
+## 3. Partner account requests (ingest — SPRS / IBMS / Core HR)
 
 Partner systems that need HIMS staff accounts do **not** create them. They
 push the data needed for the account and a System Administrator creates the
@@ -148,7 +148,7 @@ Content-Type: application/json
 
 | Field | Rules |
 |---|---|
-| `source` | required — fixed allow-list: `sprs` or `ibms` |
+| `source` | required — fixed allow-list: `sprs`, `ibms` or `corehr` |
 | `external_ref` | optional — your own request id; makes retries idempotent |
 | `name` / `email` / `emp_id` / `department` | required (this is the data the admin sees in the card) |
 | `suggested_role` | optional — must be one of the 10 assignable roles; advisory only, the admin picks the real one |

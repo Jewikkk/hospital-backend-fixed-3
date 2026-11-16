@@ -1,6 +1,6 @@
 # Account-creation flow — other systems → HIMS via API
 
-How a partner system (SPRS / IBMS) gets staff accounts for HIMS. The partner
+How a partner system (SPRS / IBMS / Core HR) gets staff accounts for HIMS. The partner
 **never creates accounts**: it pushes the data an account needs over the API,
 HIMS holds it as a pending request, and a System Administrator creates the
 account on the Users & Roles screen from that data.
@@ -16,11 +16,14 @@ account on the Users & Roles screen from that data.
 |---|---|---|
 | **SPRS** | Team 5 — Patient Access | Source system: pushes account-creation data for its staff |
 | **IBMS** | Team 5 — Inpatient / bed mgmt | Source system: same, second fixed partner |
-| **HIMS SAS** (this repo) | Team 7 — Security & Administration | Receives requests, stores them, admin creates accounts |
+| **Core HR** | Employee system of record | Also an inbound source (`corehr`); HIMS pushes the created account back to it — see [`corehr-account-sync.md`](./corehr-account-sync.md) |
+| **HIMS SAS** (this repo) | Team 7 — Security & Administration | Receives requests, stores them, admin creates accounts; pushes the created account to Core HR |
 
-Data flows **one way** for account creation: partner → HIMS. HIMS does not
-call the partner back; the partner learns the outcome by pushing the same
-`external_ref` again (idempotent 200) or out-of-band.
+Data flows **one way** for account creation: partner → HIMS. For Core HR
+there is a matching outbound leg (HIMS → Core HR once the account is
+created); see [`corehr-account-sync.md`](./corehr-account-sync.md). Other
+partners learn the outcome by pushing the same `external_ref` again
+(idempotent 200) or out-of-band.
 
 ```
 ┌──────────────┐  account data    ┌───────────────────────────┐  Review &    ┌───────────────┐
@@ -53,7 +56,7 @@ Nothing is auto-approved. Every conversion names the admin who did it
 Partner team                          HIMS team (SAS)
 ────────────                          ────────────────────────────────────────
 1. Agree on the source tag:           4. Create a dedicated service account
-   "sprs" or "ibms" (fixed list)         (any Active account; not a human)
+   "sprs" / "ibms" / "corehr"          (any Active account; not a human)
 2. Nominate the service account       5. php artisan partner:token <email>
    email to HIMS                         → prints the ingest token ONCE
 3. Await token                        6. Hand the token over securely
@@ -105,7 +108,7 @@ This is the payload an account is created FROM — send it complete:
 
 | Field | Req? | Rules | Used for |
 |---|---|---|---|
-| `source` | ✔ | `sprs` or `ibms` (fixed allow-list) | Tag shown on the request card |
+| `source` | ✔ | `sprs`, `ibms` or `corehr` (fixed allow-list) | Tag shown on the request card |
 | `external_ref` | — | ≤100 chars, unique per source | Idempotent retries; your traceability |
 | `name` | ✔ | ≤255 chars | Prefills "Full Name" in Add User |
 | `email` | ✔ | valid email, ≤255 chars | Prefills "Email"; becomes the login |
@@ -163,7 +166,7 @@ Minimum viable push:
    `activity_logs` (module *Administration*, PII-masked details).
 4. **Idempotent** — safe retries, no duplicate queues on network flaps.
 5. **Rate-limited** — 30 pushes/min per token (brute-force spam guard).
-6. **Fixed sources** — only `sprs` and `ibms` accepted; adding a partner is a
+6. **Fixed sources** — only `sprs`, `ibms` and `corehr` accepted; adding a partner is a
    code change (one allow-list entry), never an open-ended free-text field.
 
 ## 9. Who does what

@@ -247,7 +247,7 @@
                     <h4 style="margin-bottom:0;">Pending Account Requests</h4>
                     <span class="ur-requests-badge {{ ($pendingAccountRequestCount ?? 0) > 0 ? 'hot' : '' }}">{{ number_format($pendingAccountRequestCount ?? 0) }}</span>
                 </div>
-                <p class="ur-requests-sub">Pushed by SPRS / IBMS — the data needed to create each account.</p>
+                <p class="ur-requests-sub">Pushed by SPRS / IBMS / Core HR — the data needed to create each account.</p>
                 <ul class="ur-requests-list">
                     @forelse($pendingAccountRequests ?? [] as $accountRequest)
                         <li class="ur-request-item">

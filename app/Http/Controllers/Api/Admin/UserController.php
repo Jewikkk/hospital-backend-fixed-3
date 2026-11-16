@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Http\Resources\UserResource;
+use App\Jobs\PushAccountToCoreHr;
 use App\Models\User;
 use App\Models\UserAccountRequest;
 use App\Services\AuditLogger;
@@ -122,6 +123,28 @@ class UserController extends Controller
                 'Administration',
                 ['source' => $convertedRequest->source, 'external_ref' => $convertedRequest->external_ref],
                 'Info', 'Success', $request->user()
+            );
+        }
+
+        // Core HR sync — AFTER commit, best-effort. Failed pushes are
+        // audited (see PushAccountToCoreHr::failed()) and re-pushable
+        // with `php artisan corehr:repush <id>`.
+        try {
+            PushAccountToCoreHr::dispatch(
+                $user->id,
+                $convertedRequest?->id,
+                $request->user()->id,
+                $convertedRequest?->source ?? 'manual',
+                $convertedRequest?->external_ref,
+                $convertedRequest?->created_at?->toIso8601String(),
+                now()->toIso8601String(),
+            );
+        } catch (\Throwable $e) {
+            AuditLogger::log(
+                "Core HR push could not be scheduled for {$user->name} ({$user->emp_id})",
+                'Administration',
+                ['user_id' => $user->id, 'error' => $e->getMessage()],
+                'Critical', 'Failed', $request->user()
             );
         }
 

@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * An account-creation request pushed by a partner system (SPRS / IBMS)
+ * An account-creation request pushed by a partner system (SPRS / IBMS / Core HR)
  * over POST /api/account-requests. Requests are DATA ONLY: the partner
  * can never create a user — the ingest token carries no module access and
  * the account itself is only created when a System Administrator reviews
@@ -26,12 +26,16 @@ class UserAccountRequest extends Model
     public const STATUS_DISMISSED = 'Dismissed';
 
     /**
-     * The two fixed partner sources allowed to push requests, matching the
-     * machine-token integrations in docs/defense (SPRS → EMRS, IBMS → BDMS).
+     * The fixed set of integration sources allowed to push requests, matching
+     * the machine-token integrations in docs/defense (SPRS → EMRS, IBMS →
+     * BDMS) plus 'corehr' for the Core HR account-sync loop (see
+     * docs/integration/corehr-account-sync.md). 'manual' is never accepted
+     * over the wire — it is the marker for accounts created by hand in the
+     * admin console.
      *
      * @var list<string>
      */
-    public const SOURCES = ['sprs', 'ibms'];
+    public const SOURCES = ['sprs', 'ibms', 'corehr'];
 
     /**
      * Sanctum ability that unlocks the ingest endpoint. Deliberately not

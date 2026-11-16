@@ -24,7 +24,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
     Route::delete('/token', [TokenController::class, 'destroy']);
 
-    // Partner account-creation requests (SPRS / IBMS). Deliberately OUTSIDE
+    // Partner account-creation requests (SPRS / IBMS / Core HR). Deliberately OUTSIDE
     // the module:admin group: a machine token needs only the
     // `account-requests:ingest` Sanctum ability, so a least-privilege
     // integration account can push requests but can never create, update

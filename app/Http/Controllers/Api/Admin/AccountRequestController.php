@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 /**
- * Ingest for partner account-creation requests (SPRS / IBMS). A machine
+ * Ingest for partner account-creation requests (SPRS / IBMS / Core HR). A machine
  * token holding only the `account-requests:ingest` Sanctum ability can
  * push data here — and nowhere else: this endpoint never creates, updates
  * or locks a user. The account itself is created by a System Administrator
