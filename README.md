@@ -5,7 +5,7 @@
 
 <p>
   <a href="https://laravel.com"><img src="https://img.shields.io/badge/Laravel-13.8-FF2D20?logo=laravel" alt="Laravel 13.8"></a>
-  <a href="https://php.net"><img src="https://img.shields.io/badge/PHP-8.3-777BB4?logo=php" alt="PHP 8.3"></a>
+  <a href="https://php.net"><img src="https://img.shields.io/badge/PHP-8.4-777BB4?logo=php" alt="PHP 8.4"></a>
   <a href="https://github.com/Jewikkk/hospital-backend-fixed-3/actions/workflows/ci.yml"><img src="https://github.com/Jewikkk/hospital-backend-fixed-3/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/Jewikkk/hospital-backend-fixed-3"><img src="https://img.shields.io/badge/Repo-hospital--backend--fixed--3-0AA66A?logo=github" alt="Repo"></a>
   <a href="https://github.com/Jewikkk/hospital-backend-fixed-3/milestone/1"><img src="https://img.shields.io/badge/Milestone-Post--Defense--Phase--2-2563EB" alt="Milestone"></a>
@@ -54,12 +54,12 @@ Detailed controller map: `app/Http/Controllers/EMR/EmrController.php:30` · `Bil
 | Layer | Choice | Source |
 |---|---|---|
 | Framework | **Laravel 13.8** | `composer.json:10` `laravel/framework` |
-| Language | **PHP 8.3** | `composer.json:9` |
+| Language | **PHP 8.4** (lock requires ≥8.4.1 via symfony 8.1; local dev runs 8.5) | `composer.json:9` |
 | Auth | **Laravel Sanctum 4** `HasApiTokens` + Breeze 2.4 (session + token) | `composer.json:11` `laravel/sanctum`, `app/Models/User.php:26` |
 | DB (dev) | **SQLite** `database/database.sqlite` · (prod: MySQL) | `composer.json:64`, `config/database.php` |
 | Frontend | **Blade + Tailwind CSS + Vite** | `package.json`, `tailwind.config.js`, `vite.config.js` |
 | Platform | **Web-based** responsive application (desktop, tablet, kiosk); no native mobile app | Blade layout + CSS |
-| Deployment | Dev: local SQLite; production: MySQL/MariaDB + PHP 8.3+ + Nginx/Apache over HTTPS | `docs/deploy/` |
+| Deployment | Dev: local SQLite; production: MySQL/MariaDB + PHP 8.4+ + Nginx/Apache over HTTPS | `docs/deploy/` |
 | Tooling | Pint, Pail, PaO, PHPUnit 12, Faker, Mockery | `composer.json:14` |
 
 ## 5. Architecture
@@ -151,7 +151,7 @@ Cross-team FKs remain local lookups by `patient_no` / `admission_no` while integ
 - ~71 routes, 16 tables, 30+ Blade pages (`resources/views/pages/`)
 - **Panel clarifications documented:** platform is a web-based responsive
   application with no native mobile app; development uses SQLite and
-  production uses MySQL/MariaDB; hosting is PHP 8.3+ behind Nginx/Apache over
+  production uses MySQL/MariaDB; hosting is PHP 8.4+ behind Nginx/Apache over
   HTTPS (`docs/deploy/tls.md`); laboratory requests move through
   `Pending -> Processing -> Released/Cancelled`, with `Released` and
   `Cancelled` terminal; archiving is soft-delete plus an append-only audit

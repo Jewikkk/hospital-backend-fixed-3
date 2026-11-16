@@ -45,7 +45,7 @@ Check these in order — the first three cover almost every case:
 # CI (GitHub Actions)
 
 Every push to `main` and every PR runs `.github/workflows/ci.yml`:
-test suite (PHP 8.3, in-memory SQLite), Vite build (Node 22), Pint style
+test suite (PHP 8.4, in-memory SQLite), Vite build (Node 22), Pint style
 check, and a non-blocking `composer audit`. CI **never deploys** — HostForge
 auto-deploys from GitHub independently, so a red build can still ship; check
 the badge/Actions tab before trusting a deploy.

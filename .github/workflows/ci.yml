@@ -31,12 +31,13 @@ jobs:
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: '8.4'
+          # composer.lock pins symfony 8.1.x, which requires php >= 8.4.1 —
+          # 8.3 cannot install it. Local dev runs 8.5; CI tests the floor.
           # sqlite drivers: the suite runs on in-memory SQLite (phpunit.xml),
           # no database service is needed.
           extensions: mbstring, xml, ctype, iconv, bcmath, pdo_sqlite, sqlite3, intl
           coverage: none
-          cache: composer
 
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-interaction --no-progress
@@ -79,9 +80,8 @@ jobs:
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: '8.4'
           coverage: none
-          cache: composer
 
       # --no-scripts: pint only needs the dev tool, not the app bootstrapped.
       - name: Install Composer dependencies
