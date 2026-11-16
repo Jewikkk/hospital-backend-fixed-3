@@ -7,10 +7,12 @@ use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Models\UserAccountRequest;
 use App\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Users & Roles over the token API — the integration counterpart of the
@@ -73,23 +75,39 @@ class UserController extends Controller
     {
         $validated = $request->validated();
 
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'emp_id' => $validated['emp_id'],
-            'department' => $validated['department'],
-            'password' => $validated['password'],
-            'mfa' => 'Disabled',
-        ]);
+        // Account creation and (when the caller links one) closing a partner
+        // account request happen atomically — same contract as the web
+        // Add User form.
+        [$user, $convertedRequest] = DB::transaction(function () use ($validated, $request) {
+            $user = User::create([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'emp_id' => $validated['emp_id'],
+                'department' => $validated['department'],
+                'password' => $validated['password'],
+                'mfa' => 'Disabled',
+            ]);
 
-        // role/status/email_verified_at aren't mass-assignable (privilege-
-        // escalation guard — see the User model) so set them explicitly via
-        // forceFill, same as the seeder and AdminController::storeUser.
-        $user->forceFill([
-            'role' => $validated['role'],
-            'status' => 'Active',
-            'email_verified_at' => now(),
-        ])->save();
+            // role/status/email_verified_at aren't mass-assignable (privilege-
+            // escalation guard — see the User model) so set them explicitly via
+            // forceFill, same as the seeder and AdminController::storeUser.
+            $user->forceFill([
+                'role' => $validated['role'],
+                'status' => 'Active',
+                'email_verified_at' => now(),
+            ])->save();
+
+            $convertedRequest = null;
+            if (! empty($validated['account_request_id'])) {
+                $convertedRequest = UserAccountRequest::where('id', $validated['account_request_id'])
+                    ->where('status', UserAccountRequest::STATUS_PENDING)
+                    ->lockForUpdate()
+                    ->first();
+                $convertedRequest?->convert($user, $request->user());
+            }
+
+            return [$user, $convertedRequest];
+        });
 
         AuditLogger::log(
             "Created user account for {$user->name} ({$user->role}) via API",
@@ -97,6 +115,15 @@ class UserController extends Controller
             ['email' => $user->email, 'role' => $user->role, 'emp_id' => $user->emp_id, 'department' => $user->department],
             'Info', 'Success', $request->user()
         );
+
+        if ($convertedRequest) {
+            AuditLogger::log(
+                "Converted account request #{$convertedRequest->id} from {$convertedRequest->source} to user {$user->name}",
+                'Administration',
+                ['source' => $convertedRequest->source, 'external_ref' => $convertedRequest->external_ref],
+                'Info', 'Success', $request->user()
+            );
+        }
 
         $resource = UserResource::make($user->fresh());
         $resource->permissions = User::PERMISSIONS[$user->role] ?? [];

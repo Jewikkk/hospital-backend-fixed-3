@@ -66,6 +66,8 @@
             <div class="modal-content">
                 <form id="addUserForm" action="{{ route('admin.users.store') }}" method="POST" data-check-url="{{ route('admin.users.check-availability') }}" novalidate>
                     @csrf
+                    {{-- Set by the sidebar "Pending Account Requests" card when the form is opened from a partner request; empty on normal manual entries. --}}
+                    <input type="hidden" name="account_request_id" id="ur-add-request-id" value="{{ old('account_request_id') }}">
                     <div class="modal-header">
                         <h5 class="modal-title">Add User</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -240,6 +242,53 @@
 
         <div class="ur-sidebar">
 
+            <div class="ur-side-card ur-requests-card">
+                <div class="ur-side-card-header-row">
+                    <h4 style="margin-bottom:0;">Pending Account Requests</h4>
+                    <span class="ur-requests-badge {{ ($pendingAccountRequestCount ?? 0) > 0 ? 'hot' : '' }}">{{ number_format($pendingAccountRequestCount ?? 0) }}</span>
+                </div>
+                <p class="ur-requests-sub">Pushed by SPRS / IBMS — the data needed to create each account.</p>
+                <ul class="ur-requests-list">
+                    @forelse($pendingAccountRequests ?? [] as $accountRequest)
+                        <li class="ur-request-item">
+                            <div class="ur-request-head">
+                                <span class="ur-request-source">{{ strtoupper($accountRequest->source) }}</span>
+                                <span class="ur-request-time">{{ $accountRequest->created_at?->diffForHumans() }}</span>
+                            </div>
+                            <p class="ur-request-name">{{ $accountRequest->name }}</p>
+                            <p class="ur-request-meta">{{ $accountRequest->email }} &middot; {{ $accountRequest->emp_id }}<br>{{ $accountRequest->department }}</p>
+                            @if($accountRequest->suggested_role)
+                                <span class="ur-request-role"><i class="fa-solid fa-user-tag"></i> {{ $accountRequest->suggested_role }}</span>
+                            @endif
+                            @canEdit('admin')
+                                <div class="ur-request-actions">
+                                    <button type="button" class="btn-ur-primary ur-request-review" data-no-global-action
+                                            data-bs-toggle="modal" data-bs-target="#addUserModal"
+                                            data-request-id="{{ $accountRequest->id }}"
+                                            data-name="{{ $accountRequest->name }}"
+                                            data-email="{{ $accountRequest->email }}"
+                                            data-emp-id="{{ $accountRequest->emp_id }}"
+                                            data-department="{{ $accountRequest->department }}"
+                                            data-role="{{ $accountRequest->suggested_role }}">
+                                        <i class="fa-solid fa-user-plus"></i> Review &amp; Create
+                                    </button>
+                                    <form method="POST" action="{{ route('admin.account-requests.dismiss', $accountRequest) }}"
+                                          onsubmit="return confirm('Dismiss this request for {{ $accountRequest->name }}? It stays in the database as Dismissed.');">
+                                        @csrf
+                                        <button type="submit" class="ur-request-dismiss" title="Dismiss request" aria-label="Dismiss request"><i class="fa-solid fa-xmark"></i></button>
+                                    </form>
+                                </div>
+                            @endcanEdit
+                        </li>
+                    @empty
+                        <li class="ur-requests-empty"><i class="fa-regular fa-circle-check"></i> No integration requests pending.</li>
+                    @endforelse
+                </ul>
+                @if (($pendingAccountRequestCount ?? 0) > ($pendingAccountRequests?->count() ?? 0))
+                    <p class="ur-requests-more">+{{ $pendingAccountRequestCount - $pendingAccountRequests->count() }} older request(s) not shown</p>
+                @endif
+            </div>
+
             <div class="ur-side-card">
                 <h4>Role Distribution</h4>
                 <div class="ur-donut-wrap">
@@ -403,6 +452,45 @@
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="{{ vasset('assets/js/users-roles.js') }}"></script>
+    <script>
+        // Partner account requests → Add User prefill. Opening the modal
+        // from a "Review & Create" button copies the integration payload
+        // into the existing form fields and tags the submission with the
+        // request id (hidden account_request_id input); opening from the
+        // plain Add User button starts without one. A programmatic reopen
+        // (validation errors, old() values) is left untouched.
+        document.addEventListener('DOMContentLoaded', function () {
+            var modalEl = document.getElementById('addUserModal');
+            if (!modalEl) return;
+            if (!document.getElementById('addUserForm') || !window.bootstrap) return;
+
+            function setField(id, value) {
+                var el = document.getElementById(id);
+                if (!el) return;
+                el.value = value || '';
+                // Let the live availability/label checks react like a typed value.
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+                el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+
+            modalEl.addEventListener('show.bs.modal', function (e) {
+                var src = e.relatedTarget;
+                if (!src || !src.dataset) return;
+                var reqInput = document.getElementById('ur-add-request-id');
+                if (!reqInput) return;
+                if (src.classList && src.classList.contains('ur-request-review')) {
+                    reqInput.value = src.dataset.requestId || '';
+                    setField('ur-add-name', src.dataset.name);
+                    setField('ur-add-email', src.dataset.email);
+                    setField('ur-add-emp-id', src.dataset.empId);
+                    setField('ur-add-department', src.dataset.department);
+                    setField('ur-add-role', src.dataset.role);
+                } else {
+                    reqInput.value = '';
+                }
+            });
+        });
+    </script>
     @if ($errors->any())
     <script>
         // If Add/Edit User validation failed, the page reloaded with the

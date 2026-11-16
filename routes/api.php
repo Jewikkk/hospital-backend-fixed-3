@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\AccountRequestController;
 use App\Http\Controllers\Api\Admin\RoleController;
 use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\Analytics\SummaryController;
@@ -8,6 +9,7 @@ use App\Http\Controllers\Api\Billing\InvoiceController;
 use App\Http\Controllers\Api\Claims\ClaimController;
 use App\Http\Controllers\Api\EMR\LabResultController;
 use App\Http\Controllers\Api\EMR\PatientController;
+use App\Models\UserAccountRequest;
 use Illuminate\Support\Facades\Route;
 
 // Token issue/revoke — throttled separately from the general API limiter
@@ -21,6 +23,15 @@ Route::post('/mfa/send-code', [TokenController::class, 'sendCode'])->middleware(
 Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
     Route::delete('/token', [TokenController::class, 'destroy']);
+
+    // Partner account-creation requests (SPRS / IBMS). Deliberately OUTSIDE
+    // the module:admin group: a machine token needs only the
+    // `account-requests:ingest` Sanctum ability, so a least-privilege
+    // integration account can push requests but can never create, update
+    // or lock user accounts — those stay System Administrator only. The
+    // request becomes an account when an admin reviews it on Users & Roles.
+    Route::post('/account-requests', [AccountRequestController::class, 'store'])
+        ->middleware(['throttle:30,1', 'abilities:'.UserAccountRequest::ABILITY_INGEST]);
 
     Route::prefix('emr')->middleware('module:emr')->group(function () {
         Route::get('/patients', [PatientController::class, 'index']);

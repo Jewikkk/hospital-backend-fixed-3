@@ -12,6 +12,7 @@ use App\Models\BackupSchedule;
 use App\Models\Department;
 use App\Models\Setting;
 use App\Models\User;
+use App\Models\UserAccountRequest;
 use App\Services\AppearanceSettings;
 use App\Services\ArchiveEvents;
 use App\Services\AuditLogger;
@@ -211,12 +212,25 @@ class AdminController extends Controller
             'active_sessions' => User::where('status', 'Active')->count(),
         ];
 
+        // Partner account-creation requests (SPRS/IBMS) for the sidebar
+        // notification card. Wrapped like NotificationSettings so a code
+        // push that lands before `php artisan migrate` degrades to an
+        // empty card instead of a 500 on this page.
+        try {
+            $pendingAccountRequests = UserAccountRequest::pending()->orderByDesc('created_at')->take(5)->get();
+            $pendingAccountRequestCount = UserAccountRequest::pending()->count();
+        } catch (\Throwable $e) {
+            $pendingAccountRequests = collect();
+            $pendingAccountRequestCount = 0;
+        }
+
         return view('pages.admin.users-roles', compact(
             'users', 'stats', 'roles', 'departments',
             'chartLabels', 'chartTotalUsers', 'chartActiveUsers', 'chartAdmins',
             'chartClinical', 'chartLocked', 'chartPending',
             'roleLabels', 'rolePercentages',
-            'deltas', 'recentActivity', 'securityStats'
+            'deltas', 'recentActivity', 'securityStats',
+            'pendingAccountRequests', 'pendingAccountRequestCount'
         ));
     }
 
@@ -337,31 +351,59 @@ class AdminController extends Controller
 
         $validated = $request->validated();
 
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'emp_id' => $validated['emp_id'],
-            'department' => $validated['department'],
-            'password' => $validated['password'],
-            'mfa' => 'Disabled',
-        ]);
+        // Account creation and — when the form was opened from a partner
+        // account request — closing that request happen in one transaction,
+        // so a failure can never leave a Converted request without its user
+        // behind it. The request is re-read Pending under a lock here: an
+        // already-dismissed/converted request is silently left alone.
+        [$user, $fromRequest] = DB::transaction(function () use ($validated, $request) {
+            $user = User::create([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'emp_id' => $validated['emp_id'],
+                'department' => $validated['department'],
+                'password' => $validated['password'],
+                'mfa' => 'Disabled',
+            ]);
 
-        // role/status/email_verified_at aren't mass-assignable (privilege-
-        // escalation guard — see the User model) so set them explicitly, same
-        // pattern as the seeder. Passing email_verified_at through create()
-        // used to throw a MassAssignmentException 500 on every Add User.
-        $user->forceFill([
-            'role' => $validated['role'],
-            'status' => 'Active',
-            'email_verified_at' => now(),
-        ])->save();
+            // role/status/email_verified_at aren't mass-assignable (privilege-
+            // escalation guard — see the User model) so set them explicitly, same
+            // pattern as the seeder. Passing email_verified_at through create()
+            // used to throw a MassAssignmentException 500 on every Add User.
+            $user->forceFill([
+                'role' => $validated['role'],
+                'status' => 'Active',
+                'email_verified_at' => now(),
+            ])->save();
 
-        AuditLogger::log(
-            "Created user account for {$user->name} ({$user->role})",
-            'Administration',
-            ['email' => $user->email, 'role' => $user->role, 'emp_id' => $user->emp_id, 'department' => $user->department],
-            'Info', 'Success', $request->user()
-        );
+            $fromRequest = null;
+            if (! empty($validated['account_request_id'])) {
+                $fromRequest = UserAccountRequest::where('id', $validated['account_request_id'])
+                    ->where('status', UserAccountRequest::STATUS_PENDING)
+                    ->lockForUpdate()
+                    ->first();
+                $fromRequest?->convert($user, $request->user());
+            }
+
+            return [$user, $fromRequest];
+        });
+
+        $action = $fromRequest
+            ? "Created user account for {$user->name} ({$user->role}) from {$fromRequest->source} account request"
+            : "Created user account for {$user->name} ({$user->role})";
+
+        $details = [
+            'email' => $user->email,
+            'role' => $user->role,
+            'emp_id' => $user->emp_id,
+            'department' => $user->department,
+        ];
+        if ($fromRequest) {
+            $details['account_request_id'] = $fromRequest->id;
+            $details['source'] = $fromRequest->source;
+        }
+
+        AuditLogger::log($action, 'Administration', $details, 'Info', 'Success', $request->user());
 
         return back()->with('status', "Account created for {$user->name}.");
     }

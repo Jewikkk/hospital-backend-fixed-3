@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AccountRequestController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\InsuranceController;
 use App\Http\Controllers\Admin\PrivacyController;
@@ -265,6 +266,10 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         Route::put('/insurance/packages/{package}', [InsuranceController::class, 'updatePackage'])->middleware('idempotency')->name('insurance.packages.update');
         Route::post('/insurance/packages/{package}/toggle', [InsuranceController::class, 'togglePackage'])->middleware('idempotency')->name('insurance.packages.toggle');
         Route::get('/users-roles', [AdminController::class, 'usersRoles'])->name('users-roles');
+        // Partner account-creation requests (SPRS/IBMS) surface on the
+        // Users & Roles sidebar; creation itself goes through users.store
+        // (which marks the request Converted) — this only closes a request.
+        Route::post('/account-requests/{accountRequest}/dismiss', [AccountRequestController::class, 'dismiss'])->name('account-requests.dismiss');
         Route::get('/users-roles/data', [AdminController::class, 'usersRolesData'])->name('users-roles.data');
         Route::get('/users/check-availability', [AdminController::class, 'checkAvailability'])->name('users.check-availability');
         Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');

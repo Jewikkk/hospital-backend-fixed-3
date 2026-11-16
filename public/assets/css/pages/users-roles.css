@@ -1931,3 +1931,120 @@
     .ur-footer-bar{ flex-direction:column; align-items:flex-start; gap:6px; }
     .ur-footer-bar .right{ margin-left:0; }
 }
+/* ---- Pending Account Requests (partner integrations: SPRS / IBMS) ---- */
+
+.ur-requests-card .ur-requests-sub{
+    font-size:11px;
+    color:var(--text-light);
+    margin:-6px 0 12px 0;
+}
+.ur-requests-badge{
+    font-size:11px;
+    font-weight:700;
+    padding:2px 9px;
+    border-radius:999px;
+    background:var(--border-muted);
+    color:var(--text-secondary);
+}
+.ur-requests-badge.hot{
+    background:var(--warning-bg-soft);
+    color:var(--warning-dark);
+}
+.ur-requests-list{
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    margin:0;
+    padding:0;
+}
+.ur-request-item{
+    border:1px solid var(--border-card);
+    border-left:3px solid var(--warning-dark);
+    border-radius:10px;
+    padding:10px 12px;
+    background:var(--bg-card);
+}
+.ur-request-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:4px;
+}
+.ur-request-source{
+    font-size:10px;
+    font-weight:800;
+    letter-spacing:.4px;
+    color:var(--info);
+    background:var(--info-bg-alt);
+    border-radius:6px;
+    padding:2px 7px;
+}
+.ur-request-time{
+    font-size:10px;
+    color:var(--text-light);
+}
+.ur-request-name{
+    font-size:13px;
+    font-weight:700;
+    color:var(--text-dark);
+    margin:0 0 2px 0;
+}
+.ur-request-meta{
+    font-size:11px;
+    color:var(--text-light);
+    margin:0 0 6px 0;
+    line-height:1.5;
+    word-break:break-word;
+}
+.ur-request-role{
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    font-size:10px;
+    font-weight:700;
+    color:var(--purple);
+    background:var(--purple-bg);
+    border-radius:6px;
+    padding:2px 7px;
+    margin-bottom:4px;
+}
+.ur-request-actions{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-top:6px;
+}
+.ur-request-actions .btn-ur-primary{
+    font-size:11px;
+    padding:6px 10px;
+    border-radius:8px;
+    gap:5px;
+}
+.ur-request-dismiss{
+    width:27px;
+    height:27px;
+    min-width:27px;
+    border-radius:8px;
+    border:1px solid var(--border-card);
+    background:var(--white);
+    color:var(--text-light);
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+}
+.ur-request-dismiss:hover{
+    color:var(--danger-red);
+    border-color:var(--danger-red);
+}
+.ur-requests-empty{
+    font-size:12px;
+    color:var(--text-light);
+    padding:6px 0;
+}
+.ur-requests-more{
+    font-size:11px;
+    color:var(--text-light);
+    margin:10px 0 0 0;
+}

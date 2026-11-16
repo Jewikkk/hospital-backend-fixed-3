@@ -19,6 +19,8 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Laravel\Sanctum\Http\Middleware\CheckAbilities;
+use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -60,6 +62,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'portal.verified' => EnsurePatientVerified::class,
             // Issue #50 Secure Design.
             'idempotency' => EnsureIdempotency::class,
+            // Sanctum token-ability gates (not registered by the framework
+            // or by Sanctum itself in this version) — used by the partner
+            // account-request ingest endpoint.
+            'abilities' => CheckAbilities::class,
+            'ability' => CheckForAnyAbility::class,
         ]);
 
         // CSP report-only + hardening headers on every web (HTML) response.
