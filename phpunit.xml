@@ -30,6 +30,11 @@
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>
+        <!-- BackupService fails closed without a key (BackupService::requireKey).
+             Tests get a dedicated key so backup round-trips pass regardless of the
+             host machine's .env (CI copies .env.example where the key is blank).
+             This is a throwaway test fixture, not a production secret. -->
+        <env name="BACKUP_ENCRYPTION_KEY" value="base64:3AERGcIAO5WLjzwduxgVnmZ8hWdSTwr1/xicc3cL50M="/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
