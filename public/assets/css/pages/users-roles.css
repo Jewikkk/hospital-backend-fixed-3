@@ -1729,6 +1729,8 @@
     display:inline-block; padding:5px 12px; border-radius:30px; font-size:11.5px; font-weight:600;
 }
 .ur-status-pill.active{ background:var(--success-bg); color:var(--primary); }
+.ur-status-pill.pending{ background:var(--info-bg-alt); color:var(--info); }
+.ur-status-pill.locked{ background:var(--danger-bg); color:var(--danger-red); }
 
 .ur-row-actions{ display:flex; gap:6px; }
 .ur-row-actions button{

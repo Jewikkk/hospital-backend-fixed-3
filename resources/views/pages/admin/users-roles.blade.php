@@ -147,21 +147,50 @@
 
     <p class="ur-subtitle">Manage user accounts, access permissions, and security across the Hospital Information Management System.</p>
 
-    <div class="ur-filters no-print">
+    <form id="urFilterForm" class="ur-filters no-print" method="GET" action="{{ route('admin.users-roles') }}" data-ajax-url="{{ route('admin.users-roles.data') }}">
+        @php
+            // 'Unassigned' is a valid filter target (self-registered accounts) even
+            // though assignableRoles() deliberately excludes it from the Add/Edit UI.
+            $filterRoles = array_merge($roles, ['Unassigned']);
+        @endphp
         <div class="ur-filters-grid ur-filters-grid-2x2">
             <div class="ur-field">
-                <label>Search User</label>
-                <div class="ur-input-icon"><i class="fa-solid fa-magnifying-glass"></i><input type="text" placeholder="Search by name, email, or employee ID..."></div>
+                <label for="ur-filter-search">Search User</label>
+                <div class="ur-input-icon"><i class="fa-solid fa-magnifying-glass"></i><input type="text" id="ur-filter-search" name="search" placeholder="Search by name, email, or employee ID..." value="{{ request('search') }}" autocomplete="off"></div>
             </div>
-            <div class="ur-field"><label>Role</label><select class="ur-select full"><option>All Roles</option></select></div>
-            <div class="ur-field"><label>Department</label><select class="ur-select full"><option>All Departments</option></select></div>
-            <div class="ur-field"><label>Status</label><select class="ur-select full"><option>All Status</option></select></div>
+            <div class="ur-field">
+                <label for="ur-filter-role">Role</label>
+                <select class="ur-select full" id="ur-filter-role" name="role">
+                    <option value="">All Roles</option>
+                    @foreach ($filterRoles as $roleOption)
+                        <option value="{{ $roleOption }}" @selected(request('role') === $roleOption)>{{ $roleOption }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="ur-field">
+                <label for="ur-filter-department">Department</label>
+                <select class="ur-select full" id="ur-filter-department" name="department">
+                    <option value="">All Departments</option>
+                    @foreach ($departments as $dept)
+                        <option value="{{ $dept }}" @selected(request('department') === $dept)>{{ $dept }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="ur-field">
+                <label for="ur-filter-status">Status</label>
+                <select class="ur-select full" id="ur-filter-status" name="status">
+                    <option value="">All Status</option>
+                    @foreach (['Active', 'Pending', 'Locked'] as $statusOption)
+                        <option value="{{ $statusOption }}" @selected(request('status') === $statusOption)>{{ $statusOption }}</option>
+                    @endforeach
+                </select>
+            </div>
             <div class="ur-field ur-filters-actions">
-                <button class="btn-ur-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
-                <button class="btn-ur-outline"><i class="fa-solid fa-arrows-rotate"></i> Reset</button>
+                <button type="submit" class="btn-ur-search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+                <a href="{{ route('admin.users-roles') }}" class="btn-ur-outline" id="urResetFilters"><i class="fa-solid fa-arrows-rotate"></i> Reset</a>
             </div>
         </div>
-    </div>
+    </form>
 
     <div class="ur-kpi-strip no-print">
 
@@ -228,8 +257,6 @@
                 <h4>Users</h4>
                 <div class="ur-show-entries"><span>Show</span><select class="ur-select small" id="ur-per-page"><option value="10">10</option><option value="25">25</option><option value="50">50</option></select><span>entries</span></div>
             </div>
-
-            <form id="urFilterForm" data-ajax-url="{{ route('admin.users-roles.data') }}" style="display:none;"></form>
 
             <div id="urTableWrap">
                 @include('pages.admin.partials.users-table')

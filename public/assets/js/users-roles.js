@@ -52,31 +52,89 @@ document.addEventListener("DOMContentLoaded", function () {
     var tableWrap = document.getElementById("urTableWrap");
     var paginationFooter = document.getElementById("urPaginationFooter");
     var filterForm = document.getElementById("urFilterForm");
+    var resetBtn = document.getElementById("urResetFilters");
+    var searchInput = filterForm ? filterForm.querySelector('input[name="search"]') : null;
     var perPageSelect = document.getElementById("ur-per-page");
     var ajaxUrl = filterForm ? filterForm.dataset.ajaxUrl : null;
 
     var searchTimer = null;
     var loadCounter = 0;
 
+    function buildParams(page) {
+        var params = new URLSearchParams();
+        if (filterForm) {
+            var fd = new FormData(filterForm);
+            fd.forEach(function (value, key) {
+                var v = String(value).trim();
+                if (v !== "") params.append(key, v);
+            });
+        }
+        if (perPageSelect) params.set("per_page", perPageSelect.value);
+        if (page && page > 1) params.set("page", String(page));
+        return params;
+    }
+
+    function pushState(params) {
+        try {
+            history.replaceState(null, "", window.location.pathname + "?" + params.toString());
+        } catch (e) {}
+    }
+
     function loadUsers(page) {
         if (!ajaxUrl) return;
-        var params = new URLSearchParams();
-        var searchInput = document.querySelector('#urTableWrap').closest('.ur-table-card').querySelector('input[name="search"]');
-        if (searchInput && searchInput.value) params.set("search", searchInput.value);
-        if (page && page > 1) params.set("page", page);
-        if (perPageSelect) params.set("per_page", perPageSelect.value);
-
+        var params = buildParams(page);
+        pushState(params);
         var url = ajaxUrl + (params.toString() ? "?" + params.toString() : "");
         var requestId = ++loadCounter;
 
         fetch(url, {
-            headers: { "X-Requested-With": "XMLHttpRequest" }
+            headers: { "X-Requested-With": "XMLHttpRequest", "Accept": "application/json" }
         })
-        .then(function (res) { return res.json(); })
+        .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+        })
         .then(function (data) {
             if (requestId !== loadCounter) return;
             if (tableWrap) tableWrap.innerHTML = data.html;
             if (paginationFooter) paginationFooter.innerHTML = data.pagination;
+        })
+        .catch(function (err) {
+            console.error("[UsersRoles] fetch failed:", err);
+            if (window.HIMS && window.HIMS.toast) window.HIMS.toast("Could not load users — please try again.", { type: "danger" });
+        });
+    }
+
+    // Filter form submit (Search button / Enter)
+    if (filterForm) {
+        filterForm.addEventListener("submit", function (e) {
+            e.preventDefault();
+            loadUsers(1);
+        });
+        // Auto-apply Role / Department / Status changes without needing Search
+        filterForm.querySelectorAll("select[name]").forEach(function (sel) {
+            sel.addEventListener("change", function () { loadUsers(1); });
+        });
+    }
+
+    // Debounced live search on the keyword field
+    if (searchInput) {
+        searchInput.addEventListener("input", function () {
+            if (searchTimer) clearTimeout(searchTimer);
+            searchTimer = setTimeout(function () { loadUsers(1); }, 350);
+        });
+    }
+
+    // Reset — clear controls explicitly because the rendered `value`/`selected`
+    // attributes may reflect an inbound ?query string.
+    if (resetBtn) {
+        resetBtn.addEventListener("click", function (e) {
+            e.preventDefault();
+            if (searchInput) searchInput.value = "";
+            if (filterForm) {
+                filterForm.querySelectorAll("select[name]").forEach(function (sel) { sel.value = ""; });
+            }
+            loadUsers(1);
         });
     }
 
