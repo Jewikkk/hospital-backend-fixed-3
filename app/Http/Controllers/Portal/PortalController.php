@@ -12,11 +12,11 @@ use App\Models\PatientAccount;
 use App\Models\PatientNotification;
 use App\Models\Payment;
 use App\Models\Prescription;
-use App\Models\Setting;
 use App\Policies\Portal\PortalRecordPolicy;
 use App\Services\AuditLogger;
 use App\Services\PasswordPolicy;
 use App\Services\PatientBalance;
+use App\Services\SettingsCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -276,7 +276,7 @@ class PortalController extends Controller
         ]);
 
         $account = $this->account();
-        $targetDays = (int) (Setting::where('setting_key', 'dsr_target_days')->value('setting_value') ?? 15);
+        $targetDays = (int) (SettingsCache::value('dsr_target_days') ?? 15);
 
         // The reference is only a pointer the reviewer reads — but it must
         // still be theirs, or one patient could file requests annotated

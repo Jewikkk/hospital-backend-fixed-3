@@ -6,11 +6,8 @@
     $ssCollapsed = $ssUser ? \App\Services\UserAppearanceSettings::sidebarCollapsedFor($ssUser) : \App\Services\AppearanceSettings::sidebarCollapsedByDefault();
     $ssBodyBase = $ssUser ? \App\Services\UserAppearanceSettings::bodyClassesFor($ssUser) : \App\Services\AppearanceSettings::bodyClasses();
     $ssBodyClasses = trim($ssBodyBase . ($ssCollapsed ? ' sidebar-collapsed' : ''));
-    try {
-        $ssShortName = \Illuminate\Support\Facades\DB::table('settings')->where('setting_key', 'system_short_name')->value('setting_value') ?: 'HIMS';
-    } catch (\Throwable $e) {
-        $ssShortName = 'HIMS';
-    }
+    // Shared cache: every page used to issue its own settings query here.
+    $ssShortName = \App\Services\SettingsCache::value('system_short_name', 'HIMS') ?: 'HIMS';
 @endphp
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}"@if($ssTheme === 'Dark') data-theme="dark"@endif>
 
@@ -34,7 +31,7 @@
     {!! $ssUser ? \App\Services\UserAppearanceSettings::cssVariablesFor($ssUser) : \App\Services\AppearanceSettings::cssVariables() !!}
     @php
         // Hospital letterhead config for print — system_logo + full TIN/DOH (used by print.js)
-        $printSettings = \Illuminate\Support\Facades\DB::table('settings')->pluck('setting_value', 'setting_key');
+        $printSettings = \App\Services\SettingsCache::all();
         $printLogoPath = $printSettings['system_logo'] ?? null;
         // vasset() with no braces: this is a ternary inside a PHP block.
         $printLogoUrl = $printLogoPath ? \Illuminate\Support\Facades\Storage::url($printLogoPath) : vasset('assets/img/hims-logo.png');

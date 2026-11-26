@@ -2,8 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Setting;
-
 /**
  * One place for the security time limits the panel asked us to make explicit.
  *
@@ -42,7 +40,7 @@ class SecuritySettings
     private static function integer(string $key, int $default): int
     {
         try {
-            $value = Setting::where('setting_key', $key)->value('setting_value');
+            $value = SettingsCache::value($key);
 
             return $value === null ? $default : (int) $value;
         } catch (\Throwable) {

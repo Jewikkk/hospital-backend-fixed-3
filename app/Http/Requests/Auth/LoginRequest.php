@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests\Auth;
 
-use App\Models\Setting;
 use App\Models\User;
+use App\Services\SettingsCache;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -51,7 +51,7 @@ class LoginRequest extends FormRequest
         // deliberately hardcoded to false — any posted `remember` field
         // (e.g. from a cached form) is ignored.
         if (! Auth::attempt($this->only('email', 'password'), false)) {
-            $lockoutMinutes = (int) (Setting::where('setting_key', 'account_lockout_duration')->value('setting_value') ?? 30);
+            $lockoutMinutes = (int) (SettingsCache::value('account_lockout_duration', '30') ?? 30);
             RateLimiter::hit($this->throttleKey(), $lockoutMinutes * 60);
 
             throw ValidationException::withMessages([
@@ -101,7 +101,7 @@ class LoginRequest extends FormRequest
      */
     public function ensureIsNotRateLimited(): void
     {
-        $maxAttempts = (int) (Setting::where('setting_key', 'max_login_attempts')->value('setting_value') ?? 5);
+        $maxAttempts = (int) (SettingsCache::value('max_login_attempts', '5') ?? 5);
         if (! RateLimiter::tooManyAttempts($this->throttleKey(), $maxAttempts)) {
             return;
         }

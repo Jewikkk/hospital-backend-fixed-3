@@ -73,6 +73,10 @@ return [
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                // Hosted MySQL round-trips dominate TTFB here; reusing the
+                // connection avoids a fresh handshake on every navigation.
+                // Off by default, opt in with DB_PERSISTENT=true.
+                PDO::ATTR_PERSISTENT => env('DB_PERSISTENT', false),
             ]) : [],
         ],
 

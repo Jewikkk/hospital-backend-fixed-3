@@ -29,16 +29,25 @@ Check these in order — the first three cover almost every case:
    View source, search `build:`, compare with `git rev-parse HEAD`. Keep
    `APP_BUILD_SHA` updated in the HostForge env at each release.
 
-3. **Cached config/views inside the container.** If `bootstrap/cache/config.php`
-   exists (or anything ran `config:cache`), editing env values afterwards does
-   **nothing** until caches are cleared. After every deploy, inside the
-   HostForge shell (or a release hook):
+3. **Cached config/views inside the container.** `composer release` now runs
+   `php artisan config:cache` + `php artisan view:cache` + `migrate --force` to
+   cut per-request boot/render time. Because config is cached, an env edit
+   needs `php artisan config:clear` **before** the next release (or run it in
+   the shell afterwards). `route:cache` and `event:cache` are deliberately not
+   used — routes/web.php and AppServiceProvider register closures, which are
+   not serializable. After every deploy, inside the HostForge shell:
 
    ```bash
-   composer release        # = php artisan optimize:clear + migrate --force
-   php artisan about       # sanity-check environment, URL, drivers
+   composer release             # config:cache + view:cache + migrate --force
+   php artisan about            # sanity-check environment, URL, drivers
    php artisan migrate:status   # must show nothing pending
    ```
+
+   Settings reads are served by `App\Services\SettingsCache` (60s shared
+   cache, flushed on Admin > System Settings save). This removes the 3+
+   per-request `settings` queries that used to dominate TTFB. Set
+   `DB_PERSISTENT=true` in the HostForge env to reuse MySQL connections — only
+   disable it if the DB connection limit is tight.
 
 4. **Browser cache.** Hard-refresh (Ctrl+F5) before concluding anything.
 

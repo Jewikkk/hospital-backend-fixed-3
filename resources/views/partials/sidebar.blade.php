@@ -9,11 +9,8 @@
 @endphp
 
 @php
-    try {
-        $sbShort = \Illuminate\Support\Facades\DB::table('settings')->where('setting_key', 'system_short_name')->value('setting_value') ?: 'HIMS';
-    } catch (\Throwable $e) {
-        $sbShort = 'HIMS';
-    }
+    // Shared settings cache: the sidebar is part of every staff page.
+    $sbShort = \App\Services\SettingsCache::value('system_short_name', 'HIMS') ?: 'HIMS';
 @endphp
 <div class="sidebar-header">
     <div class="logo-box"><i class="fa-solid fa-hospital"></i></div>

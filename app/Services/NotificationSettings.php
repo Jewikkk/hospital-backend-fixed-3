@@ -6,7 +6,6 @@ use App\Models\ActivityLog;
 use App\Models\BackupHistory;
 use App\Models\Claim;
 use App\Models\Invoice;
-use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -29,16 +28,13 @@ class NotificationSettings
     public static function flushCache(): void
     {
         static::$cache = [];
+        SettingsCache::flush();
     }
 
     public static function get(string $key, ?string $default = null): ?string
     {
         if (! array_key_exists($key, static::$cache)) {
-            try {
-                static::$cache[$key] = Setting::where('setting_key', $key)->value('setting_value');
-            } catch (\Throwable $e) {
-                static::$cache[$key] = null;
-            }
+            static::$cache[$key] = SettingsCache::value($key);
         }
 
         return static::$cache[$key] ?? $default;

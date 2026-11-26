@@ -2,8 +2,8 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\Setting;
 use App\Services\SecuritySettings;
+use App\Services\SettingsCache;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,13 +19,13 @@ class EnsureSessionTimeout
      */
     public static function ipAllowed(Request $request): bool
     {
-        $ipRestriction = Setting::where('setting_key', 'ip_restriction')->value('setting_value');
+        $ipRestriction = SettingsCache::value('ip_restriction');
         if ($ipRestriction !== 'Enabled') {
             return true;
         }
 
         $ip = $request->ip();
-        $whitelist = Setting::where('setting_key', 'ip_whitelist')->value('setting_value');
+        $whitelist = SettingsCache::value('ip_whitelist');
         if ($whitelist) {
             $allowed = array_map('trim', explode(',', (string) $whitelist));
             foreach ($allowed as $entry) {
@@ -105,7 +105,7 @@ class EnsureSessionTimeout
             }
 
             // Max concurrent sessions — enforce by pruning oldest DB sessions
-            $maxSessions = (int) (Setting::where('setting_key', 'max_concurrent_sessions')->value('setting_value') ?? 3);
+            $maxSessions = (int) (SettingsCache::value('max_concurrent_sessions', '3') ?? 3);
             if ($maxSessions > 0) {
                 try {
                     $sessionCount = \DB::table('sessions')->where('user_id', Auth::id())->count();

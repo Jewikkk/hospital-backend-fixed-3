@@ -24,6 +24,7 @@ use App\Services\LocaleSettings;
 use App\Services\MaintenanceSettings;
 use App\Services\MfaService;
 use App\Services\NotificationSettings;
+use App\Services\SettingsCache;
 use App\Services\StepUp;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -1138,6 +1139,7 @@ class AdminController extends Controller
         // instead of waiting out the cache-lifetime setting.
         try {
             Cache::forget('auth-brand');
+            SettingsCache::flush();
             BillingSettings::flushCache();
             NotificationSettings::flushCache();
             AppearanceSettings::flushCache();

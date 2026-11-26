@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\MfaEmailCode;
-use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -38,13 +37,7 @@ class MfaService
 
     public static function setting(string $key, ?string $default = null): ?string
     {
-        try {
-            $value = Setting::where('setting_key', $key)->value('setting_value');
-
-            return $value ?? $default;
-        } catch (\Throwable) {
-            return $default;
-        }
+        return SettingsCache::value($key, $default);
     }
 
     public static function isAdmin(User $user): bool

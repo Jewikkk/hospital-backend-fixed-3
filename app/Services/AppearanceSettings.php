@@ -2,8 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Setting;
-
 /**
  * Single reader for System Settings > Appearance.
  *
@@ -22,16 +20,13 @@ class AppearanceSettings
     public static function flushCache(): void
     {
         static::$cache = [];
+        SettingsCache::flush();
     }
 
     public static function get(string $key, ?string $default = null): ?string
     {
         if (! array_key_exists($key, static::$cache)) {
-            try {
-                static::$cache[$key] = Setting::where('setting_key', $key)->value('setting_value');
-            } catch (\Throwable $e) {
-                static::$cache[$key] = null;
-            }
+            static::$cache[$key] = SettingsCache::value($key);
         }
 
         return static::$cache[$key] ?? $default;

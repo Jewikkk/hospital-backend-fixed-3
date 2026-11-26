@@ -39,12 +39,8 @@
 
 <body class="auth-body">
     @php
-        // Dynamic branding from System Settings (cached, with safe fallbacks).
-        try {
-            $brandSettings = \Illuminate\Support\Facades\Cache::remember('auth-brand', \App\Services\MaintenanceSettings::cacheTtlSeconds(), fn () => \Illuminate\Support\Facades\DB::table('settings')->pluck('setting_value', 'setting_key')->toArray());
-        } catch (\Throwable $e) {
-            $brandSettings = [];
-        }
+        // Dynamic branding from the shared settings cache (safe fallbacks).
+        $brandSettings = \App\Services\SettingsCache::all();
         $brandName = $brandSettings['hospital_name'] ?? $brandSettings['system_name'] ?? 'CITY CARE HOSPITAL';
         $brandShort = $brandSettings['system_short_name'] ?? 'HIMS';
         $brandTagline = $brandSettings['hospital_address'] ?? 'Hospital Information Management System';

@@ -11,8 +11,8 @@ use App\Models\PatientNotification;
 use App\Models\PrivacyIncident;
 use App\Models\PrivacyNotice;
 use App\Models\RetentionPolicy;
-use App\Models\Setting;
 use App\Services\AuditLogger;
+use App\Services\SettingsCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -181,7 +181,7 @@ class PrivacyController extends Controller
 
         return view('pages.admin.privacy.dsr', [
             'requests' => $query->paginate(10)->withQueryString(),
-            'targetDays' => (int) (Setting::where('setting_key', 'dsr_target_days')->value('setting_value') ?? 15),
+            'targetDays' => (int) (SettingsCache::value('dsr_target_days') ?? 15),
         ]);
     }
 

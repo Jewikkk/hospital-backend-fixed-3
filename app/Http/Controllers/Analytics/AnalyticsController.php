@@ -16,7 +16,6 @@ use App\Models\Patient;
 use App\Models\Payment;
 use App\Models\Report;
 use App\Models\ScheduledReport;
-use App\Models\Setting;
 use App\Services\ArchiveEligibility;
 use App\Services\ArchiveEvents;
 use App\Services\AuditLogger;
@@ -24,6 +23,7 @@ use App\Services\DataQualityService;
 use App\Services\ReadmissionRiskService;
 use App\Services\ReportDateWindow;
 use App\Services\ReportRenderer;
+use App\Services\SettingsCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -101,7 +101,7 @@ class AnalyticsController extends Controller
      */
     protected function bedCapacity(): int
     {
-        $capacity = (int) (Setting::where('setting_key', 'hospital_bed_capacity')->value('setting_value') ?: 350);
+        $capacity = (int) (SettingsCache::value('hospital_bed_capacity') ?: 350);
 
         return $capacity > 0 ? $capacity : 350;
     }

@@ -11,9 +11,9 @@ use App\Models\Financial;
 use App\Models\Invoice;
 use App\Models\LaboratoryRequest;
 use App\Models\Patient;
-use App\Models\Setting;
 use App\Models\User;
 use App\Services\PiiMasker;
+use App\Services\SettingsCache;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -31,7 +31,7 @@ class DashboardController extends Controller
         // Honor Admin > System Settings > Default Dashboard (kept setting, now wired).
         // Fail open to the unified landing; never redirect if target module is inaccessible.
         try {
-            $defaultDashboard = Setting::where('setting_key', 'default_dashboard')->value('setting_value');
+            $defaultDashboard = SettingsCache::value('default_dashboard');
             $dashboardTarget = match ($defaultDashboard) {
                 'EMR Dashboard' => $user->canAccessModule('emr') ? 'emr.patient-registry' : null,
                 'Billing Dashboard' => $user->canAccessModule('billing') ? 'billing.billing' : null,
@@ -209,7 +209,7 @@ class DashboardController extends Controller
         ];
 
         // --- B7 Bed Occupancy % (no bed module: occupied / hospital_bed_capacity setting) ---
-        $bedCapacity = (int) (Setting::where('setting_key', 'hospital_bed_capacity')->value('setting_value') ?: 350);
+        $bedCapacity = (int) (SettingsCache::value('hospital_bed_capacity') ?: 350);
         if ($bedCapacity <= 0) {
             $bedCapacity = 350;
         }

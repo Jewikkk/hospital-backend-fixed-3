@@ -3,7 +3,7 @@
 namespace App\Http\Requests\Portal;
 
 use App\Models\PatientAccount;
-use App\Models\Setting;
+use App\Services\SettingsCache;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
@@ -41,7 +41,7 @@ class PortalLoginRequest extends FormRequest
         $this->ensureIsNotRateLimited();
 
         if (! Auth::guard('patient')->attempt($this->only('email', 'password'), false)) {
-            $lockoutMinutes = (int) (Setting::where('setting_key', 'account_lockout_duration')->value('setting_value') ?? 30);
+            $lockoutMinutes = (int) (SettingsCache::value('account_lockout_duration', '30') ?? 30);
             RateLimiter::hit($this->throttleKey(), $lockoutMinutes * 60);
 
             throw ValidationException::withMessages([
@@ -75,7 +75,7 @@ class PortalLoginRequest extends FormRequest
     /** @throws ValidationException */
     public function ensureIsNotRateLimited(): void
     {
-        $maxAttempts = (int) (Setting::where('setting_key', 'max_login_attempts')->value('setting_value') ?? 5);
+        $maxAttempts = (int) (SettingsCache::value('max_login_attempts', '5') ?? 5);
 
         if (! RateLimiter::tooManyAttempts($this->throttleKey(), $maxAttempts)) {
             return;

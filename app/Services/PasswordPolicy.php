@@ -2,14 +2,13 @@
 
 namespace App\Services;
 
-use App\Models\Setting;
 use Illuminate\Validation\Rules\Password;
 
 class PasswordPolicy
 {
     public static function rules(): array
     {
-        $settings = Setting::pluck('setting_value', 'setting_key')->toArray();
+        $settings = SettingsCache::all();
         $min = (int) ($settings['password_min_length'] ?? 8);
         $requireUpper = ($settings['password_require_uppercase'] ?? '1') === '1';
         $requireLower = ($settings['password_require_lowercase'] ?? '1') === '1';
@@ -37,7 +36,7 @@ class PasswordPolicy
 
     public static function message(): string
     {
-        $settings = Setting::pluck('setting_value', 'setting_key')->toArray();
+        $settings = SettingsCache::all();
         $parts = [];
         $parts[] = 'at least '.($settings['password_min_length'] ?? 8).' characters';
         if (($settings['password_require_uppercase'] ?? '1') === '1') {
