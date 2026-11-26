@@ -106,7 +106,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const url = filterForm.action + (params.toString() ? "?" + params.toString() : "");
         const requestId = ++loadCounter;
 
-        tableWrap.classList.add("table-loading");
+        var skel = window.HIMSkeleton ? window.HIMSkeleton.table(tableWrap, 6, 6) : null;
 
         fetch(url, {
             headers: { "X-Requested-With": "XMLHttpRequest" }
@@ -118,6 +118,7 @@ document.addEventListener("DOMContentLoaded", function () {
             })
             .catch(function () {})
             .finally(function () {
+                if (skel) skel.stop();
                 if (requestId === loadCounter) {
                     tableWrap.classList.remove("table-loading");
                 }

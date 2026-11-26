@@ -5,6 +5,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    {{-- Resume the page skeleton immediately if a navigation flagged it --}}
+    <script>
+        (function () {
+            try {
+                var flag = sessionStorage.getItem('hims_page_loading');
+                if (flag && Date.now() - Number(flag) < 10000) {
+                    document.documentElement.classList.add('hims-page-loading');
+                }
+            } catch (e) {}
+        })();
+    </script>
     <title>HIMS | @isset($pageTitle){{ $pageTitle }}@else{{ 'Sign in to the Hospital Information Management System' }}@endisset</title>
     {!! \App\Services\AppearanceSettings::cssVariables() !!}
 
@@ -22,6 +33,8 @@
     <!-- CSS -->
     <link rel="stylesheet" href="{{ vasset('assets/css/app.css') }}">
     <link rel="stylesheet" href="{{ vasset('assets/css/auth.css') }}">
+    <!-- Skeleton loading (shared by every page) -->
+    <link rel="stylesheet" href="{{ vasset('assets/css/components/skeleton.css') }}">
 </head>
 
 <body class="auth-body">
@@ -40,6 +53,8 @@
     @endphp
 
     <div class="auth-split">
+
+        @include('partials.page-skeleton')
 
         <aside class="auth-hero">
             <div class="auth-hero-brand">
@@ -75,6 +90,9 @@
 
     <!-- Bootstrap -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Skeleton loading controller -->
+    <script src="{{ vasset('assets/js/page-loader.js') }}"></script>
 
     <!-- Main JS -->
     <script src="{{ vasset('assets/js/app.js') }}"></script>

@@ -4,6 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    {{-- Resume the page skeleton immediately if a navigation flagged it --}}
+    <script>
+        (function () {
+            try {
+                var flag = sessionStorage.getItem('hims_page_loading');
+                if (flag && Date.now() - Number(flag) < 10000) {
+                    document.documentElement.classList.add('hims-page-loading');
+                }
+            } catch (e) {}
+        })();
+    </script>
     <title>Patients Portal | @yield('title', 'Patient Portal')</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,6 +24,8 @@
     <link rel="stylesheet" href="{{ vasset('assets/css/variables.css') }}">
     <link rel="stylesheet" href="{{ vasset('assets/css/typography.css') }}">
     <link rel="stylesheet" href="{{ vasset('assets/css/pages/portal.css') }}">
+    <!-- Skeleton loading (shared by every page) -->
+    <link rel="stylesheet" href="{{ vasset('assets/css/components/skeleton.css') }}">
     @stack('styles')
 </head>
 <body class="portal-body">
@@ -43,6 +56,7 @@
     </header>
 
     <main class="portal-main">
+        @include('partials.page-skeleton')
         @if (session('status'))
             <div class="portal-alert success" role="alert">{{ session('status') }}</div>
         @endif
@@ -64,6 +78,8 @@
         <p>Hospital staff? <a href="{{ route('login') }}">Sign in to the Staff Portal</a>.</p>
     </footer>
 
+    <!-- Skeleton loading controller -->
+    <script src="{{ vasset('assets/js/page-loader.js') }}"></script>
     <!-- Back/forward-cache guard: restored pages reload, so logged-out
          Back navigation re-requests instead of re-rendering cached PHI -->
     <script src="{{ vasset('assets/js/session-guard.js') }}"></script>

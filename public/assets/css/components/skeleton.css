@@ -1,0 +1,236 @@
+/* ======================================================
+   SKELETON LOADING — shared by every HTML page
+   ------------------------------------------------------
+   Two loading states live here:
+
+   1. Page skeleton — a full content-area placeholder shown
+      while the browser waits for a full (server-rendered)
+      page. Revealed by the inline head snippet + page-loader.js
+      via the `html.hims-page-loading` class, never by default.
+   2. Table skeleton — injected into an AJAX table wrapper
+      while search / filter / pagination HTML is fetched.
+
+   Uses only existing design tokens, so light/dark themes and
+   per-user appearance overrides work without extra rules.
+====================================================== */
+
+/* ---------- Shared shimmer ---------- */
+
+.hims-skel-line,
+.hims-skel-box,
+.hims-skel-icon,
+.hims-skel-bar {
+    border-radius: var(--radius-sm, 6px);
+    background: linear-gradient(
+        90deg,
+        var(--border-light, #EDF2F7) 25%,
+        var(--border-subtle, #F1F5F9) 37%,
+        var(--border-light, #EDF2F7) 63%
+    );
+    background-size: 400% 100%;
+    animation: hims-skel-shimmer 1.4s ease infinite;
+}
+
+@keyframes hims-skel-shimmer {
+    0%   { background-position: 100% 50%; }
+    100% { background-position: 0 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hims-skel-line,
+    .hims-skel-box,
+    .hims-skel-icon,
+    .hims-skel-bar {
+        animation: none;
+        background: var(--border-light, #EDF2F7);
+    }
+}
+
+.hims-skel-line { display: block; height: 12px; }
+.hims-skel-line.w-15 { width: 15%; }
+.hims-skel-line.w-20 { width: 20%; }
+.hims-skel-line.w-25 { width: 25%; }
+.hims-skel-line.w-35 { width: 35%; }
+.hims-skel-line.w-40 { width: 40%; }
+.hims-skel-line.w-50 { width: 50%; }
+.hims-skel-line.w-60 { width: 60%; }
+.hims-skel-line.w-75 { width: 75%; }
+.hims-skel-line.w-100 { width: 100%; }
+
+.hims-skel-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* ---------- 1. Page skeleton ---------- */
+
+.hims-skeleton {
+    display: none;
+    position: fixed;
+    top: 80px;                 /* matches .main-content padding-top */
+    left: 260px;               /* matches default .sidebar width */
+    right: 0;
+    bottom: 0;
+    z-index: 950;              /* above page content/navbar (900), below sidebar/modal */
+    box-sizing: border-box;
+    overflow: hidden;
+    padding: 35px 35px 24px;
+    background: var(--bg-page-alt2, var(--bg-body));
+}
+
+html.hims-page-loading .hims-skeleton { display: block; }
+
+/* Sidebar width / padding breakpoints mirror layout/content.css. */
+@media (max-width: 1440px) {
+    .hims-skeleton { top: 70px; left: 225px; padding: 24px; }
+}
+@media (max-width: 1280px) {
+    .hims-skeleton { left: 200px; padding: 18px; }
+}
+@media (max-width: 991px) {
+    .hims-skeleton { left: 0; padding: 16px; }
+}
+body.sidebar-collapsed .hims-skeleton { left: 84px; }
+@media (max-width: 991px) {
+    body.sidebar-collapsed .hims-skeleton { left: 0; }
+}
+
+/* Portal + auth have no sidebar. */
+.portal-body .hims-skeleton,
+.auth-body .hims-skeleton {
+    top: 0;
+    left: 0;
+    padding: 24px;
+}
+
+.hims-skel-head { margin-bottom: 22px; }
+.hims-skel-head .hims-skel-line + .hims-skel-line { margin-top: 10px; }
+
+.hims-skel-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.hims-skel-stat,
+.hims-skel-panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border-light, var(--border-color));
+    border-radius: var(--radius-lg, 14px);
+    box-shadow: var(--shadow-sm);
+    padding: 18px;
+}
+
+.hims-skel-stat { display: flex; flex-direction: column; gap: 11px; }
+
+.hims-skel-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    margin-bottom: 4px;
+}
+
+.hims-skel-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 18px;
+    margin-bottom: 18px;
+}
+
+.hims-skel-panel .hims-skel-line + .hims-skel-line { margin-top: 10px; }
+
+.hims-skel-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    height: 130px;
+    margin-top: 18px;
+    padding-bottom: 2px;
+    border-bottom: 1px solid var(--border-light, var(--border-color));
+}
+.hims-skel-chart .hims-skel-bar {
+    flex: 1;
+    min-width: 8px;
+    border-radius: 6px 6px 0 0;
+}
+
+.hims-skel-table { margin-bottom: 18px; }
+
+.hims-skel-thead,
+.hims-skel-trow {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border-light, var(--border-color));
+}
+.hims-skel-thead { margin-top: 16px; }
+.hims-skel-thead .hims-skel-line { height: 9px; }
+.hims-skel-trow .hims-skel-line { height: 13px; }
+
+/* Auth pages: keep the placeholder compact and card-shaped. */
+.auth-body .hims-skel-stats,
+.auth-body .hims-skel-cards,
+.auth-body .hims-skel-table { display: none; }
+.auth-body .hims-skel-login {
+    max-width: 440px;
+    margin: 40px auto;
+    padding: 28px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-light, var(--border-color));
+    border-radius: var(--radius-lg, 14px);
+    box-shadow: var(--shadow-md);
+}
+.auth-body .hims-skel-login .hims-skel-box { height: 42px; margin-top: 16px; }
+.auth-body .hims-skel-login .hims-skel-icon { margin: 0 auto 18px; }
+
+/* ---------- 2. AJAX table skeleton ---------- */
+
+.hims-table-skel {
+    padding: 4px 0;
+}
+
+.hims-table-skel-row {
+    padding: 13px 10px;
+    border-bottom: 1px solid var(--border-light, var(--border-color));
+}
+
+.hims-table-skel-cells {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+}
+
+.hims-table-skel-cells .hims-skel-line {
+    flex: 0 0 auto;
+    max-width: 32%;
+}
+
+.hims-table-skel-tr > td {
+    padding: 0;
+}
+
+.hims-table-skel-tr .hims-table-skel-cells {
+    padding: 13px 10px;
+    border-bottom: 1px solid var(--border-light, var(--border-color));
+}
+
+/* Keep the wrapper at full opacity while its skeleton is showing, even if a
+   legacy `.table-loading` class is still applied by an older page script. */
+[data-hims-skeleton="1"].table-loading { opacity: 1; }
+
+@media print {
+    .hims-skeleton,
+    .hims-table-skel,
+    .hims-table-skel-tr { display: none !important; }
+}

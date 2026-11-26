@@ -19,6 +19,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         var url = ajaxUrl + (params.toString() ? "?" + params.toString() : "");
         var requestId = ++loadCounter;
+        var skel = window.HIMSkeleton ? window.HIMSkeleton.table(tableWrap, 6, 6) : null;
 
         fetch(url, {
             headers: { "X-Requested-With": "XMLHttpRequest" }
@@ -28,6 +29,10 @@ document.addEventListener("DOMContentLoaded", function () {
             if (requestId !== loadCounter) return;
             if (tableWrap) tableWrap.innerHTML = data.html;
             if (paginationFooter) paginationFooter.innerHTML = data.pagination;
+        })
+        .catch(function () {})
+        .finally(function () {
+            if (skel) skel.stop();
         });
     }
 

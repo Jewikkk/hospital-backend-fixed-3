@@ -73,7 +73,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function setLoading(loading) {
         isFetching = loading;
-        if (tableBody) tableBody.style.opacity = loading ? "0.55" : "";
+        // Skeleton rows replace the tbody content, so never dim it here.
+        if (tableBody) tableBody.style.opacity = "";
         if (perPageSelect) perPageSelect.disabled = loading;
         if (refreshBtn) {
             refreshBtn.disabled = loading;
@@ -111,6 +112,7 @@ document.addEventListener("DOMContentLoaded", function () {
         var params = buildParams(page);
         pushState(params);
         setLoading(true);
+        var logSkel = window.HIMSkeleton ? window.HIMSkeleton.rows(tableBody, 4, 6) : null;
 
         fetch(ajaxUrl + "?" + params.toString(), {
             headers: { "X-Requested-With": "XMLHttpRequest", "Accept": "application/json" }
@@ -138,6 +140,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         })
         .finally(function () {
+            if (logSkel) logSkel.stop();
             setLoading(false);
         });
     }
