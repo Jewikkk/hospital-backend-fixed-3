@@ -85,7 +85,67 @@ Configuration (env; the sync is on by default):
   push hook (POST /api/account-requests, `source=corehr`) — the HIMS side
   of that contract is fully built and documented.
 
-## Direction A (HTTP push — only if HR1 gets a push hook later)
+## Direction A (HTTP push — HR1 built-in pusher, `POST /api/employees/sync`)
+
+HR1 (the newer HR SYSTEM build) has its own push button: it POSTs the whole
+employee roster to
+
+```http
+POST https://administration.djnrmhs.com/api/employees/sync
+Authorization: Bearer <HR1_INTEGRATION_API_KEY>
+x-api-key: <HR1_INTEGRATION_API_KEY>
+Content-Type: application/json
+
+{
+  "source": "HIMS", "system": "HR1",
+  "sentAt": "2026-11-18T18:54:17+08:00",
+  "count": 4,
+  "meta": {"source": "HIMS", "system": "HR1"},
+  "data": [ {
+      "employeeId": "USR-2", "firstName": "Maria", "lastName": "Santos",
+      "middleName": null, "suffix": null,
+      "employmentType": "Full-time", "employmentStatus": "Regular",
+      "email": "maria@example.test", "department": "HR Administration",
+      "position": "HR Officer", "status": "active",
+      "hireDate": "2024-06-03", "updatedAt": "2026-11-18 18:22:46"
+  } ]
+}
+```
+
+Implemented in HIMS (`EmployeeSyncController`) — machine-to-machine, gated by
+a **shared integration key**, not Sanctum. The key is sent in BOTH
+`x-api-key` and `Authorization: Bearer`; either is accepted. Set
+`HR1_INTEGRATION_API_KEY` in the HIMS env (empty key → 503). Constant-time
+compared; the key never appears in the response.
+
+Behaviour:
+
+- Creates a **pending account request** per employee (`source=corehr`) —
+  the same review pipeline as every other partner request. Nothing here
+  creates, updates or locks a user.
+- `external_ref` normalises to `HR1-<numeric id>` (`USR-2` → `HR1-2`) so a
+  push deduplicates against the read-only DB import for the same employee.
+  Re-pushes of the same roster are no-ops (`already_received`).
+- Employees whose email already exists in HIMS are skipped
+  (`skipped_existing_user`); employees with `status` ≠ `active` (or without
+  a name) are rejected and listed under `rejected` with a reason.
+- The verbatim employee object is stored in the request's `payload`.
+- Response `200`:
+  `{ ok, received, created, already_received, skipped_existing_user, rejected[] }`.
+  `401` = wrong/missing key; `503` = not configured; `422` = malformed body.
+- Audit: one `Administration` log line per push (`Info`).
+
+Configuration (env; the push is disabled until the key is set):
+
+| Key | Purpose |
+|---|---|
+| `HR1_INTEGRATION_API_KEY` | Shared secret; sent by HR1 as `x-api-key` and `Authorization: Bearer` |
+
+Note: the older HTTP push hook described below (`/api/account-requests`,
+`source=corehr`) still exists and accepts single partner requests; the
+roster pusher above is the one HR1's "Sync Employees" button uses.
+
+### Direction A (HTTP push hook — single request, legacy)
 
 If the HR1 team ever agrees to a one-line push hook on account creation,
 the same users flow through the ordinary ingest endpoint — the source is

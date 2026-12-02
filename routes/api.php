@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\Billing\InvoiceController;
 use App\Http\Controllers\Api\Claims\ClaimController;
 use App\Http\Controllers\Api\EMR\LabResultController;
 use App\Http\Controllers\Api\EMR\PatientController;
+use App\Http\Controllers\Api\Integration\EmployeeSyncController;
 use App\Models\UserAccountRequest;
 use Illuminate\Support\Facades\Route;
 
@@ -19,6 +20,12 @@ Route::post('/token', [TokenController::class, 'store'])->middleware('throttle:1
 // Pre-auth email-code issuance for MFA-enrolled email-method API users
 // (same credentials check; include the emailed code as mfa_code in /token).
 Route::post('/mfa/send-code', [TokenController::class, 'sendCode'])->middleware('throttle:5,1');
+
+// HR1 → HIMS employee sync — machine-to-machine push. Not a Sanctum route:
+// the shared integration key (x-api-key / Bearer) is checked inside the
+// controller before anything else. Creates pending account requests only.
+Route::post('/employees/sync', [EmployeeSyncController::class, 'store'])
+    ->middleware('throttle:30,1');
 
 Route::middleware(['auth:sanctum', 'active'])->group(function () {
 

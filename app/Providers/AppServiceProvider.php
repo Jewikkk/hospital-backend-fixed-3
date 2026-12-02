@@ -135,7 +135,11 @@ class AppServiceProvider extends ServiceProvider
                 $user = $event->user;
                 // Update last_login_at without firing extra events
                 // (saveQuietly skips observers so this never self-logs).
-                if (method_exists($user, 'forceFill')) {
+                // Only staff User rows have this column. Portal logins
+                // authenticate a PatientAccount, whose table has no
+                // last_login_at — writing it there throws and, because the
+                // exception is caught below, would also skip the audit log.
+                if ($user instanceof User) {
                     $user->forceFill(['last_login_at' => now()])->saveQuietly();
                 }
                 AuditLogger::log('User logged in', 'Authentication', [

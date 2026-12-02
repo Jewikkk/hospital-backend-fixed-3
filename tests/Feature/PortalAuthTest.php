@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivityLog;
 use App\Models\Patient;
 use App\Models\PatientAccount;
 use App\Models\User;
@@ -124,6 +125,43 @@ class PortalAuthTest extends TestCase
         ])->assertRedirect(route('portal.dashboard'));
 
         $this->assertAuthenticatedAs($account, 'patient');
+    }
+
+    public function test_portal_login_writes_an_audit_row_without_a_staff_user_id(): void
+    {
+        $patient = $this->makePatient();
+        $account = $this->linkedAccount($patient);
+
+        $this->post(route('portal.login'), [
+            'email' => $account->email,
+            'password' => 'Password1!',
+        ])->assertRedirect(route('portal.dashboard'));
+
+        $log = ActivityLog::where('module', 'Patient Portal')
+            ->where('action', 'Portal sign-in')
+            ->firstOrFail();
+
+        // patient_accounts is not users: writing its id into
+        // activity_logs.user_id violates the foreign key and loses the row.
+        $this->assertNull($log->user_id);
+        $this->assertSame($account->name, $log->user);
+        $this->assertStringContainsString((string) $account->id, (string) $log->details);
+    }
+
+    public function test_staff_login_still_records_last_login_at_and_audit_user_id(): void
+    {
+        $staff = $this->makeStaff();
+
+        $this->post(route('login'), [
+            'email' => $staff->email,
+            'password' => 'password',
+        ]);
+
+        $this->assertNotNull($staff->fresh()->last_login_at);
+        $this->assertDatabaseHas('activity_logs', [
+            'action' => 'User logged in',
+            'user_id' => $staff->id,
+        ]);
     }
 
     public function test_repeated_bad_portal_passwords_lock_out(): void

@@ -38,13 +38,20 @@ return [
 
     // Inbound leg (HR1 → HIMS): `php artisan corehr:sync-accounts` reads
     // HR1's database read-only and imports new accounts as pending
-    // requests. HIMS never writes to the HR1 database.
+    // requests. HIMS never writes to the HR1 database. There is also an
+    // HTTP push: HR1 calls POST /api/employees/sync with a shared
+    // integration key (see EmployeeSyncController) — same import effect,
+    // same pending-request pipeline, no DB credentials needed.
     'sync' => [
         // HR1_SYNC_ENABLED=false turns the command and the web "Sync HR1"
         // button into a no-op (the page keeps working as usual).
         'enabled' => env('HR1_SYNC_ENABLED', true),
         // Named connection from config/database.php.
         'connection' => env('HR1_DB_CONNECTION', 'hr1'),
+        // Shared key HR1 sends as both `x-api-key` and
+        // `Authorization: Bearer` when pushing employees to
+        // /api/employees/sync. Empty = the endpoint answers 503.
+        'inbound_key' => env('HR1_INTEGRATION_API_KEY', ''),
         // HR1 roles imported into HIMS as pending accounts. SUPER_ADMIN and
         // PATIENT are deliberately absent — HIMS administration is HIMS'
         // own concern, and hospital patients don't belong in the admin queue.

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ActivityLog;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -111,7 +112,12 @@ class AuditLogger
 
             $row = ActivityLog::create([
                 'user' => $user?->name ?? $user?->email ?? 'System',
-                'user_id' => $user?->id ?? null,
+                // activity_logs.user_id is a foreign key to users.id. Portal
+                // actions pass a PatientAccount (a different table/guard), so
+                // its id would violate the constraint and lose the audit row.
+                // Keep those events attributable via `user` and the account
+                // id already present in `details` instead.
+                'user_id' => $user instanceof User ? $user->id : null,
                 'action' => $action,
                 'module' => $module,
                 'details' => $detailsJson,
