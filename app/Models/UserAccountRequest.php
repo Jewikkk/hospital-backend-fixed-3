@@ -35,7 +35,7 @@ class UserAccountRequest extends Model
      *
      * @var list<string>
      */
-    public const SOURCES = ['sprs', 'ibms', 'corehr'];
+    public const SOURCES = ['sprs', 'ibms', 'corehr', 'supplychain'];
 
     /**
      * Sanctum ability that unlocks the ingest endpoint. Deliberately not
@@ -92,5 +92,19 @@ class UserAccountRequest extends Model
             'reviewed_by' => $actor?->id,
             'reviewed_at' => now(),
         ])->save();
+
+        // A pulled LOG1 account already exists on their side. Remember its
+        // id on the user so later HIMS changes PATCH that same record
+        // instead of creating a duplicate via POST /users.
+        if ($this->source === 'supplychain' && $createdUser->supplychain_user_id === null) {
+            $raw = $this->payload;
+            $externalId = is_array($raw) ? ($raw['id'] ?? $raw['userId'] ?? null) : null;
+            if ($externalId === null && str_starts_with((string) $this->external_ref, 'SUPPLY-')) {
+                $externalId = substr((string) $this->external_ref, 7);
+            }
+            if ($externalId !== null && $externalId !== '') {
+                $createdUser->forceFill(['supplychain_user_id' => (string) $externalId])->saveQuietly();
+            }
+        }
     }
 }

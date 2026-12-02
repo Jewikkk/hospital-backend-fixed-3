@@ -10,6 +10,7 @@ use App\Jobs\PushAccountToCoreHr;
 use App\Models\User;
 use App\Models\UserAccountRequest;
 use App\Services\AuditLogger;
+use App\Services\SupplyChainSyncDispatcher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -72,7 +73,7 @@ class UserController extends Controller
      * email pre-verified) — a System Administrator is vouching for them,
      * same as the web console.
      */
-    public function store(StoreUserRequest $request): JsonResponse
+    public function store(StoreUserRequest $request, SupplyChainSyncDispatcher $supplyChain): JsonResponse
     {
         $validated = $request->validated();
 
@@ -148,6 +149,9 @@ class UserController extends Controller
             );
         }
 
+        // Supply Chain (LOG1) sync — AFTER commit, best-effort.
+        $supplyChain->created($user, $request->user());
+
         $resource = UserResource::make($user->fresh());
         $resource->permissions = User::PERMISSIONS[$user->role] ?? [];
 
@@ -158,7 +162,7 @@ class UserController extends Controller
      * Update name/contact fields and/or the role. user_type follows the
      * role automatically (User::booted saving hook).
      */
-    public function update(UpdateUserRequest $request, User $user): JsonResponse|UserResource
+    public function update(UpdateUserRequest $request, User $user, SupplyChainSyncDispatcher $supplyChain): JsonResponse|UserResource
     {
         $validated = $request->validated();
 
@@ -189,6 +193,8 @@ class UserController extends Controller
             'Info', 'Success', $request->user()
         );
 
+        $supplyChain->updated($user, $request->user());
+
         $resource = UserResource::make($user->fresh());
         $resource->permissions = User::PERMISSIONS[$user->role] ?? [];
 
@@ -199,7 +205,7 @@ class UserController extends Controller
      * Lock/unlock an account (Active <-> Locked). A Locked account keeps
      * its session but is held out of protected modules by EnsureUserIsActive.
      */
-    public function toggleLock(Request $request, User $user): JsonResponse|UserResource
+    public function toggleLock(Request $request, User $user, SupplyChainSyncDispatcher $supplyChain): JsonResponse|UserResource
     {
         if (! $request->user()->canEditModule('admin')) {
             abort(403, 'You do not have permission to manage users.');
@@ -226,6 +232,8 @@ class UserController extends Controller
             ['target_email' => $user->email, 'new_status' => $newStatus],
             $newStatus === 'Locked' ? 'Warning' : 'Info', 'Success', $request->user()
         );
+
+        $supplyChain->statusChanged($user, $request->user());
 
         return UserResource::make($user->fresh());
     }

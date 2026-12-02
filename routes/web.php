@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\CoreHrSyncController;
 use App\Http\Controllers\Admin\InsuranceController;
 use App\Http\Controllers\Admin\PrivacyController;
+use App\Http\Controllers\Admin\SupplyChainSyncController;
 use App\Http\Controllers\Analytics\AnalyticsController;
 use App\Http\Controllers\Archive\ArchiveCenterController;
 use App\Http\Controllers\Auth\MfaSetupController;
@@ -274,6 +275,8 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         // "Sync HR1" — pull new accounts from the HR1 (Core HR) database into
         // the pending-requests queue. Same service as `php artisan corehr:sync-accounts`.
         Route::post('/corehr/sync', [CoreHrSyncController::class, 'sync'])->name('corehr.sync');
+        // "Sync LOG1" — pull new staff from Supply Chain into the same queue.
+        Route::post('/supplychain/sync', [SupplyChainSyncController::class, 'sync'])->name('supplychain.sync');
         Route::get('/users-roles/data', [AdminController::class, 'usersRolesData'])->name('users-roles.data');
         Route::get('/users/check-availability', [AdminController::class, 'checkAvailability'])->name('users.check-availability');
         Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');

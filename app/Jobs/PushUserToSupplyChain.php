@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\User;
+use App\Services\AuditLogger;
+use App\Services\SupplyChainApiException;
+use App\Services\SupplyChainApiService;
+use App\Services\SupplyChainRoleMapper;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use Throwable;
+
+/**
+ * Push a HIMS account change to Supply Chain (LOG1).
+ *
+ * Dispatched AFTER the HIMS transaction commits: the account change is never
+ * rolled back over the integration. Retries 5xx/transport with backoff; 4xx
+ * is terminal (they rejected the payload; resending it is pointless).
+ *
+ * Roles not in config('supplychain.role_map') are HIMS-only and never leave
+ * this job — a clinician cannot gain supply-chain access by having an
+ * account here. No password is ever included in the payload.
+ */
+class PushUserToSupplyChain implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    public int $tries = 3;
+
+    /** @var array<int,int> */
+    public array $backoff = [10, 60, 300];
+
+    public int $timeout = 20;
+
+    /** @param string $event created|updated|status|archived */
+    public function __construct(
+        public int $userId,
+        public string $event,
+        public ?int $actorId = null,
+    ) {}
+
+    public function handle(SupplyChainApiService $api, SupplyChainRoleMapper $mapper): void
+    {
+        if (! $api->enabled()) {
+            AuditLogger::log(
+                "Supply Chain sync disabled — skipped user #{$this->userId} ({$this->event})",
+                'Administration', ['user_id' => $this->userId, 'event' => $this->event], 'Info', 'Success'
+            );
+
+            return;
+        }
+
+        $user = User::withTrashed()->find($this->userId);
+        if (! $user) {
+            AuditLogger::log(
+                "Supply Chain sync skipped — user #{$this->userId} no longer exists",
+                'Administration', ['user_id' => $this->userId, 'event' => $this->event], 'Info', 'Failed'
+            );
+
+            return;
+        }
+
+        $log1Role = $mapper->forHimsRole($user->role);
+        if ($log1Role === null) {
+            AuditLogger::log(
+                "Supply Chain sync skipped — role {$user->role} has no LOG1 mapping ({$user->name})",
+                'Administration', ['user_id' => $user->id, 'role' => $user->role], 'Info', 'Success'
+            );
+
+            return;
+        }
+
+        if (! $api->configured()) {
+            AuditLogger::log(
+                "Supply Chain sync not configured — skipped {$user->name}",
+                'Administration',
+                ['user_id' => $user->id, 'event' => $this->event, 'error' => 'SUPPLYCHAIN_BASE_URL / SUPPLYCHAIN_API_KEY are empty'],
+                'Warning', 'Failed'
+            );
+
+            return;
+        }
+
+        $payload = [
+            'hims_user_id' => $user->id,
+            'emp_id' => $user->emp_id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'department' => $user->department,
+            'role' => $log1Role,
+            'status' => $this->statusFor($user),
+        ];
+
+        try {
+            if ($user->supplychain_user_id !== null) {
+                $api->updateUser((string) $user->supplychain_user_id, $payload);
+                $action = "Updated {$user->name} ({$user->emp_id}) in Supply Chain (LOG1 role: {$log1Role})";
+            } else {
+                $result = $api->createUser($payload + [
+                    'source' => 'hims',
+                    'external_ref' => 'HIMS-'.$user->id,
+                ]);
+                $externalId = $result['id'] ?? ($result['data']['id'] ?? null);
+                if ($externalId !== null) {
+                    // saveQuietly so this bookkeeping write never self-audits.
+                    $user->forceFill(['supplychain_user_id' => (string) $externalId])->saveQuietly();
+                }
+                $action = "Pushed {$user->name} ({$user->emp_id}) to Supply Chain (LOG1 role: {$log1Role})";
+            }
+        } catch (SupplyChainApiException $e) {
+            if (! $e->terminal) {
+                throw $e; // transient — let the queue retry.
+            }
+
+            AuditLogger::log(
+                "Supply Chain rejected {$user->name} ({$user->emp_id}): ".$e->getMessage(),
+                'Administration',
+                [
+                    'user_id' => $user->id,
+                    'event' => $this->event,
+                    'http_status' => $e->status,
+                    'error' => $e->getMessage(),
+                ],
+                'Warning', 'Failed'
+            );
+
+            return;
+        }
+
+        AuditLogger::log(
+            $action,
+            'Administration',
+            ['user_id' => $user->id, 'event' => $this->event, 'log1_role' => $log1Role, 'actor_id' => $this->actorId],
+            'Info', 'Success'
+        );
+    }
+
+    /** Terminal failure — attempts exhausted; the human recovery path is audited. */
+    public function failed(?Throwable $e): void
+    {
+        AuditLogger::log(
+            "Supply Chain sync FAILED for user #{$this->userId} — re-push with: php artisan supplychain:repush {$this->userId}",
+            'Administration',
+            ['user_id' => $this->userId, 'event' => $this->event, 'error' => $e?->getMessage()],
+            'Critical', 'Failed'
+        );
+    }
+
+    private function statusFor(User $user): string
+    {
+        return ($user->trashed() || $user->status !== 'Active') ? 'inactive' : 'active';
+    }
+}

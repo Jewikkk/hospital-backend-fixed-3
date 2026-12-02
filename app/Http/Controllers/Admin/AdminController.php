@@ -26,6 +26,7 @@ use App\Services\MfaService;
 use App\Services\NotificationSettings;
 use App\Services\SettingsCache;
 use App\Services\StepUp;
+use App\Services\SupplyChainSyncDispatcher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -347,7 +348,7 @@ class AdminController extends Controller
      * which lands as Unassigned/Pending and needs this same screen to
      * approve it.
      */
-    public function storeUser(StoreUserRequest $request): RedirectResponse
+    public function storeUser(StoreUserRequest $request, SupplyChainSyncDispatcher $supplyChain): RedirectResponse
     {
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
 
@@ -430,10 +431,14 @@ class AdminController extends Controller
             );
         }
 
+        // Supply Chain (LOG1) sync — AFTER commit, best-effort. Roles without
+        // a LOG1 mapping are skipped inside the job.
+        $supplyChain->created($user, $request->user());
+
         return back()->with('status', "Account created for {$user->name}.");
     }
 
-    public function updateUser(UpdateUserRequest $request, User $user): RedirectResponse
+    public function updateUser(UpdateUserRequest $request, User $user, SupplyChainSyncDispatcher $supplyChain): RedirectResponse
     {
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
 
@@ -462,10 +467,12 @@ class AdminController extends Controller
             'Info', 'Success', $request->user()
         );
 
+        $supplyChain->updated($user, $request->user());
+
         return back()->with('status', "Account updated for {$user->name}.");
     }
 
-    public function toggleLock(Request $request, User $user): RedirectResponse
+    public function toggleLock(Request $request, User $user, SupplyChainSyncDispatcher $supplyChain): RedirectResponse
     {
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
         abort_if($user->id === $request->user()->id, 403, 'You cannot lock your own account.');
@@ -485,6 +492,8 @@ class AdminController extends Controller
             ['target_email' => $user->email, 'new_status' => $newStatus],
             $newStatus === 'Locked' ? 'Warning' : 'Info', 'Success', $request->user()
         );
+
+        $supplyChain->statusChanged($user, $request->user());
 
         return back()->with('status', "{$user->name} is now {$newStatus}.");
     }
@@ -510,7 +519,7 @@ class AdminController extends Controller
      * is cut off from all devices the moment it is archived (defense in
      * depth: the auth provider already refuses to resolve trashed users).
      */
-    public function archiveUser(Request $request, User $user): RedirectResponse
+    public function archiveUser(Request $request, User $user, SupplyChainSyncDispatcher $supplyChain): RedirectResponse
     {
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
         abort_if($user->id === $request->user()->id, 403, 'You cannot archive your own account.');
@@ -553,6 +562,8 @@ class AdminController extends Controller
             ['archived_role' => $user->role ?? null, 'note' => 'API tokens and sessions revoked'],
             'Warning', 'Success', $request->user()
         );
+
+        $supplyChain->archived($user, $request->user());
 
         return back()->with('status', "Account for {$name} archived. Sessions and API tokens revoked.");
     }
