@@ -66,26 +66,38 @@ Triggers after the HIMS transaction commits, on **all** paths (web console
 and `POST/PATCH /api/admin/users`): create, update, lock/unlock, archive.
 `PushUserToSupplyChain` is queued (`tries=3`, backoff 10/60/300s).
 
-`POST /users` payload (no password):
+`POST /users` payload (no password) — matches the partner contract:
 
 ```json
 {
-  "hims_user_id": 12,
-  "emp_id": "EMP-L1-007",
-  "name": "Juan Dela Cruz",
+  "sas_user_id": "HIMS-12",
   "email": "juan@supply.test",
+  "name": "Juan Dela Cruz",
   "department": "Warehouse",
   "role": "inventory_manager",
-  "status": "active",
-  "source": "hims",
-  "external_ref": "HIMS-12"
+  "employee_id": "EMP-L1-007",
+  "send_activation_email": true
 }
 ```
 
-The returned `id` is stored in `users.supplychain_user_id`; later changes use
-`PATCH /users/{id}` with the same identity fields plus `status`
-(`active` / `inactive`). A user pulled from LOG1 already has that id recorded
-when the admin converts its request, so it is PATCHed, never duplicated.
+- `sas_user_id` is required (max 100): our stable unique id. Prefix `HIMS-`
+  (config `supplychain.sas_id_prefix`); re-sending the same id returns
+  `200 linked`/`updated`/`unchanged`, so retries never duplicate.
+- `name` may be our single full-name field, or we would send
+  `first_name` + `surname` (+ `middle_name`) if our side split it. It doesn't.
+- `department` max 100; `employee_id` optional (max 50; LOG1 generates
+  `EMP-XXXX` when absent); `role` must be one of the seven LOG1 roles.
+- `send_activation_email` defaults true; **no password is ever sent** — LOG1
+  issues its own activation/password-setup email.
+- Unknown/extra keys are not sent; validation mismatch returns `422` with an
+  `errors` object.
+
+The created response's **`external_id`** is stored in
+`users.supplychain_user_id`; later changes use `PATCH /users/{external_id}`
+with the same identity fields plus `status` (`inactive`/`active`) and
+`active` (`false`/`true`) for deactivate/reactivate. A user pulled from LOG1
+already has that id recorded when the admin converts its request, so it is
+PATCHed, never duplicated.
 
 **Role filter:** only HIMS roles present in `config/supplychain.php → role_map`
 are synced. Physician, Nurse, Claims Officer and Unassigned are deliberately

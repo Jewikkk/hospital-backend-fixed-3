@@ -42,7 +42,7 @@ class SupplyChainSyncTest extends TestCase
             'api.pwnedpasswords.com*' => Http::response("000001111122222333334444455555666667:3\n", 200),
             'supply.test/*' => Http::response(
                 $users === null
-                    ? ['id' => 'LOG1-100', 'ok' => true]
+                    ? ['external_id' => 'LOG1-100', 'action' => 'created', 'status' => 'pending_activation']
                     : ['data' => $users, 'links' => ['next' => null]],
                 $status
             ),
@@ -98,11 +98,19 @@ class SupplyChainSyncTest extends TestCase
             return $request->method() === 'POST'
                 && $request->url() === 'https://supply.test/api/v1/integrations/admin/users'
                 && $request->header('X-API-Key')[0] === 'test-key'
-                && $request['hims_user_id'] === $user->id
-                && $request['emp_id'] === 'EMP-SC-001'
+                && $request['sas_user_id'] === 'HIMS-'.$user->id
+                && $request['email'] === 'maria.sc@example.test'
+                && $request['name'] === 'Maria Dela Cruz'
+                && $request['department'] === 'Administration'
                 && $request['role'] === 'administrator'
-                && $request['status'] === 'active'
-                && $request['external_ref'] === 'HIMS-'.$user->id
+                && $request['employee_id'] === 'EMP-SC-001'
+                && $request['send_activation_email'] === true
+                && ! isset($request['hims_user_id'])
+                && ! isset($request['emp_id'])
+                && ! isset($request['status'])
+                && ! isset($request['active'])
+                && ! isset($request['external_ref'])
+                && ! isset($request['source'])
                 && ! isset($request['password']);
         });
 
@@ -160,6 +168,7 @@ class SupplyChainSyncTest extends TestCase
         Http::assertSent(fn ($request) => $request->method() === 'PATCH'
             && str_ends_with($request->url(), '/users/LOG1-56')
             && $request['status'] === 'inactive'
+            && $request['active'] === false
             && $request['role'] === 'viewer');
 
         Http::fake([

@@ -98,7 +98,7 @@ class UserAccountRequest extends Model
         // instead of creating a duplicate via POST /users.
         if ($this->source === 'supplychain' && $createdUser->supplychain_user_id === null) {
             $raw = $this->payload;
-            $externalId = is_array($raw) ? ($raw['id'] ?? $raw['userId'] ?? null) : null;
+            $externalId = is_array($raw) ? ($raw['external_id'] ?? $raw['id'] ?? $raw['userId'] ?? null) : null;
             if ($externalId === null && str_starts_with((string) $this->external_ref, 'SUPPLY-')) {
                 $externalId = substr((string) $this->external_ref, 7);
             }

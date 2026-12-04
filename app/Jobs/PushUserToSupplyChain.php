@@ -12,6 +12,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -85,30 +86,41 @@ class PushUserToSupplyChain implements ShouldQueue
             return;
         }
 
+        // The Supply Chain (LOG1) contract. `sas_user_id` is our stable,
+        // unique id; `employee_id` is optional (LOG1 generates EMP-XXXX when
+        // absent); a single `name` field is accepted. No password, no extra
+        // keys. `status`/`active` are added below for updates/deactivation.
+        $sasUserId = (string) config('supplychain.sas_id_prefix', 'HIMS-').$user->id;
+        $department = $this->clip((string) ($user->department ?? ''), 100);
+        if ($department === '') {
+            $department = 'General'; // their `department` is required
+        }
+
         $payload = [
-            'hims_user_id' => $user->id,
-            'emp_id' => $user->emp_id,
-            'name' => $user->name,
+            'sas_user_id' => $sasUserId,
             'email' => $user->email,
-            'department' => $user->department,
+            'name' => $user->name,
+            'department' => $department,
             'role' => $log1Role,
-            'status' => $this->statusFor($user),
         ];
+
+        if ($user->emp_id !== null && $user->emp_id !== '') {
+            $payload['employee_id'] = $this->clip((string) $user->emp_id, 50);
+        }
 
         try {
             if ($user->supplychain_user_id !== null) {
-                $api->updateUser((string) $user->supplychain_user_id, $payload);
+                $patch = $payload + $this->activityState($user);
+                $api->updateUser((string) $user->supplychain_user_id, $patch);
                 $action = "Updated {$user->name} ({$user->emp_id}) in Supply Chain (LOG1 role: {$log1Role})";
             } else {
                 $result = $api->createUser($payload + [
-                    'source' => 'hims',
-                    'external_ref' => 'HIMS-'.$user->id,
+                    'send_activation_email' => (bool) config('supplychain.send_activation_email', true),
                 ]);
-                $externalId = $result['id'] ?? ($result['data']['id'] ?? null);
-                if ($externalId !== null) {
-                    // saveQuietly so this bookkeeping write never self-audits.
-                    $user->forceFill(['supplychain_user_id' => (string) $externalId])->saveQuietly();
-                }
+                $externalId = $result['external_id'] ?? ($result['data']['external_id'] ?? null);
+                $storeId = $externalId !== null ? (string) $externalId : $sasUserId;
+                // saveQuietly so this bookkeeping write never self-audits.
+                $user->forceFill(['supplychain_user_id' => $storeId])->saveQuietly();
                 $action = "Pushed {$user->name} ({$user->emp_id}) to Supply Chain (LOG1 role: {$log1Role})";
             }
         } catch (SupplyChainApiException $e) {
@@ -150,8 +162,16 @@ class PushUserToSupplyChain implements ShouldQueue
         );
     }
 
-    private function statusFor(User $user): string
+    /** @return array{status: string, active: bool} */
+    private function activityState(User $user): array
     {
-        return ($user->trashed() || $user->status !== 'Active') ? 'inactive' : 'active';
+        $active = ! $user->trashed() && $user->status === 'Active';
+
+        return ['status' => $active ? 'active' : 'inactive', 'active' => $active];
+    }
+
+    private function clip(string $value, int $max): string
+    {
+        return Str::limit($value, $max, '');
     }
 }

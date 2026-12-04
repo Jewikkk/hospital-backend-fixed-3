@@ -32,6 +32,14 @@ return [
     // Per-request timeout in seconds — an unreachable partner must fail fast.
     'timeout' => (int) env('SUPPLYCHAIN_TIMEOUT', 10),
 
+    // Their POST/PATCH contract calls our unique staff id `sas_user_id`.
+    // Prefixing keeps it unique across the partner systems we integrate with.
+    'sas_id_prefix' => env('SUPPLYCHAIN_SAS_ID_PREFIX', 'HIMS-'),
+
+    // LOG1 sends its own activation / password-setup email. HIMS never
+    // transmits a password; this flag is always true for a created account.
+    'send_activation_email' => filter_var(env('SUPPLYCHAIN_SEND_ACTIVATION_EMAIL', true), FILTER_VALIDATE_BOOL),
+
     // The seven LOG1 roles, verbatim as Supply Chain defines them.
     'log1_roles' => [
         'administrator', 'inventory_manager', 'warehouse_staff',
