@@ -24,6 +24,7 @@ use App\Services\BillGenerator;
 use App\Services\BillingSequence;
 use App\Services\BillingSettings;
 use App\Services\ChargeSet;
+use App\Services\FinanceGlService;
 use App\Services\InvoiceFinalizer;
 use App\Services\MfaService;
 use App\Services\NotificationSettings;
@@ -2035,6 +2036,12 @@ class BillingController extends Controller
 
         $this->logBillingActivity($request, "Recorded payment {$payment->receipt_no} (PHP ".number_format($payment->amount_paid, 2).") via {$payment->payment_method}", 'Info', json_encode(['payment_id' => $payment->id, 'receipt_no' => $payment->receipt_no, 'invoice_id' => $payment->invoice_id, 'patient_id' => $payment->patient_id, 'amount' => $payment->amount_paid]));
 
+        // Only completed receipts move money. A Pending receipt is parked
+        // until completePayment() turns it into a posting.
+        if ($payment->status === Payment::STATUS_COMPLETED) {
+            app(FinanceGlService::class)->paymentCompleted($payment);
+        }
+
         return back()->with('status', "Payment {$payment->receipt_no} recorded successfully.");
     }
 
@@ -2155,6 +2162,14 @@ class BillingController extends Controller
             ])
         );
 
+        // One receipt per retired invoice (plus any patient-level advance).
+        // Each is its own GL posting, keyed by its receipt number.
+        foreach ($result['payments'] as $createdPayment) {
+            if ($createdPayment->status === Payment::STATUS_COMPLETED) {
+                app(FinanceGlService::class)->paymentCompleted($createdPayment);
+            }
+        }
+
         $message = $result['advance'] > 0
             ? sprintf(
                 'Payment applied: PHP %s across %d invoice(s), with PHP %s held as an advance.',
@@ -2264,6 +2279,13 @@ class BillingController extends Controller
             ])
         );
 
+        // Claim payout is this receipt, not a second journal entry: the claim
+        // number travels as a link so the GL sees the reimbursement once.
+        app(FinanceGlService::class)->paymentCompleted(
+            $result['payment'],
+            $result['claim']?->claim_no
+        );
+
         return back()->with('status', $result['fully_settled']
             ? "Insurance remittance {$result['payment']->receipt_no} recorded. The claim is now marked as paid."
             : "Insurance remittance {$result['payment']->receipt_no} recorded. The claim is partially paid.");
@@ -2313,6 +2335,11 @@ class BillingController extends Controller
         }
 
         $this->logBillingActivity($request, "Completed payment {$payment->receipt_no}", 'Info', json_encode(['payment_id' => $payment->id, 'receipt_no' => $payment->receipt_no]));
+
+        // The local model still holds Pending; refresh before deciding to post.
+        if ($payment->refresh()->status === Payment::STATUS_COMPLETED) {
+            app(FinanceGlService::class)->paymentCompleted($payment);
+        }
 
         return back()->with('status', "Payment {$payment->receipt_no} completed and applied.");
     }
@@ -2735,6 +2762,10 @@ class BillingController extends Controller
             ]);
             $locked->update(['status' => 'Refunded']);
 
+            // GL reversal: DR AR / CR cash. The original receipt stays in the
+            // GL as history; the new Refunded receipt carries the reversal.
+            app(FinanceGlService::class)->paymentRefunded($reversal, $locked);
+
             if ($locked->invoice_id) {
                 $invoiceLocked = Invoice::where('id', $locked->invoice_id)->lockForUpdate()->first();
                 if ($invoiceLocked) {
@@ -2935,6 +2966,12 @@ class BillingController extends Controller
                 'status' => 'Refunded',
             ]);
 
+            // Two entries: remove the receivable/revenue recognition, then
+            // reverse any cash that had been collected against it. A voided
+            // unpaid bill only produces the first entry.
+            app(FinanceGlService::class)->invoiceVoided($locked);
+            app(FinanceGlService::class)->paymentRefunded($payment, null);
+
             $locked->delete();
 
             ArchiveEvents::record(
@@ -3022,6 +3059,12 @@ class BillingController extends Controller
             }
 
             $locked->restore();
+
+            // A restored finalized bill re-enters the receivable book and needs
+            // a re-posting entry. A restored draft never was a receivable.
+            if (! $locked->isDraft()) {
+                app(FinanceGlService::class)->invoiceRestored($locked);
+            }
 
             // Un-discarding a draft revives its draft key only when the stay
             // has no live draft holding it; otherwise the restored draft

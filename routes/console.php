@@ -42,3 +42,8 @@ Schedule::command('billing:refresh-overdue')->dailyAt('00:10');
 // Hourly rather than daily because a Daily schedule that only gets one pass a
 // day is at the mercy of the window the scheduler happens to restart in.
 Schedule::command('reports:run-due')->hourly();
+
+// FIN-CORE GL: dispatch committed outbox rows. The command self-skips unless
+// the integration is enabled; withoutOverlapping prevents a slow queue from
+// dispatching the same row twice on the next scheduler tick.
+Schedule::command('finance:push-gl')->everyMinute()->withoutOverlapping(5);

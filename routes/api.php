@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\Claims\ClaimController;
 use App\Http\Controllers\Api\EMR\LabResultController;
 use App\Http\Controllers\Api\EMR\PatientController;
 use App\Http\Controllers\Api\Integration\EmployeeSyncController;
+use App\Http\Controllers\Api\V1\FinanceIntegrationController;
 use App\Models\UserAccountRequest;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +27,15 @@ Route::post('/mfa/send-code', [TokenController::class, 'sendCode'])->middleware(
 // controller before anything else. Creates pending account requests only.
 Route::post('/employees/sync', [EmployeeSyncController::class, 'store'])
     ->middleware('throttle:30,1');
+
+// FIN-CORE -> HIMS (reconciliation pull). Machine Bearer token verified inside
+// the finance controller, no Sanctum user token and no browser session.
+// Read-only; posting is the other direction and uses the outbox + job.
+Route::prefix('v1/integrations/finance')
+    ->middleware('throttle:60,1')
+    ->group(function () {
+        Route::get('/billing-report', [FinanceIntegrationController::class, 'billingReport']);
+    });
 
 Route::middleware(['auth:sanctum', 'active'])->group(function () {
 

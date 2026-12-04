@@ -141,6 +141,7 @@
                  per record. --}}
             <li><a class="submenu-item {{ $route === 'archive.center' ? 'active' : '' }}" href="{{ route('archive.center') }}">Archive Center</a></li>
             <li><a class="submenu-item {{ $route === 'admin.insurance.index' ? 'active' : '' }}" href="{{ route('admin.insurance.index') }}">Insurance &amp; HMO</a></li>
+            <li><a class="submenu-item {{ $route === 'admin.finance-outbox' ? 'active' : '' }}" href="{{ route('admin.finance-outbox') }}">FIN-CORE Outbox</a></li>
             <li><a class="submenu-item {{ $route === 'admin.activity-logs' ? 'active' : '' }}" href="{{ route('admin.activity-logs') }}">Activity Logs</a></li>
             <li><a class="submenu-item {{ $route === 'admin.system-settings' ? 'active' : '' }}" href="{{ route('admin.system-settings') }}">System Settings</a></li>
             <li><a class="submenu-item {{ $route === 'admin.backup-restore' ? 'active' : '' }}" href="{{ route('admin.backup-restore') }}">Backup &amp; Restore</a></li>

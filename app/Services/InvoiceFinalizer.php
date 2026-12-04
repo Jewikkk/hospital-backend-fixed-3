@@ -97,6 +97,11 @@ class InvoiceFinalizer
                 $actor
             );
 
+            // FIN-CORE GL: the finalized bill is now a receivable. The service
+            // writes its journal entry in this transaction and dispatches the
+            // delivery job only after the commit above succeeds.
+            app(FinanceGlService::class)->invoiceFinalized($locked);
+
             return $locked;
         });
     }

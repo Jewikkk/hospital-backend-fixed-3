@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AccountRequestController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\CoreHrSyncController;
+use App\Http\Controllers\Admin\FinanceOutboxController;
 use App\Http\Controllers\Admin\InsuranceController;
 use App\Http\Controllers\Admin\PrivacyController;
 use App\Http\Controllers\Admin\SupplyChainSyncController;
@@ -258,6 +259,11 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         Route::post('/privacy/accounts/{account}/link', [PrivacyController::class, 'linkAccount'])->middleware('idempotency')->name('privacy.accounts.link');
         Route::post('/privacy/accounts/{account}/lock', [PrivacyController::class, 'lockAccount'])->middleware('idempotency')->name('privacy.accounts.lock');
         Route::post('/privacy/accounts/{account}/unlock', [PrivacyController::class, 'unlockAccount'])->middleware('idempotency')->name('privacy.accounts.unlock');
+        // FIN-CORE GL outbox: delivery status and audited manual re-queue.
+        Route::get('/finance-outbox', [FinanceOutboxController::class, 'index'])->name('finance-outbox');
+        Route::post('/finance-outbox/{outbox}/retry', [FinanceOutboxController::class, 'retry'])
+            ->middleware('idempotency')
+            ->name('finance-outbox.retry');
         Route::get('/data-quality', [AnalyticsController::class, 'dataQuality'])->name('data-quality');
         // HMO / insurer and coverage-package master data.
         Route::get('/insurance', [InsuranceController::class, 'index'])->name('insurance.index');

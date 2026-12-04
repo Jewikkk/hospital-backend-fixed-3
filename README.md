@@ -171,7 +171,7 @@ Cross-team FKs remain local lookups by `patient_no` / `admission_no` while integ
 | [#44](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/44) | Domain config & HTTPS — `APP_URL`, Sanctum, CORS, TrustProxies | 🔲 OPEN |
 | [#45](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/45) | `SPRS → EMRS` `POST https://admin.hims.local/api/emr/patients/sync` (idempotent `source_patient_no`) | 🔲 OPEN |
 | [#46](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/46) | `IBMS → BDMS` `POST https://admin.hims.local/api/billing/admissions/sync` + `POST https://ibms.hims.local/api/beds/release` callback | 🔲 OPEN |
-| [#47](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/47) | `BDMS → FIN-CORE GL` `POST https://finance.hims.local/api/gl/journal-entries` (outbox + `PostGlEntryJob` retry) | 🔲 OPEN |
+| [#47](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/47) | `BDMS → FIN-CORE GL` `POST https://finance.hims.local/api/gl/journal-entries` (outbox + `PostGlEntryJob` retry) | 🔧 Implemented, flag off — see [contract](docs/integration/finance-core-gl.md); awaiting partner domain/COA |
 | [#48](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/48) | Cross-cutting: idempotency, machine auth (`personal_access_tokens`), audit, retry, health | 🔲 OPEN |
 | [#49](https://github.com/Jewikkk/hospital-backend-fixed-3/issues/49) | Docs: OpenAPI-lite + Postman `hims.local` env + contract tests | 🔲 OPEN |
 
