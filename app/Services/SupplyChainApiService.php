@@ -73,6 +73,59 @@ class SupplyChainApiService
         return $users;
     }
 
+    /**
+     * Pull pending (or all) account-creation requests LOG1 has queued for
+     * administration. Same base URL + key.
+     *
+     * @return array<int, array<string,mixed>>
+     */
+    public function fetchAccountRequests(string $status = 'pending'): array
+    {
+        // Reuse the /users pagination logic by hand for the queue path.
+        $url = $this->baseUrl().'/account-requests';
+        $query = $status === 'all' ? ['status' => 'all'] : ['status' => $status];
+        $rows = [];
+        $seen = [];
+
+        for ($page = 0; $page < 50; $page++) {
+            if (isset($seen[$url])) {
+                throw new SupplyChainApiException('Supply Chain pagination loop detected.', terminal: true);
+            }
+            $seen[$url] = true;
+
+            $body = $this->request('get', $url, $query);
+            $data = $body['data'] ?? $body;
+            if (! is_array($data)) {
+                throw new SupplyChainApiException('Unexpected /account-requests response (no data array).', terminal: true);
+            }
+            foreach ($data as $row) {
+                if (is_array($row)) {
+                    $rows[] = $row;
+                }
+            }
+
+            $next = $this->nextUrl($body);
+            if ($next === null) {
+                break;
+            }
+            $url = $next;
+            $query = [];
+        }
+
+        return $rows;
+    }
+
+    /** Reject a queued account request in LOG1. */
+    public function rejectAccountRequest(string $requestNumber, string $reason, string $reviewedByName): array
+    {
+        $number = rawurlencode($requestNumber);
+
+        return $this->request('patch', $this->baseUrl().'/account-requests/'.$number.'/reject', [
+            'rejection_reason' => $reason,
+            'reviewed_by_name' => $reviewedByName,
+        ]);
+    }
+
     /** @param  array<string,mixed>  $payload */
     public function createUser(array $payload): array
     {

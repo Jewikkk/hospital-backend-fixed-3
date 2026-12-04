@@ -64,7 +64,7 @@ return [
     // chosen by a System Administrator in Review & Create. LOG1 roles with
     // no safe HIMS equivalent stay null (admin decides on review).
     'inbound_role_map' => [
-        'administrator' => 'Hospital Administrator',
+        'administrator' => 'System Administrator',
         'inventory_manager' => 'Department Head',
         'finance_reviewer' => 'Cashier / Finance Officer',
         'auditor' => 'Medical Records Officer',

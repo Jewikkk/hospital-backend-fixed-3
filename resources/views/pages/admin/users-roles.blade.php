@@ -283,9 +283,9 @@
                                     <i class="fa-solid fa-arrows-rotate"></i><span>Sync HR1</span>
                                 </button>
                             </form>
-                            <form method="POST" action="{{ route('admin.supplychain.sync') }}" style="margin:0;" onsubmit="return confirm('Pull new staff from Supply Chain (LOG1) into this queue?');">
+                            <form method="POST" action="{{ route('admin.supplychain.sync') }}" style="margin:0;" onsubmit="return confirm('Pull pending account requests from Supply Chain (LOG1) into this queue?');">
                                 @csrf
-                                <button type="submit" class="ur-sync-btn" data-no-global-action title="Pull new Supply Chain (LOG1) staff into this queue">
+                                <button type="submit" class="ur-sync-btn" data-no-global-action title="Pull pending Supply Chain (LOG1) account requests into this queue">
                                     <i class="fa-solid fa-arrows-rotate"></i><span>Sync LOG1</span>
                                 </button>
                             </form>

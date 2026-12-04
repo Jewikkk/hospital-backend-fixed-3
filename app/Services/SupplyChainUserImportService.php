@@ -126,4 +126,103 @@ class SupplyChainUserImportService
 
         return $stats;
     }
+
+    /**
+     * Pull LOG1's account-creation queue (GET /account-requests) into the
+     * pending queue. Same review flow; nothing is auto-created. Rejecting
+     * happens via the partner reject endpoint.
+     *
+     * @return array{imported:int,skipped_existing:int,rejected:int,candidates:array<int,array<string,mixed>>}
+     */
+    public function importAccountRequests(bool $dryRun, ?User $actor = null, string $status = 'pending'): array
+    {
+        $stats = ['imported' => 0, 'skipped_existing' => 0, 'rejected' => 0, 'candidates' => []];
+        $rows = $this->api->fetchAccountRequests($status);
+
+        foreach ($rows as $row) {
+            // `status=pending` is requested, but skip anything not pending
+            // when `status=all` is used. "Pending Admin Sync" counts as pending.
+            $reqStatus = strtolower(trim((string) ($row['status'] ?? 'pending')));
+            if ($reqStatus !== '' && ! str_contains($reqStatus, 'pending')) {
+                $stats['skipped_existing']++;
+
+                continue;
+            }
+
+            $requestNumber = trim((string) ($row['request_number'] ?? $row['requestNumber'] ?? $row['request_id'] ?? $row['id'] ?? ''));
+            if ($requestNumber === '') {
+                $stats['rejected']++;
+
+                continue;
+            }
+
+            $name = trim(preg_replace('/\s+/', ' ', trim(implode(' ', array_filter([
+                trim((string) ($row['name'] ?? '')),
+                trim((string) ($row['firstName'] ?? $row['first_name'] ?? '')),
+                trim((string) ($row['lastName'] ?? $row['surname'] ?? $row['last_name'] ?? '')),
+            ]))) ?? ''));
+            $email = strtolower(trim((string) ($row['email'] ?? '')));
+            if ($name === '' || $email === '') {
+                $stats['rejected']++;
+
+                continue;
+            }
+
+            // LOG1 queue may not provide a hospital emp id; synthesize a
+            // unique placeholder so the admin can keep or replace it.
+            $empId = trim((string) ($row['employee_id'] ?? $row['employeeId'] ?? $row['emp_id'] ?? ''));
+            $empId = $empId !== '' ? $empId : 'LOG1-'.$requestNumber;
+
+            $externalRef = str_starts_with($requestNumber, 'AR-') ? $requestNumber : 'AR-'.$requestNumber;
+            if (User::where('email', $email)->exists()
+                || UserAccountRequest::where('source', 'supplychain')->where('external_ref', $externalRef)->exists()) {
+                $stats['skipped_existing']++;
+
+                continue;
+            }
+
+            $role = (string) ($row['role'] ?? $row['suggested_role'] ?? 'administrator');
+            $candidate = [
+                'external_ref' => $externalRef,
+                'name' => $name,
+                'email' => $email,
+                'emp_id' => mb_substr($empId, 0, 50),
+                'department' => trim((string) ($row['department'] ?? '')) ?: 'Administration',
+                'suggested_role' => $this->mapper->forLog1Role($role) ?? 'System Administrator',
+                'payload' => $row,
+            ];
+
+            if ($dryRun) {
+                $stats['candidates'][] = $candidate;
+
+                continue;
+            }
+
+            try {
+                UserAccountRequest::firstOrCreate(
+                    ['source' => 'supplychain', 'external_ref' => $externalRef],
+                    $candidate
+                );
+                $stats['imported']++;
+            } catch (UniqueConstraintViolationException) {
+                $stats['skipped_existing']++;
+            }
+        }
+
+        if (! $dryRun) {
+            AuditLogger::log(
+                "Supply Chain (LOG1) account-request sync: imported {$stats['imported']} pending request(s)",
+                'Administration',
+                [
+                    'imported' => $stats['imported'],
+                    'skipped_existing' => $stats['skipped_existing'],
+                    'rejected' => $stats['rejected'],
+                    'source' => 'supplychain',
+                ],
+                'Info', 'Success', $actor
+            );
+        }
+
+        return $stats;
+    }
 }

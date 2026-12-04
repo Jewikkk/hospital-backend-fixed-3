@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\UserAccountRequest;
 use App\Services\AuditLogger;
+use App\Services\SupplyChainApiException;
+use App\Services\SupplyChainApiService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -21,7 +23,7 @@ class AccountRequestController extends Controller
      * account. Soft state change (Dismissed + reviewer + optional reason),
      * never a delete, so the decision stays auditable.
      */
-    public function dismiss(Request $request, UserAccountRequest $accountRequest): RedirectResponse
+    public function dismiss(Request $request, UserAccountRequest $accountRequest, SupplyChainApiService $supplyChain): RedirectResponse
     {
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage account requests.');
 
@@ -34,6 +36,28 @@ class AccountRequestController extends Controller
         $validated = $request->validate([
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
+
+        // LOG1's queue is authoritative for these requests: also reject it
+        // there. Best-effort — local dismiss still records the decision.
+        if ($accountRequest->source === 'supplychain') {
+            $requestNumber = $this->requestNumber($accountRequest);
+            if ($requestNumber !== null) {
+                try {
+                    $supplyChain->rejectAccountRequest(
+                        $requestNumber,
+                        (string) ($validated['reason'] ?? 'Rejected in HIMS'),
+                        (string) $request->user()->name,
+                    );
+                } catch (SupplyChainApiException $e) {
+                    AuditLogger::log(
+                        "Supply Chain reject failed for {$accountRequest->name}: ".$e->getMessage(),
+                        'Administration',
+                        ['source' => 'supplychain', 'external_ref' => $accountRequest->external_ref, 'error' => $e->getMessage()],
+                        'Warning', 'Failed', $request->user()
+                    );
+                }
+            }
+        }
 
         $accountRequest->forceFill([
             'status' => UserAccountRequest::STATUS_DISMISSED,
@@ -56,5 +80,18 @@ class AccountRequestController extends Controller
         );
 
         return back()->with('status', "Request for {$accountRequest->name} dismissed.");
+    }
+
+    private function requestNumber(UserAccountRequest $accountRequest): ?string
+    {
+        $payload = $accountRequest->payload;
+        if (is_array($payload)) {
+            $n = $payload['request_number'] ?? $payload['requestNumber'] ?? $payload['request_id'] ?? null;
+            if (is_string($n) && $n !== '') {
+                return $n;
+            }
+        }
+
+        return $accountRequest->external_ref ?: null;
     }
 }

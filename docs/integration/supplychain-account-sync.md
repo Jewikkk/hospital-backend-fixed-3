@@ -117,6 +117,27 @@ HIMS-only: having a hospital account must never grant supply-chain access.
   php artisan supplychain:repush 12 --event=status  # created|updated|status|archived
   ```
 
+## 3b. LOG1 account-request queue
+
+LOG1 can also request a new staff account itself. HIMS pulls it, an admin
+reviews, then HIMS creates BOTH sides.
+
+```http
+GET /account-requests?status=pending    X-API-Key: <key>     (or ?status=all)
+POST /users                              X-API-Key: <key>     + request_id, reviewed_by_name
+PATCH /account-requests/{request_number}/reject  X-API-Key: <key>   { rejection_reason, reviewed_by_name }
+```
+
+- **Sync LOG1** (`php artisan supplychain:sync-requests` / button) pulls pending
+  requests into `UserAccountRequest` (`source=supplychain`, `external_ref=AR-<request_number>`,
+  `suggested_role=System Administrator` for `administrator`, admin can adjust).
+  Nothing auto-creates; `emp_id` falls back to `LOG1-<request_number>`.
+- **Review & Create** makes the local HIMS user AND POSTs `/users` with
+  `request_id` (the `AR-...` ref) + `reviewed_by_name` so LOG1 marks it
+  provisioned and sends the activation email.
+- **Dismiss** calls `/reject` on LOG1 for `source=supplychain`, then marks
+  the local request Dismissed. Best-effort; local state still records it.
+
 ## 4. Answer to their two questions
 
 **a. HIMS fields / roles.** Staff fields: `name`, `email`, `emp_id`,
@@ -141,6 +162,9 @@ The service isolates all wire-format assumptions in `SupplyChainApiService`;
 adjust there when their real contract arrives:
 
 - exact field names (`emp_id` vs `employeeId`), and role values casing;
-- deactivate representation (`status:"inactive"` vs `active:false`);
 - pagination (`links.next` vs page/per_page);
-- whether `POST /users` returns the new id in `id` or `data.id`.
+- whether `POST /users` returns the new id in `external_id` or `data.external_id`;
+- exact `GET /account-requests` field names (`request_number`, name parts, `employee_id`).
+
+Known: deactivate sends `status:"inactive"` + `active:false`; `administrator`→`System Administrator`;
+`external_id` stores the LOG1 user id; `POST /users` adds `request_id` + `reviewed_by_name`.

@@ -15,9 +15,9 @@ use Throwable;
  */
 class SupplyChainSyncDispatcher
 {
-    public function created(User $user, ?User $actor = null): void
+    public function created(User $user, ?User $actor = null, ?string $requestId = null): void
     {
-        $this->dispatch($user, 'created', $actor);
+        $this->dispatch($user, 'created', $actor, $requestId);
     }
 
     public function updated(User $user, ?User $actor = null): void
@@ -35,10 +35,10 @@ class SupplyChainSyncDispatcher
         $this->dispatch($user, 'archived', $actor);
     }
 
-    private function dispatch(User $user, string $event, ?User $actor): void
+    private function dispatch(User $user, string $event, ?User $actor, ?string $requestId = null): void
     {
         try {
-            PushUserToSupplyChain::dispatch($user->id, $event, $actor?->id);
+            PushUserToSupplyChain::dispatch($user->id, $event, $actor?->id, $requestId, $actor?->name ?? null);
         } catch (Throwable $e) {
             AuditLogger::log(
                 "Supply Chain sync could not be scheduled for {$user->name} ({$user->emp_id})",

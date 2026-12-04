@@ -322,14 +322,24 @@ class SupplyChainSyncTest extends TestCase
         $this->assertSame(1, $this->supplyCalls());
     }
 
-    public function test_sync_button_uses_the_same_import_service(): void
+    public function test_sync_button_pulls_pending_account_requests(): void
     {
-        $this->fakeSupply(200, $this->log1Roster());
+        $this->fakeSupply(200, [[
+            'request_number' => 'AR-20261204-0001',
+            'name' => 'jysn a pinggy',
+            'email' => 'jaysonfith1@example.test',
+            'department' => 'Administration',
+            'role' => 'Administrator',
+            'status' => 'Pending Admin Sync',
+        ]]);
 
         $this->actingAs($this->admin())
             ->post(route('admin.supplychain.sync'))
             ->assertRedirect();
 
-        $this->assertSame(1, UserAccountRequest::where('source', 'supplychain')->count());
+        $req = UserAccountRequest::where('source', 'supplychain')->where('external_ref', 'AR-20261204-0001')->firstOrFail();
+        $this->assertSame('jysn a pinggy', $req->name);
+        $this->assertSame('System Administrator', $req->suggested_role);
+        $this->assertSame('LOG1-AR-20261204-0001', $req->emp_id);
     }
 }

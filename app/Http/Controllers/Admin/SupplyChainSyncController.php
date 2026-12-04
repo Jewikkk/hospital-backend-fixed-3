@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 
 /**
  * "Sync LOG1" button on Users & Roles — the web counterpart of
- * `php artisan supplychain:sync-users`. System Administrator only.
+ * `php artisan supplychain:sync-requests`. System Administrator only.
  */
 class SupplyChainSyncController extends Controller
 {
@@ -28,7 +28,7 @@ class SupplyChainSyncController extends Controller
         }
 
         try {
-            $stats = $service->import(false, $request->user());
+            $stats = $service->importAccountRequests(false, $request->user());
         } catch (SupplyChainApiException $e) {
             AuditLogger::log(
                 'Supply Chain (LOG1) sync failed',

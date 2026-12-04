@@ -432,8 +432,9 @@ class AdminController extends Controller
         }
 
         // Supply Chain (LOG1) sync — AFTER commit, best-effort. Roles without
-        // a LOG1 mapping are skipped inside the job.
-        $supplyChain->created($user, $request->user());
+        // a LOG1 mapping are skipped inside the job. A request pulled from
+        // LOG1's queue passes its AR- id so it marks provisioned + activates.
+        $supplyChain->created($user, $request->user(), $fromRequest?->external_ref);
 
         return back()->with('status', "Account created for {$user->name}.");
     }

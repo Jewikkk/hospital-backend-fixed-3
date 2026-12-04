@@ -150,7 +150,7 @@ class UserController extends Controller
         }
 
         // Supply Chain (LOG1) sync — AFTER commit, best-effort.
-        $supplyChain->created($user, $request->user());
+        $supplyChain->created($user, $request->user(), $convertedRequest?->external_ref);
 
         $resource = UserResource::make($user->fresh());
         $resource->permissions = User::PERMISSIONS[$user->role] ?? [];

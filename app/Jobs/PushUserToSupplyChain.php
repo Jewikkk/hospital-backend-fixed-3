@@ -42,6 +42,9 @@ class PushUserToSupplyChain implements ShouldQueue
         public int $userId,
         public string $event,
         public ?int $actorId = null,
+        // LOG1 queued request being provisioned, e.g. AR-20261204-0001.
+        public ?string $requestId = null,
+        public ?string $reviewedByName = null,
     ) {}
 
     public function handle(SupplyChainApiService $api, SupplyChainRoleMapper $mapper): void
@@ -114,9 +117,14 @@ class PushUserToSupplyChain implements ShouldQueue
                 $api->updateUser((string) $user->supplychain_user_id, $patch);
                 $action = "Updated {$user->name} ({$user->emp_id}) in Supply Chain (LOG1 role: {$log1Role})";
             } else {
-                $result = $api->createUser($payload + [
-                    'send_activation_email' => (bool) config('supplychain.send_activation_email', true),
-                ]);
+                $create = $payload + ['send_activation_email' => (bool) config('supplychain.send_activation_email', true)];
+                if ($this->requestId !== null && $this->requestId !== '') {
+                    $create['request_id'] = $this->requestId;
+                }
+                if ($this->reviewedByName !== null && $this->reviewedByName !== '') {
+                    $create['reviewed_by_name'] = $this->reviewedByName;
+                }
+                $result = $api->createUser($create);
                 $externalId = $result['external_id'] ?? ($result['data']['external_id'] ?? null);
                 $storeId = $externalId !== null ? (string) $externalId : $sasUserId;
                 // saveQuietly so this bookkeeping write never self-audits.
