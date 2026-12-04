@@ -365,6 +365,7 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Pediatrics', 'code' => 'PEDS'],
             ['name' => 'Orthopedics', 'code' => 'ORTHO'],
             ['name' => 'ENT', 'code' => 'ENT'],
+            ['name' => 'Supply Chain', 'code' => 'SC'],
         ];
 
         foreach ($departments as $dept) {
