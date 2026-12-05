@@ -809,14 +809,14 @@
 
                     <p class="ss-field-label">Accent Color</p>
                     <div class="ss-color-swatches">
-                        <span class="swatch {{ ($settings['accent_color'] ?? '#0AA66A') === '#0AA66A' ? 'active' : '' }}" style="background:#0AA66A;" data-color="#0AA66A"></span>
+                        <span class="swatch {{ ($settings['accent_color'] ?? '#15803D') === '#15803D' ? 'active' : '' }}" style="background:#15803D;" data-color="#15803D"></span>
                         <span class="swatch {{ ($settings['accent_color'] ?? '') === '#2563EB' ? 'active' : '' }}" style="background:#2563EB;" data-color="#2563EB"></span>
                         <span class="swatch {{ ($settings['accent_color'] ?? '') === '#7C5CFC' ? 'active' : '' }}" style="background:#7C5CFC;" data-color="#7C5CFC"></span>
                         <span class="swatch {{ ($settings['accent_color'] ?? '') === '#D97706' ? 'active' : '' }}" style="background:#D97706;" data-color="#D97706"></span>
                         <span class="swatch {{ ($settings['accent_color'] ?? '') === '#DC2626' ? 'active' : '' }}" style="background:#DC2626;" data-color="#DC2626"></span>
                         <span class="swatch {{ ($settings['accent_color'] ?? '') === '#0AA6C9' ? 'active' : '' }}" style="background:#0AA6C9;" data-color="#0AA6C9"></span>
                     </div>
-                    <input type="hidden" name="accent_color" id="ss-accent-color" value="{{ $settings['accent_color'] ?? '#0AA66A' }}">
+                    <input type="hidden" name="accent_color" id="ss-accent-color" value="{{ $settings['accent_color'] ?? '#15803D' }}">
 
                     <div class="ss-form-grid ss-gap-top">
                         <div class="ss-form-field"><label>Interface Theme</label><select class="ss-input" name="interface_theme">

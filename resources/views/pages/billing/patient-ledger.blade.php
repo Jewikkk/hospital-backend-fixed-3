@@ -18,10 +18,10 @@
         .ledger-window { display: flex; align-items: flex-end; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
         .ledger-window .field label { font-size: 11px; color: var(--text-secondary, #6b7280); display: block; margin-bottom: 3px; text-transform: uppercase; letter-spacing: .04em; }
         .ledger-window .field input { padding: 7px 10px; border: 1px solid var(--border-color, #e5e7eb); border-radius: 8px; font-size: 13px; background: #fff; }
-        .ledger-window .field input:focus { outline: 2px solid var(--primary-light, #e2f4ed); border-color: var(--primary, #0aa66a); }
+        .ledger-window .field input:focus { outline: 2px solid var(--primary-light, #e2f4ed); border-color: var(--primary, #15803d); }
         .ledger-window-actions { display: flex; gap: .5rem; align-items: center; }
         .ledger-window .btn { padding: 7px 14px; border-radius: 8px; font-size: 13px; border: 1px solid var(--border-color, #e5e7eb); background: #fff; cursor: pointer; }
-        .ledger-window .btn-primary { background: var(--primary, #0aa66a); border-color: var(--primary, #0aa66a); color: #fff; }
+        .ledger-window .btn-primary { background: var(--primary, #15803d); border-color: var(--primary, #15803d); color: #fff; }
         .ledger-window-note { font-size: 11px; color: var(--text-secondary, #6b7280); margin: 0 0 1.25rem; }
         .ledger-window-note strong { color: var(--text-dark, #111827); }
 

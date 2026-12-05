@@ -1012,7 +1012,7 @@ class AdminController extends Controller
             'cache_lifetime' => ['nullable', Rule::in(['1', '6', '12', '24', '48'])],
             'maintenance_scheduled_window' => ['nullable', 'string', 'max:255'],
             'maintenance_message' => ['nullable', 'string', 'max:500'],
-            'accent_color' => ['nullable', Rule::in(['#0AA66A', '#2563EB', '#7C5CFC', '#D97706', '#DC2626', '#0AA6C9'])],
+            'accent_color' => ['nullable', Rule::in(['#15803D', '#2563EB', '#7C5CFC', '#D97706', '#DC2626', '#0AA6C9'])],
             'interface_theme' => ['nullable', Rule::in(['Light', 'Dark', 'System Default'])],
             'sidebar_style' => ['nullable', Rule::in(['Expanded', 'Collapsed by default'])],
             'font_size' => ['nullable', Rule::in(['Default', 'Large', 'Extra Large'])],

@@ -345,7 +345,7 @@
                         $roleDotColors = [
                             'System Administrator' => '#7C5CFC',
                             'Hospital Administrator' => '#2563EB',
-                            'Medical Records Officer' => '#0AA66A',
+                            'Medical Records Officer' => '#15803D',
                             'Billing Officer' => '#D97706',
                             'Cashier / Finance Officer' => '#0FA98A',
                             'Claims Officer' => '#E0538A',

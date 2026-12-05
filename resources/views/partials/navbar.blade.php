@@ -52,6 +52,9 @@
             <p class="nav-dropdown-updated" id="notifUpdatedAt" hidden></p>
         </div>
     </div>
+    <button class="nav-btn" id="themeToggleBtn" type="button" aria-label="Toggle dark mode" title="Toggle dark mode" data-no-global-action>
+        <i class="fa-solid fa-moon" id="themeToggleIcon"></i>
+    </button>
     <div class="nav-dropdown-wrap">
         <button class="nav-btn" id="notifMailBtn" data-no-global-action aria-label="Messages" title="Messages">
             <i class="fa-regular fa-envelope"></i>
@@ -239,4 +242,35 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 });
+</script>
+<script>
+(function () {
+    var btn = document.getElementById('themeToggleBtn');
+    if (!btn) return;
+    var icon = document.getElementById('themeToggleIcon');
+    var apUrl = @json(route('profile.appearance.update'));
+    function isDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
+    function sync() { if (icon) icon.className = isDark() ? 'fa-solid fa-sun' : 'fa-solid fa-moon'; }
+    sync();
+    btn.addEventListener('click', function () {
+        var dark = !isDark();
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        sync();
+        try {
+            var meta = document.querySelector('meta[name="csrf-token"]');
+            fetch(apUrl, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+                    'X-CSRF-TOKEN': meta ? meta.content : '',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
+                },
+                body: 'theme_pref=' + encodeURIComponent(dark ? 'Dark' : 'Light'),
+                credentials: 'same-origin',
+                redirect: 'manual'
+            });
+        } catch (e) { /* local toggle still works if persistence fails */ }
+    });
+})();
 </script>

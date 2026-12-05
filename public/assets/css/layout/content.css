@@ -10,11 +10,11 @@ body{
 
 .main-content{
 
-    margin-left:260px;
+    margin-left:254px;
 
     min-height:100vh;
 
-    padding-top:80px;
+    padding-top:76px;
 
     transition:margin-left .25s ease;
 

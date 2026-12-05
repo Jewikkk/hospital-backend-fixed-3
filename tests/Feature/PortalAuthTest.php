@@ -298,12 +298,12 @@ class PortalAuthTest extends TestCase
             'email_verified_at' => now(),
         ]);
 
-        // Shared design tokens, Poppins type and the standard list/pill
+        // Shared design tokens, Inter type and the standard list/pill
         // components — the same visual language as staff pages.
         $html = $this->actingAs($account, 'patient')->get(route('portal.dashboard'))->assertOk()->getContent();
 
         $this->assertStringContainsString('variables.css', $html);
-        $this->assertStringContainsString('Poppins', $html);
+        $this->assertStringContainsString('Inter', $html);
         $this->assertStringContainsString('portal-table', $this->actingAs($account, 'patient')->get(route('portal.billing'))->assertOk()->getContent());
     }
 }

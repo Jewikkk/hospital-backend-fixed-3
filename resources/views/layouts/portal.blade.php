@@ -18,7 +18,7 @@
     <title>Patients Portal | @yield('title', 'Patient Portal')</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;550;600;650;700;750;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
     <link rel="stylesheet" href="{{ vasset('assets/css/variables.css') }}">
@@ -27,6 +27,8 @@
     <!-- Skeleton loading (shared by every page) -->
     <link rel="stylesheet" href="{{ vasset('assets/css/components/skeleton.css') }}">
     @stack('styles')
+    <!-- UI concept template polish (loaded last so it wins) -->
+    <link rel="stylesheet" href="{{ vasset('assets/css/ui-template.css') }}">
 </head>
 <body class="portal-body">
     <header class="portal-header">

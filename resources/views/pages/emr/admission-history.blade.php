@@ -31,10 +31,10 @@
             return $color && $delta > 0 ? $base . ' ' . $color : $base;
         };
 
-        $typeColors = ['Emergency' => '#D62828', 'Elective' => '#2563EB', 'Observation' => '#F59E0B', 'Transfer' => '#0AA66A'];
+        $typeColors = ['Emergency' => '#D62828', 'Elective' => '#2563EB', 'Observation' => '#F59E0B', 'Transfer' => '#15803D'];
         $donutLabels = $admissionTypes->pluck('type')->all();
         $donutValues = $admissionTypes->pluck('count')->all();
-        $donutColors = collect($donutLabels)->map(fn ($t) => $typeColors[$t] ?? '#0AA66A')->all();
+        $donutColors = collect($donutLabels)->map(fn ($t) => $typeColors[$t] ?? '#15803D')->all();
     @endphp
 
     <div class="page-header-row">

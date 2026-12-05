@@ -108,6 +108,6 @@ class UserAppearanceSettings
     {
         $raw = strtoupper(trim((string) ($pref ?: AppearanceSettings::accent())));
 
-        return in_array($raw, AppearanceSettings::ACCENTS, true) ? $raw : '#0AA66A';
+        return in_array($raw, AppearanceSettings::ACCENTS, true) ? $raw : '#15803D';
     }
 }

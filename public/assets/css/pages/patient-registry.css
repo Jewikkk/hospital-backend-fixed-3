@@ -294,6 +294,7 @@
 .status.inpatient{ background:var(--warning-bg-soft); color:var(--warning-dark); }
 .status.outpatient{ background:var(--primary-light); color:var(--primary); }
 .status.discharged{ background:var(--info-bg); color:var(--info); }
+.status.emrs{ background:var(--purple-bg-soft, #efe9ff); color:var(--purple-dark, #5b3ea8); }
 
 /* ---- Patient table ---- */
 

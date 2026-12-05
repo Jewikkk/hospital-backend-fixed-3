@@ -116,6 +116,6 @@ class DetailPagesTest extends TestCase
         $this->assertStringContainsString('var(--bg-soft)', $css);
 
         $vars = (string) file_get_contents(base_path('public/assets/css/variables.css'));
-        $this->assertStringContainsString('--border-muted: #334155', $vars);
+        $this->assertStringContainsString('--border-muted: #34483B', $vars);
     }
 }

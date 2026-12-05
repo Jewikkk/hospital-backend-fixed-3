@@ -39,7 +39,7 @@
 
     border:1px solid var(--border-neutral, #E5E7EB);
 
-    border-left:4px solid var(--primary, #0AA66A);
+    border-left:4px solid var(--primary);
 
     border-radius:12px;
 
@@ -92,9 +92,9 @@
 
     font-size:12px;
 
-    background:var(--primary-light, #EAF8F3);
+    background:var(--primary-light);
 
-    color:var(--primary, #0AA66A);
+    color:var(--primary);
 
 }
 

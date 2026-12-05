@@ -55,7 +55,7 @@ class DisplaySettingsTest extends TestCase
     {
         $css = (string) file_get_contents(base_path('public/assets/css/variables.css'));
         // One token flip themes every module card (all use background:var(--white)).
-        $this->assertMatchesRegularExpression('/html\[data-theme="dark"\]\s*\{[^}]*--white:\s*#1E293B/s', $css);
+        $this->assertMatchesRegularExpression('/html\[data-theme="dark"\]\s*\{[^}]*--white:\s*#1C2D23/s', $css);
         // No white *text* left that would vanish on dark surfaces.
         //
         // The leading (?:^|[;{\s]) anchor matters: the previous pattern was
@@ -99,7 +99,7 @@ class DisplaySettingsTest extends TestCase
         $cssDir = base_path('public/assets/css');
         $vars = (string) file_get_contents($cssDir.'/variables.css');
         // Dark shell: modals, dropdowns, table vars, close button, borders.
-        foreach (['--bs-modal-bg', '--bs-dropdown-bg', '--bs-table-bg', '.btn-close', '--border-navbar: #334155', 'color-scheme: dark'] as $needle) {
+        foreach (['--bs-modal-bg', '--bs-dropdown-bg', '--bs-table-bg', '.btn-close', '--border-navbar: #34483B', 'color-scheme: dark'] as $needle) {
             $this->assertStringContainsString($needle, $vars, "Missing dark rule: {$needle}");
         }
         // Selected-row mint glow is neutralized in dark.

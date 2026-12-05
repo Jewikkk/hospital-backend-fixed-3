@@ -15,7 +15,7 @@ class AppearanceSettings
     protected static array $cache = [];
 
     /** Accent choices offered by the Appearance tab. */
-    public const ACCENTS = ['#0AA66A', '#2563EB', '#7C5CFC', '#D97706', '#DC2626', '#0AA6C9'];
+    public const ACCENTS = ['#15803D', '#2563EB', '#7C5CFC', '#D97706', '#DC2626', '#0AA6C9'];
 
     public static function flushCache(): void
     {
@@ -34,9 +34,9 @@ class AppearanceSettings
 
     public static function accent(): string
     {
-        $raw = strtoupper(trim((string) static::get('accent_color', '#0AA66A')));
+        $raw = strtoupper(trim((string) static::get('accent_color', '#15803D')));
 
-        return in_array($raw, self::ACCENTS, true) ? $raw : '#0AA66A';
+        return in_array($raw, self::ACCENTS, true) ? $raw : '#15803D';
     }
 
     public static function theme(): string

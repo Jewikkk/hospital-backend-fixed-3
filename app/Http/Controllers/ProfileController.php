@@ -78,7 +78,7 @@ class ProfileController extends Controller
     {
         $validated = $request->validate([
             'theme_pref' => ['nullable', 'in:Light,Dark,System Default'],
-            'accent_pref' => ['nullable', 'in:#0AA66A,#2563EB,#7C5CFC,#D97706,#DC2626,#0AA6C9'],
+            'accent_pref' => ['nullable', 'in:#15803D,#2563EB,#7C5CFC,#D97706,#DC2626,#0AA6C9'],
             'font_pref' => ['nullable', 'in:Default,Large,Extra Large'],
             'density_pref' => ['nullable', 'in:Comfortable,Compact'],
             'sidebar_pref' => ['nullable', 'in:Expanded,Collapsed by default'],

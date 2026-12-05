@@ -2073,7 +2073,7 @@ class DatabaseSeeder extends Seeder
             ['maintenance_message', 'HIMS is undergoing scheduled maintenance.', 'maintenance'],
             ['maintenance_mode', '0', 'maintenance'],
             // Appearance
-            ['accent_color', '#0AA66A', 'appearance'],
+            ['accent_color', '#15803D', 'appearance'],
             ['interface_theme', 'Light', 'appearance'],
             ['sidebar_style', 'Expanded', 'appearance'],
             ['font_size', 'Default', 'appearance'],

@@ -1780,8 +1780,8 @@
     font-size:11px; padding:8px 6px; text-align:center; border-radius:4px; color:#EAF6F0;
 }
 .ri-confusion-table tbody td:first-child{ text-align:left; font-weight:600; color:#FFFFFF; }
-.ri-confusion-table td.tp{ background:rgba(10,166,106,.3); color:#FFFFFF; font-weight:700; }
-.ri-confusion-table td.tn{ background:rgba(10,166,106,.3); color:#FFFFFF; font-weight:700; }
+.ri-confusion-table td.tp{ background:rgba(21,128,61,.3); color:#FFFFFF; font-weight:700; }
+.ri-confusion-table td.tn{ background:rgba(21,128,61,.3); color:#FFFFFF; font-weight:700; }
 .ri-confusion-table td.fn{ background:rgba(220,38,38,.22); color:#FCA5A5; }
 .ri-confusion-table td.fp{ background:rgba(220,38,38,.22); color:#FCA5A5; }
 
@@ -2003,7 +2003,7 @@
     font-size:11px; padding:6px 3px; text-align:center; color:var(--text-primary); border-radius:3px;
 }
 .ri-heatmap-table tbody td:first-child{ text-align:left; font-weight:600; color:var(--text-dark); white-space:nowrap; }
-.ri-heatmap-table td.h1{ background:rgba(10,166,106,.18); }
+.ri-heatmap-table td.h1{ background:rgba(21,128,61,.18); }
 .ri-heatmap-table td.h2{ background:rgba(217,119,6,.18); }
 .ri-heatmap-table td.h3{ background:rgba(217,119,6,.35); }
 .ri-heatmap-table td.h4{ background:rgba(220,38,38,.28); color:#991B1B; font-weight:700; }
@@ -2020,7 +2020,7 @@
     flex:1;
     height:5px;
     border-radius:10px;
-    background:linear-gradient(90deg, rgba(10,166,106,.4), rgba(217,119,6,.5), rgba(220,38,38,.6));
+    background:linear-gradient(90deg, rgba(21,128,61,.4), rgba(217,119,6,.5), rgba(220,38,38,.6));
 }
 
 .ri-risk-dist-list{ list-style:none; display:flex; flex-direction:column; gap:16px; margin-top:6px; }

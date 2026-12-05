@@ -5,11 +5,13 @@
 
 :root {
 
-    /* ========= PRIMARY COLORS ========= */
+    /* ========= PRIMARY COLORS =========
+       Clinical-green palette (UI concept template):
+       primary #15803D · deep #166534 · ink #173B2A · wash #EAF7EF */
 
-    --primary: #0AA66A;
-    --primary-dark: #088B59;
-    --primary-light: #EAF8F3;
+    --primary: #15803D;
+    --primary-dark: #166534;
+    --primary-light: #EAF7EF;
 
     /* ========= STATUS COLORS ========= */
 
@@ -20,36 +22,52 @@
 
     /* ========= BACKGROUND ========= */
 
-    --bg-body: #F4FAFD;
+    --bg-body: #F3F8F4;
     --bg-card: #FFFFFF;
     --bg-sidebar: #FFFFFF;
     --bg-navbar: #FFFFFF;
 
     /* ========= TEXT ========= */
 
-    --text-dark: #1E293B;
-    --text-primary: #334155;
-    --text-secondary: #64748B;
-    --text-light: #94A3B8;
+    --text-dark: #173B2A;
+    --text-primary: #173B2A;
+    --text-secondary: #748579;
+    --text-light: #9FB0A4;
     --text-white: #FFFFFF;
 
     /* ========= BORDER ========= */
 
-    --border-color: #D8E3EA;
-    --border-light: #EDF2F7;
+    --border-color: #DBE8DE;
+    --border-light: #E8F0EA;
 
     /* ========= SHADOW ========= */
 
-    --shadow-sm: 0 1px 2px rgba(0,0,0,.05);
-    --shadow-md: 0 4px 12px rgba(0,0,0,.08);
-    --shadow-lg: 0 10px 25px rgba(0,0,0,.10);
+    --shadow-sm: 0 1px 3px rgba(23,59,42,.04);
+    --shadow-md: 0 6px 25px rgba(23,59,42,.035);
+    --shadow-lg: 0 12px 32px rgba(23,59,42,.06);
+    --shadow-card: 0 6px 25px rgba(23,59,42,.035);
 
     /* ========= BORDER RADIUS ========= */
 
-    --radius-sm: 6px;
+    --radius-sm: 8px;
     --radius-md: 10px;
-    --radius-lg: 14px;
+    --radius-lg: 16px;
     --radius-xl: 18px;
+    --radius: 16px;
+
+    /* ========= UI CONCEPT TEMPLATE ALIASES =========
+       Names used by the new shell + components map onto
+       the canonical tokens above so both vocabularies
+       resolve to one palette. */
+
+    --page: var(--bg-body);
+    --paper: var(--bg-card);
+    --panel: var(--bg-card);
+    --ink: var(--text-dark);
+    --muted: var(--text-secondary);
+    --wash: var(--primary-light);
+    --pale: #F7FAF8;
+    --border: var(--border-color);
 
     /* ========= SPACING ========= */
 
@@ -64,11 +82,11 @@
 
     /* ========= SIDEBAR ========= */
 
-    --sidebar-width: 245px;
+    --sidebar-width: 254px;
 
     /* ========= NAVBAR ========= */
 
-    --navbar-height: 70px;
+    --navbar-height: 76px;
 
     /* ========= ANIMATION ========= */
 
@@ -82,8 +100,8 @@
        Every hardcoded hex color found across the page
        stylesheets now has a token here. */
 
-    --primary-hover: #08915C;
-    --primary-hover-alt: #08965D;
+    --primary-hover: #166534;
+    --primary-hover-alt: #166534;
 
     --danger-red: #D62828;
     --danger-bg: #FDECEC;
@@ -129,8 +147,8 @@
     --success-mint-alt: #8FD9BE;
     --success-mint-light: #7DD3C0;
 
-    --bg-soft: #F8FAFC;
-    --bg-page-alt2: #F8FBFD;
+    --bg-soft: #F7FAF8;
+    --bg-page-alt2: #F3F8F4;
 
     --border-card: #DCE7E5;
     --border-card-alt: #DDE7E5;
@@ -199,27 +217,38 @@ html[data-theme="dark"]{
     /* Every module card/surface uses background:var(--white) (~180
        declarations), so remapping this one token themes all modules
        at once. Text on colored backgrounds uses --on-primary. */
-    --white: #1E293B;
+    --white: #1C2D23;
 
-    --bg-body: #0F172A;
-    --bg-card: #1E293B;
-    --bg-sidebar: #1E293B;
-    --bg-navbar: #1E293B;
-    --bg-soft: #273449;
-    --bg-page-alt2: #16213A;
+    --bg-body: #101B17;
+    --bg-card: #1C2D23;
+    --bg-sidebar: #15241B;
+    --bg-navbar: #16241D;
+    --bg-soft: #243C2E;
+    --bg-page-alt2: #101B17;
 
-    --text-dark: #F1F5F9;
-    --text-primary: #E2E8F0;
-    --text-secondary: #CBD5E1;
-    --text-light: #94A3B8;
-    --text-muted: #CBD5E1;
-    --text-faint: #94A3B8;
+    /* Dark clinical-green accent wash + aliases */
+    --primary-light: #243C2E;
+    --wash: #243C2E;
+    --pale: #1A3024;
+    --page: var(--bg-body);
+    --paper: var(--bg-card);
+    --panel: var(--bg-card);
+    --ink: var(--text-dark);
+    --muted: var(--text-secondary);
+    --border: var(--border-color);
 
-    --border-color: #334155;
-    --border-neutral: #334155;
-    --border-navbar: #334155;
-    --border-muted: #334155;
-    --border-light: #334155;
+    --text-dark: #E6F3E9;
+    --text-primary: #E6F3E9;
+    --text-secondary: #A6BAAD;
+    --text-light: #8AA89A;
+    --text-muted: #A6BAAD;
+    --text-faint: #8AA89A;
+
+    --border-color: #34483B;
+    --border-neutral: #34483B;
+    --border-navbar: #34483B;
+    --border-muted: #34483B;
+    --border-light: #34483B;
 
     /* Near-white mint used for selected table rows, note boxes, and
        redirect panels (~50 declarations). Flat fallback first, then an
@@ -230,19 +259,17 @@ html[data-theme="dark"]{
     /* Warm note card (medical history) + border. */
     --notes-bg: #26200F;
     --notes-border: #4A3F28;
-    --border-card: #334155;
-    --border-card-alt: #334155;
-    --border-hairline: #2A3A52;
-    --border-subtle: #2A3A52;
-    --border-lighter: #2A3A52;
-    --border-input: #475569;
-    --border-muted: #475569;
-    --border-neutral: #334155;
-    --border-navbar: #334155;
+    --border-card: #34483B;
+    --border-card-alt: #34483B;
+    --border-hairline: #34483B;
+    --border-subtle: #34483B;
+    --border-lighter: #34483B;
+    --border-input: #34483B;
 
     --shadow-sm: 0 1px 2px rgba(0,0,0,.4);
     --shadow-md: 0 4px 12px rgba(0,0,0,.45);
     --shadow-lg: 0 10px 25px rgba(0,0,0,.5);
+    --shadow-card: 0 6px 24px #05170D19;
 }
 
 html[data-theme="dark"] body{

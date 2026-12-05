@@ -1946,9 +1946,9 @@
 }
 
 .pa-cohort-table td.c5{ background:var(--success-bg); color:var(--primary); font-weight:700; }
-.pa-cohort-table td.c3{ background:rgba(10,166,106,.35); color:#0B3D2E; font-weight:600; }
-.pa-cohort-table td.c2{ background:rgba(10,166,106,.22); color:#0B3D2E; }
-.pa-cohort-table td.c1{ background:rgba(10,166,106,.12); color:var(--text-secondary); }
+.pa-cohort-table td.c3{ background:rgba(21,128,61,.35); color:#0B3D2E; font-weight:600; }
+.pa-cohort-table td.c2{ background:rgba(21,128,61,.22); color:#0B3D2E; }
+.pa-cohort-table td.c1{ background:rgba(21,128,61,.12); color:var(--text-secondary); }
 
 .pa-cohort-note{
     margin-top:12px;

@@ -1,0 +1,242 @@
+/* ======================================================
+   UI CONCEPT TEMPLATE — final polish layer
+   Loaded LAST (after page styles + dropdown-enhance) so the
+   new clinical-green shell wins. Structure/markup and all
+   JS hooks are unchanged; only presentation is refined.
+====================================================== */
+
+/* ---------- Type ---------- */
+.panel-title,
+.stat-label,
+.card-title,
+.dash-title{
+    font-family:"Space Grotesk","Inter",system-ui,sans-serif;
+}
+
+/* ---------- Sidebar ---------- */
+.sidebar{
+    background:var(--paper);
+    border-right:1px solid var(--border);
+}
+
+.sidebar-header{
+    padding:24px 22px;
+    gap:12px;
+    border-bottom:1px solid var(--border);
+    flex-shrink:0;
+}
+
+.logo-box{
+    width:42px;
+    height:42px;
+    border-radius:12px;
+    background:linear-gradient(145deg,#138547,#0d5938);
+    color:#fff;
+    font-size:20px;
+    box-shadow:0 5px 14px #15803d35;
+}
+
+.sidebar-header h5{
+    font-family:"Space Grotesk","Inter",sans-serif;
+    font-weight:800;
+    letter-spacing:-.5px;
+    font-size:18px;
+    line-height:1.1;
+    color:var(--ink);
+}
+
+.sidebar-header small{
+    color:var(--muted);
+    font-size:10.5px;
+    margin-top:3px;
+}
+
+.sidebar-menu{ padding:18px 13px; gap:2px; }
+
+/* Uppercase group caption style (WORKSPACE / CLINICAL SERVICES …) */
+.sidebar-menu .menu-section-label,
+.nav-label{
+    font-size:10px;
+    font-weight:800;
+    letter-spacing:1.35px;
+    color:#8a9d8e;
+    padding:18px 12px 8px;
+    text-transform:uppercase;
+}
+
+.menu-item{
+    color:#557263;
+    border-radius:10px;
+    padding:11px 12px;
+    gap:12px;
+    font-weight:600;
+    font-size:12.7px;
+    transition:background .16s, color .16s;
+}
+
+.menu-item i,
+.menu-item .glyph{ width:19px; color:#6b8a79; flex-shrink:0; }
+
+.menu-item:hover{ background:var(--wash); color:var(--primary); }
+.menu-item:hover i{ color:var(--primary); }
+
+/* Template active = soft green wash + green text (not solid fill) */
+.menu-item.active{ background:var(--wash); color:var(--primary); }
+.menu-item.active i{ color:var(--primary); }
+
+.menu-accordion-chevron{ color:#789485; }
+
+/* Re-balance the accordion (no heavy solid block on group toggles) */
+.menu-accordion-toggle.active{ background:var(--wash); color:var(--primary); }
+
+.submenu{ padding:2px 0 2px 12px; }
+.submenu-item{
+    color:var(--muted);
+    border-radius:8px;
+    padding:9px 12px;
+    font-size:12px;
+    font-weight:500;
+}
+.submenu-item:hover{ background:var(--wash); color:var(--primary); }
+.submenu-item.active{ background:var(--primary); color:#fff; font-weight:600; }
+
+/* Pending-count badge keeps its own semantic color */
+/* Footer user card */
+.sidebar-footer{
+    border-top:1px solid var(--border);
+    background:var(--paper);
+}
+
+/* ---------- Topbar ---------- */
+.top-navbar{
+    height:76px;
+    background:var(--paper);
+    border-bottom:1px solid var(--border);
+    padding:0 38px;
+    gap:19px;
+}
+
+.navbar-page-title,
+.crumb{ color:var(--muted); font-size:12px; }
+
+.nav-btn{
+    width:38px;
+    height:38px;
+    border-radius:10px;
+    border:1px solid var(--border);
+    background:var(--paper);
+    color:var(--ink);
+}
+.top-navbar .nav-btn{ border-radius:10px; }
+.top-navbar .nav-btn:hover{ background:var(--wash); color:var(--primary); }
+
+.search-box{
+    border-radius:9px;
+    border:1px solid var(--border);
+    background:var(--pale);
+    height:38px;
+    padding:0 15px 0 39px;
+    width:min(330px,36vw);
+}
+.search-box input{ font-size:12px; outline:none; color:var(--ink); }
+.search-box input:focus{ outline:none; }
+.search-box:focus-within{ border-color:#78c896; box-shadow:0 0 0 3px #51ac7430; }
+
+.sidebar-toggle-btn{
+    border-radius:10px;
+    border:1px solid var(--border);
+    background:var(--paper);
+}
+
+/* ---------- Workspace rhythm ---------- */
+.main-content{ background:var(--page); }
+.page-content{ padding:34px 38px 64px; max-width:1580px; margin-left:auto; margin-right:auto; }
+
+/* ---------- Stat cards (template) ---------- */
+.stat-card{
+    border:1px solid var(--border);
+    border-radius:16px;
+    background:var(--panel);
+    box-shadow:var(--shadow-card);
+    padding:19px 20px;
+    transition:transform .18s, box-shadow .18s;
+}
+.stat-card:hover{ transform:translateY(-2px); box-shadow:var(--shadow-md); }
+.stat-card-header{ margin-bottom:4px; align-items:flex-start; }
+.stat-label{ color:var(--muted); font-size:11.5px; font-weight:600; }
+.stat-icon{ width:37px; height:37px; border-radius:11px; }
+.stat-icon i{ font-size:16px; }
+.stat-value{
+    font-family:"Space Grotesk","Inter",sans-serif;
+    font-size:31px;
+    letter-spacing:-1.2px;
+    font-weight:700;
+    color:var(--ink);
+    line-height:1.1;
+}
+
+/* ---------- Panels ---------- */
+.panel,
+.card{
+    border:1px solid var(--border);
+    border-radius:16px;
+    background:var(--panel);
+    box-shadow:var(--shadow-card);
+}
+
+/* Positive/negative trend hints (template) */
+.pos{ color:#13904b; font-weight:750; }
+.neg{ color:#c56827; font-weight:750; }
+
+/* ---------- Bootstrap harmonization (template green, not BS blue) ---------- */
+:root{ --bs-primary:var(--primary); --bs-link-color:var(--primary); --bs-link-hover-color:var(--primary-dark); }
+.btn-primary{
+    --bs-btn-bg:var(--primary);
+    --bs-btn-border-color:var(--primary);
+    --bs-btn-hover-bg:var(--primary-dark);
+    --bs-btn-hover-border-color:var(--primary-dark);
+    --bs-btn-active-bg:var(--primary-dark);
+    --bs-btn-active-border-color:var(--primary-dark);
+    --bs-btn-disabled-bg:var(--primary);
+    --bs-btn-disabled-border-color:var(--primary);
+    --bs-btn-color:#fff;
+    --bs-btn-hover-color:#fff;
+    --bs-btn-active-color:#fff;
+}
+.btn-outline-primary{
+    --bs-btn-color:var(--primary);
+    --bs-btn-border-color:var(--primary);
+    --bs-btn-hover-bg:var(--primary);
+    --bs-btn-hover-border-color:var(--primary);
+    --bs-btn-hover-color:#fff;
+    --bs-btn-active-bg:var(--primary);
+    --bs-btn-active-border-color:var(--primary);
+}
+.btn-soft{ background:var(--wash); color:var(--primary); border-color:var(--border); }
+.form-control:focus,
+.form-select:focus{
+    border-color:#78c896;
+    box-shadow:0 0 0 3px #51ac7430;
+}
+.form-control,.form-select{ border-color:var(--border); border-radius:9px; }
+.btn-link{ color:var(--primary); }
+
+/* ---------- Dark-mode softening ---------- */
+html[data-theme="dark"] .menu-item{ color:#a6baad; }
+html[data-theme="dark"] .menu-item.active{ background:#264935; color:#91e3a9; }
+html[data-theme="dark"] .menu-item.active i{ color:#91e3a9; }
+html[data-theme="dark"] .submenu-item.active{ background:var(--primary); color:#fff; }
+/* (submenu pending badge keeps its semantic color) */
+html[data-theme="dark"] .sidebar-header small,
+html[data-theme="dark"] .menu-accordion-chevron{ color:#8aa89a; }
+
+/* ---------- Responsive (template breakpoints) ---------- */
+@media (max-width:1200px){
+    .top-navbar{ padding:0 22px; }
+    .page-content{ padding:25px 22px; }
+}
+@media (max-width:760px){
+    .top-navbar{ padding:0 15px; height:65px; }
+    .page-content{ padding:22px 15px 42px; }
+    .search-box{ width:min(300px,54vw); }
+}

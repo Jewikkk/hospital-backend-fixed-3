@@ -22,6 +22,8 @@
 
 <nav class="sidebar-menu" aria-label="Main sidebar">
 
+    <div class="nav-label">Workspace</div>
+
     <a class="menu-item {{ $route === 'dashboard' ? 'active' : '' }}" href="{{ route('dashboard') }}">
         <i class="fa-solid fa-house"></i>
         <span>Dashboard</span>

@@ -52,13 +52,13 @@
         /* ---- Letterhead ---- */
 
         .letterhead {
-            border-bottom: 2.5pt solid #0AA66A;
+            border-bottom: 2.5pt solid #15803D;
             padding-bottom: 8pt;
             margin-bottom: 14pt;
         }
         .letterhead table { width: 100%; border-collapse: collapse; }
         .letterhead td { vertical-align: top; }
-        .hosp-name { font-size: 14pt; font-weight: bold; color: #0AA66A; letter-spacing: .5pt; }
+        .hosp-name { font-size: 14pt; font-weight: bold; color: #15803D; letter-spacing: .5pt; }
         .hosp-meta { font-size: 8pt; color: #6b7280; line-height: 1.5; }
         .doc-title { font-size: 13pt; font-weight: bold; text-align: right; }
         .doc-sub { font-size: 8pt; color: #6b7280; text-align: right; }

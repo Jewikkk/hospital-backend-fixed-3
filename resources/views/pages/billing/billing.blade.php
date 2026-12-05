@@ -268,7 +268,7 @@
 
                 <ul class="bill-donut-legend">
                     @php
-                        $deptPalette = ['#0AA66A', '#2563EB', '#F59E0B', '#7C5CFC', '#E0538A', '#94A3B8'];
+                        $deptPalette = ['#15803D', '#2563EB', '#F59E0B', '#7C5CFC', '#E0538A', '#94A3B8'];
                     @endphp
                     @foreach ($revenueByDept as $index => $dept)
                         <li>

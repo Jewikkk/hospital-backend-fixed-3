@@ -64,7 +64,7 @@
 .stepup-field input:focus{
     outline:none;
     border-color:var(--primary);
-    box-shadow:0 0 0 3px var(--primary-soft, rgba(10, 166, 106, .12));
+    box-shadow:0 0 0 3px var(--primary-soft, rgba(21,128,61, .12));
 }
 
 .stepup-field input::placeholder{

@@ -2795,7 +2795,7 @@
 .ss-logo-img{ max-height:40px; max-width:100px; object-fit:contain; }
 .ss-favicon-img{ max-height:32px; max-width:32px; object-fit:contain; }
 .ss-upload-input{ display:none; }
-.ss-upload-name{ display:block; margin-top:6px; color:#0AA66A; }
+.ss-upload-name{ display:block; margin-top:6px; color:var(--primary); }
 .ss-warn-box{ margin-top:12px; padding:10px 12px; border-radius:6px; font-size:13px; }
 .ss-warn-amber{ background:#fff3cd; border:1px solid #ffc107; color:#664d03; }
 .ss-warn-red{ background:#f8d7da; border:1px solid #f5c6cb; color:#721c24; }
