@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Jobs\DeliverIntegrationWebhook;
 use App\Models\IntegrationClinicalDocument;
 use App\Models\IntegrationWebhookOutbox;
-use App\Services\AuditLogger;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 

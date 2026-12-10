@@ -7,6 +7,7 @@ use App\Models\IntegrationEncounter;
 use App\Models\IntegrationPatientRef;
 use App\Models\IntegrationWebhookOutbox;
 use App\Models\Patient;
+use App\Models\User;
 use App\Services\EmrsClinicalDocumentService;
 use App\Services\WebhookSigner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -90,18 +91,32 @@ class EmrsClinicalDocumentWebhookTest extends TestCase
 
         Http::assertSent(function ($request) use ($document) {
             // Exact URL + no Authorization header.
-            if ($request->url() !== self::WEBHOOK_URL) return false;
-            if ($request->hasHeader('Authorization')) return false;
+            if ($request->url() !== self::WEBHOOK_URL) {
+                return false;
+            }
+            if ($request->hasHeader('Authorization')) {
+                return false;
+            }
 
             // Required partner headers. (HTTP client header() returns array.)
             $header = fn (string $name) => $request->header($name)[0] ?? null;
-            if ($header('X-Partner-Code') !== 'emrs') return false;
-            if ($header('X-Integration-Key') !== self::INTEGRATION_KEY) return false;
-            if ($header('X-Event-Id') === null) return false;
+            if ($header('X-Partner-Code') !== 'emrs') {
+                return false;
+            }
+            if ($header('X-Integration-Key') !== self::INTEGRATION_KEY) {
+                return false;
+            }
+            if ($header('X-Event-Id') === null) {
+                return false;
+            }
             $timestamp = $header('X-Webhook-Timestamp');
             $signature = $header('X-Webhook-Signature');
-            if (! ctype_digit((string) $timestamp)) return false;
-            if (! preg_match('/^[a-f0-9]{64}$/', (string) $signature)) return false;
+            if (! ctype_digit((string) $timestamp)) {
+                return false;
+            }
+            if (! preg_match('/^[a-f0-9]{64}$/', (string) $signature)) {
+                return false;
+            }
 
             // Body is exactly the contract fields.
             $body = $request->body();
@@ -111,13 +126,18 @@ class EmrsClinicalDocumentWebhookTest extends TestCase
                 'encounter_ref' => self::ENCOUNTER_REF,
                 'document_ref' => $document->document_ref,
                 'status' => 'AVAILABLE',
-            ]) return false;
+            ]) {
+                return false;
+            }
 
             // X-Event-Id header matches body event_id.
-            if ($header('X-Event-Id') !== $decoded['event_id']) return false;
+            if ($header('X-Event-Id') !== $decoded['event_id']) {
+                return false;
+            }
 
             // Signature verifies against the EXACT raw body bytes.
             $signer = new WebhookSigner;
+
             return $signer->verify($body, self::WEBHOOK_SECRET, (int) $timestamp, (string) $signature);
         });
 
@@ -247,7 +267,7 @@ class EmrsClinicalDocumentWebhookTest extends TestCase
         Http::fake(fn () => Http::response(['success' => true], 200));
         app(EmrsClinicalDocumentService::class)->register(self::ENCOUNTER_REF, 'doc-view-1', 'AVAILABLE');
 
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
         $user->forceFill(['role' => 'Medical Records Officer', 'status' => 'Active'])->save();
 
         $html = $this->actingAs($user->refresh())
