@@ -179,7 +179,7 @@ document.addEventListener("DOMContentLoaded", function () {
         document.getElementById("al-modal-datetime").textContent = data.loggedAtFull || data.loggedAt || "—";
         var detailsEl = document.getElementById("al-modal-details");
         detailsEl.innerHTML = "";
-        detailsEl.style.cssText = "background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;min-height:40px;font-size:13.5px;color:#334155;line-height:1.7;white-space:pre-wrap;word-break:break-word;";
+        detailsEl.style.cssText = "background:var(--bg-soft);border:1px solid var(--border-card);border-radius:12px;padding:14px;min-height:40px;font-size:13.5px;color:var(--text-primary);line-height:1.7;white-space:pre-wrap;word-break:break-word;";
         function decodeHTMLEntities(str) {
             if (!str || typeof str !== "string") return str;
             var txt = document.createElement("textarea");
@@ -229,7 +229,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 var keys = Object.keys(decoded).filter(function(k){ var v=decoded[k]; return v!==null && v!==undefined && String(v).trim()!==""; });
                 if (!keys.length) {
                     detailsEl.textContent = "No additional details.";
-                    detailsEl.style.color = "#64748b";
+                    detailsEl.style.color = "var(--text-secondary)";
                     detailsEl.style.fontStyle = "italic";
                 } else if (keys.length === 1) {
                     // single field -> show only its value as plain text (e.g. {"error":"Invalid credentials attempt"} => "Invalid credentials attempt")
@@ -237,8 +237,8 @@ document.addEventListener("DOMContentLoaded", function () {
                     var soleVal = cleanValue(decoded[soleKey]);
                     if (!soleVal || soleVal === "—") soleVal = "No additional details.";
                     detailsEl.textContent = soleVal;
-                    if (soleVal === "No additional details.") { detailsEl.style.color = "#64748b"; detailsEl.style.fontStyle = "italic"; }
-                    else { detailsEl.style.color = "#0f172a"; detailsEl.style.fontStyle = "normal"; }
+                    if (soleVal === "No additional details.") { detailsEl.style.color = "var(--text-secondary)"; detailsEl.style.fontStyle = "italic"; }
+                    else { detailsEl.style.color = "var(--text-dark)"; detailsEl.style.fontStyle = "normal"; }
                 } else {
                     // multiple fields -> readable list "Label: value" but no JSON symbols
                     // join as plain text lines, still without brackets/quotes
@@ -249,11 +249,11 @@ document.addEventListener("DOMContentLoaded", function () {
                         var val = cleanValue(v);
                         if (!val) return;
                         var isLast = idx === keys.length - 1;
-                        html += '<div style="padding:6px 0;' + (isLast ? '' : 'border-bottom:1px dashed #e2e8f0;') + '"><span style="font-weight:500;color:#475569;">' + label + ':</span> <span style="color:#0f172a;font-weight:400;">' + val + '</span></div>';
+                        html += '<div style="padding:6px 0;' + (isLast ? '' : 'border-bottom:1px dashed var(--border-card);') + '"><span style="font-weight:500;color:var(--text-secondary);">' + label + ':</span> <span style="color:var(--text-dark);font-weight:400;">' + val + '</span></div>';
                     });
                     if (!html) {
                         detailsEl.textContent = "No additional details.";
-                        detailsEl.style.color = "#64748b";
+                        detailsEl.style.color = "var(--text-secondary)";
                         detailsEl.style.fontStyle = "italic";
                     } else {
                         detailsEl.innerHTML = html;
@@ -263,17 +263,17 @@ document.addEventListener("DOMContentLoaded", function () {
                 var arrVals = decoded.map(cleanValue).filter(function(x){ return x && x!==""; });
                 var arrText = arrVals.join("  •  ");
                 detailsEl.textContent = arrText || "No additional details.";
-                if (!arrText) { detailsEl.style.color = "#64748b"; detailsEl.style.fontStyle = "italic"; }
-                else { detailsEl.style.color = "#0f172a"; }
+                if (!arrText) { detailsEl.style.color = "var(--text-secondary)"; detailsEl.style.fontStyle = "italic"; }
+                else { detailsEl.style.color = "var(--text-dark)"; }
             } else if (typeof decoded === "string" && decoded.trim() !== "") {
                 var sVal = cleanValue(decoded);
                 detailsEl.textContent = sVal || "No additional details.";
-                if (!sVal) { detailsEl.style.color = "#64748b"; detailsEl.style.fontStyle = "italic"; }
+                if (!sVal) { detailsEl.style.color = "var(--text-secondary)"; detailsEl.style.fontStyle = "italic"; }
             } else {
                 var raw = rawDetails.trim();
                 if (!raw || raw === "null" || raw === "{}" || raw === "[]") {
                     detailsEl.textContent = "No additional details.";
-                    detailsEl.style.color = "#64748b";
+                    detailsEl.style.color = "var(--text-secondary)";
                     detailsEl.style.fontStyle = "italic";
                 } else {
                     var decodedRawFallback = decodeHTMLEntities(raw);
@@ -307,8 +307,8 @@ document.addEventListener("DOMContentLoaded", function () {
                     cleaned = cleaned.replace(/^[^:]*["']\s*:\s*/, '').trim();
                     cleaned = cleaned.replace(/^["']|["']$/g, '').trim();
                     detailsEl.textContent = cleaned || "No additional details.";
-                    if (detailsEl.textContent === "No additional details.") { detailsEl.style.color = "#64748b"; detailsEl.style.fontStyle = "italic"; }
-                    else { detailsEl.style.color = "#0f172a"; detailsEl.style.fontStyle = "normal"; }
+                    if (detailsEl.textContent === "No additional details.") { detailsEl.style.color = "var(--text-secondary)"; detailsEl.style.fontStyle = "italic"; }
+                    else { detailsEl.style.color = "var(--text-dark)"; detailsEl.style.fontStyle = "normal"; }
                 }
             }
         } catch (e) {
@@ -320,7 +320,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 if (m2 && m2[1]) cleaned2 = cleanValue(m2[1]);
             }
             detailsEl.textContent = cleaned2 && cleaned2 !== "null" && cleaned2.trim() !== "" ? cleaned2 : "No additional details.";
-            if (detailsEl.textContent === "No additional details.") { detailsEl.style.color = "#64748b"; detailsEl.style.fontStyle = "italic"; }
+            if (detailsEl.textContent === "No additional details.") { detailsEl.style.color = "var(--text-secondary)"; detailsEl.style.fontStyle = "italic"; }
         }
         modal.style.display = "flex";
         document.body.style.overflow = "hidden";
