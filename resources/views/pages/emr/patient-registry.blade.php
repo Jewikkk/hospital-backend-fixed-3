@@ -168,6 +168,11 @@
                         <option value="Other" {{ request('gender') === 'Other' ? 'selected' : '' }}>Other</option>
                     </select>
 
+                    <select class="analytics-filter" name="source">
+                        <option value="">All Sources</option>
+                        <option value="emrs" @selected(($source ?? '') === 'emrs')>EMRS ({{ $emrsLinkedCount ?? 0 }})</option>
+                    </select>
+
                     <select class="analytics-filter" name="age">
                         <option value="">All Age Groups</option>
                         <option value="0-17" {{ request('age') === '0-17' ? 'selected' : '' }}>0&ndash;17</option>

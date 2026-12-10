@@ -1507,6 +1507,36 @@
     @endcanEdit
     </div>
 
+@if (($externalEncounters->isNotEmpty()) || $externalRef || (($externalDocuments ?? collect())->isNotEmpty()))
+    <div class="card mt-4" style="margin-bottom:16px;">
+        <div class="card-header"><h5 class="mb-0">External Records <span class="text-muted" style="font-size:12px;">— PatientCare / EMRS</span></h5></div>
+        <div class="card-body" style="padding:16px;">
+            @if ($externalRef)
+                <p class="text-muted mb-2" style="font-size:12px;margin:0 0 8px;">Opaque patient reference: <strong>{{ $externalRef->patient_ref }}</strong></p>
+            @endif
+            @forelse ($externalEncounters as $encounter)
+                <div style="padding:8px 0;border-top:1px solid var(--border);">
+                    <span class="badge bg-secondary">{{ $encounter->encounter_type ?: 'ENCOUNTER' }}</span>
+                    <strong>{{ $encounter->encounter_ref }}</strong>
+                    <span class="text-muted" style="font-size:12px;">{{ $encounter->started_at ? $encounter->started_at->format('M d, Y h:i A') : '—' }}</span>
+                </div>
+            @empty
+                <p class="text-muted mb-0" style="font-size:13px;">No external encounters received.</p>
+            @endforelse
+            @if (($externalDocuments ?? collect())->isNotEmpty())
+                <p style="margin:12px 0 6px;font-size:12px;font-weight:600;" class="text-muted">Clinical documents (opaque references)</p>
+                @foreach ($externalDocuments as $document)
+                    <div style="padding:6px 0;border-top:1px solid var(--border);font-size:12px;">
+                        <span class="badge bg-secondary">{{ $document->status }}</span>
+                        <strong>{{ $document->document_ref }}</strong> <span class="text-muted">on {{ $document->encounter_ref }}</span>
+                    </div>
+                @endforeach
+            @endif
+            <p class="text-muted mb-0" style="margin-top:8px;font-size:12px;">Only opaque references and document status cross this boundary; no clinical narrative or remote file is exchanged.</p>
+        </div>
+    </div>
+@endif
+
 @endsection
 
 @push('scripts')

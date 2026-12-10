@@ -141,6 +141,72 @@
 
     </div>
 
+    {{-- PatientCare / EMRS metadata. Only opaque references are exchanged:
+         no names, contact details, addresses or clinical narratives arrive
+         through this integration, so this panel deliberately shows refs only. --}}
+    <div class="analytics-card mb-4">
+        <div class="analytics-header">
+            <h4>External Records <span style="font-size:12px;font-weight:500;color:var(--text-light);">— PatientCare / EMRS</span></h4>
+        </div>
+        <div style="padding:16px;">
+            @if (! $externalRef && $externalEncounters->isEmpty())
+                <p class="text-muted" style="margin:0;">
+                    No external records linked to this patient. Mapping is provided by the partner's patient_ref export.
+                </p>
+            @else
+                @if ($externalRef)
+                    <p style="margin:0 0 10px;font-size:12.5px;color:var(--text-light);">
+                        Opaque patient reference: <strong>{{ $externalRef->patient_ref }}</strong>
+                    </p>
+                @endif
+                @forelse ($externalEncounters as $encounter)
+                    <div style="padding:10px 0;border-top:1px solid var(--border);">
+                        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                            <span class="status outpatient">{{ $encounter->encounter_type ?: 'ENCOUNTER' }}</span>
+                            <strong style="font-size:13px;">{{ $encounter->encounter_ref }}</strong>
+                            <span class="text-muted" style="font-size:12px;">
+                                {{ $encounter->started_at ? $encounter->started_at->format('M d, Y h:i A') : '—' }}
+                                @if ($encounter->ended_at) &ndash; {{ $encounter->ended_at->format('M d, Y h:i A') }} @endif
+                            </span>
+                            @if ($encounter->diagnosis_code)
+                                <span class="text-muted" style="font-size:12px;">ICD: {{ $encounter->diagnosis_code }}</span>
+                            @endif
+                            <span class="status emrs">{{ $encounter->status }}</span>
+                        </div>
+                        @foreach ($encounter->dischargeSummaries as $summary)
+                            <div style="margin:6px 0 0 18px;font-size:12px;color:var(--text-light);">
+                                <i class="fa-solid fa-arrow-right"></i>
+                                Discharge {{ $summary->discharge_ref }}
+                                @if ($summary->discharged_at) — {{ $summary->discharged_at->format('M d, Y h:i A') }} @endif
+                            </div>
+                        @endforeach
+                    </div>
+                @empty
+                    <p class="text-muted" style="margin:0;">Patient is mapped, but no encounters have been received yet.</p>
+                @endforelse
+
+                @if (isset($externalDocuments) && $externalDocuments->isNotEmpty())
+                    <div style="margin-top:12px;">
+                        <p style="margin:0 0 6px;font-size:12px;font-weight:600;color:var(--text-light);">Clinical documents (opaque references)</p>
+                        @foreach ($externalDocuments as $document)
+                            <div style="padding:6px 0;border-top:1px solid var(--border);font-size:12px;">
+                                <span class="status emrs">{{ $document->status }}</span>
+                                <strong>{{ $document->document_ref }}</strong>
+                                <span class="text-muted">on {{ $document->encounter_ref }}</span>
+                                @if ($document->source) <span class="text-muted">· {{ $document->source }}</span> @endif
+                                <span class="text-muted">· {{ $document->created_at->format('M d, Y h:i A') }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                <p style="margin:10px 0 0;font-size:12px;color:var(--text-light);">
+                    Only opaque references and document status cross this boundary; no clinical narrative or remote file is exchanged.
+                </p>
+            @endif
+        </div>
+    </div>
+
     <div class="record-tabs mb-4">
         <button class="record-tab active" data-tab="overview"><i class="fa-solid fa-user"></i> Overview</button>
         

@@ -34,6 +34,7 @@
                 <th>Gender</th>
                 <th>Contact Number</th>
                 <th>Status</th>
+                <th>Source</th>
                 <th>Last Visit</th>
                 <th>Actions</th>
             </tr>
@@ -49,6 +50,15 @@
                     {{-- Read-only EMR roles see masked contact (data minimization). --}}
                     <td>@canEdit('emr'){{ $patient->contact_number }}@else{{ \App\Services\PiiMasker::maskPhone($patient->contact_number) }}@endcanEdit</td>
                     <td><span class="status {{ Str::lower($patient->status) }}">{{ $patient->status }}</span></td>
+                    <td>
+                        @if (($emrsEncounterCounts ?? collect())->get($patient->id))
+                            <span class="status emrs" title="Encounters received from PatientCare / EMRS">
+                                <i class="fa-solid fa-link"></i> EMRS ({{ $emrsEncounterCounts->get($patient->id) }})
+                            </span>
+                        @else
+                            <span class="text-muted">Local</span>
+                        @endif
+                    </td>
                     <td>{{ $patient->last_visit_at ? $patient->last_visit_at->format('M d, Y') : '-' }}</td>
                     <td class="row-actions-cell">
                         <div class="row-actions">
@@ -109,7 +119,7 @@
                 </div>
             @empty
                 <tr>
-                    <td colspan="8" class="text-center">No patients found.</td>
+                    <td colspan="9" class="text-center">No patients found.</td>
                 </tr>
             @endforelse
 

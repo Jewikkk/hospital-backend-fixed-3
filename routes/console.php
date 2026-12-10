@@ -47,3 +47,8 @@ Schedule::command('reports:run-due')->hourly();
 // the integration is enabled; withoutOverlapping prevents a slow queue from
 // dispatching the same row twice on the next scheduler tick.
 Schedule::command('finance:push-gl')->everyMinute()->withoutOverlapping(5);
+
+// Signed partner webhooks (e.g. EMRS clinical-document -> PatientCare):
+// dispatch due outbox rows. Leaves rows untouched while disabled/unconfigured;
+// withoutOverlapping prevents a slow queue from double-dispatching a row.
+Schedule::command('integrations:push-webhooks')->everyMinute()->withoutOverlapping(5);

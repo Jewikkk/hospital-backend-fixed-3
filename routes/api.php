@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\Claims\ClaimController;
 use App\Http\Controllers\Api\EMR\LabResultController;
 use App\Http\Controllers\Api\EMR\PatientController;
 use App\Http\Controllers\Api\Integration\EmployeeSyncController;
+use App\Http\Controllers\Api\V1\EmrsIntegrationController;
 use App\Http\Controllers\Api\V1\FinanceIntegrationController;
 use App\Models\UserAccountRequest;
 use Illuminate\Support\Facades\Route;
@@ -28,7 +29,16 @@ Route::post('/mfa/send-code', [TokenController::class, 'sendCode'])->middleware(
 Route::post('/employees/sync', [EmployeeSyncController::class, 'store'])
     ->middleware('throttle:30,1');
 
-// FIN-CORE -> HIMS (reconciliation pull). Machine Bearer token verified inside
+// PatientCare → HIMS (EMRS). Partner outbound Bearer token + Idempotency-Key,
+// NOT a Sanctum user token. Opaque references only — no patient identity.
+Route::prefix('v1/integrations/emrs')
+    ->middleware(['integration.partner:emrs', 'throttle:60,1'])
+    ->group(function () {
+        Route::post('/encounters', [EmrsIntegrationController::class, 'encounter']);
+        Route::post('/discharge-summaries', [EmrsIntegrationController::class, 'dischargeSummary']);
+    });
+
+// FIN-CORE → HIMS (reconciliation pull). Machine Bearer token verified inside
 // the finance controller, no Sanctum user token and no browser session.
 // Read-only; posting is the other direction and uses the outbox + job.
 Route::prefix('v1/integrations/finance')

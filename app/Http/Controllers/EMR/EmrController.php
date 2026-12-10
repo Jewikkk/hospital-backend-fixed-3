@@ -9,6 +9,9 @@ use App\Models\Admission;
 use App\Models\Appointment;
 use App\Models\ArchiveEvent;
 use App\Models\Department;
+use App\Models\IntegrationClinicalDocument;
+use App\Models\IntegrationEncounter;
+use App\Models\IntegrationPatientRef;
 use App\Models\Invoice;
 use App\Models\LaboratoryRequest;
 use App\Models\LaboratoryResult;
@@ -154,6 +157,7 @@ class EmrController extends Controller
         $ageGroup = request('age');
         $department = trim((string) request('department'));
         $primaryCareProgram = trim((string) request('primary_care_program'));
+        $source = trim((string) request('source'));
 
         // Lazy loading is disabled app-wide, and the registry table +
         // summary panel read the patient's insurer, so load both links up
@@ -177,6 +181,15 @@ class EmrController extends Controller
 
         if (in_array($gender, ['Male', 'Female', 'Other'])) {
             $query->where('gender', $gender);
+        }
+
+        // EMRS patients are NOT auto-created from integration data. The
+        // mapping export decides which local patient an opaque patient_ref
+        // belongs to; filter the registry to only those mapped records.
+        if ($source === 'emrs') {
+            $query->whereIn('id', IntegrationPatientRef::where('partner', 'emrs')
+                ->whereNotNull('patient_id')
+                ->pluck('patient_id'));
         }
 
         // Panel correction: department-based filtering. A patient belongs to
@@ -213,9 +226,19 @@ class EmrController extends Controller
 
         $patients = $query->orderByDesc('created_at')->paginate(10)->withQueryString();
 
+        // Counts shown as the "EMRS" badge in the registry table. Computed for
+        // this page only, so the AJAX partial stays as cheap as the full view.
+        $emrsEncounterCounts = IntegrationEncounter::where('partner', 'emrs')
+            ->whereIn('patient_id', $patients->pluck('id')->filter())
+            ->selectRaw('patient_id, COUNT(*) as cnt')
+            ->groupBy('patient_id')
+            ->pluck('cnt', 'patient_id');
+        $emrsLinkedCount = IntegrationPatientRef::where('partner', 'emrs')
+            ->whereNotNull('patient_id')->distinct()->count('patient_id');
+
         // Live search / instant pagination: return only the table partial.
         if (request()->ajax()) {
-            return view('pages.emr.partials.patient-table', compact('patients'))->render();
+            return view('pages.emr.partials.patient-table', compact('patients', 'emrsEncounterCounts'))->render();
         }
 
         $totalPatients = Patient::count();
@@ -296,7 +319,8 @@ class EmrController extends Controller
             ->values();
 
         return view('pages.emr.patient-registry', compact(
-            'patients', 'stats', 'summaryPatient', 'recentPatients', 'chartData', 'departments', 'primaryCarePrograms'
+            'patients', 'stats', 'summaryPatient', 'recentPatients', 'chartData', 'departments', 'primaryCarePrograms',
+            'emrsLinkedCount', 'emrsEncounterCounts', 'source'
         ));
     }
 
@@ -1216,7 +1240,23 @@ class EmrController extends Controller
         $socialHistory = PatientSocialHistory::where('patient_id', $patient->id)->first();
         $labRequests = LaboratoryRequest::with('results')->where('patient_id', $patient->id)->orderByDesc('date_requested')->get();
 
-        return view('pages.emr.patient-records', compact('patient', 'conditions', 'allergies', 'vitals', 'medications', 'notes', 'latestAdmission', 'admissions', 'prescriptions', 'socialHistory', 'labRequests'));
+        // External (PatientCare/EMRS) metadata. Opaque references only — no
+        // identity or clinical narrative crosses this boundary.
+        $externalEncounters = IntegrationEncounter::with('dischargeSummaries')
+            ->where('partner', 'emrs')->where('patient_id', $patient->id)
+            ->orderByDesc('started_at')->get();
+        $externalRef = IntegrationPatientRef::where('partner', 'emrs')
+            ->where('patient_id', $patient->id)->first();
+        // Opaque clinical-document metadata on those external encounters.
+        $externalDocuments = IntegrationClinicalDocument::where('partner', 'emrs')
+            ->whereIn('encounter_id', $externalEncounters->pluck('id')->filter()->all())
+            ->orderByDesc('created_at')->get();
+
+        return view('pages.emr.patient-records', compact(
+            'patient', 'conditions', 'allergies', 'vitals', 'medications', 'notes',
+            'latestAdmission', 'admissions', 'prescriptions', 'socialHistory', 'labRequests',
+            'externalEncounters', 'externalRef', 'externalDocuments'
+        ));
     }
 
     public function storeNote(Request $request)
@@ -1720,7 +1760,21 @@ class EmrController extends Controller
         $notes = PatientNote::where('patient_id', $patient->id)->orderByDesc('created_at')->get();
         $latestAdmission = Admission::where('patient_id', $patient->id)->orderByDesc('admission_date')->first();
 
-        return view('pages.emr.medical-history', compact('patient', 'conditions', 'surgeries', 'allergies', 'familyHistory', 'immunizations', 'medications', 'socialHistory', 'lifestyle', 'notes', 'latestAdmission'));
+        // PatientCare / EMRS external metadata (opaque references only).
+        $externalEncounters = IntegrationEncounter::with('dischargeSummaries')
+            ->where('partner', 'emrs')->where('patient_id', $patient->id)
+            ->orderByDesc('started_at')->get();
+        $externalRef = IntegrationPatientRef::where('partner', 'emrs')
+            ->where('patient_id', $patient->id)->first();
+        $externalDocuments = IntegrationClinicalDocument::where('partner', 'emrs')
+            ->whereIn('encounter_id', $externalEncounters->pluck('id')->filter()->all())
+            ->orderByDesc('created_at')->get();
+
+        return view('pages.emr.medical-history', compact(
+            'patient', 'conditions', 'surgeries', 'allergies', 'familyHistory', 'immunizations', 'medications',
+            'socialHistory', 'lifestyle', 'notes', 'latestAdmission',
+            'externalEncounters', 'externalRef', 'externalDocuments'
+        ));
     }
 
     public function storeCondition(Request $request)

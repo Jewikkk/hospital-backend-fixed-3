@@ -15,6 +15,7 @@ use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\PortalAuthenticate;
 use App\Http\Middleware\RedirectIfPortalAuthenticated;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\VerifyPartnerOutboundToken;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -67,6 +68,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // account-request ingest endpoint.
             'abilities' => CheckAbilities::class,
             'ability' => CheckForAnyAbility::class,
+            // Machine-to-machine partner callbacks (PatientCare → HIMS).
+            'integration.partner' => VerifyPartnerOutboundToken::class,
         ]);
 
         // CSP report-only + hardening headers on every web (HTML) response.
