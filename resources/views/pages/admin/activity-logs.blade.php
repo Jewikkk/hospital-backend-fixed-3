@@ -286,28 +286,28 @@
     <!-- Activity Detail Modal (row click) -->
     <div id="al-detail-modal" style="display:none;position:fixed;inset:0;z-index:9999;align-items:center;justify-content:center;padding:20px;">
         <div id="al-modal-backdrop" style="position:absolute;inset:0;background:rgba(15,23,42,0.55);backdrop-filter:blur(2px);"></div>
-        <div style="position:relative;z-index:1;background:#fff;border-radius:16px;max-width:640px;width:100%;max-height:85vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,0.25);">
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid #e2e8f0;position:sticky;top:0;background:#fff;border-radius:16px 16px 0 0;">
+        <div style="position:relative;z-index:1;background:var(--bg-card);color:var(--text-primary);border:1px solid var(--border-card);border-radius:16px;max-width:640px;width:100%;max-height:85vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,0.25);">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid var(--border-card);position:sticky;top:0;background:var(--bg-card);border-radius:16px 16px 0 0;">
                 <div>
-                    <h3 id="al-modal-action" style="margin:0;font-size:18px;font-weight:700;color:#0f172a;">Activity Details</h3>
-                    <p id="al-modal-time" style="margin:4px 0 0;font-size:13px;color:#64748b;"></p>
+                    <h3 id="al-modal-action" style="margin:0;font-size:18px;font-weight:700;color:var(--text-dark);">Activity Details</h3>
+                    <p id="al-modal-time" style="margin:4px 0 0;font-size:13px;color:var(--text-secondary);"></p>
                 </div>
-                <button id="al-modal-close" type="button" style="width:36px;height:36px;border-radius:999px;border:1px solid #e2e8f0;background:#f8fafc;display:flex;align-items:center;justify-content:center;cursor:pointer;"><i class="fa-solid fa-xmark" style="color:#475569;"></i></button>
+                <button id="al-modal-close" type="button" style="width:36px;height:36px;border-radius:999px;border:1px solid var(--border-card);background:var(--bg-soft);display:flex;align-items:center;justify-content:center;cursor:pointer;"><i class="fa-solid fa-xmark" style="color:var(--text-secondary);"></i></button>
             </div>
             <div style="padding:20px 24px;">
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
-                    <div><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">User</p><strong id="al-modal-user" style="font-size:14px;color:#0f172a;"></strong></div>
-                    <div><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">Module</p><span id="al-modal-module"></span></div>
-                    <div style="grid-column:1/-1;"><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">Action</p><span id="al-modal-action-detail" style="font-size:14px;color:#0f172a;font-weight:600;line-height:1.4;word-break:break-word;"></span></div>
-                    <div><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">IP Address</p><code id="al-modal-ip" style="background:#f1f5f9;padding:6px 8px;border-radius:8px;font-size:13px;display:inline-block;"></code></div>
-                    <div><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">Device / Browser</p><span id="al-modal-device" style="font-size:13px;color:#0f172a;"></span></div>
-                    <div><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">Severity</p><span id="al-modal-severity"></span></div>
-                    <div><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">Status</p><span id="al-modal-status"></span></div>
-                    <div style="grid-column:1/-1;"><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">Date & Time</p><span id="al-modal-datetime" style="font-size:13px;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;padding:8px 10px;border-radius:8px;display:inline-block;"></span></div>
+                    <div><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-secondary);font-weight:600;">User</p><strong id="al-modal-user" style="font-size:14px;color:var(--text-dark);"></strong></div>
+                    <div><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-secondary);font-weight:600;">Module</p><span id="al-modal-module"></span></div>
+                    <div style="grid-column:1/-1;"><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-secondary);font-weight:600;">Action</p><span id="al-modal-action-detail" style="font-size:14px;color:var(--text-dark);font-weight:600;line-height:1.4;word-break:break-word;"></span></div>
+                    <div><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-secondary);font-weight:600;">IP Address</p><code id="al-modal-ip" style="background:var(--bg-soft);color:var(--text-primary);padding:6px 8px;border-radius:8px;font-size:13px;display:inline-block;"></code></div>
+                    <div><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-secondary);font-weight:600;">Device / Browser</p><span id="al-modal-device" style="font-size:13px;color:var(--text-dark);"></span></div>
+                    <div><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-secondary);font-weight:600;">Severity</p><span id="al-modal-severity"></span></div>
+                    <div><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-secondary);font-weight:600;">Status</p><span id="al-modal-status"></span></div>
+                    <div style="grid-column:1/-1;"><p style="margin:0 0 4px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-secondary);font-weight:600;">Date & Time</p><span id="al-modal-datetime" style="font-size:13px;color:var(--text-primary);background:var(--bg-soft);border:1px solid var(--border-card);padding:8px 10px;border-radius:8px;display:inline-block;"></span></div>
                 </div>
                 <div>
-                    <p style="margin:0 0 8px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;font-weight:600;">Details</p>
-                    <div id="al-modal-details" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;min-height:40px;font-size:13.5px;color:#334155;line-height:1.7;white-space:pre-wrap;word-break:break-word;"></div>
+                    <p style="margin:0 0 8px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-secondary);font-weight:600;">Details</p>
+                    <div id="al-modal-details" style="background:var(--bg-soft);border:1px solid var(--border-card);border-radius:12px;padding:14px;min-height:40px;font-size:13.5px;color:var(--text-primary);line-height:1.7;white-space:pre-wrap;word-break:break-word;"></div>
                 </div>
             </div>
         </div>
