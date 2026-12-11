@@ -233,7 +233,7 @@ class FinanceGlPayloadBuilder
             foreach (['debit', 'credit'] as $side) {
                 $value = (string) ($line[$side] ?? '');
                 if (! preg_match('/^\d+\.\d{2}$/', $value)) {
-                    return "Journal entry refused: line ".($i + 1)." {$side} [{$value}] is not a valid non-negative amount.";
+                    return 'Journal entry refused: line '.($i + 1)." {$side} [{$value}] is not a valid non-negative amount.";
                 }
             }
             $debit = (int) round(((float) $line['debit']) * 100);
