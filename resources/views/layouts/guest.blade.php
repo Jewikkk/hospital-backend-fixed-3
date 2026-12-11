@@ -16,7 +16,7 @@
             } catch (e) {}
         })();
     </script>
-    <title>HIMS | @isset($pageTitle){{ $pageTitle }}@else{{ 'Sign in to the Hospital Information Management System' }}@endisset</title>
+    <title>HIMS | Administration, Billing &amp; Healthcare Intelligence{{ isset($pageTitle) ? ' &mdash; '.$pageTitle : '' }}</title>
     {!! \App\Services\AppearanceSettings::cssVariables() !!}
 
     <!-- Google Fonts -->
@@ -45,7 +45,7 @@
         $brandSettings = \App\Services\SettingsCache::all();
         $brandName = $brandSettings['hospital_name'] ?? $brandSettings['system_name'] ?? 'CITY CARE HOSPITAL';
         $brandShort = $brandSettings['system_short_name'] ?? 'HIMS';
-        $brandTagline = 'Hospital Information Management System';
+        $brandTagline = 'Administration, Billing & Healthcare Intelligence';
         $brandLogoPath = $brandSettings['system_logo'] ?? null;
         $brandLogoUrl = $brandLogoPath ? \Illuminate\Support\Facades\Storage::url($brandLogoPath) : null;
     @endphp

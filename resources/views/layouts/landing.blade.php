@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="description" content="Welcome to the Hospital Information Management System — secure staff and patient portals.">
+    <meta name="description" content="HIMS — Administration, Billing and Healthcare Intelligence: secure staff and patient portals for electronic medical records, administration, billing, insurance claims, and analytics.">
     {{-- Resume the page skeleton immediately if a navigation flagged it --}}
     <script>
         (function () {
@@ -17,7 +17,7 @@
             } catch (e) {}
         })();
     </script>
-    <title>{{ \App\Services\SettingsCache::value('system_short_name', 'HIMS') ?: 'HIMS' }} | @yield('title', 'Welcome')</title>
+    <title>HIMS | Administration, Billing &amp; Healthcare Intelligence &mdash; @yield('title', 'Welcome')</title>
     {!! \App\Services\AppearanceSettings::cssVariables() !!}
 
     <!-- Google Fonts -->
@@ -64,7 +64,7 @@
                 @endif
                 <span class="landing-brand-text">
                     <strong>{{ $brandShort }}</strong>
-                    <small>{{ $brandName }}</small>
+                    <small>Administration, Billing &amp; Healthcare Intelligence</small>
                 </span>
             </a>
             <nav class="landing-nav" aria-label="Landing page navigation">

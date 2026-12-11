@@ -40,15 +40,19 @@ class LandingPageTest extends TestCase
             ->assertSee('href="'.route('portal.login').'"', false);
     }
 
-    public function test_landing_page_has_about_departments_and_news_sections(): void
+    public function test_landing_page_has_about_modules_and_news_sections(): void
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('About the Hospital')
-            ->assertSee('Departments')
+            ->assertSee('About This System')
+            ->assertSee('What This System Handles')
             ->assertSee('News &amp; Announcements', false)
-            ->assertSee('Emergency &amp; Outpatient', false)
-            ->assertSee('Free Influenza Vaccination Drive');
+            ->assertSee('Administration, Billing &amp; Healthcare Intelligence', false)
+            ->assertSee('Electronic Medical Records')
+            ->assertSee('Billing &amp; Discharge', false)
+            ->assertSee('Healthcare Intelligence')
+            ->assertSee('Patient Portal Enrollment Now Open')
+            ->assertSee('Online Billing Statements and E-Receipts');
     }
 
     public function test_signed_in_staff_are_redirected_from_root_to_the_dashboard(): void

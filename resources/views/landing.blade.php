@@ -10,20 +10,17 @@
     $hospitalName = $s['hospital_name'] ?? $s['system_name'] ?? 'CITY CARE HOSPITAL';
 
     $departments = [
-        ['fa-kit-medical', 'Emergency & Outpatient', 'Round-the-clock assessment and treatment for urgent conditions, injuries, and walk-in consultations.'],
-        ['fa-stethoscope', 'Internal Medicine', 'Diagnosis and long-term management of adult conditions affecting the heart, lungs, kidneys, and other internal organs.'],
-        ['fa-user-doctor', 'Surgery', 'Operating and recovery services for planned and emergency procedures, with coordinated pre- and post-operative care.'],
-        ['fa-baby', 'Pediatrics', 'Gentle, development-focused care for infants, children, and adolescents — from routine check-ups to specialized treatment.'],
-        ['fa-flask-vial', 'Laboratory', 'Accurate clinical testing and diagnostics that support timely, evidence-based treatment decisions.'],
-        ['fa-pills', 'Pharmacy', 'Safe dispensing of prescribed medicines, with guidance on proper use and dosage.'],
-        ['fa-x-ray', 'Radiology & Imaging', 'X-ray, ultrasound, and related imaging scans, interpreted by qualified specialists to aid diagnosis.'],
-        ['fa-file-invoice-dollar', 'Billing & Insurance Claims', 'Clear billing statements and assistance with PhilHealth and HMO claims, charges, and payments.'],
+        ['fa-notes-medical', 'Electronic Medical Records', 'Patient registry and records, admission and medical histories, laboratory results, and prescriptions — the clinical core of the system.'],
+        ['fa-user-shield', 'Administration & Security', 'User accounts and roles, privacy and data protection, activity monitoring, backups, and system configuration — access controlled and fully audit-logged.'],
+        ['fa-file-invoice-dollar', 'Billing & Discharge', 'Invoices, payments, and receipts, discharge clearance checks, price lists, and patient billing statements.'],
+        ['fa-file-contract', 'Insurance Claims', 'PhilHealth and HMO claim preparation, submission tracking, and document management from filing to settlement.'],
+        ['fa-chart-line', 'Healthcare Intelligence', 'Executive, patient, financial, and operational analytics — plus readmission intelligence and scheduled reports that guide decisions.'],
     ];
 
     $news = [
-        ['fa-syringe', 'Free Influenza Vaccination Drive', 'Free flu shots for senior citizens and persons with comorbidities at the Outpatient Department, Monday to Friday, 8:00 AM–4:00 PM. Walk-ins welcome.', 3],
-        ['fa-mobile-screen-button', 'Patient Portal Enrollment Now Open', 'Register online to securely view your lab results, prescriptions, and billing statements, and to submit data requests from home.', 10],
-        ['fa-clock', 'Extended Outpatient Consultation Hours', 'Evening clinics are now available on weekdays for outpatient consultations. Please check with the Admissions Office for schedules.', 17],
+        ['fa-mobile-screen-button', 'Patient Portal Enrollment Now Open', 'Register online to securely view your lab results, prescriptions, and billing statements, and to submit data requests from home.', 3],
+        ['fa-receipt', 'Online Billing Statements and E-Receipts', 'Patients can now view their statement of account and download official receipts anytime through the Patient Portal — no need to visit the Billing Office.', 10],
+        ['fa-gear', 'Scheduled System Maintenance', 'The Administration, Billing and Healthcare Intelligence system will undergo scheduled maintenance this month. Please save your work and sign out before the window begins.', 17],
     ];
 @endphp
 
@@ -32,9 +29,9 @@
     <img class="landing-hero-img" src="{{ vasset('assets/img/hero-team.jpg') }}" alt="Doctors and a nurse consulting a patient in a modern hospital clinic" fetchpriority="high">
     <div class="landing-hero-overlay" aria-hidden="true"></div>
     <div class="landing-wrap landing-hero-content landing-reveal">
-        <p class="landing-eyebrow">Hospital Information Management System</p>
+        <p class="landing-eyebrow">Administration, Billing &amp; Healthcare Intelligence</p>
         <h1>{{ $hospitalName }}</h1>
-        <p class="landing-hero-sub">Quality care, supported by secure digital systems for our patients and care teams.</p>
+        <p class="landing-hero-sub">The secure subsystem behind our hospital operations — electronic medical records, administration, billing &amp; discharge, insurance claims, and healthcare analytics.</p>
         <div class="landing-hero-actions">
             <a class="landing-btn landing-btn-primary" href="{{ route('login') }}"><i class="fa-solid fa-user-doctor"></i> Login as Hospital Staff</a>
             <a class="landing-btn landing-btn-glass" href="{{ route('portal.login') }}"><i class="fa-solid fa-bed-pulse"></i> Login as Patient</a>
@@ -49,17 +46,20 @@
             <img src="{{ vasset('assets/img/care.jpg') }}" alt="A doctor speaking warmly with a senior patient in a hospital corridor" loading="lazy">
         </div>
         <div class="landing-reveal">
-            <p class="landing-eyebrow landing-eyebrow-dark">About the Hospital</p>
-            <h2>Your health, our priority</h2>
+            <p class="landing-eyebrow landing-eyebrow-dark">About This System</p>
+            <h2>One secure platform for administration, billing, and intelligence</h2>
             <p>
-                {{ $hospitalName }} provides compassionate, patient-centered care supported by modern
-                clinical and administrative systems. From admission to discharge, our care teams work
-                together so every patient receives timely, safe, and well-coordinated treatment.
+                {{ $hospitalName }} runs on many connected systems. This platform is the
+                <strong>Administration, Billing and Healthcare Intelligence</strong> component — responsible
+                for electronic medical records, user administration and security, billing and discharge
+                operations, insurance claims, and the analytics that guide hospital decisions.
             </p>
             <p>
-                Patients can conveniently access their records, lab results, prescriptions, and billing
-                information through the secure Patient Portal, while our staff use the Hospital
-                Information Management System to deliver faster, safer care.
+                Staff use it daily to maintain patient records and histories, review laboratory results
+                and prescriptions, manage accounts and access, issue invoices and receipts, clear
+                patients for discharge, process PhilHealth and HMO claims, and generate financial and
+                operational reports. Patients, meanwhile, access their records, lab results,
+                prescriptions, and billing statements through the secure Patient Portal.
             </p>
             <ul class="landing-facts">
                 @if(!empty($s['hospital_address']))
@@ -80,9 +80,9 @@
 <section class="landing-section landing-section-alt" id="departments">
     <div class="landing-wrap">
         <div class="landing-section-head landing-reveal">
-            <p class="landing-eyebrow landing-eyebrow-dark">Our Services</p>
-            <h2>Departments</h2>
-            <p class="landing-section-sub">Clinical and support services working together around every patient.</p>
+            <p class="landing-eyebrow landing-eyebrow-dark">System Modules</p>
+            <h2>What This System Handles</h2>
+            <p class="landing-section-sub">Five areas, one secure platform behind the hospital&rsquo;s records, administration, billing, and reporting.</p>
         </div>
         <div class="landing-grid landing-grid-dept">
             @foreach($departments as $dept)
