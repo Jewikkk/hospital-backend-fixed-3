@@ -6,6 +6,7 @@ use App\Jobs\PushUserToSupplyChain;
 use App\Models\User;
 use App\Models\UserAccountRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -183,7 +184,7 @@ class FleetSyncTest extends TestCase
         $this->assertNull($user->fleet_user_id);
         $this->assertSame(0, $this->fleetCalls());
         $this->assertTrue(
-            \Illuminate\Support\Facades\DB::table('activity_logs')
+            DB::table('activity_logs')
                 ->where('action', 'like', '%not yet enabled for automatic provisioning%')
                 ->exists()
         );
@@ -206,7 +207,7 @@ class FleetSyncTest extends TestCase
         $this->assertSame('Locked', $user->fresh()->status);
         $this->assertSame(0, $this->fleetCalls());
         $this->assertTrue(
-            \Illuminate\Support\Facades\DB::table('activity_logs')
+            DB::table('activity_logs')
                 ->where('action', 'like', '%lifecycle event%deferred by LOG2%')
                 ->exists()
         );
