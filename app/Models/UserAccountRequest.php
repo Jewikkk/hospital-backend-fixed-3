@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
 /**
  * An account-creation request pushed by a partner system (SPRS / IBMS / Core HR)
@@ -115,8 +116,13 @@ class UserAccountRequest extends Model
         }
 
         // Same linking for a pulled HR3 account: it already exists on the
-        // HR3 side, so remember its id and later HIMS changes PATCH that
-        // same record instead of creating a duplicate via POST /users.
+        // HR3 side, so remember its id. Pulled HR3 accounts are
+        // MONITOR-ONLY in HIMS (phase 1): the person logs in to HR3, not
+        // HIMS, so the converted record is Locked with an unknowable
+        // random password and flagged hr3_monitor_only — PushUserToHr3
+        // skips these entirely, so no HIMS lock/archive can ever disable
+        // their HR3 login. A future phase-2 account-request queue entry
+        // (AR-... ref) is not yet an HR3 user and will convert normally.
         if ($this->source === 'hr3' && $createdUser->hr3_user_id === null) {
             $raw = $this->payload;
             $externalId = is_array($raw) ? ($raw['external_id'] ?? $raw['id'] ?? null) : null;
@@ -124,7 +130,18 @@ class UserAccountRequest extends Model
                 $externalId = substr((string) $this->external_ref, 4);
             }
             if ($externalId !== null && $externalId !== '') {
-                $createdUser->forceFill(['hr3_user_id' => (string) $externalId])->saveQuietly();
+                $isPulledAccount = ! str_starts_with((string) $this->external_ref, 'AR-')
+                    && ! (is_array($raw) && isset($raw['id']) && str_starts_with((string) $raw['id'], 'AR-'));
+
+                $updates = ['hr3_user_id' => (string) $externalId];
+                if ($isPulledAccount) {
+                    $updates += [
+                        'hr3_monitor_only' => true,
+                        'status' => 'Locked',
+                        'password' => Str::random(64),
+                    ];
+                }
+                $createdUser->forceFill($updates)->saveQuietly();
             }
         }
     }

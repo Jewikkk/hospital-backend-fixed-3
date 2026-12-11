@@ -181,6 +181,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'last_login_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
             'password' => 'hashed',
+            'hr3_monitor_only' => 'boolean',
         ];
     }
 

@@ -486,6 +486,9 @@ class AdminController extends Controller
     {
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
         abort_if($user->id === $request->user()->id, 403, 'You cannot lock your own account.');
+        // HR3 monitor-only records are synced display records, not HIMS
+        // logins — their status must never be toggled from here.
+        abort_if($user->hr3_monitor_only, 403, 'This is an HR3 monitor-only account. Its login is managed on HR3, not in HIMS.');
 
         $newStatus = $user->status === 'Locked' ? 'Active' : 'Locked';
 
@@ -534,6 +537,7 @@ class AdminController extends Controller
     {
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
         abort_if($user->id === $request->user()->id, 403, 'You cannot archive your own account.');
+        abort_if($user->hr3_monitor_only, 403, 'This is an HR3 monitor-only account. Its login is managed on HR3, not in HIMS.');
 
         if ($user->trashed()) {
             return back()->with('status', "Account for {$user->name} is already archived.");
@@ -586,6 +590,7 @@ class AdminController extends Controller
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
 
         abort_unless($user->trashed(), 422, 'Account is not archived.');
+        abort_if($user->hr3_monitor_only, 403, 'This is an HR3 monitor-only account. Its login is managed on HR3, not in HIMS.');
 
         $validated = $request->validate([
             'reason' => ['required', 'string', 'max:500'],

@@ -216,6 +216,8 @@ class UserController extends Controller
             abort(403, 'You do not have permission to manage users.');
         }
         abort_if($user->id === $request->user()->id, 403, 'You cannot lock your own account.');
+        // HR3 monitor-only records are synced display records, not HIMS logins.
+        abort_if($user->hr3_monitor_only, 403, 'This is an HR3 monitor-only account. Its login is managed on HR3, not in HIMS.');
 
         $newStatus = $user->status === 'Locked' ? 'Active' : 'Locked';
 

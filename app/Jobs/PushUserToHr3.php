@@ -69,6 +69,20 @@ class PushUserToHr3 implements ShouldQueue
             return;
         }
 
+        // Monitor-only records (pulled HR3 accounts converted in phase 1)
+        // are never PATCHed back: the person logs in to HR3 only, and a
+        // HIMS-side Locked/archived state must never disable that login.
+        if ($user->hr3_monitor_only) {
+            AuditLogger::log(
+                "HR3 sync skipped — monitor-only account ({$user->name})",
+                'Administration',
+                ['user_id' => $user->id, 'event' => $this->event, 'hr3_monitor_only' => true],
+                'Info', 'Success'
+            );
+
+            return;
+        }
+
         $hr3Role = $mapper->forHimsRole($user->role);
         if ($hr3Role === null) {
             AuditLogger::log(

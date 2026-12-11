@@ -130,6 +130,9 @@
                                     <li data-rule="symbol"><i class="fa-regular fa-circle"></i> Special character (!@#$…)</li>
                                 </ul>
                             </div>
+                            <div class="col-12 d-none" id="ur-hr3-monitor-note">
+                                <p style="font-size:12px;color:var(--text-secondary);margin:0;"><strong>HR3 monitor-only account:</strong> this creates a locked, synced record only — the person logs in to HR3, not to HIMS. The password fields above are ignored.</p>
+                            </div>
                             <div class="col-12">
                                 <p style="font-size:12px;color:var(--text-secondary);margin:0;">Account is created as Active and ready to log in immediately — share the initial password with the user securely and have them change it after first login.</p>
                             </div>
@@ -316,6 +319,7 @@
                                     <button type="button" class="btn-ur-primary ur-request-review" data-no-global-action
                                             data-bs-toggle="modal" data-bs-target="#addUserModal"
                                             data-request-id="{{ $accountRequest->id }}"
+                                            data-source="{{ $accountRequest->source }}"
                                             data-name="{{ $accountRequest->name }}"
                                             data-email="{{ $accountRequest->email }}"
                                             data-emp-id="{{ $accountRequest->emp_id }}"
@@ -529,6 +533,7 @@
                 if (!src || !src.dataset) return;
                 var reqInput = document.getElementById('ur-add-request-id');
                 if (!reqInput) return;
+                var monitorNote = document.getElementById('ur-hr3-monitor-note');
                 if (src.classList && src.classList.contains('ur-request-review')) {
                     reqInput.value = src.dataset.requestId || '';
                     setField('ur-add-name', src.dataset.name);
@@ -536,8 +541,12 @@
                     setField('ur-add-emp-id', src.dataset.empId);
                     setField('ur-add-department', src.dataset.department);
                     setField('ur-add-role', src.dataset.role);
+                    // Pulled HR3 accounts convert to monitor-only records
+                    // (Locked, password ignored) — warn before submitting.
+                    if (monitorNote) monitorNote.classList.toggle('d-none', src.dataset.source !== 'hr3');
                 } else {
                     reqInput.value = '';
+                    if (monitorNote) monitorNote.classList.add('d-none');
                 }
             });
         });
