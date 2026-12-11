@@ -20,6 +20,7 @@ use App\Services\AuditLogger;
 use App\Services\BackupService;
 use App\Services\BillingSettings;
 use App\Services\DatabaseDumpService;
+use App\Services\Hr3SyncDispatcher;
 use App\Services\LocaleSettings;
 use App\Services\MaintenanceSettings;
 use App\Services\MfaService;
@@ -348,7 +349,7 @@ class AdminController extends Controller
      * which lands as Unassigned/Pending and needs this same screen to
      * approve it.
      */
-    public function storeUser(StoreUserRequest $request, SupplyChainSyncDispatcher $supplyChain): RedirectResponse
+    public function storeUser(StoreUserRequest $request, SupplyChainSyncDispatcher $supplyChain, Hr3SyncDispatcher $hr3): RedirectResponse
     {
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
 
@@ -436,10 +437,17 @@ class AdminController extends Controller
         // LOG1's queue passes its AR- id so it marks provisioned + activates.
         $supplyChain->created($user, $request->user(), $fromRequest?->external_ref);
 
+        // HR3 sync — AFTER commit, best-effort. A pulled HR3 account is
+        // already linked (hr3_user_id set by convert()), so this PATCHes
+        // the existing HR3 record; a manually created System Administrator
+        // is POSTed and HR3 sends its own activation email. Roles without
+        // an HR3 mapping are skipped inside the job.
+        $hr3->created($user, $request->user());
+
         return back()->with('status', "Account created for {$user->name}.");
     }
 
-    public function updateUser(UpdateUserRequest $request, User $user, SupplyChainSyncDispatcher $supplyChain): RedirectResponse
+    public function updateUser(UpdateUserRequest $request, User $user, SupplyChainSyncDispatcher $supplyChain, Hr3SyncDispatcher $hr3): RedirectResponse
     {
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
 
@@ -469,11 +477,12 @@ class AdminController extends Controller
         );
 
         $supplyChain->updated($user, $request->user());
+        $hr3->updated($user, $request->user());
 
         return back()->with('status', "Account updated for {$user->name}.");
     }
 
-    public function toggleLock(Request $request, User $user, SupplyChainSyncDispatcher $supplyChain): RedirectResponse
+    public function toggleLock(Request $request, User $user, SupplyChainSyncDispatcher $supplyChain, Hr3SyncDispatcher $hr3): RedirectResponse
     {
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
         abort_if($user->id === $request->user()->id, 403, 'You cannot lock your own account.');
@@ -495,6 +504,7 @@ class AdminController extends Controller
         );
 
         $supplyChain->statusChanged($user, $request->user());
+        $hr3->statusChanged($user, $request->user());
 
         return back()->with('status', "{$user->name} is now {$newStatus}.");
     }
@@ -520,7 +530,7 @@ class AdminController extends Controller
      * is cut off from all devices the moment it is archived (defense in
      * depth: the auth provider already refuses to resolve trashed users).
      */
-    public function archiveUser(Request $request, User $user, SupplyChainSyncDispatcher $supplyChain): RedirectResponse
+    public function archiveUser(Request $request, User $user, SupplyChainSyncDispatcher $supplyChain, Hr3SyncDispatcher $hr3): RedirectResponse
     {
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
         abort_if($user->id === $request->user()->id, 403, 'You cannot archive your own account.');
@@ -565,12 +575,13 @@ class AdminController extends Controller
         );
 
         $supplyChain->archived($user, $request->user());
+        $hr3->archived($user, $request->user());
 
         return back()->with('status', "Account for {$name} archived. Sessions and API tokens revoked.");
     }
 
     /** Restore an archived user account. Tokens/sessions stay revoked — the user must log in fresh. */
-    public function restoreUser(Request $request, User $user): RedirectResponse
+    public function restoreUser(Request $request, User $user, Hr3SyncDispatcher $hr3): RedirectResponse
     {
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
 
@@ -598,6 +609,11 @@ class AdminController extends Controller
             ['restored_role' => $user->role ?? null],
             'Info', 'Success', $request->user()
         );
+
+        // Archive pushed `status: inactive` to HR3; restoring must push
+        // `active` back or the HR3 account stays disabled while HIMS is
+        // active again.
+        $hr3->statusChanged($user, $request->user());
 
         return back()->with('status', "Account for {$user->name} restored.");
     }

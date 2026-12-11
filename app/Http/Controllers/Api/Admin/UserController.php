@@ -10,6 +10,7 @@ use App\Jobs\PushAccountToCoreHr;
 use App\Models\User;
 use App\Models\UserAccountRequest;
 use App\Services\AuditLogger;
+use App\Services\Hr3SyncDispatcher;
 use App\Services\SupplyChainSyncDispatcher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -73,7 +74,7 @@ class UserController extends Controller
      * email pre-verified) — a System Administrator is vouching for them,
      * same as the web console.
      */
-    public function store(StoreUserRequest $request, SupplyChainSyncDispatcher $supplyChain): JsonResponse
+    public function store(StoreUserRequest $request, SupplyChainSyncDispatcher $supplyChain, Hr3SyncDispatcher $hr3): JsonResponse
     {
         $validated = $request->validated();
 
@@ -152,6 +153,9 @@ class UserController extends Controller
         // Supply Chain (LOG1) sync — AFTER commit, best-effort.
         $supplyChain->created($user, $request->user(), $convertedRequest?->external_ref);
 
+        // HR3 sync — AFTER commit, best-effort (same contract as web).
+        $hr3->created($user, $request->user());
+
         $resource = UserResource::make($user->fresh());
         $resource->permissions = User::PERMISSIONS[$user->role] ?? [];
 
@@ -162,7 +166,7 @@ class UserController extends Controller
      * Update name/contact fields and/or the role. user_type follows the
      * role automatically (User::booted saving hook).
      */
-    public function update(UpdateUserRequest $request, User $user, SupplyChainSyncDispatcher $supplyChain): JsonResponse|UserResource
+    public function update(UpdateUserRequest $request, User $user, SupplyChainSyncDispatcher $supplyChain, Hr3SyncDispatcher $hr3): JsonResponse|UserResource
     {
         $validated = $request->validated();
 
@@ -194,6 +198,7 @@ class UserController extends Controller
         );
 
         $supplyChain->updated($user, $request->user());
+        $hr3->updated($user, $request->user());
 
         $resource = UserResource::make($user->fresh());
         $resource->permissions = User::PERMISSIONS[$user->role] ?? [];
@@ -205,7 +210,7 @@ class UserController extends Controller
      * Lock/unlock an account (Active <-> Locked). A Locked account keeps
      * its session but is held out of protected modules by EnsureUserIsActive.
      */
-    public function toggleLock(Request $request, User $user, SupplyChainSyncDispatcher $supplyChain): JsonResponse|UserResource
+    public function toggleLock(Request $request, User $user, SupplyChainSyncDispatcher $supplyChain, Hr3SyncDispatcher $hr3): JsonResponse|UserResource
     {
         if (! $request->user()->canEditModule('admin')) {
             abort(403, 'You do not have permission to manage users.');
@@ -234,6 +239,7 @@ class UserController extends Controller
         );
 
         $supplyChain->statusChanged($user, $request->user());
+        $hr3->statusChanged($user, $request->user());
 
         return UserResource::make($user->fresh());
     }

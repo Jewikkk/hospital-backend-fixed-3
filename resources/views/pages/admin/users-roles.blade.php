@@ -289,10 +289,16 @@
                                     <i class="fa-solid fa-arrows-rotate"></i><span>Sync LOG1</span>
                                 </button>
                             </form>
+                            <form method="POST" action="{{ route('admin.hr3.sync') }}" style="margin:0;" onsubmit="return confirm('Import new accounts from HR3 into this queue?');">
+                                @csrf
+                                <button type="submit" class="ur-sync-btn" data-no-global-action title="Import new HR3 (Performance & Development) accounts into this queue">
+                                    <i class="fa-solid fa-arrows-rotate"></i><span>Sync HR3</span>
+                                </button>
+                            </form>
                         </div>
                     @endcanEdit
                 </div>
-                <p class="ur-requests-sub">Pushed by SPRS / IBMS / Core HR / LOG1, or imported from HR1 and Supply Chain.</p>
+                <p class="ur-requests-sub">Pushed by SPRS / IBMS / Core HR / LOG1 / HR3, or imported from HR1, Supply Chain and HR3.</p>
                 <ul class="ur-requests-list">
                     @forelse($pendingAccountRequests ?? [] as $accountRequest)
                         <li class="ur-request-item">

@@ -35,7 +35,7 @@ class UserAccountRequest extends Model
      *
      * @var list<string>
      */
-    public const SOURCES = ['sprs', 'ibms', 'corehr', 'supplychain'];
+    public const SOURCES = ['sprs', 'ibms', 'corehr', 'supplychain', 'hr3'];
 
     /**
      * Sanctum ability that unlocks the ingest endpoint. Deliberately not
@@ -111,6 +111,20 @@ class UserAccountRequest extends Model
             }
             if ($externalId !== null && $externalId !== '' && ! str_starts_with((string) $externalId, 'AR-')) {
                 $createdUser->forceFill(['supplychain_user_id' => (string) $externalId])->saveQuietly();
+            }
+        }
+
+        // Same linking for a pulled HR3 account: it already exists on the
+        // HR3 side, so remember its id and later HIMS changes PATCH that
+        // same record instead of creating a duplicate via POST /users.
+        if ($this->source === 'hr3' && $createdUser->hr3_user_id === null) {
+            $raw = $this->payload;
+            $externalId = is_array($raw) ? ($raw['external_id'] ?? $raw['id'] ?? null) : null;
+            if ($externalId === null && str_starts_with((string) $this->external_ref, 'HR3-')) {
+                $externalId = substr((string) $this->external_ref, 4);
+            }
+            if ($externalId !== null && $externalId !== '') {
+                $createdUser->forceFill(['hr3_user_id' => (string) $externalId])->saveQuietly();
             }
         }
     }

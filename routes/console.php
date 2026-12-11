@@ -48,6 +48,14 @@ Schedule::command('reports:run-due')->hourly();
 // dispatching the same row twice on the next scheduler tick.
 Schedule::command('finance:push-gl')->everyMinute()->withoutOverlapping(5);
 
+// HR3 (Performance & Development) account sync: pull administrator
+// accounts into the pending-request queue. The command self-skips when
+// HR3 sync is disabled/unconfigured, and the import is idempotent, so a
+// 5-minute tick is safe; withoutOverlapping prevents a slow HR3 API from
+// stacking overlapping pulls. The Users & Roles "Sync HR3" button runs
+// the same code path on demand.
+Schedule::command('hr3:sync-users')->everyFiveMinutes()->withoutOverlapping(10);
+
 // Signed partner webhooks (e.g. EMRS clinical-document -> PatientCare):
 // dispatch due outbox rows. Leaves rows untouched while disabled/unconfigured;
 // withoutOverlapping prevents a slow queue from double-dispatching a row.
