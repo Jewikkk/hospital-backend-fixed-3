@@ -5,8 +5,8 @@
         @endif
     </div>
 
-    <div style="text-align:center;margin-bottom:18px;">
-        <span style="display:inline-block;padding:6px 14px;border-radius:30px;font-size:12.5px;font-weight:600;background:#e2f4ed;color:#088153;">Patients Portal</span>
+    <div class="auth-pill-row">
+        <span class="auth-pill">Patients Portal</span>
     </div>
 
     <form method="POST" action="{{ route('portal.password.store') }}" novalidate>
@@ -28,7 +28,8 @@
             <div class="auth-input-wrap">
                 <div class="auth-input-icon">
                     <i class="fa-solid fa-lock"></i>
-                    <input type="password" class="auth-input" id="resetPassword" name="password" placeholder="Create a new password" autocomplete="new-password" required>
+                    <input type="password" class="auth-input with-toggle" id="resetPassword" name="password" placeholder="Create a new password" autocomplete="new-password" required>
+                    <button type="button" class="pw-toggle" data-pw-toggle aria-label="Show password" aria-pressed="false" hidden><i class="fa-regular fa-eye"></i></button>
                 </div>
             </div>
         </div>
@@ -38,7 +39,8 @@
             <div class="auth-input-wrap">
                 <div class="auth-input-icon">
                     <i class="fa-solid fa-lock"></i>
-                    <input type="password" class="auth-input" id="resetPasswordConfirm" name="password_confirmation" placeholder="Repeat your new password" autocomplete="new-password" required>
+                    <input type="password" class="auth-input with-toggle" id="resetPasswordConfirm" name="password_confirmation" placeholder="Repeat your new password" autocomplete="new-password" required>
+                    <button type="button" class="pw-toggle" data-pw-toggle aria-label="Show password" aria-pressed="false" hidden><i class="fa-regular fa-eye"></i></button>
                 </div>
             </div>
         </div>

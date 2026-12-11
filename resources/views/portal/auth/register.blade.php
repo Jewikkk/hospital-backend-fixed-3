@@ -7,8 +7,8 @@
 
     <x-auth-session-status class="auth-error-box" :status="session('status')" />
 
-    <div style="text-align:center;margin-bottom:18px;">
-        <span style="display:inline-block;padding:6px 14px;border-radius:30px;font-size:12.5px;font-weight:600;background:#e2f4ed;color:#088153;">Patients Portal</span>
+    <div class="auth-pill-row">
+        <span class="auth-pill">Patients Portal</span>
     </div>
 
     <p class="auth-footnote" style="margin-bottom:16px;">
@@ -45,7 +45,8 @@
             <div class="auth-input-wrap">
                 <div class="auth-input-icon">
                     <i class="fa-solid fa-lock"></i>
-                    <input type="password" class="auth-input" id="regPassword" name="password" placeholder="Create a password" autocomplete="new-password" required>
+                    <input type="password" class="auth-input with-toggle" id="regPassword" name="password" placeholder="Create a password" autocomplete="new-password" required>
+                    <button type="button" class="pw-toggle" data-pw-toggle aria-label="Show password" aria-pressed="false" hidden><i class="fa-regular fa-eye"></i></button>
                 </div>
             </div>
         </div>
@@ -55,7 +56,8 @@
             <div class="auth-input-wrap">
                 <div class="auth-input-icon">
                     <i class="fa-solid fa-lock"></i>
-                    <input type="password" class="auth-input" id="regPasswordConfirm" name="password_confirmation" placeholder="Repeat your password" autocomplete="new-password" required>
+                    <input type="password" class="auth-input with-toggle" id="regPasswordConfirm" name="password_confirmation" placeholder="Repeat your password" autocomplete="new-password" required>
+                    <button type="button" class="pw-toggle" data-pw-toggle aria-label="Show password" aria-pressed="false" hidden><i class="fa-regular fa-eye"></i></button>
                 </div>
             </div>
         </div>

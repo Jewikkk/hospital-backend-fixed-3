@@ -11,7 +11,8 @@
             <div class="auth-input-wrap">
                 <div class="auth-input-icon">
                     <i class="fa-solid fa-lock"></i>
-                    <input type="password" class="auth-input" id="password" name="password" placeholder="Enter your password" autocomplete="current-password" required autofocus>
+                    <input type="password" class="auth-input with-toggle" id="password" name="password" placeholder="Enter your password" autocomplete="current-password" required autofocus>
+                    <button type="button" class="pw-toggle" data-pw-toggle aria-label="Show password" aria-pressed="false" hidden><i class="fa-regular fa-eye"></i></button>
                 </div>
             </div>
             <div class="auth-error-box">

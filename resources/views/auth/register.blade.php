@@ -33,7 +33,8 @@
             <div class="auth-input-wrap">
                 <div class="auth-input-icon">
                     <i class="fa-solid fa-lock"></i>
-                    <input type="password" class="auth-input" id="password" name="password" placeholder="Create a password" autocomplete="new-password" required>
+                    <input type="password" class="auth-input with-toggle" id="password" name="password" placeholder="Create a password" autocomplete="new-password" required>
+                    <button type="button" class="pw-toggle" data-pw-toggle aria-label="Show password" aria-pressed="false" hidden><i class="fa-regular fa-eye"></i></button>
                 </div>
             </div>
         </div>
@@ -43,7 +44,8 @@
             <div class="auth-input-wrap">
                 <div class="auth-input-icon">
                     <i class="fa-solid fa-lock"></i>
-                    <input type="password" class="auth-input" id="password_confirmation" name="password_confirmation" placeholder="Repeat your password" autocomplete="new-password" required>
+                    <input type="password" class="auth-input with-toggle" id="password_confirmation" name="password_confirmation" placeholder="Repeat your password" autocomplete="new-password" required>
+                    <button type="button" class="pw-toggle" data-pw-toggle aria-label="Show password" aria-pressed="false" hidden><i class="fa-regular fa-eye"></i></button>
                 </div>
             </div>
         </div>

@@ -7,8 +7,8 @@
 
     <x-auth-session-status class="auth-error-box" :status="session('status')" />
 
-    <div style="text-align:center;margin-bottom:18px;">
-        <span style="display:inline-block;padding:6px 14px;border-radius:30px;font-size:12.5px;font-weight:600;background:#e2f4ed;color:#088153;">Patients Portal</span>
+    <div class="auth-pill-row">
+        <span class="auth-pill">Patients Portal</span>
     </div>
 
     <form method="POST" action="{{ route('portal.login') }}" novalidate>
@@ -29,9 +29,11 @@
             <div class="auth-input-wrap">
                 <div class="auth-input-icon">
                     <i class="fa-solid fa-lock"></i>
-                    <input type="password" class="auth-input" id="loginPassword" name="password" placeholder="Enter your password" autocomplete="current-password" required>
+                    <input type="password" class="auth-input with-toggle" id="loginPassword" name="password" placeholder="Enter your password" autocomplete="current-password" data-caps-target="loginCapsHint" required>
+                    <button type="button" class="pw-toggle" data-pw-toggle aria-label="Show password" aria-pressed="false" hidden><i class="fa-regular fa-eye"></i></button>
                 </div>
             </div>
+            <p class="pw-caps-hint" id="loginCapsHint" hidden><i class="fa-solid fa-triangle-exclamation"></i> Caps Lock is on</p>
         </div>
 
         <div class="auth-forgot-row" style="justify-content:flex-end;">
@@ -39,6 +41,8 @@
         </div>
 
         <button type="submit" class="btn-auth">Sign In</button>
+
+        <p class="auth-notice"><i class="fa-solid fa-lock"></i><span>Sign in only with your own account. Never share your password with anyone &mdash; hospital staff will never ask for it.</span></p>
 
     </form>
 

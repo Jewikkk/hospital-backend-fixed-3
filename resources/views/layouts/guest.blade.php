@@ -45,10 +45,16 @@
         $brandSettings = \App\Services\SettingsCache::all();
         $brandName = $brandSettings['hospital_name'] ?? $brandSettings['system_name'] ?? 'CITY CARE HOSPITAL';
         $brandShort = $brandSettings['system_short_name'] ?? 'HIMS';
-        $brandTagline = $brandSettings['hospital_address'] ?? 'Hospital Information Management System';
+        $brandTagline = 'Hospital Information Management System';
         $brandLogoPath = $brandSettings['system_logo'] ?? null;
         $brandLogoUrl = $brandLogoPath ? \Illuminate\Support\Facades\Storage::url($brandLogoPath) : null;
     @endphp
+
+    <div class="auth-shell">
+        <div class="auth-topbar">
+            <span class="auth-topbar-brand"><i class="fa-solid fa-hospital"></i>{{ $brandName }}</span>
+            <span>{{ now()->format('l, F j, Y') }}</span>
+        </div>
 
     <div class="auth-split">
 
@@ -65,6 +71,23 @@
                 <h1>{{ $brandShort }}</h1>
                 <p class="auth-hero-hospital">{{ $brandName }}</p>
                 <p class="auth-hero-tagline">{{ $brandTagline }}</p>
+                <div class="auth-hero-info">
+                    @if(!empty($brandSettings['hospital_address']))
+                        <p><i class="fa-solid fa-location-dot"></i><span>{{ $brandSettings['hospital_address'] }}</span></p>
+                    @endif
+                    @if(!empty($brandSettings['hospital_phone']))
+                        <p><i class="fa-solid fa-phone"></i><span>{{ $brandSettings['hospital_phone'] }}</span></p>
+                    @endif
+                    @if(!empty($brandSettings['hospital_email']))
+                        <p><i class="fa-regular fa-envelope"></i><span>{{ $brandSettings['hospital_email'] }}</span></p>
+                    @endif
+                    @if(!empty($brandSettings['hospital_doh_license_no']))
+                        <p class="auth-hero-info-fine">DOH License No. {{ $brandSettings['hospital_doh_license_no'] }}</p>
+                    @endif
+                    @if(!empty($brandSettings['hospital_philhealth_no']))
+                        <p class="auth-hero-info-fine">PhilHealth No. {{ $brandSettings['hospital_philhealth_no'] }}</p>
+                    @endif
+                </div>
             </div>
             <div class="auth-hero-foot">
                 <span><i class="fa-solid fa-shield-halved"></i> Secure access</span>
@@ -86,6 +109,12 @@
 
     </div>
 
+        <footer class="auth-footer">
+            <p>&copy; {{ now()->year }} {{ $brandName }}. Protected under the Data Privacy Act of 2012 (RA 10173).</p>
+            <p>{{ $brandShort }} {{ config('app.version', 'v2.3.1') }} &middot; Authorized personnel only &mdash; all access is logged.</p>
+        </footer>
+    </div>
+
     <!-- Bootstrap -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js"></script>
 
@@ -94,6 +123,9 @@
 
     <!-- Main JS -->
     <script src="{{ vasset('assets/js/app.js') }}"></script>
+
+    <!-- Password visibility toggle + Caps Lock hint (auth pages) -->
+    <script src="{{ vasset('assets/js/password-toggle.js') }}"></script>
 
 </body>
 
