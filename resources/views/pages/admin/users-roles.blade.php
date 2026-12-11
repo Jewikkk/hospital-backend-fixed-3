@@ -298,10 +298,16 @@
                                     <i class="fa-solid fa-arrows-rotate"></i><span>Sync HR3</span>
                                 </button>
                             </form>
+                            <form method="POST" action="{{ route('admin.fleet.sync') }}" style="margin:0;" onsubmit="return confirm('Pull pending account requests from Fleet Management (LOG2) into this queue?');">
+                                @csrf
+                                <button type="submit" class="ur-sync-btn" data-no-global-action title="Pull pending Fleet Management (LOG2) account requests into this queue">
+                                    <i class="fa-solid fa-arrows-rotate"></i><span>Sync LOG2</span>
+                                </button>
+                            </form>
                         </div>
                     @endcanEdit
                 </div>
-                <p class="ur-requests-sub">Pushed by SPRS / IBMS / Core HR / LOG1 / HR3, or imported from HR1, Supply Chain and HR3.</p>
+                <p class="ur-requests-sub">Pushed by SPRS / IBMS / Core HR / LOG1 / HR3 / LOG2, or imported from HR1, Supply Chain, HR3 and Fleet.</p>
                 <ul class="ur-requests-list">
                     @forelse($pendingAccountRequests ?? [] as $accountRequest)
                         <li class="ur-request-item">

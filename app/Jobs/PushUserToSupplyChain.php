@@ -91,6 +91,22 @@ class PushUserToSupplyChain implements ShouldQueue
             return;
         }
 
+        // Origin validation (mirror): Fleet (LOG2)-origin accounts belong
+        // to LOG2 only and must never be provisioned into LOG1.
+        $isFleetOrigin = UserAccountRequest::where('converted_user_id', $user->id)
+            ->where('source', 'fleet')
+            ->exists();
+        if ($isFleetOrigin) {
+            AuditLogger::log(
+                "Supply Chain sync skipped — Fleet-origin account ({$user->name})",
+                'Administration',
+                ['user_id' => $user->id, 'event' => $this->event, 'source' => 'fleet', 'fleet_user_id' => $user->fleet_user_id],
+                'Info', 'Success'
+            );
+
+            return;
+        }
+
         $log1Role = $mapper->forHimsRole($user->role);
         if ($log1Role === null) {
             AuditLogger::log(

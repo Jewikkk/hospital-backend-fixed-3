@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\UserAccountRequest;
 use App\Services\AuditLogger;
+use App\Services\FleetApiException;
+use App\Services\FleetApiService;
 use App\Services\SupplyChainApiException;
 use App\Services\SupplyChainApiService;
 use Illuminate\Http\RedirectResponse;
@@ -23,7 +25,7 @@ class AccountRequestController extends Controller
      * account. Soft state change (Dismissed + reviewer + optional reason),
      * never a delete, so the decision stays auditable.
      */
-    public function dismiss(Request $request, UserAccountRequest $accountRequest, SupplyChainApiService $supplyChain): RedirectResponse
+    public function dismiss(Request $request, UserAccountRequest $accountRequest, SupplyChainApiService $supplyChain, FleetApiService $fleet): RedirectResponse
     {
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage account requests.');
 
@@ -53,6 +55,27 @@ class AccountRequestController extends Controller
                         "Supply Chain reject failed for {$accountRequest->name}: ".$e->getMessage(),
                         'Administration',
                         ['source' => 'supplychain', 'external_ref' => $accountRequest->external_ref, 'error' => $e->getMessage()],
+                        'Warning', 'Failed', $request->user()
+                    );
+                }
+            }
+        }
+
+        // Same reject leg for LOG2's queue (source=fleet).
+        if ($accountRequest->source === 'fleet') {
+            $requestNumber = $this->requestNumber($accountRequest);
+            if ($requestNumber !== null) {
+                try {
+                    $fleet->rejectAccountRequest(
+                        $requestNumber,
+                        (string) ($validated['reason'] ?? 'Rejected in HIMS'),
+                        (string) $request->user()->name,
+                    );
+                } catch (FleetApiException $e) {
+                    AuditLogger::log(
+                        "Fleet Management reject failed for {$accountRequest->name}: ".$e->getMessage(),
+                        'Administration',
+                        ['source' => 'fleet', 'external_ref' => $accountRequest->external_ref, 'error' => $e->getMessage()],
                         'Warning', 'Failed', $request->user()
                     );
                 }

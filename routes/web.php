@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AccountRequestController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\CoreHrSyncController;
 use App\Http\Controllers\Admin\FinanceOutboxController;
+use App\Http\Controllers\Admin\FleetSyncController;
 use App\Http\Controllers\Admin\Hr3SyncController;
 use App\Http\Controllers\Admin\InsuranceController;
 use App\Http\Controllers\Admin\PrivacyController;
@@ -297,6 +298,9 @@ Route::middleware(['auth', 'verified', 'active', 'session.timeout', 'mfa.enrolle
         // "Sync HR3" — pull HR3 accounts into the same queue (also scheduled
         // every 5 minutes via `hr3:sync-users`, see routes/console.php).
         Route::post('/hr3/sync', [Hr3SyncController::class, 'sync'])->name('hr3.sync');
+        // "Sync LOG2" — pull pending account requests from Fleet Management
+        // into the same queue (same service as `fleet:sync-requests`).
+        Route::post('/fleet/sync', [FleetSyncController::class, 'sync'])->name('fleet.sync');
         Route::get('/users-roles/data', [AdminController::class, 'usersRolesData'])->name('users-roles.data');
         Route::get('/users/check-availability', [AdminController::class, 'checkAvailability'])->name('users.check-availability');
         Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
