@@ -50,7 +50,7 @@ class FleetApiService
             }
             $seen[$url] = true;
 
-            $body = $this->request('get', $url);
+            $body = $this->request('get', $url, []);
             $rows = $body['data'] ?? $body;
 
             if (! is_array($rows)) {
@@ -63,7 +63,7 @@ class FleetApiService
                 }
             }
 
-            $next = $this->nextUrl($body);
+            $next = $this->nextUrl($body, $url);
             if ($next === null) {
                 break;
             }
@@ -82,8 +82,10 @@ class FleetApiService
     public function fetchAccountRequests(string $status = 'pending'): array
     {
         // Reuse the /users pagination logic by hand for the queue path.
-        $url = $this->baseUrl().'/account-requests';
+        // The filter lives in the URL itself so pagination resolution can
+        // preserve the complete current query across pages.
         $query = $status === 'all' ? ['status' => 'all'] : ['status' => $status];
+        $url = $this->baseUrl().'/account-requests?'.http_build_query($query);
         $rows = [];
         $seen = [];
 
@@ -93,7 +95,7 @@ class FleetApiService
             }
             $seen[$url] = true;
 
-            $body = $this->request('get', $url, $query);
+            $body = $this->request('get', $url, []);
             $data = $body['data'] ?? $body;
             if (! is_array($data)) {
                 throw new FleetApiException('Unexpected /account-requests response (no data array).', terminal: true);
@@ -104,12 +106,11 @@ class FleetApiService
                 }
             }
 
-            $next = $this->nextUrl($body);
+            $next = $this->nextUrl($body, $url);
             if ($next === null) {
                 break;
             }
             $url = $next;
-            $query = [];
         }
 
         return $rows;
@@ -157,15 +158,32 @@ class FleetApiService
             );
         }
 
+        // Defense in depth: the X-API-Key is only ever attached to requests
+        // for the configured Fleet origin — never to an off-origin URL that
+        // a pagination link (or a future caller) might supply.
+        $this->assertTrustedOrigin($url);
+
         try {
             $pending = Http::withHeaders([
                 'X-API-Key' => (string) config('fleet.api_key', ''),
-            ])->acceptJson()->asJson()->timeout((int) config('fleet.timeout', 10));
+            ])
+                // Never auto-follow redirects: a 3xx must not forward the
+                // API key (or the payload) to another origin.
+                ->withOptions(['allow_redirects' => false])
+                ->acceptJson()->asJson()->timeout((int) config('fleet.timeout', 10));
 
             /** @var Response $response */
             $response = $pending->{$method}($url, $payload);
         } catch (ConnectionException $e) {
             throw new FleetApiException('Fleet Management unreachable: '.$e->getMessage(), previous: $e);
+        }
+
+        if ($response->status() >= 300 && $response->status() < 400) {
+            throw new FleetApiException(
+                "Fleet Management answered HTTP {$response->status()} (redirect refused)",
+                terminal: true,
+                status: $response->status()
+            );
         }
 
         if ($response->serverError()) {
@@ -189,21 +207,135 @@ class FleetApiService
         return is_array($decoded) ? $decoded : [];
     }
 
-    /** @param  array<string,mixed>  $body */
-    private function nextUrl(array $body): ?string
+    /**
+     * Resolve a pagination `links.next` value against the URL that produced
+     * it, preserving the complete current query (e.g. `status=pending`
+     * survives onto page 2 even when the server's next link only carries
+     * `page=2`).
+     *
+     * The resolved URL must stay on the configured Fleet origin (scheme,
+     * host and port of `fleet.base_url`) — an off-origin next link is
+     * refused terminally instead of being followed with our X-API-Key
+     * attached.
+     *
+     * @param  array<string,mixed>  $body
+     */
+    private function nextUrl(array $body, string $currentUrl): ?string
     {
         $links = $body['links'] ?? null;
         $next = is_array($links) ? ($links['next'] ?? null) : ($body['next'] ?? null);
-        if (! is_string($next) || $next === '') {
+        if (! is_string($next) || trim($next) === '') {
             return null;
         }
+        $next = trim($next);
 
-        // An absolute URL is used verbatim (it may carry a cursor/token).
-        // A relative path is resolved against the configured base URL.
-        if (str_starts_with($next, 'http://') || str_starts_with($next, 'https://')) {
-            return $next;
+        $current = parse_url($currentUrl);
+        if ($current === false || ! isset($current['scheme'], $current['host'], $current['path'])) {
+            throw new FleetApiException('Fleet Management pagination URL is malformed.', terminal: true);
         }
 
-        return $this->baseUrl().'/'.ltrim($next, '/');
+        if (str_starts_with($next, '//')) {
+            // Protocol-relative: pin it to the configured scheme, then let
+            // the trusted-origin check below judge the host.
+            $next = $current['scheme'].':'.$next;
+        }
+
+        if (preg_match('#^[a-z][a-z0-9+.-]*://#i', $next) === 1) {
+            $resolved = parse_url($next);
+            if ($resolved === false || ! isset($resolved['path'])) {
+                throw new FleetApiException('Fleet Management pagination link is malformed.', terminal: true);
+            }
+            $path = $resolved['path'];
+            $query = $resolved['query'] ?? '';
+        } elseif (str_starts_with($next, '?')) {
+            $path = $current['path'];
+            $query = substr($next, 1);
+        } elseif (str_starts_with($next, '/')) {
+            $parts = parse_url($next);
+            $path = $parts['path'] ?? '/';
+            $query = $parts['query'] ?? '';
+        } else {
+            $parts = parse_url($next);
+            $dir = substr($current['path'], 0, strrpos($current['path'], '/') + 1);
+            $path = $dir.($parts['path'] ?? '');
+            $query = $parts['query'] ?? '';
+        }
+
+        // Preserve the complete pagination query: parameters already on the
+        // current URL (status filter, per_page, ...) carry over unless the
+        // next link explicitly replaces them.
+        $merged = [];
+        parse_str((string) ($current['query'] ?? ''), $merged);
+        $nextQuery = [];
+        parse_str($query, $nextQuery);
+        $merged = array_merge($merged, $nextQuery);
+
+        $candidate = $current['scheme'].'://'.$current['host']
+            .(isset($current['port']) ? ':'.$current['port'] : '')
+            .$path.($merged !== [] ? '?'.http_build_query($merged) : '');
+
+        // For absolute next links the candidate above was rebuilt from the
+        // *current* origin — verify the server-supplied destination itself
+        // matches the trusted origin before following it. Relative values
+        // resolve onto the current origin by construction.
+        if (preg_match('#^[a-z][a-z0-9+.-]*://#i', $next) === 1) {
+            $this->assertTrustedOrigin($next);
+            $candidate = $next;
+            // Still carry over current parameters the link omitted.
+            $candidateQuery = [];
+            parse_str((string) (parse_url($candidate)['query'] ?? ''), $candidateQuery);
+            $merged = array_merge($merged, $candidateQuery);
+            $c = parse_url($candidate);
+            $candidate = ($c['scheme'] ?? $current['scheme']).'://'.($c['host'] ?? $current['host'])
+                .(isset($c['port']) ? ':'.$c['port'] : '')
+                .($c['path'] ?? $path)
+                .($merged !== [] ? '?'.http_build_query($merged) : '');
+        }
+
+        $this->assertTrustedOrigin($candidate);
+
+        return $candidate;
+    }
+
+    /**
+     * The trusted Fleet origin derived from the configured base URL.
+     *
+     * @return array{scheme: string, host: string, port: int}
+     */
+    private function trustedOrigin(): array
+    {
+        $parts = parse_url($this->baseUrl());
+        $scheme = strtolower((string) ($parts['scheme'] ?? 'https'));
+
+        return [
+            'scheme' => $scheme,
+            'host' => strtolower((string) ($parts['host'] ?? '')),
+            'port' => (int) ($parts['port'] ?? ($scheme === 'https' ? 443 : 80)),
+        ];
+    }
+
+    /**
+     * Refuse any URL that is not exactly on the configured Fleet origin
+     * (scheme + host + effective port, no userinfo). This is what stops a
+     * hostile or buggy pagination link / redirect target from receiving
+     * our X-API-Key.
+     */
+    private function assertTrustedOrigin(string $url): void
+    {
+        $parts = parse_url($url);
+        $trusted = $this->trustedOrigin();
+
+        $trustedHost = $trusted['host'];
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        $port = (int) ($parts['port'] ?? ($scheme === 'https' ? 443 : 80));
+
+        if ($trustedHost === '' || isset($parts['user']) || isset($parts['pass'])
+            || $scheme !== $trusted['scheme'] || $host !== $trusted['host'] || $port !== $trusted['port']) {
+            throw new FleetApiException(
+                'Fleet Management URL points outside the configured Fleet origin — refused.',
+                terminal: true
+            );
+        }
     }
 }

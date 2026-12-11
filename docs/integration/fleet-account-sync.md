@@ -98,6 +98,17 @@ Expected account-request queue response (`GET /account-requests?status=pending`)
   creates it on Users & Roles, exactly like SPRS/IBMS/Core HR/LOG1.
 - Inactive staff and emails that already exist in HIMS are skipped.
   Idempotent on `(source, external_ref)` and email; safe to re-run.
+- **Reconciliation:** a row is also skipped when its `emp_id` or email
+  already belongs to a HIMS user, or when the same email is already
+  pending from another request (roster vs queue), so one person can never
+  be queued twice. Identity linking on conversion trusts only HIMS's own
+  import-time `FLEET-<id>` external_ref — never ids inside the partner
+  payload.
+- **Pagination safety:** `links.next` is resolved against the current URL
+  (preserving the complete query, e.g. `status=pending`), must stay on the
+  configured Fleet origin (scheme/host/port), and HTTP redirects are never
+  auto-followed — the `X-API-Key` is only ever sent to the configured
+  origin.
 - The queue may not provide a hospital `emp_id`; HIMS synthesizes
   `LOG2-<request_number>` so the admin can keep or replace it. A missing
   `department` defaults to LOG2's standard department, `Fleet Operations`.
@@ -186,8 +197,13 @@ accounts are unaffected by this gate.
 
   ```bash
   php artisan fleet:repush 12                 # PATCH if id known, else POST
-  php artisan fleet:repush 12 --event=status  # created|updated|status|archived
+  php artisan fleet:repush 12 --event=created # recovery keeps correlation (below)
   ```
+
+  Recovery preserves the original approval correlation: for accounts
+  converted from LOG2's queue, repush replays the linked request's
+  `request_id` (AR-...) and the reviewing administrator's name into the
+  provisioning call, instead of losing them.
 
 ## 3b. Rejecting a queued request
 
@@ -197,6 +213,13 @@ Dismissing a `source=fleet` request in HIMS also rejects it on LOG2
 ```http
 PATCH /account-requests/{request_number}/reject  X-API-Key: <key>
 { "rejection_reason": "...", "reviewed_by_name": "..." }
+```
+
+If that callback fails, the HIMS decision still stands but the local row
+is flagged `fleet_reject_pending` in its payload. Recover it anytime with:
+
+```bash
+php artisan fleet:retry-rejects   # replays pending rejects, clears flags on success
 ```
 
 ## 4. Roles and mapping
@@ -252,3 +275,12 @@ Still pending joint verification: end-to-end compatibility against the
 pushed HIMS implementation, and a smoke test once LOG2 creates an actual
 test request (sample queue entry: `AR-20261212-0001`, role `dispatcher`)
 and hands over the production API key through the secure channel.
+
+Compatibility-review corrections (post-verification): pagination preserves
+the complete query and refuses off-origin links/redirects so the API key
+can never leave the configured origin; `fleet:repush` replays the original
+`request_id` + reviewer; roster reconciliation skips email/emp_id
+collisions and duplicate pending persons, and identity linking trusts only
+HIMS's own `FLEET-<id>` refs; profile PATCHes stay identity-only for
+explicitly linked, non-archived accounts; failed reject callbacks are
+flagged locally and recovered via `fleet:retry-rejects`.

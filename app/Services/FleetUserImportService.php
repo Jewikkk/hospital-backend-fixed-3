@@ -65,7 +65,31 @@ class FleetUserImportService
                 continue;
             }
 
+            $empId = mb_substr(
+                trim((string) ($row['emp_id'] ?? $row['employeeId'] ?? $row['employee_code'] ?? $externalId)),
+                0, 50
+            );
+
             if (User::where('email', $email)->exists()) {
+                $stats['skipped_existing']++;
+
+                continue;
+            }
+
+            // Reconciliation: never let a roster row collide with an
+            // existing HIMS identity or with an already-pending request
+            // for the same person (from any source / queue). Without these
+            // checks the same person could be queued twice and conversion
+            // would fail — or link the wrong fleet identity.
+            if ($empId !== '' && User::where('emp_id', $empId)->exists()) {
+                $stats['skipped_existing']++;
+
+                continue;
+            }
+
+            if (UserAccountRequest::where('email', $email)
+                ->where('status', UserAccountRequest::STATUS_PENDING)
+                ->exists()) {
                 $stats['skipped_existing']++;
 
                 continue;
@@ -82,10 +106,7 @@ class FleetUserImportService
                 'external_ref' => $externalRef,
                 'name' => $name,
                 'email' => $email,
-                'emp_id' => mb_substr(
-                    trim((string) ($row['emp_id'] ?? $row['employeeId'] ?? $row['employee_code'] ?? $externalId)),
-                    0, 50
-                ),
+                'emp_id' => $empId,
                 'department' => trim((string) ($row['department'] ?? '')) ?: 'Fleet Operations',
                 'suggested_role' => $this->mapper->forFleetRole($row['role'] ?? null),
                 'payload' => $row,
@@ -174,7 +195,16 @@ class FleetUserImportService
             $empId = $empId !== '' ? $empId : 'LOG2-'.$requestNumber;
 
             $externalRef = str_starts_with($requestNumber, 'AR-') ? $requestNumber : 'AR-'.$requestNumber;
+
+            // Same reconciliation as the roster pull: no duplicate pending
+            // request for a person who is already queued (e.g. from the
+            // roster), and no queue entry whose email/emp_id already
+            // belongs to a HIMS user.
             if (User::where('email', $email)->exists()
+                || User::where('emp_id', mb_substr($empId, 0, 50))->exists()
+                || UserAccountRequest::where('email', $email)
+                    ->where('status', UserAccountRequest::STATUS_PENDING)
+                    ->exists()
                 || UserAccountRequest::where('source', 'fleet')->where('external_ref', $externalRef)->exists()) {
                 $stats['skipped_existing']++;
 

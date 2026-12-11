@@ -62,6 +62,7 @@ class AccountRequestController extends Controller
         }
 
         // Same reject leg for LOG2's queue (source=fleet).
+        $fleetRejectPending = false;
         if ($accountRequest->source === 'fleet') {
             $requestNumber = $this->requestNumber($accountRequest);
             if ($requestNumber !== null) {
@@ -72,8 +73,12 @@ class AccountRequestController extends Controller
                         (string) $request->user()->name,
                     );
                 } catch (FleetApiException $e) {
+                    // The HIMS decision still stands, but LOG2 never heard
+                    // it — flag the local row so `fleet:retry-rejects` can
+                    // recover the callback later instead of losing it.
+                    $fleetRejectPending = true;
                     AuditLogger::log(
-                        "Fleet Management reject failed for {$accountRequest->name}: ".$e->getMessage(),
+                        "Fleet Management reject failed for {$accountRequest->name} (recovery pending): ".$e->getMessage(),
                         'Administration',
                         ['source' => 'fleet', 'external_ref' => $accountRequest->external_ref, 'error' => $e->getMessage()],
                         'Warning', 'Failed', $request->user()
@@ -82,11 +87,17 @@ class AccountRequestController extends Controller
             }
         }
 
+        $payload = is_array($accountRequest->payload) ? $accountRequest->payload : [];
+        if ($fleetRejectPending) {
+            $payload['fleet_reject_pending'] = true;
+        }
+
         $accountRequest->forceFill([
             'status' => UserAccountRequest::STATUS_DISMISSED,
             'reviewed_by' => $request->user()->id,
             'reviewed_at' => now(),
             'dismiss_reason' => $validated['reason'] ?? null,
+            'payload' => $payload,
         ])->save();
 
         AuditLogger::log(

@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Jobs\PushUserToSupplyChain;
 use App\Models\User;
 use App\Models\UserAccountRequest;
+use App\Services\FleetApiException;
+use App\Services\FleetApiService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -397,5 +399,165 @@ class FleetSyncTest extends TestCase
             ->where('external_ref', 'AR-20261212-0020')->firstOrFail();
         $this->assertSame('Btn Driver', $req->name);
         $this->assertNull($req->suggested_role);
+    }
+
+    // ------------------------------------------------------------------
+    // Compatibility-review corrections
+    // ------------------------------------------------------------------
+
+    public function test_pagination_preserves_complete_query(): void
+    {
+        Http::fake([
+            'fleet.test/*' => Http::sequence()
+                ->push(['data' => [['request_number' => 'AR-1', 'status' => 'pending']], 'links' => ['next' => '?page=2']], 200)
+                ->push(['data' => [['request_number' => 'AR-2', 'status' => 'pending']], 'links' => ['next' => null]], 200),
+        ]);
+
+        $rows = app(FleetApiService::class)->fetchAccountRequests('pending');
+
+        $this->assertCount(2, $rows);
+        // Recorded requests expose the query string via data(), not url().
+        $urls = collect(Http::recorded())
+            ->map(fn ($pair) => $pair[0]->url().'?'.http_build_query($pair[0]->data()))
+            ->all();
+        $this->assertStringContainsString('status=pending', $urls[0]);
+        $this->assertStringContainsString('page=2', $urls[1]);
+        $this->assertStringContainsString('status=pending', $urls[1]);
+    }
+
+    public function test_pagination_refuses_off_origin_next_link_and_never_sends_key_there(): void
+    {
+        Http::fake([
+            'fleet.test/*' => Http::sequence()
+                ->push(['data' => [['id' => 'LOG2-1']], 'links' => ['next' => 'https://evil.test/api/v1/integrations/admin/users?page=2']], 200),
+        ]);
+
+        try {
+            app(FleetApiService::class)->fetchUsers();
+            $this->fail('Expected an off-origin pagination refusal.');
+        } catch (FleetApiException $e) {
+            $this->assertTrue($e->terminal);
+            $this->assertStringContainsString('outside the configured Fleet origin', $e->getMessage());
+        }
+
+        $evilCalls = collect(Http::recorded())
+            ->filter(fn ($pair) => str_contains($pair[0]->url(), 'evil.test'))
+            ->count();
+        $this->assertSame(0, $evilCalls);
+    }
+
+    public function test_redirects_are_refused_and_the_key_is_not_forwarded(): void
+    {
+        Http::fake([
+            'fleet.test/*' => Http::response([], 302, ['Location' => 'https://evil.test/steal']),
+        ]);
+
+        try {
+            app(FleetApiService::class)->createUser(['sas_user_id' => 'HIMS-1', 'email' => 'a@fleet.test']);
+            $this->fail('Expected a redirect refusal.');
+        } catch (FleetApiException $e) {
+            $this->assertTrue($e->terminal);
+            $this->assertStringContainsString('redirect refused', $e->getMessage());
+        }
+
+        $evilCalls = collect(Http::recorded())
+            ->filter(fn ($pair) => str_contains($pair[0]->url(), 'evil.test'))
+            ->count();
+        $this->assertSame(0, $evilCalls);
+        $this->assertSame(1, $this->fleetCalls());
+    }
+
+    public function test_repush_preserves_original_approval_correlation(): void
+    {
+        $this->fakeFleet();
+        $admin = $this->admin();
+        $user = User::factory()->create(['role' => 'Data Analyst', 'status' => 'Active']);
+        $request = $this->fleetRequest('juan.fl@example.test', 'dispatcher');
+        $request->forceFill([
+            'converted_user_id' => $user->id,
+            'status' => UserAccountRequest::STATUS_CONVERTED,
+            'reviewed_by' => $admin->id,
+        ])->save();
+
+        $this->artisan('fleet:repush', ['user' => $user->id, '--event' => 'created'])->assertExitCode(0);
+
+        Http::assertSent(fn ($r) => $r->method() === 'POST'
+            && str_ends_with($r->url(), '/users')
+            && $r['role'] === 'dispatcher'
+            && $r['request_id'] === 'AR-20261212-0001'
+            && $r['reviewed_by_name'] === $admin->name);
+    }
+
+    public function test_roster_pull_skips_email_already_pending_from_the_queue(): void
+    {
+        $this->fleetRequest('juan@fleet.test', 'dispatcher');
+        $this->fakeFleet(200, $this->fleetRoster());
+
+        $this->artisan('fleet:sync-users')->assertExitCode(0);
+
+        $this->assertSame(1, UserAccountRequest::where('email', 'juan@fleet.test')->count());
+    }
+
+    public function test_roster_pull_skips_emp_id_already_in_hims(): void
+    {
+        User::factory()->create(['emp_id' => 'EMP-FL-007']);
+        $this->fakeFleet(200, $this->fleetRoster());
+
+        $this->artisan('fleet:sync-users')->assertExitCode(0);
+
+        $this->assertSame(0, UserAccountRequest::where('email', 'juan@fleet.test')->count());
+    }
+
+    public function test_profile_update_patches_linked_account_identity_only(): void
+    {
+        $this->fakeFleet();
+        $admin = $this->admin();
+        $user = User::factory()->create([
+            'name' => 'Juan Dela Cruz', 'role' => 'Data Analyst', 'status' => 'Active',
+            'emp_id' => 'EMP-FL-001', 'department' => 'Fleet Operations',
+        ]);
+        $user->forceFill(['fleet_user_id' => 'LOG2-77'])->save();
+        $request = $this->fleetRequest('juan.fl@example.test', 'dispatcher');
+        $request->forceFill(['converted_user_id' => $user->id, 'status' => UserAccountRequest::STATUS_CONVERTED])->save();
+
+        $this->actingAs($admin)->put(route('admin.users.update', $user), [
+            'name' => 'Juan Renamed',
+            'email' => $user->email,
+            'emp_id' => 'EMP-FL-001',
+            'department' => 'Fleet Operations',
+            'role' => 'Data Analyst',
+        ])->assertRedirect();
+
+        Http::assertSent(fn ($r) => $r->method() === 'PATCH'
+            && str_ends_with($r->url(), '/users/LOG2-77')
+            && $r['name'] === 'Juan Renamed'
+            && $r['role'] === 'dispatcher'
+            && ! isset($r['status'])
+            && ! isset($r['active']));
+    }
+
+    public function test_failed_reject_callback_is_flagged_and_recoverable(): void
+    {
+        Http::fake([
+            'fleet.test/*' => Http::sequence()->push([], 500)->push([], 200),
+        ]);
+        $admin = $this->admin();
+        $request = $this->fleetRequest('dismiss.fl@example.test', 'driver');
+
+        $this->actingAs($admin)
+            ->post(route('admin.account-requests.dismiss', $request), ['reason' => 'Duplicate request'])
+            ->assertRedirect();
+
+        $request = $request->fresh();
+        $this->assertSame(UserAccountRequest::STATUS_DISMISSED, $request->status);
+        $this->assertTrue($request->payload['fleet_reject_pending'] ?? false);
+
+        $this->artisan('fleet:retry-rejects')->assertExitCode(0);
+
+        $this->assertEmpty($request->fresh()->payload['fleet_reject_pending'] ?? null);
+        $rejectCalls = collect(Http::recorded())
+            ->filter(fn ($pair) => str_contains($pair[0]->url(), '/reject'))
+            ->count();
+        $this->assertSame(2, $rejectCalls);
     }
 }

@@ -200,6 +200,17 @@ class PushUserToFleet implements ShouldQueue
             if ($user->fleet_user_id !== null) {
                 // Controlled profile update for an explicitly linked
                 // account — identity fields only, no lifecycle state.
+                // Archived accounts are lifecycle territory (deferred):
+                // never PATCH them, whatever the triggering event was.
+                if ($user->trashed()) {
+                    AuditLogger::log(
+                        "Fleet Management sync skipped — archived account is off-limits for profile updates ({$user->name})",
+                        'Administration', ['user_id' => $user->id, 'event' => $this->event], 'Info', 'Success'
+                    );
+
+                    return;
+                }
+
                 $api->updateUser((string) $user->fleet_user_id, $payload);
                 $action = "Updated {$user->name} ({$user->emp_id}) in Fleet Management (LOG2 role: {$fleetRole})";
             } else {

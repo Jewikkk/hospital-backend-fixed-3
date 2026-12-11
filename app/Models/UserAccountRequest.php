@@ -116,21 +116,17 @@ class UserAccountRequest extends Model
         }
 
         // Same linking for a pulled LOG2 (Fleet) account: it already exists
-        // on their side (roster pull, external_ref='FLEET-<id>'). A queued
-        // account request (AR-...) is not yet a LOG2 user — POST /users
-        // creates it and PushUserToFleet stores the returned external_id.
-        if ($this->source === 'fleet' && $createdUser->fleet_user_id === null) {
-            $raw = $this->payload;
-            $externalId = is_array($raw) ? ($raw['external_id'] ?? $raw['userId'] ?? null) : null;
-            if ($externalId === null && is_array($raw) && isset($raw['id'])
-                && ! str_starts_with((string) $raw['id'], 'AR-')) {
-                $externalId = $raw['id'];
-            }
-            if ($externalId === null && str_starts_with((string) $this->external_ref, 'FLEET-')) {
-                $externalId = substr((string) $this->external_ref, 6);
-            }
-            if ($externalId !== null && $externalId !== '' && ! str_starts_with((string) $externalId, 'AR-')) {
-                $createdUser->forceFill(['fleet_user_id' => (string) $externalId])->saveQuietly();
+        // on their side (roster pull, external_ref='FLEET-<id>'). Identity
+        // is taken ONLY from our own import-time external_ref — never from
+        // payload id fields, which a partner row could spoof or reuse for
+        // a different person (unsafe identity linking). A queued account
+        // request (AR-...) is not yet a LOG2 user — POST /users creates it
+        // and PushUserToFleet stores the returned external_id.
+        if ($this->source === 'fleet' && $createdUser->fleet_user_id === null
+            && is_string($this->external_ref) && str_starts_with($this->external_ref, 'FLEET-')) {
+            $externalId = substr($this->external_ref, 6);
+            if ($externalId !== '') {
+                $createdUser->forceFill(['fleet_user_id' => $externalId])->saveQuietly();
             }
         }
 
