@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\User;
+use App\Models\UserAccountRequest;
 use App\Services\AuditLogger;
 use App\Services\Hr3ApiException;
 use App\Services\Hr3ApiService;
@@ -144,6 +145,24 @@ class PushUserToHr3 implements ShouldQueue
                     'hr3_monitor_only' => true,
                     'actor_id' => $this->actorId,
                 ],
+                'Info', 'Success'
+            );
+
+            return;
+        }
+
+        // Origin validation (mirror of PushUserToSupplyChain): accounts
+        // converted from a Supply Chain request belong to LOG1 only and
+        // must never be provisioned into HR3. Manual creations have no
+        // origin request and still sync both ways per the role maps.
+        $isSupplyChainOrigin = UserAccountRequest::where('converted_user_id', $user->id)
+            ->where('source', 'supplychain')
+            ->exists();
+        if ($isSupplyChainOrigin) {
+            AuditLogger::log(
+                "HR3 sync skipped — Supply Chain-origin account ({$user->name})",
+                'Administration',
+                ['user_id' => $user->id, 'event' => $this->event, 'source' => 'supplychain', 'supplychain_user_id' => $user->supplychain_user_id],
                 'Info', 'Success'
             );
 

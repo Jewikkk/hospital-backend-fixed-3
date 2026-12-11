@@ -102,6 +102,12 @@ PATCHed, never duplicated.
 **Role filter:** only HIMS roles present in `config/supplychain.php → role_map`
 are synced. Physician, Nurse, Claims Officer and Unassigned are deliberately
 HIMS-only: having a hospital account must never grant supply-chain access.
+Accounts originating from HR3 (monitor-only, or converted from an `hr3`
+request) are also skipped by origin validation in `PushUserToSupplyChain` —
+`System Administrator` mapping in both role maps must never provision an
+HR3 account into LOG1 (and symmetrically, `PushUserToHr3` skips
+Supply Chain-origin accounts). Manual creations with no origin request
+still sync per the role maps.
 
 ## 3. Failure semantics and recovery
 

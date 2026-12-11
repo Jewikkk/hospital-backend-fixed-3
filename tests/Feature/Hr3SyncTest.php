@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Jobs\PushUserToHr3;
+use App\Jobs\PushUserToSupplyChain;
 use App\Models\User;
 use App\Models\UserAccountRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -330,6 +331,17 @@ class Hr3SyncTest extends TestCase
 
         $this->assertSame('Lorenxz Fabriga Jr.', $user->refresh()->name);
         $this->assertSame(0, $this->hr3Calls());
+
+        // And it was never provisioned into Supply Chain either — the
+        // activity log must not claim a LOG1 sync for this HR3 account.
+        $this->assertDatabaseMissing('activity_logs', [
+            'action' => 'Pushed Lorenxz Fabriga (SYS-ADMIN) to Supply Chain (LOG1 role: administrator)',
+        ]);
+        $this->assertDatabaseHas('activity_logs', [
+            'module' => 'Administration',
+            'action' => 'Supply Chain sync skipped — HR3-origin account (Lorenxz Fabriga Jr.)',
+            'status' => 'Success',
+        ]);
     }
 
     public function test_locking_and_unlocking_monitor_only_account_syncs_only_status_to_hr3(): void
@@ -434,6 +446,71 @@ class Hr3SyncTest extends TestCase
         $this->assertDatabaseHas('activity_logs', [
             'module' => 'Administration',
             'action' => 'Synced HR3 lock state for Lorenxz Fabriga (SYS-ADMIN): inactive',
+            'status' => 'Success',
+        ]);
+    }
+
+    public function test_monitor_only_account_is_never_synced_to_supply_chain(): void
+    {
+        $this->fakeHr3();
+        config()->set([
+            'supplychain.enabled' => true,
+            'supplychain.base_url' => 'https://supply.test/api/v1/integrations/admin',
+            'supplychain.api_key' => 'test-key',
+        ]);
+        Http::fake([
+            'supply.test/*' => Http::response(['external_id' => 'LOG1-16'], 200),
+        ]);
+
+        $user = User::factory()->create([
+            'name' => 'Lorenxz Fabriga',
+            'role' => 'System Administrator', 'status' => 'Active', 'emp_id' => 'SYS-ADMIN',
+            'email' => 'sysadmin@djnrmhs.com',
+        ]);
+        // Even a polluted legacy link must not re-enable LOG1 sync.
+        $user->forceFill(['hr3_user_id' => '1', 'hr3_monitor_only' => true, 'supplychain_user_id' => 'LOG1-16'])->save();
+
+        PushUserToSupplyChain::dispatchSync($user->id, 'status');
+
+        $supplyCalls = collect(Http::recorded())
+            ->filter(fn (array $pair) => str_contains($pair[0]->url(), 'supply.test'))
+            ->count();
+        $this->assertSame(0, $supplyCalls);
+        $this->assertDatabaseHas('activity_logs', [
+            'module' => 'Administration',
+            'action' => 'Supply Chain sync skipped — HR3-origin account (Lorenxz Fabriga)',
+            'status' => 'Success',
+        ]);
+    }
+
+    public function test_supply_chain_origin_account_is_never_synced_to_hr3(): void
+    {
+        $this->fakeHr3();
+        $user = User::factory()->create([
+            'name' => 'Juan Dela Cruz',
+            'role' => 'System Administrator', 'status' => 'Active', 'emp_id' => 'EMP-L1-007',
+            'email' => 'juan@supply.test',
+        ]);
+        $user->forceFill(['supplychain_user_id' => 'LOG1-7'])->save();
+
+        $originRequest = new UserAccountRequest;
+        $originRequest->forceFill([
+            'source' => 'supplychain',
+            'external_ref' => 'SUPPLY-LOG1-7',
+            'name' => $user->name,
+            'email' => $user->email,
+            'emp_id' => $user->emp_id,
+            'department' => $user->department,
+            'status' => UserAccountRequest::STATUS_CONVERTED,
+            'converted_user_id' => $user->id,
+        ])->save();
+
+        PushUserToHr3::dispatchSync($user->id, 'updated');
+
+        $this->assertSame(0, $this->hr3Calls());
+        $this->assertDatabaseHas('activity_logs', [
+            'module' => 'Administration',
+            'action' => 'HR3 sync skipped — Supply Chain-origin account (Juan Dela Cruz)',
             'status' => 'Success',
         ]);
     }

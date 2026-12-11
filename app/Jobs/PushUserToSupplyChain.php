@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\User;
+use App\Models\UserAccountRequest;
 use App\Services\AuditLogger;
 use App\Services\SupplyChainApiException;
 use App\Services\SupplyChainApiService;
@@ -24,7 +25,10 @@ use Throwable;
  *
  * Roles not in config('supplychain.role_map') are HIMS-only and never leave
  * this job — a clinician cannot gain supply-chain access by having an
- * account here. No password is ever included in the payload.
+ * account here. No password is ever included in the payload. Accounts that
+ * originated from HR3 (monitor-only or converted from an HR3 request) are
+ * likewise skipped: an HR3 account must never be provisioned into LOG1
+ * just because `System Administrator` maps in both role maps.
  */
 class PushUserToSupplyChain implements ShouldQueue
 {
@@ -63,6 +67,25 @@ class PushUserToSupplyChain implements ShouldQueue
             AuditLogger::log(
                 "Supply Chain sync skipped — user #{$this->userId} no longer exists",
                 'Administration', ['user_id' => $this->userId, 'event' => $this->event], 'Info', 'Failed'
+            );
+
+            return;
+        }
+
+        // Origin validation: HR3-origin accounts (monitor-only, or
+        // converted from an `hr3` partner request) belong to HR3 only.
+        // Without this, `System Administrator` mapping in both role maps
+        // would silently provision the HR3 admin into Supply Chain.
+        $isHr3Origin = $user->hr3_monitor_only
+            || UserAccountRequest::where('converted_user_id', $user->id)
+                ->where('source', 'hr3')
+                ->exists();
+        if ($isHr3Origin) {
+            AuditLogger::log(
+                "Supply Chain sync skipped — HR3-origin account ({$user->name})",
+                'Administration',
+                ['user_id' => $user->id, 'event' => $this->event, 'source' => 'hr3', 'hr3_user_id' => $user->hr3_user_id],
+                'Info', 'Success'
             );
 
             return;

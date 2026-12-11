@@ -134,6 +134,14 @@ are synced (phase 1: `System Administrator` → `administrator`).
 Hospital-only roles are deliberately absent: having a hospital account
 must never grant HR3 access.
 
+**Origin validation:** partner-origin accounts sync only to their own
+system. `PushUserToSupplyChain` skips HR3-origin accounts
+(monitor-only or converted from an `hr3` request) and `PushUserToHr3`
+skips Supply Chain-origin accounts — without this, the
+`System Administrator` role mapping in both systems would cross-sync
+accounts (and mislabel their Activity Log entries). Manual creations
+with no origin request still sync per the role maps.
+
 **Monitor-only control:** users converted from a pulled HR3 account
 are `hr3_monitor_only`. They can never authenticate into HIMS
 (unknowable random password + middleware/token holdout at any status),
