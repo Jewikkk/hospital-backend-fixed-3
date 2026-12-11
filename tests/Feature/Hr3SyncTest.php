@@ -19,9 +19,10 @@ use Tests\TestCase;
  * only (no `active` boolean, per HR3's confirmed contract). 4xx is
  * terminal; 5xx/transport is retryable. No password is ever sent.
  *
- * Pulled HR3 accounts convert to MONITOR-ONLY records in HIMS: Locked,
- * unknowable random password, no outbound sync — the person logs in to
- * HR3 only and HIMS merely lists/monitors the synced account.
+ * Pulled HR3 accounts convert to MONITOR-ONLY records in HIMS:
+ * unknowable random password and held out by middleware at any status —
+ * the person logs in to HR3 only. HIMS administrators control that HR3
+ * login via Lock/Unlock/Archive/Restore, which PATCH only {status}.
  */
 class Hr3SyncTest extends TestCase
 {
@@ -307,13 +308,14 @@ class Hr3SyncTest extends TestCase
         $user = User::where('email', 'sysadmin@djnrmhs.com')->firstOrFail();
         $this->assertSame('1', $user->hr3_user_id);
         $this->assertTrue($user->hr3_monitor_only);
-        $this->assertSame('Locked', $user->status);
+        // Local status mirrors the desired HR3 state (Active = HR3 active).
+        $this->assertSame('Active', $user->status);
         // The submitted password was discarded for monitor-only records.
         $this->assertFalse(Hash::check('Str0ng!Passw0rd', $user->password));
 
-        // No outbound sync for monitor-only records — neither the
-        // conversion PATCH nor a later local edit may reach HR3. (A later
-        // edit stays local: HR3 is the source of truth for this account.)
+        // No outbound sync on conversion or identity edits for
+        // monitor-only records — only lock-state events sync (below).
+        // (A later edit stays local: HR3 is the source of truth here.)
         Http::fake([
             'api.pwnedpasswords.com*' => Http::response("000001111122222333334444455555666667:3\n", 200),
             'hr3.test/*' => Http::response(['id' => 1, 'external_id' => '1'], 200),
@@ -330,28 +332,79 @@ class Hr3SyncTest extends TestCase
         $this->assertSame(0, $this->hr3Calls());
     }
 
-    public function test_monitor_only_account_cannot_be_locked_or_archived(): void
+    public function test_locking_and_unlocking_monitor_only_account_syncs_only_status_to_hr3(): void
     {
         $this->fakeHr3();
         $admin = $this->admin();
         $user = User::factory()->create([
-            'role' => 'System Administrator', 'status' => 'Locked', 'emp_id' => 'SYS-ADMIN',
+            'name' => 'Lorenxz Fabriga',
+            'role' => 'System Administrator', 'status' => 'Active', 'emp_id' => 'SYS-ADMIN',
             'email' => 'sysadmin@djnrmhs.com',
         ]);
         $user->forceFill(['hr3_user_id' => '1', 'hr3_monitor_only' => true])->save();
 
-        $this->actingAs($admin)->patch(route('admin.users.toggle-lock', $user))->assertForbidden();
-        $this->actingAs($admin)
-            ->post(route('admin.users.archive', $user), ['reason' => 'test'])
-            ->assertForbidden();
+        // Lock in HIMS -> HR3 receives exactly {status: inactive}.
+        $this->actingAs($admin)->patch(route('admin.users.toggle-lock', $user))->assertRedirect();
+        $this->assertSame('Locked', $user->refresh()->status);
+        Http::assertSent(fn ($request) => $request->method() === 'PATCH'
+            && $request->url() === 'https://hr3.test/api/v1/integrations/admin/users/1'
+            && $request['status'] === 'inactive'
+            && array_keys($request->data()) === ['status']);
 
-        $user->refresh();
-        $this->assertSame('Locked', $user->status);
-        $this->assertFalse($user->trashed());
-        $this->assertSame(0, $this->hr3Calls());
+        // Unlock in HIMS -> HR3 receives exactly {status: active}.
+        $this->actingAs($admin)->patch(route('admin.users.toggle-lock', $user))->assertRedirect();
+        $this->assertSame('Active', $user->refresh()->status);
+        Http::assertSent(fn ($request) => $request->method() === 'PATCH'
+            && str_ends_with($request->url(), '/users/1')
+            && $request['status'] === 'active'
+            && array_keys($request->data()) === ['status']);
+
+        $this->assertSame(2, $this->hr3Calls());
     }
 
-    public function test_push_job_never_calls_hr3_for_monitor_only_accounts(): void
+    public function test_archiving_and_restoring_monitor_only_account_syncs_only_status_to_hr3(): void
+    {
+        $this->fakeHr3();
+        $admin = $this->admin();
+        $user = User::factory()->create([
+            'name' => 'Lorenxz Fabriga',
+            'role' => 'System Administrator', 'status' => 'Active', 'emp_id' => 'SYS-ADMIN',
+            'email' => 'sysadmin@djnrmhs.com',
+        ]);
+        $user->forceFill(['hr3_user_id' => '1', 'hr3_monitor_only' => true])->save();
+
+        // Archive in HIMS -> trashed locally + HR3 {status: inactive} only.
+        $this->actingAs($admin)
+            ->post(route('admin.users.archive', $user), ['reason' => 'Control test'])
+            ->assertRedirect();
+        $this->assertTrue(User::withTrashed()->find($user->id)->trashed());
+        Http::assertSent(fn ($request) => $request->method() === 'PATCH'
+            && str_ends_with($request->url(), '/users/1')
+            && $request['status'] === 'inactive'
+            && array_keys($request->data()) === ['status']);
+
+        // Permanent deletion stays blocked for monitor-only records.
+        $this->actingAs($admin)
+            ->delete(route('admin.users.force-delete', $user->id), ['password' => 'password', 'reason' => 'test'])
+            ->assertForbidden();
+        $this->assertNotNull(User::withTrashed()->find($user->id));
+
+        // Restore in HIMS -> back in the list + HR3 {status: active} only.
+        $this->actingAs($admin)
+            ->post(route('admin.users.restore', $user->id), ['reason' => 'Control test'])
+            ->assertRedirect();
+        $restored = User::find($user->id);
+        $this->assertNotNull($restored);
+        $this->assertFalse($restored->trashed());
+        Http::assertSent(fn ($request) => $request->method() === 'PATCH'
+            && str_ends_with($request->url(), '/users/1')
+            && $request['status'] === 'active'
+            && array_keys($request->data()) === ['status']);
+
+        $this->assertSame(2, $this->hr3Calls()); // archive + restore, nothing else
+    }
+
+    public function test_push_job_syncs_only_lock_state_for_monitor_only_accounts(): void
     {
         $this->fakeHr3();
         $user = User::factory()->create([
@@ -361,14 +414,41 @@ class Hr3SyncTest extends TestCase
         ]);
         $user->forceFill(['hr3_user_id' => '1', 'hr3_monitor_only' => true])->save();
 
-        PushUserToHr3::dispatchSync($user->id, 'status');
-
+        // Identity events never reach HR3 for monitor-only records.
+        PushUserToHr3::dispatchSync($user->id, 'created');
+        PushUserToHr3::dispatchSync($user->id, 'updated');
         $this->assertSame(0, $this->hr3Calls());
         $this->assertDatabaseHas('activity_logs', [
             'module' => 'Administration',
             'action' => 'HR3 sync skipped — monitor-only account (Lorenxz Fabriga)',
             'status' => 'Success',
         ]);
+
+        // Lock-state events PATCH exactly {status}.
+        PushUserToHr3::dispatchSync($user->id, 'status');
+        $this->assertSame(1, $this->hr3Calls());
+        Http::assertSent(fn ($request) => $request->method() === 'PATCH'
+            && str_ends_with($request->url(), '/users/1')
+            && $request['status'] === 'inactive'
+            && array_keys($request->data()) === ['status']);
+        $this->assertDatabaseHas('activity_logs', [
+            'module' => 'Administration',
+            'action' => 'Synced HR3 lock state for Lorenxz Fabriga (SYS-ADMIN): inactive',
+            'status' => 'Success',
+        ]);
+    }
+
+    public function test_monitor_only_user_is_held_out_even_when_active(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'System Administrator', 'status' => 'Active', 'emp_id' => 'SYS-ADMIN',
+            'email' => 'sysadmin@djnrmhs.com',
+        ]);
+        $user->forceFill(['hr3_user_id' => '1', 'hr3_monitor_only' => true])->save();
+
+        $this->actingAs($user->refresh())
+            ->get(route('dashboard'))
+            ->assertRedirect(route('login'));
     }
 
     public function test_sync_button_imports_the_administrator_account(): void

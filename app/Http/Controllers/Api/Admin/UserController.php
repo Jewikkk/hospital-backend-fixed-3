@@ -173,9 +173,10 @@ class UserController extends Controller
         // Guard: don't let the last System Administrator demote themself
         // (or be demoted) and lock everyone out of Administration — same
         // rule as the web console.
-        if ($user->role === 'System Administrator'
+        if (! $user->hr3_monitor_only
+            && $user->role === 'System Administrator'
             && $validated['role'] !== 'System Administrator'
-            && User::where('role', 'System Administrator')->count() <= 1) {
+            && User::where('role', 'System Administrator')->where('hr3_monitor_only', false)->count() <= 1) {
             return response()->json([
                 'message' => 'At least one System Administrator must remain.',
                 'errors' => ['role' => ['At least one System Administrator must remain.']],
@@ -216,15 +217,15 @@ class UserController extends Controller
             abort(403, 'You do not have permission to manage users.');
         }
         abort_if($user->id === $request->user()->id, 403, 'You cannot lock your own account.');
-        // HR3 monitor-only records are synced display records, not HIMS logins.
-        abort_if($user->hr3_monitor_only, 403, 'This is an HR3 monitor-only account. Its login is managed on HR3, not in HIMS.');
+        // HR3 monitor-only records may be lock/unlocked here to control
+        // their HR3-side login (see PushUserToHr3).
 
         $newStatus = $user->status === 'Locked' ? 'Active' : 'Locked';
 
         // Defense-in-depth for matrix evolution: never leave the system
         // without an active System Administrator.
-        if ($newStatus === 'Locked' && $user->role === 'System Administrator'
-            && User::where('role', 'System Administrator')->where('status', 'Active')->count() <= 1) {
+        if ($newStatus === 'Locked' && ! $user->hr3_monitor_only && $user->role === 'System Administrator'
+            && User::where('role', 'System Administrator')->where('hr3_monitor_only', false)->where('status', 'Active')->count() <= 1) {
             return response()->json([
                 'message' => 'At least one active System Administrator must remain.',
                 'errors' => ['status' => ['At least one active System Administrator must remain.']],

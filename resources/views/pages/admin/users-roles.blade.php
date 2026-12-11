@@ -131,7 +131,7 @@
                                 </ul>
                             </div>
                             <div class="col-12 d-none" id="ur-hr3-monitor-note">
-                                <p style="font-size:12px;color:var(--text-secondary);margin:0;"><strong>HR3 monitor-only account:</strong> this creates a locked, synced record only — the person logs in to HR3, not to HIMS. The password fields above are ignored.</p>
+                                <p style="font-size:12px;color:var(--text-secondary);margin:0;"><strong>HR3 monitor-only account:</strong> this creates a synced record only — the person logs in to HR3, not to HIMS, and Lock/Archive here controls their HR3 access. The password fields above are ignored.</p>
                             </div>
                             <div class="col-12">
                                 <p style="font-size:12px;color:var(--text-secondary);margin:0;">Account is created as Active and ready to log in immediately — share the initial password with the user securely and have them change it after first login.</p>

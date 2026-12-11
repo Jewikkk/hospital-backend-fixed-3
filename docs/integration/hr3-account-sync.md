@@ -83,9 +83,11 @@ when staff sync starts):
   scheduler spam); imports are audited under module `Administration`.
 - Converting a pulled request stores the HR3 id in
   `users.hr3_user_id` and marks the HIMS record **monitor-only**
-  (`users.hr3_monitor_only`): status `Locked` with an unknowable random
-  password. The person logs in to HR3 only; HIMS lists/monitors the
-  synced account and no HIMS credential exists for it. See §2.
+  (`users.hr3_monitor_only`): an unknowable random password, held out
+  of HIMS authentication by middleware at any status. The person logs
+  in to HR3 only, but HIMS administers that login: local `status`
+  mirrors the desired HR3 state, so HIMS Lock/Archive disables the
+  HR3 login and Unlock/Restore re-enables it. See §2.
 
 ## 2. Outbound: HIMS changes → `POST`/`PATCH /users`
 
@@ -132,13 +134,17 @@ are synced (phase 1: `System Administrator` → `administrator`).
 Hospital-only roles are deliberately absent: having a hospital account
 must never grant HR3 access.
 
-**Monitor-only exemption:** users converted from a pulled HR3 account
-are `hr3_monitor_only` and are **never** pushed to HR3 — `PushUserToHr3`
-audits a skip and returns before any HTTP call. Their HIMS `Locked`
-state therefore can never PATCH `status: inactive` and disable the
-person's HR3 login, and lock/archive/restore on these records is
-rejected with 403 in both the web console and the token API. Manual
-HIMS account creation (not from a pulled HR3 request) is unaffected and
+**Monitor-only control:** users converted from a pulled HR3 account
+are `hr3_monitor_only`. They can never authenticate into HIMS
+(unknowable random password + middleware/token holdout at any status),
+but HIMS controls their HR3 login: `PushUserToHr3` handles only
+lock-state events for these records — Lock/Archive PATCH HR3 with
+exactly `{status: "inactive"}`, Unlock/Restore PATCH exactly
+`{status: "active"}` — and skips create/update events (HR3 is the
+source of truth for identity fields). Archive moves the record to the
+Archive Center as usual (restorable); permanent force-deletion stays
+blocked (403) so the HR3 link/control record survives. Manual HIMS
+account creation (not from a pulled HR3 request) is unaffected and
 still syncs both ways; a future phase-2 account-request conversion
 (`AR-...` ref) will likewise be a normal login-capable account.
 

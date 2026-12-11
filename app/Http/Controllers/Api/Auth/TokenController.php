@@ -51,6 +51,14 @@ class TokenController extends Controller
             ]);
         }
 
+        // Monitor-only records (pulled HR3 accounts) never receive HIMS
+        // tokens at any status — their login lives on HR3.
+        if ($user->hr3_monitor_only) {
+            throw ValidationException::withMessages([
+                'email' => ['This is a monitor-only account synced from HR3. Please log in to HR3 directly.'],
+            ]);
+        }
+
         // MFA is mandatory: unenrolled API users must enroll via web first.
         // MFA-enrolled users must also pass the second step. Email-method
         // users call POST /api/mfa/send-code first (same credentials) to

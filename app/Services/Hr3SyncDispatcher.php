@@ -36,6 +36,11 @@ class Hr3SyncDispatcher
         $this->dispatch($user, 'archived', $actor);
     }
 
+    public function restored(User $user, ?User $actor = null): void
+    {
+        $this->dispatch($user, 'restored', $actor);
+    }
+
     private function dispatch(User $user, string $event, ?User $actor, ?string $requestId = null): void
     {
         try {

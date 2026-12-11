@@ -118,11 +118,14 @@ class UserAccountRequest extends Model
         // Same linking for a pulled HR3 account: it already exists on the
         // HR3 side, so remember its id. Pulled HR3 accounts are
         // MONITOR-ONLY in HIMS (phase 1): the person logs in to HR3, not
-        // HIMS, so the converted record is Locked with an unknowable
-        // random password and flagged hr3_monitor_only — PushUserToHr3
-        // skips these entirely, so no HIMS lock/archive can ever disable
-        // their HR3 login. A future phase-2 account-request queue entry
-        // (AR-... ref) is not yet an HR3 user and will convert normally.
+        // HIMS, so the converted record gets an unknowable random
+        // password and the hr3_monitor_only flag (middleware holds these
+        // out regardless of status). Their local status mirrors the
+        // desired HR3 state (Active initially) so a HIMS administrator
+        // controls the HR3 login via Lock/Archive — PushUserToHr3 syncs
+        // only that status for monitor-only records. A future phase-2
+        // account-request queue entry (AR-... ref) is not yet an HR3
+        // user and will convert normally.
         if ($this->source === 'hr3' && $createdUser->hr3_user_id === null) {
             $raw = $this->payload;
             $externalId = is_array($raw) ? ($raw['external_id'] ?? $raw['id'] ?? null) : null;
@@ -135,9 +138,11 @@ class UserAccountRequest extends Model
 
                 $updates = ['hr3_user_id' => (string) $externalId];
                 if ($isPulledAccount) {
+                    // Status stays as created (Active = HR3 active); the
+                    // random password + monitor flag + middleware keep
+                    // this record out of HIMS authentication entirely.
                     $updates += [
                         'hr3_monitor_only' => true,
-                        'status' => 'Locked',
                         'password' => Str::random(64),
                     ];
                 }

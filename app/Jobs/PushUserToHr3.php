@@ -69,14 +69,81 @@ class PushUserToHr3 implements ShouldQueue
             return;
         }
 
-        // Monitor-only records (pulled HR3 accounts converted in phase 1)
-        // are never PATCHed back: the person logs in to HR3 only, and a
-        // HIMS-side Locked/archived state must never disable that login.
+        // Monitor-only records (pulled HR3 accounts, phase 1) are control
+        // mirrors: HIMS never authenticates them, but a HIMS administrator
+        // controls the HR3 login itself. Lock/Unlock/Archive/Restore here
+        // PATCH only {status} to HR3 (inactive disables the HR3 login,
+        // active restores it). Identity events are not echoed back — HR3
+        // is the source of truth for the account's fields.
         if ($user->hr3_monitor_only) {
+            if (! in_array($this->event, ['status', 'archived', 'restored'], true)) {
+                AuditLogger::log(
+                    "HR3 sync skipped — monitor-only account ({$user->name})",
+                    'Administration',
+                    ['user_id' => $user->id, 'event' => $this->event, 'hr3_monitor_only' => true],
+                    'Info', 'Success'
+                );
+
+                return;
+            }
+
+            if ($user->hr3_user_id === null) {
+                AuditLogger::log(
+                    "HR3 sync skipped — monitor-only account has no HR3 id ({$user->name})",
+                    'Administration',
+                    ['user_id' => $user->id, 'event' => $this->event, 'hr3_monitor_only' => true],
+                    'Warning', 'Failed'
+                );
+
+                return;
+            }
+
+            if (! $api->configured()) {
+                AuditLogger::log(
+                    "HR3 sync not configured — skipped {$user->name}",
+                    'Administration',
+                    ['user_id' => $user->id, 'event' => $this->event, 'error' => 'HR3_BASE_URL / HR3_API_KEY are empty'],
+                    'Warning', 'Failed'
+                );
+
+                return;
+            }
+
+            $state = $this->activityState($user);
+
+            try {
+                $api->updateUser((string) $user->hr3_user_id, $state);
+            } catch (Hr3ApiException $e) {
+                if (! $e->terminal) {
+                    throw $e; // transient — let the queue retry.
+                }
+
+                AuditLogger::log(
+                    "HR3 rejected lock-state sync for {$user->name} ({$user->emp_id}): ".$e->getMessage(),
+                    'Administration',
+                    [
+                        'user_id' => $user->id,
+                        'event' => $this->event,
+                        'hr3_status' => $state['status'],
+                        'http_status' => $e->status,
+                        'error' => $e->getMessage(),
+                    ],
+                    'Warning', 'Failed'
+                );
+
+                return;
+            }
+
             AuditLogger::log(
-                "HR3 sync skipped — monitor-only account ({$user->name})",
+                "Synced HR3 lock state for {$user->name} ({$user->emp_id}): {$state['status']}",
                 'Administration',
-                ['user_id' => $user->id, 'event' => $this->event, 'hr3_monitor_only' => true],
+                [
+                    'user_id' => $user->id,
+                    'event' => $this->event,
+                    'hr3_status' => $state['status'],
+                    'hr3_monitor_only' => true,
+                    'actor_id' => $this->actorId,
+                ],
                 'Info', 'Success'
             );
 

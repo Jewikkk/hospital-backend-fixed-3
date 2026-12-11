@@ -455,9 +455,10 @@ class AdminController extends Controller
 
         // Guard: don't let the last System Administrator demote themself
         // (or be demoted) and lock everyone out of Administration.
-        if ($user->role === 'System Administrator'
+        if (! $user->hr3_monitor_only
+            && $user->role === 'System Administrator'
             && $validated['role'] !== 'System Administrator'
-            && User::where('role', 'System Administrator')->count() <= 1) {
+            && User::where('role', 'System Administrator')->where('hr3_monitor_only', false)->count() <= 1) {
             return back()->withErrors(['role' => 'At least one System Administrator must remain.']);
         }
 
@@ -486,14 +487,14 @@ class AdminController extends Controller
     {
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
         abort_if($user->id === $request->user()->id, 403, 'You cannot lock your own account.');
-        // HR3 monitor-only records are synced display records, not HIMS
-        // logins — their status must never be toggled from here.
-        abort_if($user->hr3_monitor_only, 403, 'This is an HR3 monitor-only account. Its login is managed on HR3, not in HIMS.');
+        // HR3 monitor-only records may be lock/unlocked here: that is the
+        // control that enables/disables their HR3-side login (see
+        // PushUserToHr3). They still cannot authenticate into HIMS.
 
         $newStatus = $user->status === 'Locked' ? 'Active' : 'Locked';
 
-        if ($newStatus === 'Locked' && $user->role === 'System Administrator'
-            && User::where('role', 'System Administrator')->where('status', 'Active')->count() <= 1) {
+        if ($newStatus === 'Locked' && ! $user->hr3_monitor_only && $user->role === 'System Administrator'
+            && User::where('role', 'System Administrator')->where('hr3_monitor_only', false)->where('status', 'Active')->count() <= 1) {
             return back()->withErrors(['status' => 'At least one active System Administrator must remain.']);
         }
 
@@ -537,7 +538,6 @@ class AdminController extends Controller
     {
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
         abort_if($user->id === $request->user()->id, 403, 'You cannot archive your own account.');
-        abort_if($user->hr3_monitor_only, 403, 'This is an HR3 monitor-only account. Its login is managed on HR3, not in HIMS.');
 
         if ($user->trashed()) {
             return back()->with('status', "Account for {$user->name} is already archived.");
@@ -549,7 +549,7 @@ class AdminController extends Controller
 
         // Last-active-admin guard runs only when archiving an ACTIVE admin
         // (archived rows are already excluded by the SoftDeletes scope).
-        if ($user->role === 'System Administrator' && User::where('role', 'System Administrator')->count() <= 1) {
+        if (! $user->hr3_monitor_only && $user->role === 'System Administrator' && User::where('role', 'System Administrator')->where('hr3_monitor_only', false)->count() <= 1) {
             return back()->withErrors(['role' => 'At least one System Administrator must remain.']);
         }
 
@@ -590,7 +590,6 @@ class AdminController extends Controller
         abort_unless(auth()->user()->canEditModule('admin'), 403, 'You do not have permission to manage users.');
 
         abort_unless($user->trashed(), 422, 'Account is not archived.');
-        abort_if($user->hr3_monitor_only, 403, 'This is an HR3 monitor-only account. Its login is managed on HR3, not in HIMS.');
 
         $validated = $request->validate([
             'reason' => ['required', 'string', 'max:500'],
@@ -618,7 +617,7 @@ class AdminController extends Controller
         // Archive pushed `status: inactive` to HR3; restoring must push
         // `active` back or the HR3 account stays disabled while HIMS is
         // active again.
-        $hr3->statusChanged($user, $request->user());
+        $hr3->restored($user, $request->user());
 
         return back()->with('status', "Account for {$user->name} restored.");
     }
@@ -635,6 +634,9 @@ class AdminController extends Controller
     {
         abort_unless($request->user()->role === 'System Administrator', 403, 'Only a System Administrator can permanently delete accounts.');
         abort_if($user->id === $request->user()->id, 403, 'You cannot permanently delete your own account.');
+        // Monitor-only records stay linked to their HR3 account — disable
+        // HR3 access via Archive instead of permanently deleting here.
+        abort_if($user->hr3_monitor_only, 403, 'This is an HR3 monitor-only account. Archive it to disable HR3 access instead of permanently deleting it.');
         abort_unless($user->trashed(), 422, 'Account must be archived before it can be permanently deleted.');
 
         // No last-admin guard here: the target is already archived, so the

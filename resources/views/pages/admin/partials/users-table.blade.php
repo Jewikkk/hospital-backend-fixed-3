@@ -38,7 +38,7 @@
                     <td>{{ $user->email }}</td>
                     <td>@if ($user->last_login_at){{ $user->last_login_at->format('M d, Y') }}<br><small>{{ $user->last_login_at->format('h:i A') }}</small>@else-@endif</td>
                     <td>@if ($user->two_factor_confirmed_at)<span class="ur-mfa-pill enabled"><i class="fa-solid fa-circle-check"></i> Enabled</span>@else<span class="ur-mfa-pill disabled"><i class="fa-regular fa-circle"></i> Disabled</span>@endif</td>
-                    <td><span class="ur-status-pill {{ Str::lower($user->status) }}">{{ $user->status }}</span></td>
+                    <td><span class="ur-status-pill {{ Str::lower($user->status) }}" @if($user->hr3_monitor_only) title="HR3 monitor-only: cannot log in to HIMS; Lock/Archive here controls the HR3 login" @endif>{{ $user->status }}</span>@if($user->hr3_monitor_only)<span class="ur-status-pill locked" title="Monitor-only: login on HR3 only; Lock/Archive here controls HR3 access">HR3 monitor</span>@endif</td>
                     <td>
                         @canEdit('admin')
                             <div class="ur-row-actions">

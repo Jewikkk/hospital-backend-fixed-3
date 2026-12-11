@@ -19,10 +19,15 @@ class EnsureUserIsActive
     {
         $user = $request->user();
 
-        if ($user && ! $user->isActive() && ! $request->routeIs('account.pending')) {
-            $message = $user->status === 'Pending'
-                ? 'Your account is awaiting administrator approval.'
-                : 'Your account has been locked. Contact a System Administrator.';
+        if ($user && ($user->hr3_monitor_only || ! $user->isActive()) && ! $request->routeIs('account.pending')) {
+            // Monitor-only records (pulled HR3 accounts) never authenticate
+            // into HIMS at any status — their login lives on HR3; HIMS
+            // only mirrors/controls that account's HR3 lock state.
+            $message = $user->hr3_monitor_only
+                ? 'This is a monitor-only account synced from HR3. Please log in to HR3 directly.'
+                : ($user->status === 'Pending'
+                    ? 'Your account is awaiting administrator approval.'
+                    : 'Your account has been locked. Contact a System Administrator.');
 
             // Stateful (web) requests get the session killed and a redirect to
             // the login screen. Stateless API requests (Sanctum tokens) have
