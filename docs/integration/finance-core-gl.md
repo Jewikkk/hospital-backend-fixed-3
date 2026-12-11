@@ -30,6 +30,7 @@ FIN-CORE ──GET /api/v1/integrations/finance/billing-report──▶ HIMS (re
 | `payment.refunded` | `refundPayment`, void reversal | AR | Cash/Bank | `RCPT-…:refunded` |
 | `invoice.voided` | `voidInvoice` | Revenue + VAT | AR | `INV-…:voided` |
 | `invoice.restored` | `restoreInvoice` | AR | Revenue + VAT | `INV-…:restored` |
+| `payment.restored` | `restoreInvoice` (void cash leg) | Cash | AR | `RCPT-…:restored` (void receipt) |
 
 Draft invoices are never posted. Pending payments are not posted until
 `completePayment()`; zero-value void reversals are skipped.
@@ -37,7 +38,25 @@ Draft invoices are never posted. Pending payments are not posted until
 **Claim payout is not a separate entry.** `recordInsurancePayment()` creates a
 `RCPT-` receipt and marks the claim paid. The `claim_no` is carried as a link
 on that one entry. Posting a second `CLM-` entry would recognise the same
-reimbursement twice.
+reimbursement twice. The entry debits the remittance cash/bank account
+(`FINANCE_INSURANCE_CASH_ACCOUNT`) and credits Patient AR directly: BDMS posts
+no approval-time reclassification to Insurance Receivable, so crediting Patient
+AR at settlement keeps the GL in agreement with the BDMS balance in every
+path. `FINANCE_INSURANCE_AR_ACCOUNT` is reserved if the accountant later wants
+the approval-time reclass posted as well.
+
+**Restore reinstates both legs.** Voiding a paid bill posts the invoice
+reversal *and* a cash refund entry. Restoring now posts the invoice re-posting
+*plus* `payment.restored`, which reinstates the cash leg voiding reversed —
+keyed by the void receipt number, so repeat void/restore cycles stay
+idempotent.
+
+**Balance guard.** Every entry is validated before dispatch (and again at
+delivery): lines present, valid non-negative amounts, no line carrying both
+sides, integer-cent debits equal credits equal declared totals. An invalid
+entry is stored `REJECTED` with the reason, audited as Critical, and never
+sent — but it never throws into the billing transaction either, so a data or
+mapping defect can never roll back a real payment over an integration problem.
 
 A void produces two entries: the invoice reversal (revenue/VAT → AR) and, when
 money had been collected, the receipt reversal (AR → cash). Together they net
@@ -120,6 +139,7 @@ payments only. Refunded receipts are reported separately.
 | `php artisan finance:push-gl` | Dispatch due PENDING rows (scheduled every minute) |
 | `php artisan finance:repush INV-…:finalized` | Re-queue one entry after a correction |
 | `php artisan finance:repush --all` | Re-queue every FAILED/REJECTED row |
+| `php artisan finance:status` | Health check; exits non-zero on FAILED/REJECTED rows or stale PENDING (wire to cron/monitoring) |
 
 Monitor `gl_journal_outbox` (`status`, `attempts`, `last_error`, `response_body`)
 on **Security & Administration → FIN-CORE Outbox** (`admin.finance-outbox`), or
@@ -143,7 +163,7 @@ scheduler can dispatch jobs but nothing delivers them.
 | `FINANCE_CORE_AUTH_HEADER` | `bearer` or `x-api-key` |
 | `FINANCE_CORE_INBOUND_TOKEN` | Secret FIN-CORE sends when pulling the report |
 | `FINANCE_CORE_REPORT_ROW_LIMIT` | Max rows in the pull report (default 500) |
-| `FINANCE_AR_ACCOUNT`, `FINANCE_REVENUE_ACCOUNT`, `FINANCE_OUTPUT_VAT_ACCOUNT`, `FINANCE_INSURANCE_AR_ACCOUNT`, `FINANCE_CASH_ACCOUNT`, `FINANCE_CARD_ACCOUNT`, `FINANCE_BANK_ACCOUNT`, `FINANCE_EWALLET_ACCOUNT` | Chart-of-accounts codes from FIN-CORE |
+| `FINANCE_AR_ACCOUNT`, `FINANCE_REVENUE_ACCOUNT`, `FINANCE_OUTPUT_VAT_ACCOUNT`, `FINANCE_INSURANCE_AR_ACCOUNT`, `FINANCE_CASH_ACCOUNT`, `FINANCE_CARD_ACCOUNT`, `FINANCE_BANK_ACCOUNT`, `FINANCE_EWALLET_ACCOUNT`, `FINANCE_INSURANCE_CASH_ACCOUNT` | Chart-of-accounts codes from FIN-CORE |
 
 Department-specific revenue accounts can be added to
 `config/finance.php → accounts.revenue_by_department` keyed by the exact
@@ -157,3 +177,4 @@ Department-specific revenue accounts can be added to
 4. Reversal convention (this implementation uses debit/credit swap, not negative amounts).
 5. Historical backfill scope — recommended: open balances only, not full history.
 6. Ack schema and whether a separate webhook callback is required in addition to the POST response.
+7. Accountant sign-off on two treatments: (a) insurance remittance credits Patient AR directly (no approval-time Insurance AR reclass is posted); (b) restore reinstates the voided cash leg as a new entry rather than deleting the void entries (history is preserved, never rewritten).

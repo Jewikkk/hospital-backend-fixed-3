@@ -57,7 +57,9 @@ class FinanceAccountMap
             Str::contains($key, ['card']) => $this->require('cash_by_method.card'),
             Str::contains($key, ['bank', 'bdo']) => $this->require('cash_by_method.bank transfer'),
             Str::contains($key, ['wallet', 'gcash', 'maya']) => $this->require('cash_by_method.e-wallet'),
-            Str::contains($key, ['insurance', 'philhealth', 'hmo']) => $this->insuranceReceivable(),
+            // An insurer remittance is cash arriving, so it debits the remittance
+            // (cash/bank) account — never the insurance receivable itself.
+            Str::contains($key, ['insurance', 'philhealth', 'hmo']) => $this->require('cash_by_method.insurance'),
             default => $this->require('cash_by_method.cash'),
         };
     }

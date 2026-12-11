@@ -3064,6 +3064,20 @@ class BillingController extends Controller
             // a re-posting entry. A restored draft never was a receivable.
             if (! $locked->isDraft()) {
                 app(FinanceGlService::class)->invoiceRestored($locked);
+
+                // Voiding a paid bill also reversed its cash (DR AR / CR cash).
+                // Restore must reinstate that leg or the GL keeps the cash
+                // "returned" while the bill stands again. Keyed by the void
+                // receipt, so repeat void/restore cycles stay idempotent.
+                $voidReversal = Payment::where('invoice_id', $locked->id)
+                    ->where('payment_method', 'Void')
+                    ->where('status', Payment::STATUS_REFUNDED)
+                    ->where('amount_paid', '>', 0)
+                    ->latest('id')
+                    ->first();
+                if ($voidReversal) {
+                    app(FinanceGlService::class)->paymentRestored($voidReversal, $locked);
+                }
             }
 
             // Un-discarding a draft revives its draft key only when the stay

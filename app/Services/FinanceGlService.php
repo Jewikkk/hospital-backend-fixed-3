@@ -57,6 +57,16 @@ class FinanceGlService
         $this->enqueue($this->builder->paymentRefunded($reversal, $original));
     }
 
+    /** Restore of a voided paid bill: reinstate the cash leg the void reversed. */
+    public function paymentRestored(Payment $voidReversal, Invoice $invoice): void
+    {
+        if (round((float) $voidReversal->amount_paid, 2) <= 0) {
+            return;
+        }
+
+        $this->enqueue($this->builder->voidReversalReinstated($voidReversal, $invoice));
+    }
+
     private function enqueue(array $built): void
     {
         if (! config('finance.enabled')) {
@@ -64,6 +74,14 @@ class FinanceGlService
         }
 
         $key = (string) $built['idempotency_key'];
+
+        // Hard balance guard. An invalid entry is PERSISTED as REJECTED (so it
+        // is visible in the outbox monitor) but never dispatched — and never
+        // thrown, because several hooks run inside the billing transaction and
+        // an exception there would roll back real money over an integration
+        // defect. The billing mutation stands; a human fixes the data/mapping
+        // and re-queues.
+        $error = FinanceGlPayloadBuilder::validationError($built);
 
         try {
             $row = GlJournalOutbox::firstOrCreate(
@@ -77,9 +95,10 @@ class FinanceGlService
                     'admission_ref' => $built['document']['admission_ref'] ?? null,
                     'receipt_no' => $built['links']['receipt_no'] ?? null,
                     'claim_no' => $built['links']['claim_no'] ?? null,
-                    'amount' => $built['total_debit'],
+                    'amount' => is_numeric($built['total_debit'] ?? null) ? $built['total_debit'] : 0,
                     'payload' => $built,
-                    'status' => GlJournalOutbox::STATUS_PENDING,
+                    'status' => $error !== null ? GlJournalOutbox::STATUS_REJECTED : GlJournalOutbox::STATUS_PENDING,
+                    'last_error' => $error,
                 ]
             );
         } catch (QueryException $e) {
@@ -89,6 +108,20 @@ class FinanceGlService
             if (! $row) {
                 throw $e;
             }
+        }
+
+        if ($error !== null) {
+            if ($row->wasRecentlyCreated) {
+                AuditLogger::log(
+                    "FIN-CORE journal entry refused before dispatch — {$key}: {$error}",
+                    'Integrations',
+                    ['outbox_id' => $row->id, 'event_key' => $key, 'event_type' => $built['event']],
+                    'Critical',
+                    'Failed'
+                );
+            }
+
+            return;
         }
 
         if (! $row->wasRecentlyCreated && $row->status !== GlJournalOutbox::STATUS_PENDING) {

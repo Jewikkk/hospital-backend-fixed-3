@@ -77,6 +77,14 @@ class FinanceGlPayloadBuilder
         // An insurance remittance settles a claim, not one invoice. The claim
         // number is carried as a LINK on this single receipt entry — never as a
         // second journal entry, which would recognise the revenue twice.
+        //
+        // Accounting treatment: BDMS raises an InsuranceCredit at claim approval
+        // but posts NO journal entry then (no Patient AR -> Insurance AR
+        // reclassification). The remittance therefore debits the remittance
+        // cash/bank account and credits Patient AR directly, so the GL agrees
+        // with the BDMS balance once settled, in every creation path. If the
+        // accountant later wants an approval-time reclass to Insurance AR, the
+        // credit leg here switches to that account and both entries coexist.
         if ($claimNo === null) {
             $credit = InsuranceCredit::where('payment_id', $payment->id)->first();
             $claimNo = $credit?->claim?->claim_no;
@@ -165,6 +173,92 @@ class FinanceGlPayloadBuilder
             links: ['invoice_no' => $invoice->invoice_no],
             extra: ['business_date' => now()->toDateString(), 'department' => $invoice->department]
         );
+    }
+
+    /**
+     * Restore reinstates the cash leg that voiding reversed: DR cash, CR AR.
+     *
+     * Voiding a paid bill posted a refund entry (DR AR / CR cash). Restoring
+     * the bill without this leg would re-admit the receivable while the cash
+     * stayed "returned" in the GL. Keyed by the void receipt number, so a
+     * void -> restore -> void -> restore cycle posts one reinstatement per void.
+     */
+    public function voidReversalReinstated(Payment $voidReversal, Invoice $invoice): array
+    {
+        $amount = round((float) $voidReversal->amount_paid, 2);
+
+        $lines = [
+            $this->line($this->accounts->forPaymentMethod($voidReversal->payment_method), $amount, 0, 'Restore - cash reinstated'),
+            $this->line($this->accounts->accountsReceivable(), 0, $amount, 'Restore - receivable settled'),
+        ];
+
+        return $this->envelope(
+            eventKey: $voidReversal->receipt_no.':restored',
+            eventType: 'payment.restored',
+            documentType: 'RCPT',
+            documentNo: $voidReversal->receipt_no,
+            invoice: $invoice,
+            occurredAt: now(),
+            amount: $amount,
+            lines: $lines,
+            links: [
+                'invoice_no' => $invoice->invoice_no,
+                'receipt_no' => $voidReversal->receipt_no,
+            ],
+            extra: ['business_date' => now()->toDateString()]
+        );
+    }
+
+    /**
+     * Hard guard shared by the outbox service and the delivery job: an entry
+     * may only leave this server if it is a well-formed, balanced journal.
+     *
+     * Returns an error string, or null when the payload is safe to send.
+     * Money is compared in integer cents — never as floats — so a rounding
+     * difference of ₱0.01 is a refusal, not a silent drift.
+     */
+    public static function validationError(array $payload): ?string
+    {
+        $lines = $payload['lines'] ?? null;
+        if (! is_array($lines) || $lines === []) {
+            return 'Journal entry refused: it has no lines.';
+        }
+
+        $debitCents = 0;
+        $creditCents = 0;
+        foreach ($lines as $i => $line) {
+            if (! is_array($line) || trim((string) ($line['account_code'] ?? '')) === '') {
+                return 'Journal entry refused: line '.($i + 1).' has no account code.';
+            }
+            foreach (['debit', 'credit'] as $side) {
+                $value = (string) ($line[$side] ?? '');
+                if (! preg_match('/^\d+\.\d{2}$/', $value)) {
+                    return "Journal entry refused: line ".($i + 1)." {$side} [{$value}] is not a valid non-negative amount.";
+                }
+            }
+            $debit = (int) round(((float) $line['debit']) * 100);
+            $credit = (int) round(((float) $line['credit']) * 100);
+            if ($debit > 0 && $credit > 0) {
+                return 'Journal entry refused: line '.($i + 1).' carries both a debit and a credit.';
+            }
+            $debitCents += $debit;
+            $creditCents += $credit;
+        }
+
+        if ($debitCents !== $creditCents) {
+            return "Journal entry refused: unbalanced (debit cents {$debitCents} != credit cents {$creditCents}).";
+        }
+        if ($debitCents <= 0) {
+            return 'Journal entry refused: total is zero.';
+        }
+        foreach (['debit' => $debitCents, 'credit' => $creditCents] as $side => $cents) {
+            $declared = (string) ($payload['total_'.$side] ?? '');
+            if (! preg_match('/^\d+\.\d{2}$/', $declared) || (int) round(((float) $declared) * 100) !== $cents) {
+                return "Journal entry refused: declared total_{$side} [{$declared}] does not match its lines.";
+            }
+        }
+
+        return null;
     }
 
     /** Un-void: re-admits the invoice as a receivable. Mirrors finalize. */

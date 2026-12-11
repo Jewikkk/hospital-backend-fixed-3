@@ -182,7 +182,12 @@ class FinanceGlIntegrationTest extends TestCase
         $this->assertSame('payment.completed', $row->event_type);
         $this->assertSame($claim->claim_no, $row->claim_no);
         $this->assertSame($claim->claim_no, $row->payload['links']['claim_no']);
-        $this->assertSame('1105-INS-AR', $row->payload['lines'][0]['account_code']);
+        // Cash actually arrived from the insurer: debit the remittance
+        // (cash) account, credit Patient AR. No approval-time reclass is
+        // posted by BDMS, so Patient AR is the correct credit leg.
+        $this->assertSame('1000-CASH', $row->payload['lines'][0]['account_code']);
+        $this->assertSame('1100-AR', $row->payload['lines'][1]['account_code']);
+        $this->assertSame('700.00', $row->payload['lines'][1]['credit']);
     }
 
     public function test_refund_and_void_generate_reversing_entries(): void
@@ -209,6 +214,99 @@ class FinanceGlIntegrationTest extends TestCase
         $this->assertSame('1180.00', $void->payload['total_credit']);
     }
 
+    public function test_unbalanced_entry_is_refused_and_never_dispatched(): void
+    {
+        // Corrupt invoice: tax larger than the total makes "revenue" negative,
+        // which used to flow straight onto the wire. The guard must refuse it,
+        // persist it REJECTED for a human, dispatch nothing — and not throw,
+        // because this hook runs inside the billing transaction.
+        $invoice = $this->invoice($this->patient(), 100.0, 180.0);
+
+        app(FinanceGlService::class)->invoiceFinalized($invoice);
+
+        $row = GlJournalOutbox::firstOrFail();
+        $this->assertSame(GlJournalOutbox::STATUS_REJECTED, $row->status);
+        $this->assertStringContainsString('refused', (string) $row->last_error);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_delivery_revalidates_the_payload_before_sending(): void
+    {
+        Http::fake();
+
+        $row = GlJournalOutbox::create([
+            'event_key' => 'INV-UNBALANCED:finalized',
+            'event_type' => 'invoice.finalized',
+            'document_type' => 'INV',
+            'document_no' => 'INV-UNBALANCED',
+            'amount' => 100,
+            'status' => GlJournalOutbox::STATUS_PENDING,
+            'payload' => [
+                'idempotency_key' => 'INV-UNBALANCED:finalized',
+                'request_id' => 'req-unbalanced',
+                'total_debit' => '100.00',
+                'total_credit' => '90.00',
+                'lines' => [
+                    ['account_code' => '1100-AR', 'debit' => '100.00', 'credit' => '0.00', 'memo' => 'x'],
+                    ['account_code' => '4000-REV', 'debit' => '0.00', 'credit' => '90.00', 'memo' => 'y'],
+                ],
+            ],
+        ]);
+
+        (new PostGlEntryJob($row->id))->handle();
+
+        $this->assertSame(GlJournalOutbox::STATUS_REJECTED, $row->refresh()->status);
+        Http::assertNothingSent();
+    }
+
+    public function test_restore_reinstates_the_voided_cash_leg(): void
+    {
+        $patient = $this->patient();
+        $invoice = $this->invoice($patient);
+        $voidReversal = $this->payment($patient, $invoice, 500, 'Refunded');
+        $voidReversal->forceFill(['payment_method' => 'Void'])->save();
+
+        app(FinanceGlService::class)->paymentRestored($voidReversal, $invoice);
+
+        $row = GlJournalOutbox::firstOrFail();
+        $this->assertSame('payment.restored', $row->event_type);
+        $this->assertSame($voidReversal->receipt_no.':restored', $row->event_key);
+        $this->assertSame($invoice->invoice_no, $row->payload['links']['invoice_no']);
+        $this->assertSame('1000-CASH', $row->payload['lines'][0]['account_code']);
+        $this->assertSame('500.00', $row->payload['lines'][0]['debit']);
+        $this->assertSame('1100-AR', $row->payload['lines'][1]['account_code']);
+        $this->assertSame('500.00', $row->payload['lines'][1]['credit']);
+    }
+
+    public function test_zero_value_void_reversal_posts_no_restore_entry(): void
+    {
+        $patient = $this->patient();
+        $invoice = $this->invoice($patient);
+        $voidReversal = $this->payment($patient, $invoice, 0, 'Refunded');
+        $voidReversal->forceFill(['payment_method' => 'Void'])->save();
+
+        app(FinanceGlService::class)->paymentRestored($voidReversal, $invoice);
+
+        $this->assertSame(0, GlJournalOutbox::count());
+    }
+
+    public function test_status_command_reports_attention_via_exit_code(): void
+    {
+        $this->artisan('finance:status')->assertExitCode(0);
+
+        GlJournalOutbox::create([
+            'event_key' => 'INV-STALE:finalized',
+            'event_type' => 'invoice.finalized',
+            'document_type' => 'INV',
+            'document_no' => 'INV-STALE',
+            'amount' => 100,
+            'status' => GlJournalOutbox::STATUS_FAILED,
+            'payload' => ['lines' => []],
+        ]);
+
+        $this->artisan('finance:status')->assertExitCode(1);
+    }
+
     public function test_successful_post_marks_the_entry_posted(): void
     {
         Http::fake(['*' => Http::response(['status' => 'POSTED', 'gl_entry_id' => 'GL-1'], 200)]);
@@ -219,7 +317,7 @@ class FinanceGlIntegrationTest extends TestCase
             'document_type' => 'INV',
             'document_no' => 'INV-TEST',
             'amount' => 100,
-            'payload' => ['idempotency_key' => 'INV-TEST:finalized', 'request_id' => 'req-1', 'lines' => []],
+            'payload' => ['idempotency_key' => 'INV-TEST:finalized', 'request_id' => 'req-1', 'total_debit' => '100.00', 'total_credit' => '100.00', 'lines' => [['account_code' => '1100-AR', 'debit' => '100.00', 'credit' => '0.00', 'memo' => 'x'], ['account_code' => '4000-REV', 'debit' => '0.00', 'credit' => '100.00', 'memo' => 'y']]],
         ]);
 
         (new PostGlEntryJob($row->id))->handle();
@@ -243,7 +341,7 @@ class FinanceGlIntegrationTest extends TestCase
             'document_type' => 'INV',
             'document_no' => 'INV-BAD',
             'amount' => 100,
-            'payload' => ['idempotency_key' => 'INV-BAD:finalized', 'request_id' => 'req-2', 'lines' => []],
+            'payload' => ['idempotency_key' => 'INV-BAD:finalized', 'request_id' => 'req-2', 'total_debit' => '100.00', 'total_credit' => '100.00', 'lines' => [['account_code' => '1100-AR', 'debit' => '100.00', 'credit' => '0.00', 'memo' => 'x'], ['account_code' => '4000-REV', 'debit' => '0.00', 'credit' => '100.00', 'memo' => 'y']]],
         ]);
 
         (new PostGlEntryJob($row->id))->handle();
@@ -263,7 +361,7 @@ class FinanceGlIntegrationTest extends TestCase
             'document_type' => 'INV',
             'document_no' => 'INV-RETRY',
             'amount' => 100,
-            'payload' => ['idempotency_key' => 'INV-RETRY:finalized', 'request_id' => 'req-3', 'lines' => []],
+            'payload' => ['idempotency_key' => 'INV-RETRY:finalized', 'request_id' => 'req-3', 'total_debit' => '100.00', 'total_credit' => '100.00', 'lines' => [['account_code' => '1100-AR', 'debit' => '100.00', 'credit' => '0.00', 'memo' => 'x'], ['account_code' => '4000-REV', 'debit' => '0.00', 'credit' => '100.00', 'memo' => 'y']]],
         ]);
 
         try {

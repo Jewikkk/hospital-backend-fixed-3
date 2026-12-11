@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\GlJournalOutbox;
 use App\Services\AuditLogger;
+use App\Services\FinanceGlPayloadBuilder;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -42,6 +43,16 @@ class PostGlEntryJob implements ShouldQueue
 
         $row = GlJournalOutbox::find($this->outboxId);
         if (! $row || $row->status === GlJournalOutbox::STATUS_POSTED) {
+            return;
+        }
+
+        // Defense in depth: re-validate at delivery time. A row queued before
+        // the guard existed, or manually re-queued after fixing a mapping,
+        // still cannot put an unbalanced entry on the wire.
+        if (($error = FinanceGlPayloadBuilder::validationError((array) $row->payload)) !== null) {
+            $row->markRejected($error, []);
+            $this->audit($row, "FIN-CORE journal entry refused at delivery — {$row->event_key}: {$error}", 'Critical', 'Failed');
+
             return;
         }
 

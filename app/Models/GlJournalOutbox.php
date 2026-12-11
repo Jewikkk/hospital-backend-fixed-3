@@ -10,7 +10,8 @@ use Illuminate\Database\Eloquent\Model;
  * Statuses mirror the delivery lifecycle:
  *   PENDING  - queued, eligible for PostGlEntryJob
  *   POSTED   - FIN-CORE acknowledged; terminal
- *   REJECTED - terminal 4xx; the payload or account map must be corrected
+ *   REJECTED - terminal 4xx, or an invalid/unbalanced entry refused by the
+ *              balance guard before dispatch; data/mapping must be corrected
  *   FAILED   - retries exhausted; needs a human decision (finance:repush)
  */
 class GlJournalOutbox extends Model

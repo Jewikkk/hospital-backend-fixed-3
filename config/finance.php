@@ -38,6 +38,10 @@ return [
     'report_row_limit' => (int) env('FINANCE_CORE_REPORT_ROW_LIMIT', 500),
 
     // Chart of accounts. Override every code from FIN-CORE's published COA.
+    // insurance_receivable is RESERVED for a future approval-time reclassification
+    // (DR Insurance AR / CR Patient AR when a claim is approved). It is NOT used
+    // today: BDMS posts no entry at approval, so the settlement receipt credits
+    // Patient AR directly (see FinanceGlPayloadBuilder::paymentCompleted).
     'accounts' => [
         'accounts_receivable' => env('FINANCE_AR_ACCOUNT', '1100-AR'),
         'revenue' => env('FINANCE_REVENUE_ACCOUNT', '4000-REV'),
@@ -48,7 +52,9 @@ return [
             'card' => env('FINANCE_CARD_ACCOUNT', '1010-CARD'),
             'bank transfer' => env('FINANCE_BANK_ACCOUNT', '1020-BANK'),
             'e-wallet' => env('FINANCE_EWALLET_ACCOUNT', '1030-EWALLET'),
-            'insurance' => env('FINANCE_INSURANCE_AR_ACCOUNT', '1105-INS-AR'),
+            // Account DEBITED when an insurer remittance arrives. Point this at
+            // the bank/clearing account FIN-CORE designates for remittances.
+            'insurance' => env('FINANCE_INSURANCE_CASH_ACCOUNT', '1000-CASH'),
         ],
         // Optional per-department revenue account overrides, keyed exactly as
         // invoices.department is stored. Empty means the default revenue code.
