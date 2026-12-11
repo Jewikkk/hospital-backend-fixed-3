@@ -552,3 +552,25 @@ html[data-theme="dark"] .auth-hero::before{
     .auth-split{ animation:none; }
     .auth-hero::before{ animation:none; }
 }
+
+/* ======================================================
+   PHOTO BACKGROUNDS — login page is no longer plain:
+   full-bleed care-team photo under a token-tinted overlay
+   (card stays readable), and the same photo layered under
+   the hero panel's green gradient + pattern. If the image
+   is missing, the solid gradient/color beneath still works.
+====================================================== */
+
+.auth-body{
+    background:
+        linear-gradient(155deg, color-mix(in srgb, var(--bg-body) 90%, transparent), color-mix(in srgb, var(--bg-body) 76%, transparent)),
+        url("../img/login-bg.jpg") center / cover no-repeat,
+        var(--bg-page-alt2);
+}
+
+.auth-hero{
+    background:
+        linear-gradient(168deg, color-mix(in srgb, var(--primary-dark) 82%, transparent), color-mix(in srgb, var(--primary) 66%, transparent)),
+        url("../img/login-bg.jpg") center / cover no-repeat,
+        linear-gradient(160deg, var(--primary) 0%, var(--primary-dark) 100%);
+}

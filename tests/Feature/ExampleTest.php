@@ -11,17 +11,18 @@ class ExampleTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * The site root sends visitors to the dashboard.
-     *
-     * `routes/web.php` declares `/` as a redirect, which is the right shape
-     * here: the dashboard is auth-gated, so a public 200 at `/` would either
-     * expose a login screen to unauthenticated visitors or have to inline a
-     * redirect in the view. This test previously asserted 200 against that
-     * deliberate redirect and had been failing since the route was written.
+     * Guests landing on `/` see the public landing page with both login
+     * entry points (staff + patient). Signed-in users are redirected
+     * onward from the root route (covered in LandingPageTest).
      */
-    public function test_the_application_root_redirects_to_the_dashboard(): void
+    public function test_the_application_root_shows_the_landing_page_to_guests(): void
     {
-        $this->get('/')->assertRedirect(route('dashboard'));
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Login as Hospital Staff')
+            ->assertSee('Login as Patient')
+            ->assertSee('href="'.route('login').'"', false)
+            ->assertSee('href="'.route('portal.login').'"', false);
     }
 
     /**

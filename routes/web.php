@@ -22,7 +22,17 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return redirect()->route('dashboard');
+    // Public landing page for guests; signed-in users go straight to
+    // their workspace (staff dashboard / patient portal) as before.
+    if (auth('patient')->check()) {
+        return redirect()->route('portal.dashboard');
+    }
+
+    if (auth()->check()) {
+        return redirect()->route('dashboard');
+    }
+
+    return view('landing');
 });
 
 // Issue #50 Secure Design — CSP violation report endpoint (report-uri for
